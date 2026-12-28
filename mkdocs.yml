@@ -110,29 +110,38 @@ markdown_extensions:
 
 nav:
   - Home: index.md
-  - Get started:
-      - Install: get-started/install.md
+  - Getting started:
+      - Requirements and install: get-started/install.md
+      - First run: get-started/first-run.md
+      - Update and uninstall: get-started/update.md
+  - Using OpenAssist:
+      - manual/README.md
       - Start here: manual/start-here.md
+      - Chat: manual/chat.md
+      - Approvals and tool settings: manual/approvals.md
+      - Memory: manual/data.md
+      - Tasks: manual/automation.md
+      - Activity (History): manual/runs.md
+      - Security screen: manual/audit.md
+      - Plugins: manual/plugins.md
+      - Connectors: manual/connectors.md
+      - Chat channels:
+          - Discord: manual/discord.md
+          - Telegram: manual/telegram.md
+      - Settings: manual/settings.md
+      - The numbers: manual/the-numbers.md
+  - Running it:
+      - Backup and restore: running/backup-restore.md
+      - Remote access: running/remote-access.md
+      - Configuration: running/configuration.md
+      - Doctor and troubleshooting: running/troubleshooting.md
       - Operating: operating.md
   - Concepts:
       - How it works: how-it-works.md
-      - Security: security.md
-      - Decisions: decisions.md
+      - Security model: security.md
       - Glossary: glossary.md
-  - Guides:
-      - manual/README.md
-      - Chat: manual/chat.md
-      - Memory: manual/data.md
-      - Tasks: manual/automation.md
-      - Activity: manual/runs.md
-      - Security screen: manual/audit.md
-      - Connectors: manual/connectors.md
-      - Settings: manual/settings.md
-      - Discord: manual/discord.md
-      - Telegram: manual/telegram.md
-      - The numbers: manual/the-numbers.md
-      - Extending: extending.md
   - Reference:
+      - Command line: reference/cli.md
       - Contract formats:
           - reference/contracts/README.md
           - HTTP API: reference/contracts/api.md
@@ -144,30 +153,36 @@ nav:
           - Space: reference/contracts/space.md
       - Data map: reference/data-map.md
       - Security coverage: reference/security-coverage.md
-      - Seam graph: reference/seam-graph.md
-  - Design:
-      - The six parts:
-          - 1 · Model lane: specs/1-model-lane.md
-          - 2 · Tools: specs/2-tools.md
-          - 3 · Gateway: specs/3-gateway.md
-          - 4 · Loop: specs/4-loop.md
-          - 5 · Memory: specs/5-memory.md
-          - 6 · Interface: specs/6-interface.md
-      - More specs:
-          - Analyst: specs/analyst.md
-          - Basics 1: specs/basics-1.md
-          - Browser: specs/browser.md
-          - Channels: specs/channels.md
-          - Compaction and the run budget: specs/compaction-v2.md
-          - Park and resume: specs/park-resume.md
-          - Plugins: specs/plugins.md
-          - Read-leak: specs/read-leak.md
-          - Seams: specs/seams.md
-          - Shell allowlist: specs/shell-allowlist.md
-          - Skills: specs/skills.md
-          - Spaces: specs/spaces.md
-  - Project:
-      - Status: project/status.md
+  - Developers:
       - Contributing: project/contributing.md
-      - Security policy: project/security.md
+      - Extending: extending.md
+      - Decisions: decisions.md
+      - Seam graph: reference/seam-graph.md
+      - Design specs:
+          - The six parts:
+              - 1 · Model lane: specs/1-model-lane.md
+              - 2 · Tools: specs/2-tools.md
+              - 3 · Gateway: specs/3-gateway.md
+              - 4 · Loop: specs/4-loop.md
+              - 5 · Memory: specs/5-memory.md
+              - 6 · Interface: specs/6-interface.md
+          - More specs:
+              - Analyst: specs/analyst.md
+              - Basics 1: specs/basics-1.md
+              - Browser: specs/browser.md
+              - Channels: specs/channels.md
+              - Compaction and the run budget: specs/compaction-v2.md
+              - Park and resume: specs/park-resume.md
+              - Plugins: specs/plugins.md
+              - Read-leak: specs/read-leak.md
+              - Seams: specs/seams.md
+              - Shell allowlist: specs/shell-allowlist.md
+              - Skills: specs/skills.md
+              - Spaces: specs/spaces.md
+  - Project:
+      - FAQ: project/faq.md
+      - Compared with others: project/compare.md
+      - Roadmap: project/roadmap.md
+      - Status: project/status.md
       - Changelog: project/changelog.md
+      - Security policy: project/security.md

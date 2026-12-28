@@ -11,18 +11,75 @@ hide:
 
 **A self-hosted personal assistant built for the day the model gets fooled.**
 
-An assistant that reads your mail, web pages and plugin output reads text written by strangers, and no model reliably
-refuses the instructions in it. OpenAssist assumes the model can be fooled and is built so that a fooled model still
-cannot do much.
+It chats, reads folders you grant, searches the web, remembers what you tell it and runs community plugins, on your
+own machine, with the model you choose. It assumes a model that reads strangers' text can be steered by it, so a
+fooled model still cannot do much.
 
 [Get started](get-started/install.md){ .md-button .md-button--primary }
+[Using it](manual/README.md){ .md-button }
 [GitHub](https://github.com/selfhosted-agents/openassist){ .md-button }
 
 Pre-release. One maintainer. MIT licence.
 
 </div>
 
-## Why it is different
+## Ask it things like
+
+- "Read `~/notes/trip.md` and summarise it." (a folder you granted)
+- "Search the web for the opening hours of the city library and tell me where you found them."
+- "Remember that my passport expires in March." Then, in a new chat: "When does my passport expire?"
+- "Plan a weekend in Lisbon in three steps, and research each step on the web."
+
+Anything that cannot be undone waits for your tap first.
+
+Used live: files, web search, memory, plans and approval cards. [Status](project/status.md) says how well each feature
+is proven.
+
+## Find your way
+
+<div class="grid cards" markdown>
+
+-   :material-rocket-launch-outline:{ .lg .middle } **[Getting started](get-started/install.md)**
+
+    ---
+
+    Requirements, install, [first run](get-started/first-run.md), [update and uninstall](get-started/update.md).
+
+-   :material-chat-processing-outline:{ .lg .middle } **[Using OpenAssist](manual/README.md)**
+
+    ---
+
+    [Chat](manual/chat.md), [approvals](manual/approvals.md), [memory](manual/data.md),
+    [plugins](manual/plugins.md), [Discord and Telegram](manual/discord.md).
+
+-   :material-server-outline:{ .lg .middle } **[Running it](running/backup-restore.md)**
+
+    ---
+
+    [Backup](running/backup-restore.md), [remote access](running/remote-access.md),
+    [configuration](running/configuration.md), [troubleshooting](running/troubleshooting.md).
+
+-   :material-shield-lock-outline:{ .lg .middle } **[Concepts](how-it-works.md)**
+
+    ---
+
+    [How it works](how-it-works.md), the [security model](security.md), the [glossary](glossary.md).
+
+-   :material-book-open-variant:{ .lg .middle } **[Reference](reference/cli.md)**
+
+    ---
+
+    [Command line](reference/cli.md), [contracts](reference/contracts/README.md), [data map](reference/data-map.md).
+
+-   :material-source-branch:{ .lg .middle } **[Developers](extending.md)**
+
+    ---
+
+    [Extending](extending.md), [contributing](project/contributing.md), [decisions](decisions.md), design specs.
+
+</div>
+
+## The four walls
 
 <div class="grid cards oa-why" markdown>
 
@@ -36,7 +93,7 @@ Pre-release. One maintainer. MIT licence.
 
     ---
 
-    Model calls and plugins leave through proxies that pass only listed hosts; a web fetch leaves through one that refuses private addresses.
+    Model calls and plugins leave through proxies that pass only listed hosts; a web fetch refuses private addresses.
 
 -   :material-gavel:{ .lg .middle } **A separate decider rules on every tool call**
 
@@ -48,61 +105,12 @@ Pre-release. One maintainer. MIT licence.
 
     ---
 
-    A risky call becomes a card showing the exact command, URL or message. Your tap approves that action and nothing else.
+    A risky call becomes a card showing the exact command, URL or message. Your tap approves that action alone.
 
 </div>
-
-## How it works
-
-```mermaid
-flowchart LR
-  you([Your browser]) --> console
-  console --> agent["agent<br/>(the model's loop:<br/>no keys, no route out)"]
-  agent -->|every tool call| sentinel["sentinel<br/>allow, ask you, refuse"]
-  agent -->|model call| vault["vault<br/>holds the keys"]
-  agent -->|shell| runner["runner<br/>no network"]
-  sentinel -->|ticket| edge["edge<br/>fetch, search"]
-  agent -->|plugin call| room["plugin room<br/>its own container"]
-  vault --> p1[allow-list proxy] --> net((Internet))
-  edge --> p2["proxy: public<br/>addresses only"] --> net
-  room --> p3[its own proxy] --> net
-  classDef model fill:#e5393526,stroke:#e53935,stroke-width:2px
-  classDef rule fill:#1e88e526,stroke:#1e88e5,stroke-width:2px
-  classDef proxy fill:#00897b26,stroke:#00897b,stroke-width:2px
-  classDef plain fill:#9e9e9e1a,stroke:#9e9e9e
-  class agent model
-  class sentinel,vault,runner,edge,room rule
-  class p1,p2,p3 proxy
-  class you,console,net plain
-```
-
-**Red**: the model's loop. **Blue**: parts holding a rule. **Teal**: proxies.
-The agent sits in the middle with no arrow of its own to the internet: every way out passes a part that holds the
-rule, not the model. [How it works](how-it-works.md) walks one request through.
-
-## What it does today
-
-- Chats in a web UI with the model you choose: OpenAI, Anthropic, Ollama on the same machine, or any
-  OpenAI-compatible endpoint you add and approve.
-- Reads folders you grant, searches the web, and keeps its memory as Markdown notes.
-- Runs plugins: community servers speaking MCP, the open standard for model tools; each tool set to Allow, Ask or Off.
-- Pauses for you before anything irreversible.
-
-How well each feature is proven (used live, tests only, or not working) is on the [Status](project/status.md) page.
-
-## Try it
-
-```sh
-git clone https://github.com/selfhosted-agents/openassist.git && cd openassist
-./install.sh
-./install.sh doctor
-```
-
-Then open <http://127.0.0.1:8080>, make the account and add a model in Settings.
-Needs Docker with Compose 2.20+; the [install guide](get-started/install.md) has the rest.
 
 !!! warning "Honest limits"
 
     The boundary is Docker containers on a shared kernel, and a kernel or Docker escape defeats it. Some controls are
-    heuristics, not boundaries. Walked on a clean Linux VM; not tried on Windows or macOS. Read
-    [the security model](security.md) and [Status](project/status.md) before you trust it with anything.
+    heuristics. Walked on a clean Linux VM; not tried on Windows or macOS. Read [the security model](security.md) and
+    [Status](project/status.md) before you trust it with anything. Questions: the [FAQ](project/faq.md).

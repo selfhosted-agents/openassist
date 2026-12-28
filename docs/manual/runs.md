@@ -2,11 +2,11 @@
 last_reviewed: 2026-09-30
 ---
 
-# Activity
+# Activity (History)
 
-What this machine did and what it cost: three numbers at the top, filter chips, and one row per thing that
-happened, newest first, arriving live (`● live` says whether the stream is open). A row opens its turn in Chat; a
-turn in a conversation opens the whole conversation.
+The History screen, under Advanced: what this machine did and what it cost. Three numbers at the top, filter chips,
+and one row per thing that happened, newest first, arriving live (`● live` says whether the stream is open). A row
+opens its turn in Chat; a turn in a conversation opens the whole conversation.
 
 ## the three numbers
 

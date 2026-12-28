@@ -1,13 +1,41 @@
 # OpenAssist
 
-A self-hosted assistant for one person, built on the assumption that the model will sometimes be steered by what it reads.
+A self-hosted assistant for one person that chats, reads your folders, searches the web, remembers, and runs community
+plugins, built on the assumption that the model will sometimes be steered by what it reads.
 
 [![CI](https://github.com/selfhosted-agents/openassist/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/selfhosted-agents/openassist/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-site-blue.svg)](https://selfhosted-agents.github.io/openassist/)
 [![Discussions](https://img.shields.io/badge/discussions-GitHub-blue.svg)](https://github.com/selfhosted-agents/openassist/discussions)
 
-Pre-release. One maintainer.
+Pre-release. One maintainer. Docs: <https://selfhosted-agents.github.io/openassist/>
+
+<!-- demo gif goes here -->
+
+## Ask it things like
+
+- "Read `~/notes/trip.md` and summarise it." (a folder you granted)
+- "Search the web for the opening hours of the city library and tell me where you found them."
+- "Remember that my passport expires in March." Then, in a new chat: "When does my passport expire?"
+- "Plan a weekend in Lisbon in three steps, and research each step on the web."
+
+Anything that cannot be undone shows you a card with the exact action first, and your tap approves that action alone.
+
+## Quick start
+
+You need Docker with Compose 2.20+, `git`, `python3`, 4 GiB of Docker memory, 4 GiB of free disk and port 8080 free.
+
+```sh
+git clone https://github.com/selfhosted-agents/openassist.git && cd openassist
+./install.sh
+./install.sh doctor
+```
+
+Open <http://127.0.0.1:8080>, make the account, then add a model: your own Anthropic or OpenAI key, Ollama on this
+machine, or any OpenAI-compatible endpoint. The first build takes a few minutes. Update with `./install.sh update`.
+Never run `docker compose down -v`: it deletes the vault and its only key.
+[Install](https://selfhosted-agents.github.io/openassist/get-started/install/) and
+[first run](https://selfhosted-agents.github.io/openassist/get-started/first-run/) have the detail.
 
 ## Why OpenAssist
 
@@ -23,19 +51,17 @@ four walls around it:
 - **A separate decider rules on every tool call**, and if it cannot be reached the answer is no. A risky call becomes
   a card showing the exact action; your tap approves that action alone.
 
-## Quick start
+## What works today
 
-You need Docker with Compose 2.20+, `git`, `python3`, 4 GiB of Docker memory, 4 GiB of free disk and port 8080 free.
+- Chat in a web UI with the model you choose: OpenAI, Anthropic, Ollama, or an OpenAI-compatible endpoint you add.
+- Read folders you grant, search the web, keep memory as Markdown notes.
+- Run plugins (community MCP servers), each tool set to Allow, Ask or Off, and pause before anything irreversible.
+  Six plugins are checked: filesystem, documents, Obsidian, GitHub, a headless browser, and Gmail and Calendar.
+- Reach it from a phone over Tailscale or an SSH tunnel; talk to it from Discord or Telegram.
 
-```sh
-git clone https://github.com/selfhosted-agents/openassist.git && cd openassist
-./install.sh
-./install.sh doctor
-```
-
-Open <http://127.0.0.1:8080>, make the account, then add a model in Settings. The first build takes a few minutes.
-Update with `./install.sh update`. Never run `docker compose down -v`: it deletes the vault and its only key.
-More in [`docs/operating.md`](docs/operating.md).
+Used live: chat, file reading, web search, memory, approval cards and a clean install. Plugins (mail included), the
+Discord and Telegram channels and remote access are tested but not yet used live. Each feature and its limits:
+[`STATUS.md`](STATUS.md).
 
 ## How it works
 
@@ -60,45 +86,36 @@ flowchart LR
 ```
 
 Red is where the model's words run; blue parts hold a rule the model cannot change; teal are the proxies.
-
 The agent has no route of its own to the internet: every way out passes a part that holds the rule, not the model.
 More in [how it works](https://selfhosted-agents.github.io/openassist/how-it-works/) and
 [the security model](https://selfhosted-agents.github.io/openassist/security/).
-
-## What works today
-
-- Chat in a web UI with the model you choose: OpenAI, Anthropic, Ollama, or an OpenAI-compatible endpoint you add.
-- Read folders you grant, search the web, keep memory as Markdown notes.
-- Run plugins (community MCP servers), each tool set to Allow, Ask or Off, and pause before anything irreversible.
-
-Used live: chat, file reading, web search, memory, approval cards and a clean install. Plugins and the Discord and
-Telegram channels are tested but not yet used live. Each feature and its limits: [`STATUS.md`](STATUS.md).
-
-## Honest limits
-
-- **Docker, not a VM.** Containers share a kernel, so a kernel or Docker escape defeats the boundary.
-- **Some controls are heuristics** (the shell reader, the second-opinion model, key redaction) and can be bypassed;
-  [`SECURITY.md`](SECURITY.md) lists them.
-- **Untested against a determined attacker** with a capable model. A restore from backup has not been tried live.
-- **More approvals and tokens.** Cards are frequent on the first day, and a separate model reads each web page.
-- **A heavy install:** twelve containers built from source. Walked on a clean Linux VM, not on Windows or macOS.
-- **Narrow:** one user, two chat channels, six checked plugins.
 
 ## Documentation
 
 | Read | For |
 |---|---|
-| [Docs site](https://selfhosted-agents.github.io/openassist/) | all of the pages below, searchable |
-| [Manual](docs/manual/README.md) | one page per screen |
-| [Operating](docs/operating.md) | install, update, back up, recover |
+| [Docs site](https://selfhosted-agents.github.io/openassist/) | everything below, searchable |
+| [Getting started](docs/get-started/install.md) | requirements, install, first run, update |
+| [Manual](docs/manual/README.md) | one page per screen, and how approvals work |
+| [Running it](docs/running/backup-restore.md) | backup, remote access, configuration, troubleshooting |
+| [FAQ](docs/project/faq.md) and [roadmap](docs/project/roadmap.md) | models, cost, data; what comes next |
 | [Extending](docs/extending.md) | write a plugin, skill, space or chat app (see [`examples/`](examples/)) |
 | [Decisions](docs/decisions.md) | why it is built this way, and the alternatives |
-| [Status](STATUS.md) | what is built, and how well it is proven |
+
+## Honest limits
+
+- **The boundary is Docker, and some controls are heuristics.** Containers share a kernel, so a kernel or Docker escape
+  defeats it; the shell reader, the second-opinion model and key redaction can be bypassed
+  ([`SECURITY.md`](SECURITY.md)). It is untested against a determined attacker with a capable model.
+- **A heavy install and many approvals.** Twelve containers built from source, no published images yet, and cards are
+  frequent on the first day.
+- **Narrow and young.** One user, two chat channels, six checked plugins; walked on a clean Linux VM, not on Windows or
+  macOS; a restore from backup has not been tried live.
 
 ## Contributing, security, licence
 
 Questions and ideas: [Discussions](https://github.com/selfhosted-agents/openassist/discussions). Bugs: the issue form.
 Setup and the policy on AI-assisted pull requests: [`CONTRIBUTING.md`](CONTRIBUTING.md). Vulnerabilities: report
-privately, per [`SECURITY.md`](SECURITY.md). Licence: [MIT](LICENSE).
+privately, per [`SECURITY.md`](SECURITY.md). Licence: [MIT](LICENSE). What is next: [roadmap](docs/project/roadmap.md).
 
 AI coding agents wrote most of the code, directed and reviewed by the maintainer.

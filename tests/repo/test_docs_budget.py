@@ -11,13 +11,15 @@ BUDGETS = {"README.md": 1018, "AGENTS.md": 1010, "CONTRIBUTING.md": 740}
 
 #: The reading path: each top-level page of `docs/` has its own cap, and together they keep `CONCEPT_BUDGET`.
 CONCEPT = {"README.md": 300, "index.md": 550, "how-it-works.md": 2_500, "security.md": 2_500, "decisions.md": 2_500,
-           "extending.md": 3_500, "operating.md": 2_500, "glossary.md": 600}
-CONCEPT_BUDGET = 16_000
+           "extending.md": 3_500, "operating.md": 800, "glossary.md": 600}
+CONCEPT_BUDGET = 13_500
 
-#: Every page under each folder, counted together. `get-started` is the site's install page; `project` holds only the stubs
-#: that show the root pages (STATUS.md and the others, which are not counted here) on the site (mkdocs.yml).
-AREAS = {"manual": 6_200, "specs": 37_000, "maintainers": 4_500, "reference": 2_800, "design": 100,
-         "get-started": 300, "project": 40}
+#: Every page under each folder, counted together. `get-started` is install, first run, and update and uninstall; `running` is
+#: backup, remote access, configuration and troubleshooting (what `operating.md` held, split by task); `project` is the FAQ, the
+#: roadmap and the comparison beside the stubs that show the root pages (STATUS.md and the others, which are not counted here) on the site
+#: (mkdocs.yml). `reference` holds the hand-written data map and the command line.
+AREAS = {"manual": 7_550, "specs": 37_000, "maintainers": 4_500, "reference": 3_450, "design": 100,
+         "get-started": 1_750, "running": 3_100, "project": 1_750}
 
 #: Not counted: frozen history, and pages a generator writes (a test holds each to its generator).
 UNCOUNTED = ("archive/", "reference/contracts/", "reference/security-coverage.md", "reference/seam-graph.md")

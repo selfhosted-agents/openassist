@@ -1,19 +1,19 @@
 ---
-last_reviewed: 2026-11-16
+last_reviewed: 2026-12-28
 ---
 
 # Start here
 
-OpenAssist is a personal assistant on your own machine. You chat with it; it reads the files and accounts you
+What the screens are and the ideas they share, before you read a page for one of them. OpenAssist is a personal
+assistant on your own machine. You chat with it; it reads the files and accounts you
 connect, searches the web and remembers what you tell it. Every model and tool call leaves a record you can read,
 and it asks before anything it cannot undo, such as sending a message or writing a file.
 
-This manual has one page per screen. If a screen and a page disagree, the screen wins.
+The [manual index](README.md) lists a page per screen. If a screen and a page disagree, the screen wins.
 
 ## The screens
 
-The left rail lists Today, Chat, Tasks,
-Spaces, Plugins and Settings, with Advanced pinned at its foot. On a phone the tab bar holds
+The left rail lists Today, Chat, Memory, Tasks, Spaces, Plugins and Settings, with Advanced pinned at its foot. On a phone the tab bar holds
 Today, Chat, Tasks, Spaces and Plugins, and More holds the rest.
 
 **Today** — your day: what is on, what is waiting for you, and what the night's tasks left for you
@@ -21,6 +21,8 @@ to approve.
 
 **Chat** — the conversation. Each answer carries a line (model, seconds, tokens, cost) that folds open to
 its steps. When a step needs you, its card shows the exact action with Allow once, Allow for this task, or Deny.
+
+**Memory** — what it knows about you: a folder of notes you can read, edit and undo.
 
 **Tasks** — what runs without you: name, schedule, last and next run, and what it may do unattended.
 
