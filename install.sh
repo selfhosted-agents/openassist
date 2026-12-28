@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # install.sh: from a machine with Docker to a running OpenAssist, and safe to run again.
 #
-#   ./install.sh                     inside a checkout: install from it
+#   curl -fsSL https://github.com/selfhosted-agents/openassist/releases/latest/download/install.sh | bash
+#                                    a release: downloads that release's bundle (OPENASSIST_VERSION=X.Y.Z names another),
+#                                    checks it against SHA256SUMS, unpacks it into ~/openassist (OPENASSIST_DIR), pulls its images
+#   ./install.sh                     inside a checkout: install from it, building the images from source
 #   OPENASSIST_REPO_URL=<git url> bash install.sh
 #                                    anywhere else: clone into ./openassist (OPENASSIST_DIR) first
 #   ./install.sh doctor              check a running install (deploy/doctor.py)
-#   ./install.sh update [--now]      move a running install to the newest commit, or put it back as it was
+#   ./install.sh update [--now]      move a running install to the newest release (or commit), or put it back as it was
 #                                    (waits up to 10 minutes for running turns; --now does not wait)
 #
 # Checks Docker and Compose v2, memory, disk and port 8080; mints the services' bearers
-# (deploy/mint-secrets.sh) under ~/.openassist (OPENASSIST_HOME); builds the images from source;
+# (deploy/mint-secrets.sh) under ~/.openassist (OPENASSIST_HOME); builds the images from source, or pulls the release's;
 # writes the host's address for the vault's proxy into .env; brings the stack up and waits for it.
 # Every step keeps what a previous run made: the bearers, the vault and its key are never replaced.
 #
@@ -24,6 +27,13 @@ DISK_FAIL_GIB=4           # a cold build peaked at 2.4 GB of Docker's disk; the 
 DISK_WARN_GIB=10
 COMPOSE_MIN_MINOR=20      # Compose 2.20 or later
 
+# The release this file belongs to. The release pipeline (deploy/release_bundle.py) bakes it in as the next line, whole: the
+# repository's copy leaves it empty, and an empty one means a checkout is the install.
+RELEASE_VERSION=""
+# Where releases are downloaded from: `<base>/download/v<version>/<asset>` and `<base>/latest/download/<asset>`.
+# tests/deploy/test_install_release.py points it at a directory of files.
+RELEASE_BASE="${OPENASSIST_RELEASE_BASE:-https://github.com/selfhosted-agents/openassist/releases}"
+
 say()  { printf '  %-5s %s\n' "$1" "$2"; }
 # Both to stderr: `find_checkout` runs inside `$(...)`, and a message on stdout would be swallowed there.
 die()  { { say FAIL "$1"; [ -z "${2:-}" ] || printf '        fix: %s\n' "$2"; } >&2; exit 1; }
@@ -31,27 +41,194 @@ warn() { { say WARN "$1"; [ -z "${2:-}" ] || printf '        fix: %s\n' "$2"; } 
 is_mac() { [ "$(uname -s)" = Darwin ]; }
 as_gib() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1073741824 }'; }
 
-# ---------------------------------------------------------------- where the checkout is
+# ---------------------------------------------------------------- where the install is
+# A checkout, or a release's directory: both hold the compose file and the scripts.
 is_checkout() { [ -f "$1/docker-compose.yml" ] && [ -f "$1/deploy/mint-secrets.sh" ]; }
+# A release's directory says so in `VERSION`; a checkout has a `.git` and no such file.
+is_release_dir() { [ -f "$1/VERSION" ] && [ ! -e "$1/.git" ]; }
 
+# Where the install is. `install` as the first argument lets a missing one be made: cloned from OPENASSIST_REPO_URL, else
+# downloaded as a release (the version baked into this file, or OPENASSIST_VERSION); `doctor` and `update` never make one.
 find_checkout() {
-  local here=""
+  local here="" dir
   # Piped into bash (`curl ... | bash`) there is no script file, so BASH_SOURCE names no checkout.
   if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
     here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   fi
   if [ -n "$here" ] && is_checkout "$here"; then echo "$here"; return 0; fi
   if is_checkout "$PWD"; then echo "$PWD"; return 0; fi
-  local dir="${OPENASSIST_DIR:-$PWD/openassist}"
+  # A clone lands in ./openassist, as it always did; a release in ~/openassist.
+  if [ -n "${OPENASSIST_DIR:-}" ]; then dir="$OPENASSIST_DIR"
+  elif is_checkout "$PWD/openassist"; then dir="$PWD/openassist"
+  elif [ -n "${HOME:-}" ] && is_checkout "$HOME/openassist"; then dir="$HOME/openassist"
+  elif [ -n "${OPENASSIST_REPO_URL:-}" ]; then dir="$PWD/openassist"
+  else dir="${HOME:-$PWD}/openassist"; fi
   if is_checkout "$dir"; then echo "$dir"; return 0; fi
   if [ -e "$dir" ]; then
     die "$dir exists and is not an OpenAssist checkout" "set OPENASSIST_DIR to an empty or absent directory"
   fi
-  [ -n "${OPENASSIST_REPO_URL:-}" ] || die "not inside an OpenAssist checkout, and no repository to clone" \
-    "clone the repository and run ./install.sh inside it, or set OPENASSIST_REPO_URL=<its git url>"
-  command -v git >/dev/null 2>&1 || die "git is not installed" "install git, then run this again"
-  git clone --depth 1 "$OPENASSIST_REPO_URL" "$dir" >&2 || die "git clone $OPENASSIST_REPO_URL failed" "check the url and your network"
-  echo "$dir"
+  if [ "${1:-}" = install ] && [ -n "${OPENASSIST_REPO_URL:-}" ]; then
+    command -v git >/dev/null 2>&1 || die "git is not installed" "install git, then run this again"
+    git clone --depth 1 "$OPENASSIST_REPO_URL" "$dir" >&2 || die "git clone $OPENASSIST_REPO_URL failed" "check the url and your network"
+    echo "$dir"
+    return 0
+  fi
+  if [ "${1:-}" = install ]; then
+    local want
+    want="$(release_wanted)"
+    if [ -n "$want" ]; then release_install "$want" "$dir"; echo "$dir"; return 0; fi
+  fi
+  die "not inside an OpenAssist checkout, and no repository to clone" \
+    "install a release: curl -fsSL $RELEASE_BASE/latest/download/install.sh | bash; or clone the repository and run ./install.sh inside it, or set OPENASSIST_REPO_URL=<its git url>"
+}
+
+# ---------------------------------------------------------------- a release instead of a checkout
+# A release is the bundle `openassist-X.Y.Z.tar.gz` (deploy/release_bundle.py): the compose file with every image pinned by digest, this
+# script, and the few files the stack reads at run time. It is checked against the release's SHA256SUMS before anything is unpacked. That
+# catches a damaged or swapped download, not a release made by someone else: `gh attestation verify` does that (docs/maintainers/releasing.md).
+
+valid_version() { printf '%s\n' "$1" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$'; }
+
+# The version this run installs, without a `v`: OPENASSIST_VERSION, else the one baked into this file. Empty in a checkout's copy.
+release_wanted() {
+  local v="${OPENASSIST_VERSION:-$RELEASE_VERSION}"
+  v="${v#v}"
+  if [ -n "$v" ] && ! valid_version "$v"; then
+    die "OPENASSIST_VERSION=$v is not a release version" "name one as X.Y.Z or X.Y.Z-rc.N, for example 0.2.0"
+  fi
+  printf '%s' "$v"
+}
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'
+  else die "neither sha256sum nor shasum is installed, so the download cannot be checked" "install coreutils, then run this again"; fi
+}
+
+# `curl -f` makes an HTTP error a failure, `-L` follows GitHub's redirect from `latest` to the release.
+download() { curl -fsSL --retry 2 --connect-timeout 20 -o "$2" "$1"; }
+
+# What an exit leaves behind: the download's folder, and a directory made for a release that did not finish.
+RELEASE_TMP=""
+RELEASE_PARTIAL=""
+release_cleanup() {
+  if [ -n "$RELEASE_TMP" ]; then rm -rf "$RELEASE_TMP"; fi
+  if [ -n "$RELEASE_PARTIAL" ]; then rm -rf "$RELEASE_PARTIAL"; fi
+}
+
+# Release $1 downloaded, checked and unpacked into the new directory $2: its files (the bundle's one top directory stripped) and
+# `.release-files`, their list, which is what a later update replaces or removes.
+release_fetch() {
+  local version="$1" dest="$2" base asset top want got member
+  command -v curl >/dev/null 2>&1 || die "curl is not installed" "install curl, then run this again"
+  command -v tar >/dev/null 2>&1 || die "tar is not installed" "install tar, then run this again"
+  asset="openassist-$version.tar.gz"
+  top="openassist-$version"
+  base="$RELEASE_BASE/download/v$version"
+  RELEASE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/openassist-release.XXXXXX")" || die "could not make a temporary directory" "check TMPDIR"
+  trap release_cleanup EXIT
+  download "$base/SHA256SUMS" "$RELEASE_TMP/SHA256SUMS" \
+    || die "could not download $base/SHA256SUMS" "is $version a release? $RELEASE_BASE lists them; check your network"
+  want="$(awk -v name="$asset" '$2 == name || $2 == "*" name { print $1 }' "$RELEASE_TMP/SHA256SUMS" | head -n 1)"
+  printf '%s\n' "$want" | grep -Eq '^[0-9a-f]{64}$' \
+    || die "SHA256SUMS does not list $asset" "is $version a release? $RELEASE_BASE lists them"
+  echo "  downloading $asset" >&2
+  download "$base/$asset" "$RELEASE_TMP/$asset" || die "could not download $base/$asset" "check your network, then run this again"
+  got="$(sha256_of "$RELEASE_TMP/$asset")"
+  [ "$got" = "$want" ] || die "$asset does not match SHA256SUMS" \
+    "run this again; if it fails again do not use the file: report it (SECURITY.md in the repository)"
+  say OK "$asset matches SHA256SUMS" >&2
+  tar -tzf "$RELEASE_TMP/$asset" > "$RELEASE_TMP/members" || die "$asset is not a readable archive" "run this again"
+  # Every member sits in the one top directory: none is absolute and none climbs out of it.
+  while IFS= read -r member; do
+    case "$member" in
+      *..*) die "$asset holds a member that climbs out of its directory: $member" "do not use it: report it (SECURITY.md in the repository)" ;;
+      "$top"/*) ;;
+      *) die "$asset holds a member outside $top/: $member" "do not use it: report it (SECURITY.md in the repository)" ;;
+    esac
+  done < "$RELEASE_TMP/members"
+  RELEASE_PARTIAL="$dest"
+  mkdir -p "$dest" || die "could not make $dest" "check the path and its permissions"
+  tar -xzf "$RELEASE_TMP/$asset" -C "$dest" --strip-components=1 || die "could not unpack $asset into $dest" "check the free space and permissions"
+  [ "$(tr -d '[:space:]' < "$dest/VERSION" 2>/dev/null)" = "$version" ] || die "$asset is not release $version's bundle" "do not use it: report it"
+  is_checkout "$dest" || die "$asset has no compose file and scripts" "do not use it: report it"
+  (cd "$dest" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) > "$RELEASE_TMP/files"
+  cp "$RELEASE_TMP/files" "$dest/.release-files"
+  RELEASE_PARTIAL=""
+  rm -rf "$RELEASE_TMP"
+  RELEASE_TMP=""
+}
+
+# A first install: release $1 into the directory $2, which does not exist yet.
+release_install() {
+  local version="$1" dir="$2" stage
+  echo "  installing release $version into $dir" >&2
+  mkdir -p "$(dirname "$dir")" || die "could not make $(dirname "$dir")" "check the path and its permissions"
+  stage="$dir.partial.$$"
+  rm -rf "$stage"
+  release_fetch "$version" "$stage"
+  mv "$stage" "$dir" || die "could not move the release into $dir" "check the path and its permissions"
+  RELEASE_PARTIAL=""
+}
+
+# The newest release that is not a pre-release: GitHub's `latest` names it, and its SHA256SUMS names the bundle, so the version is read from there.
+release_latest() {
+  local sums
+  sums="$(mktemp "${TMPDIR:-/tmp}/openassist-latest.XXXXXX")" || die "could not make a temporary file" "check TMPDIR"
+  download "$RELEASE_BASE/latest/download/SHA256SUMS" "$sums" || { rm -f "$sums"; die "could not look up the newest release" \
+    "check your network, or name a version: OPENASSIST_VERSION=X.Y.Z ./install.sh update"; }
+  sed -n 's/^[0-9a-f]\{64\}  *\**openassist-\(.*\)\.tar\.gz$/\1/p' "$sums" | head -n 1
+  rm -f "$sums"
+}
+
+# A version as digits that sort as SemVer does: major, minor, patch, then the release candidate's number, a release after its candidates.
+version_key() {
+  local v="$1" rc=999999 a b c
+  case "$v" in *-rc.*) rc="${v##*-rc.}"; v="${v%%-rc.*}" ;; esac
+  IFS=. read -r a b c <<EOF
+$v
+EOF
+  printf '%06d%06d%06d%06d' "$a" "$b" "$c" "$rc"
+}
+version_lt() { local x y; x="$(version_key "$1")"; y="$(version_key "$2")"; [[ "$x" < "$y" ]]; }
+
+# Puts the release unpacked in $1 into the current directory: each of its files by rename, so the script that is running is never
+# rewritten in place; then removes what the release now here had and $1 does not. `.release-files` is each release's list.
+release_put() {
+  local src="$1" f
+  [ -f "$src/.release-files" ] || return 1
+  while IFS= read -r f; do
+    mkdir -p "$(dirname "$f")" && cp -p "$src/$f" "$f.new.$$" && mv -f "$f.new.$$" "$f" || return 1
+  done < "$src/.release-files"
+  if [ -f .release-files ]; then
+    while IFS= read -r f; do
+      grep -qxF -- "$f" "$src/.release-files" || rm -f "$f"
+    done < .release-files
+  fi
+  cp -p "$src/.release-files" .release-files.new.$$ && mv -f .release-files.new.$$ .release-files
+}
+
+# Keeps the release that is here in `.release-previous`, laid out as a release is, for a rollback to `release_put`.
+release_keep() {
+  local f
+  rm -rf .release-previous && mkdir .release-previous || return 1
+  cp -p .release-files .release-previous/.release-files || return 1
+  while IFS= read -r f; do
+    mkdir -p ".release-previous/$(dirname "$f")" && cp -p "$f" ".release-previous/$f" || return 1
+  done < .release-files
+}
+
+# The images a release runs are named by digest in the compose file. The scripts under deploy/ (the doctor, backup and restore, the key
+# derivation) and the update's `:previous` copies use the names a source build makes, so each pulled image is also tagged `<name>:local`.
+alias_images() {
+  local pairs name ref
+  pairs="$(sed -n 's#^    image: \(ghcr\.io/[^/]*/\([a-z0-9-]*\)@sha256:[0-9a-f]\{64\}\)[[:space:]]*$#\2 \1#p' docker-compose.yml | sort -u)"
+  [ -n "$pairs" ] || return 1
+  while read -r name ref; do
+    docker tag "$ref" "$name:local" || return 1
+  done <<EOF
+$pairs
+EOF
 }
 
 # ---------------------------------------------------------------- the checks
@@ -298,6 +475,14 @@ build_images() {
   env ${1:-} BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build console sentinel smokescreen || return 1
 }
 
+# A release's counterpart of `build_images`: the same three services, one per image, pulled by the digests the compose file names, then
+# tagged the way a build tags them (`alias_images`). `$1` is as for `build_images`.
+pull_images() {
+  # shellcheck disable=SC2086  # $1 is one optional NAME= word or nothing, as in build_images
+  env ${1:-} docker compose pull console sentinel smokescreen || return 1
+  alias_images || return 1
+}
+
 # ---------------------------------------------------------------- update
 # `./install.sh update [--now]`, in this order (docs/specs/basics-1.md, A): record the commit and tag the running images
 # `:previous`; pull and build while the stack serves; wait until no turn or task runs, at most UPDATE_IDLE_MAX_S, then go on anyway
@@ -320,6 +505,9 @@ UPDATE_WRITES="state policy audit roomslog"
 UPDATE_LEAVES="memory secrets memwrite anchor fileindex skills documents"
 UPDATE_DERIVED="runner hops proxylist"
 UPDATE_FROM=""
+# 1 in a release's directory (VERSION, no .git): the files come from the release's bundle and the images from a pull, and UPDATE_FROM is the
+# version running; in a checkout it is the commit. tests/deploy/test_install_release.py drives that path.
+UPDATE_RELEASE=0
 
 # Tags every image in UPDATE_IMAGES `:$1` as `:$2`; an image with no `:$1` is skipped.
 update_retag() {
@@ -358,13 +546,23 @@ update_wait_for_idle() {
   done
 }
 
-# Puts back the commit, the images and (given its sha256) the database copy, carries spent approvals forward, starts the old version, and
-# exits naming the step that failed.
+# Puts the files of the version that was running back: the commit in a checkout, the previous release's files in a release's directory.
+update_files_back() {
+  if [ "$UPDATE_RELEASE" -eq 1 ]; then
+    release_put .release-previous || warn "could not put release $UPDATE_FROM's files back" "copy them from .release-previous/ over this directory by hand"
+  else
+    git reset -q --keep "$UPDATE_FROM" || warn "could not put the checkout back at $UPDATE_FROM" "git reset --keep $UPDATE_FROM"
+  fi
+}
+
+# Puts back the commit (or the release's files), the images and (given its sha256) the database copy, carries spent approvals forward,
+# starts the old version, and exits naming the step that failed.
 update_back() {
-  local step="$1" digest="${2:-}" carried
+  local step="$1" digest="${2:-}" carried kind=commit
+  [ "$UPDATE_RELEASE" -eq 0 ] || kind="release's files"
   warn "the update failed at: $step; rolling back to ${UPDATE_FROM:0:12}"
   docker compose stop || true
-  git reset -q --keep "$UPDATE_FROM" || warn "could not put the checkout back at $UPDATE_FROM" "git reset --keep $UPDATE_FROM"
+  update_files_back
   update_retag previous local || warn "could not put the :previous images back as :local" "docker tag openassist:previous openassist:local (and the gateway and smokescreen images)"
   if [ -n "$digest" ]; then
     carried="$(docker compose run --rm --no-deps -T console python -m core.cli update restore --sha256 "$digest" | tail -n 1)" \
@@ -376,8 +574,36 @@ update_back() {
   bash deploy/keep-logs.sh "${COMPOSE_PROJECT_NAME:-openassist}" || true
   docker compose up -d --remove-orphans --wait --wait-timeout 600 \
     || die "rolled back, but the old version did not come up healthy either" "docker compose ps; then docker compose logs --tail 50 <the unhealthy one>"
-  die "the update failed at: $step. Rolled back to ${UPDATE_FROM:0:12}: its commit, its images and its database" \
+  die "the update failed at: $step. Rolled back to ${UPDATE_FROM:0:12}: its $kind, its images and its database" \
     "the failed version's logs are in ~/.openassist/logs/<project>/last (deploy/keep-logs.sh)"
+}
+
+# The release an update moves to: the one named by OPENASSIST_VERSION, else the newest that is not a pre-release (never an older one than
+# the one running: a pre-release is newer than the stable release before it). Prints its version.
+update_target() {
+  local want
+  if [ -n "${OPENASSIST_VERSION:-}" ]; then
+    want="${OPENASSIST_VERSION#v}"
+    valid_version "$want" || die "OPENASSIST_VERSION=$want is not a release version" "name one as X.Y.Z or X.Y.Z-rc.N, for example 0.2.0"
+  else
+    want="$(release_latest)"
+    valid_version "$want" || die "could not read the newest release's version" "name one: OPENASSIST_VERSION=X.Y.Z ./install.sh update"
+    if version_lt "$want" "$UPDATE_FROM"; then
+      die "the newest release, $want, is older than the one running, $UPDATE_FROM; nothing was changed" \
+        "to go to a named release: OPENASSIST_VERSION=X.Y.Z ./install.sh update"
+    fi
+  fi
+  printf '%s' "$want"
+}
+
+# Release $1 fetched and put in place of the one here, which is kept in `.release-previous`. `.env` and everything else that is not a file of a
+# release stays as it is. Nothing is changed unless the release was fetched and checked first.
+update_swap() {
+  rm -rf .release-next
+  release_fetch "$1" .release-next
+  release_keep || return 1
+  if ! release_put .release-next; then release_put .release-previous || true; return 1; fi
+  rm -rf .release-next
 }
 
 update() {
@@ -393,29 +619,50 @@ update() {
   local repo
   repo="$(find_checkout)"
   cd "$repo"
-  command -v git >/dev/null 2>&1 || die "git is not installed" "install git, then run this again"
-  UPDATE_FROM="$(git rev-parse HEAD 2>/dev/null)" || die "this checkout is not a git repository, so there is no commit to update from" \
-    "update by hand: replace the checkout, then ./install.sh"
+  if is_release_dir "$repo"; then
+    UPDATE_RELEASE=1
+    UPDATE_FROM="$(tr -d '[:space:]' < VERSION)"
+  else
+    command -v git >/dev/null 2>&1 || die "git is not installed" "install git, then run this again"
+    UPDATE_FROM="$(git rev-parse HEAD 2>/dev/null)" || die "this checkout is not a git repository, so there is no commit to update from" \
+      "update by hand: replace the checkout, then ./install.sh"
+  fi
   say OK "running ${UPDATE_FROM:0:12}"
   update_retag local previous || die "could not tag the running images :previous; nothing was changed" "./install.sh doctor checks Docker itself"
   say OK "the running images are kept as :previous"
 
-  echo "  fetching and building the new version (the stack keeps serving)"
-  git pull --ff-only || die "git pull --ff-only failed; nothing was changed" "commit or put aside local changes, then run this again"
-  new="$(git rev-parse HEAD)"
-  if [ "$new" = "$UPDATE_FROM" ]; then say OK "already at the newest commit"; return 0; fi
+  if [ "$UPDATE_RELEASE" -eq 1 ]; then
+    echo "  fetching the new release and pulling its images (the stack keeps serving)"
+    new="$(update_target)"
+    if [ "$new" = "$UPDATE_FROM" ]; then say OK "already at the newest release"; return 0; fi
+    update_swap "$new" || die "could not put release $new's files in place; nothing was changed" "docker compose still runs $UPDATE_FROM"
+  else
+    echo "  fetching and building the new version (the stack keeps serving)"
+    git pull --ff-only || die "git pull --ff-only failed; nothing was changed" "commit or put aside local changes, then run this again"
+    new="$(git rev-parse HEAD)"
+    if [ "$new" = "$UPDATE_FROM" ]; then say OK "already at the newest commit"; return 0; fi
+  fi
   if ! stranger="$(update_unknown_volume)"; then
-    git reset -q --keep "$UPDATE_FROM"
+    update_files_back
     die "the new version names a volume this update cannot roll back: $stranger; nothing was changed" \
-      "read the release notes, then update by hand: git pull, then ./install.sh"
+      "read the release notes, then update by hand: $([ "$UPDATE_RELEASE" -eq 1 ] && echo "OPENASSIST_VERSION=$new ./install.sh" || echo "git pull, then ./install.sh")"
   fi
   mint first >/dev/null || true
-  if ! build_images; then
-    git reset -q --keep "$UPDATE_FROM"
-    update_retag previous local || true
-    die "the build failed; the checkout and the images are back at ${UPDATE_FROM:0:12}, which never stopped" "read the lines above"
+  if [ "$UPDATE_RELEASE" -eq 1 ]; then
+    if ! pull_images; then
+      update_files_back
+      update_retag previous local || true
+      die "the pull failed; the files and the images are back at release ${UPDATE_FROM}, which never stopped" "read the lines above"
+    fi
+    say OK "pulled release ${new}"
+  else
+    if ! build_images; then
+      update_files_back
+      update_retag previous local || true
+      die "the build failed; the checkout and the images are back at ${UPDATE_FROM:0:12}, which never stopped" "read the lines above"
+    fi
+    say OK "built ${new:0:12}"
   fi
-  say OK "built ${new:0:12}"
 
   if [ "$now" -eq 1 ]; then say OK "--now: not waiting for running turns"; else update_wait_for_idle; fi
   echo "  stopping: the agent first (it lets running turns finish, up to a minute, and stops the rest with a sentence)"
@@ -446,7 +693,7 @@ main() {
   fi
   case "${1:-}" in
     "") ;;
-    -h|--help) sed -n '2,17p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null || true; exit 0 ;;
+    -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null || true; exit 0 ;;
     *) die "unknown argument: $1" "./install.sh, ./install.sh doctor or ./install.sh update" ;;
   esac
 
@@ -457,10 +704,19 @@ main() {
   check_disk
   check_uv
 
-  local repo
-  repo="$(find_checkout)"
+  local repo release=0 want
+  repo="$(find_checkout install)"
   cd "$repo"
-  say OK "checkout: $repo"
+  if is_release_dir "$repo"; then
+    release=1
+    say OK "release $(tr -d '[:space:]' < VERSION): $repo"
+    want="$(release_wanted)"
+    if [ -n "$want" ] && [ "$want" != "$(tr -d '[:space:]' < VERSION)" ]; then
+      warn "this directory runs release $(tr -d '[:space:]' < VERSION), not $want" "./install.sh update moves it (OPENASSIST_VERSION=X.Y.Z names a release)"
+    fi
+  else
+    say OK "checkout: $repo"
+  fi
   check_port
 
   echo "  minting the services' bearers (kept if they exist)"
@@ -468,12 +724,19 @@ main() {
   local minted=1
   mint first || minted=0
 
-  echo "  building the images from source (the first build takes a few minutes)"
   local t0=$SECONDS
   local quiet=""
   [ "$minted" -eq 1 ] || quiet="OPENASSIST_EXEC_PUBLIC_KEY="
-  build_images $quiet || die "the build failed" "read the lines above; ./install.sh doctor checks Docker itself"
-  say OK "built in $((SECONDS - t0)) s"
+  if [ "$release" -eq 1 ]; then
+    echo "  pulling the release's images (the first pull takes a few minutes)"
+    pull_images $quiet || die "the images could not be pulled" \
+      "check your network; docker compose pull shows the error (a pre-release's images may need: docker login ghcr.io)"
+    say OK "pulled in $((SECONDS - t0)) s"
+  else
+    echo "  building the images from source (the first build takes a few minutes)"
+    build_images $quiet || die "the build failed" "read the lines above; ./install.sh doctor checks Docker itself"
+    say OK "built in $((SECONDS - t0)) s"
+  fi
 
   # Without uv on this machine the first mint could not derive the exec public key; the image can now.
   if [ "$minted" -eq 0 ]; then
@@ -509,6 +772,9 @@ OpenAssist is running at http://127.0.0.1:$PORT
   Check it any time:  ./install.sh doctor
   Stop it:            docker compose down      (never add -v: it deletes the vault and its only key)
 EOF
+  if [ "$release" -eq 1 ]; then
+    printf '  Update it:          ./install.sh update      (run these from %s)\n' "$repo"
+  fi
 }
 
 # Sourced (tests/deploy/test_install_script.py), it only defines the steps; run or piped into bash, it installs.

@@ -262,7 +262,8 @@ key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(sys.stdin.read().str
 raw = key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
 print(base64.b64encode(raw).decode())
 '
-  if ! exec_public_key="$(cd "$here" && printf '%s' "$EXEC_SIGNING_KEY" \
+  # A RELEASE'S DIRECTORY (`VERSION`, no checkout) HAS NO PROJECT FOR uv TO RUN IN, so only the image derives the key there.
+  if ! exec_public_key="$([ ! -f "$here/VERSION" ] && cd "$here" && printf '%s' "$EXEC_SIGNING_KEY" \
         | uv run python -c "$derive_public_key" 2>/dev/null)"; then
     if ! exec_public_key="$(printf '%s' "$EXEC_SIGNING_KEY" \
           | docker run --rm -i --pull never --network none openassist:local python -c "$derive_public_key" 2>/dev/null)"; then
