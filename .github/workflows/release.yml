@@ -33,7 +33,7 @@ permissions:
 
 concurrency:
   # One run per ref, never cancelled half way: a release that stops between its images and its notes is the worst state to leave.
-  group: release-${{ github.ref }}
+  group: release-${{ github.ref }}  # per tag; which release is latest is decided at run time, below
   cancel-in-progress: false
 
 jobs:
@@ -128,10 +128,13 @@ jobs:
           registry="ghcr.io/$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
           source="$SERVER/$REPOSITORY"
           description="OpenAssist, a self-hosted assistant for one person: the $IMAGE image"
+          # The tags that exist now, not when the tag was pushed: an older release that runs late, or is re-run, leaves the
+          # shared names where a newer release put them (release_bundle.image_tags decides which).
+          known="$(git ls-remote --tags --refs "$SERVER/$REPOSITORY.git" 'v*' | sed 's|.*refs/tags/||' | tr '\n' ' ')"
           {
             echo "name=$registry/$IMAGE"
             echo "tags<<__TAGS__"
-            python3 deploy/release_bundle.py tags --registry "$registry" --image "$IMAGE" "$VERSION"
+            python3 deploy/release_bundle.py tags --registry "$registry" --image "$IMAGE" --known "$known" "$VERSION"
             echo "__TAGS__"
             echo "labels<<__LABELS__"
             echo "org.opencontainers.image.source=$source"
@@ -282,5 +285,13 @@ jobs:
         run: |
           set -euo pipefail
           flags=(--verify-tag --title "OpenAssist $VERSION" --notes-file dist/RELEASE_NOTES.md)
-          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=(--latest); fi
+          if [ "$PRERELEASE" = true ]; then
+            flags+=(--prerelease)
+          else
+            # Latest only if no published release is above this one, read now: a late or re-run older release stays below.
+            # `sort -V` orders X.Y.Z correctly, and pre-releases are excluded from the list.
+            newest="$({ gh release list --exclude-pre-releases --limit 200 --json tagName --jq '.[].tagName'; echo "$TAG"; } \
+              | sed 's/^v//' | sort -V | tail -n 1)"
+            if [ "v$newest" = "$TAG" ]; then flags+=(--latest); else flags+=(--latest=false); fi
+          fi
           gh release create "$TAG" "${flags[@]}" dist/install.sh "dist/openassist-$VERSION.tar.gz" dist/SHA256SUMS

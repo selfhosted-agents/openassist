@@ -247,14 +247,15 @@ def test_a_version_that_is_not_semver_is_refused_before_anything_is_fetched(tmp_
     _refused(tmp_path, box, box.run(_asset(tmp_path, "0.2.0"), OPENASSIST_VERSION=version), "is not a release version")
 
 
-def _forge(tmp_path: Path, member: str) -> None:
+def _forge(tmp_path: Path, member: str, kind: bytes = tarfile.REGTYPE, target: str = "") -> None:
     """A bundle whose checksum is right and whose one member is `member`: the check passes, the unpack must still refuse."""
     out = tmp_path / "releases" / "download" / "v0.2.0"
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
         info = tarfile.TarInfo(member)
-        info.size = 4
-        tar.addfile(info, io.BytesIO(b"evil"))
+        info.type, info.linkname = kind, target
+        info.size = 4 if kind == tarfile.REGTYPE else 0
+        tar.addfile(info, io.BytesIO(b"evil") if kind == tarfile.REGTYPE else None)
     (out / "openassist-0.2.0.tar.gz").write_bytes(buffer.getvalue())
     (out / "SHA256SUMS").write_text(f"{hashlib.sha256(buffer.getvalue()).hexdigest()}  openassist-0.2.0.tar.gz\n", encoding="utf-8")
 
@@ -266,6 +267,15 @@ def test_a_bundle_with_a_member_outside_its_directory_is_refused_unread(tmp_path
     _forge(tmp_path, member)
     _refused(tmp_path, box, box.run(_asset(tmp_path, "0.2.0")), message)
     assert not (tmp_path / "evil.txt").exists() and not (box.home / "evil.txt").exists()
+
+
+@pytest.mark.parametrize("kind, target", [(tarfile.SYMTYPE, "/etc/hosts"), (tarfile.LNKTYPE, "openassist-0.2.0/VERSION"),
+                                          (tarfile.FIFOTYPE, "")])
+def test_a_bundle_with_a_link_or_a_special_member_is_refused_unread(tmp_path, kind, target):
+    box = Box(tmp_path, _publish(tmp_path, "0.2.0"))
+    _forge(tmp_path, "openassist-0.2.0/.env", kind, target)
+    _refused(tmp_path, box, box.run(_asset(tmp_path, "0.2.0")), "holds a link or a special file")
+    assert not box.dir.exists()
 
 
 def test_a_bundle_that_is_another_versions_is_refused(tmp_path):
@@ -386,7 +396,8 @@ def test_a_failed_pull_changes_nothing_that_runs(tmp_path):
 def test_a_new_release_with_a_volume_no_list_names_is_refused_before_anything_stops(tmp_path):
     box = _installed(tmp_path)
     done = box.run(box.dir / "install.sh", "update", cwd=box.dir, FAKE_VOLUMES=f"{OLD_VOLUMES} brandnew")
-    assert done.returncode == 1 and "brandnew" in done.stderr and "OPENASSIST_VERSION=0.2.0 ./install.sh" in done.stderr
+    assert done.returncode == 1 and "brandnew" in done.stderr and "v0.2.0/openassist-0.2.0.tar.gz" in done.stderr \
+        and "tar -xzf openassist-0.2.0.tar.gz --strip-components=1; ./install.sh" in done.stderr
     assert box.version() == "0.1.0"
     assert not any(line.startswith(("docker compose pull", "docker compose stop")) for line in box.calls())
 

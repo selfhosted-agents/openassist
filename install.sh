@@ -147,16 +147,32 @@ release_fetch() {
       *) die "$asset holds a member outside $top/: $member" "do not use it: report it (SECURITY.md in the repository)" ;;
     esac
   done < "$RELEASE_TMP/members"
+  # Only regular files and directories: a link or a device could point a file the install writes (.env) outside it.
+  # The listing's first column is the type (GNU tar and bsdtar alike); a hard link may show as `-` but says `link to`.
+  tar -tvzf "$RELEASE_TMP/$asset" > "$RELEASE_TMP/listing" || die "$asset is not a readable archive" "run this again"
+  if grep -qv '^[-d]' "$RELEASE_TMP/listing" || grep -qE ' link to | -> ' "$RELEASE_TMP/listing"; then
+    die "$asset holds a link or a special file" "do not use it: report it (SECURITY.md in the repository)"
+  fi
   RELEASE_PARTIAL="$dest"
   mkdir -p "$dest" || die "could not make $dest" "check the path and its permissions"
   tar -xzf "$RELEASE_TMP/$asset" -C "$dest" --strip-components=1 || die "could not unpack $asset into $dest" "check the free space and permissions"
   [ "$(tr -d '[:space:]' < "$dest/VERSION" 2>/dev/null)" = "$version" ] || die "$asset is not release $version's bundle" "do not use it: report it"
   is_checkout "$dest" || die "$asset has no compose file and scripts" "do not use it: report it"
+  [ -z "$(find "$dest" ! -type f ! -type d -print -quit)" ] && [ -z "$(find "$dest" -type f -links +1 -print -quit)" ] \
+    || die "$asset unpacked a link or a special file" "do not use it: report it (SECURITY.md in the repository)"
   (cd "$dest" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) > "$RELEASE_TMP/files"
   cp "$RELEASE_TMP/files" "$dest/.release-files"
   RELEASE_PARTIAL=""
   rm -rf "$RELEASE_TMP"
   RELEASE_TMP=""
+}
+
+# How to move a release directory to release $1 by hand. The bundle holds no .env and the data lives in Docker volumes,
+# so unpacking it over this directory keeps both.
+update_by_hand() {
+  local base="$RELEASE_BASE/download/v$1"
+  printf '%s' "./deploy/backup.sh; curl -fsSLO $base/openassist-$1.tar.gz -O $base/SHA256SUMS; "
+  printf '%s' "shasum -a 256 -c SHA256SUMS (sha256sum -c on Linux); tar -xzf openassist-$1.tar.gz --strip-components=1; ./install.sh"
 }
 
 # A first install: release $1 into the directory $2, which does not exist yet.
@@ -645,7 +661,7 @@ update() {
   if ! stranger="$(update_unknown_volume)"; then
     update_files_back
     die "the new version names a volume this update cannot roll back: $stranger; nothing was changed" \
-      "read the release notes, then update by hand: $([ "$UPDATE_RELEASE" -eq 1 ] && echo "OPENASSIST_VERSION=$new ./install.sh" || echo "git pull, then ./install.sh")"
+      "read the release notes, then update by hand: $([ "$UPDATE_RELEASE" -eq 1 ] && update_by_hand "$new" || echo "git pull, then ./install.sh")"
   fi
   mint first >/dev/null || true
   if [ "$UPDATE_RELEASE" -eq 1 ]; then

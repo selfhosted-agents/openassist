@@ -64,7 +64,7 @@ all three images for both platforms and assembles the bundle, and pushes, attest
 1. **verify** (read-only): the tag is annotated, its commit is on `master`, the version is SemVer and the changelog has
    its section.
 2. **images** (one job per image; the only one that may write packages): builds `linux/amd64` and `linux/arm64`, pushes
-   `ghcr.io/selfhosted-agents/<image>` as `X.Y.Z` and `X.Y` (and `latest`, never for a candidate), with the source label
+   `ghcr.io/selfhosted-agents/<image>` as `X.Y.Z`; a release also moves `X.Y` and `latest` unless a newer release holds them (never a candidate), with the source label
    `org.opencontainers.image.source`, buildx's provenance and SBOM, and a build attestation. The images are
    `openassist`, `openassist-gateway` and `openassist-smokescreen`.
 3. **bundle**: `deploy/release_bundle.py` writes `docker-compose.yml` with every `build:` replaced by

@@ -131,7 +131,7 @@ def test_the_image_links_to_its_repository_on_the_image_and_on_the_index():
 
 
 def test_the_tags_come_from_the_one_function_that_decides_them():
-    assert 'release_bundle.py tags --registry "$registry" --image "$IMAGE" "$VERSION"' in _script("images")
+    assert 'release_bundle.py tags --registry "$registry" --image "$IMAGE" --known "$known" "$VERSION"' in _script("images")
     assert "latest" not in _script("images"), "`latest` is decided in release_bundle.image_tags, for a release that is not a pre-release"
 
 

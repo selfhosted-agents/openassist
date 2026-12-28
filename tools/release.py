@@ -149,7 +149,7 @@ def ci_problem(runs: list[dict]) -> str | None:
     for run in runs:
         if run["name"] not in newest or run["id"] > newest[run["name"]]["id"]:
             newest[run["name"]] = run
-    running = sorted(name for name, run in newest.items() if run["status"] != "completed")
+    running = sorted(name for name, run in newest.items() if run["status"] != "completed" and not name.lower().startswith(REPORT_ONLY))
     if running:
         return f"still running on HEAD: {', '.join(running)}"
     failed = sorted(name for name, run in newest.items() if run["conclusion"] not in NOT_FAILED and not name.lower().startswith(REPORT_ONLY))

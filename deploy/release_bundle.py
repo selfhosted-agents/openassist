@@ -48,6 +48,7 @@ BAKED_LINE = 'RELEASE_VERSION=""'
 #:  deploy/mint-secrets.sh, keep-logs.sh   called by install.sh on every install and update
 #:  deploy/doctor.py                       `install.sh doctor`; loads the two core/inference modules by path, and reads hostd.acl.yaml
 #:  deploy/backup.sh, restore.sh           the only way to back up or restore a stack without `make`
+#:  deploy/archive_members.py             restore.sh's check of every archive member; loads core/db/backup/archive.py by path
 #:  deploy/uids.table, volume-init.py      mounted as `configs:` into the services that apply the volumes' owners
 #:  config/smokescreen/*.yaml              mounted as `configs:` into the four egress proxies
 #: Everything else the stack reads at run time (config/policy.json, the connector manifests, the plugin templates) is inside
@@ -58,8 +59,10 @@ RUNTIME_FILES = (
     "config/smokescreen/edge.acl.yaml",
     "config/smokescreen/hostd.acl.yaml",
     "config/smokescreen/smokescreen.yaml",
+    "core/db/backup/archive.py",
     "core/inference/ollama_reach.py",
     "core/inference/proxy_refusal.py",
+    "deploy/archive_members.py",
     "deploy/backup.sh",
     "deploy/doctor.py",
     "deploy/keep-logs.sh",
@@ -99,11 +102,27 @@ def minor_line(text: str) -> str:
     return f"{major}.{minor}"
 
 
-def image_tags(version: str, registry: str, image: str) -> list[str]:
-    """The tags one image gets: the exact version and its minor line, and `latest` only for a release that is not a pre-release."""
+def image_tags(version: str, registry: str, image: str, known: tuple[str, ...] = ()) -> list[str]:
+    """The tags one image gets: always the exact version. A release that is not a pre-release also moves its minor line
+    and `latest`, but only while no released version above it exists (`known`, the repository's tags when the job runs):
+    a late or re-run older release never takes the shared names back. A pre-release moves neither."""
     parse_version(version)
-    names = [version, minor_line(version)] + ([] if is_prerelease(version) else ["latest"])
+    names = [version]
+    known = tuple(v.removeprefix("v") for v in known)
+    if not is_prerelease(version):
+        released = [v for v in known if VERSION_RE.match(v) and not is_prerelease(v)]
+        if not any(minor_line(v) == minor_line(version) and precedence(v) > precedence(version) for v in released):
+            names.append(minor_line(version))
+        if not any(precedence(v) > precedence(version) for v in released):
+            names.append("latest")
     return [f"{registry}/{image}:{name}" for name in names]
+
+
+def is_newest_release(version: str, known: tuple[str, ...]) -> bool:
+    """Whether `version` is a release (not a pre-release) and no released version in `known` is above it."""
+    known = tuple(v.removeprefix("v") for v in known)
+    return not is_prerelease(version) and not any(
+        VERSION_RE.match(v) and not is_prerelease(v) and precedence(v) > precedence(version) for v in known)
 
 
 # ------------------------------------------------------------------------------------------------ changelog
@@ -338,6 +357,10 @@ def build_release(repo: Path, version: str, registry: str, digests: dict[str, st
 
 
 # --------------------------------------------------------------------------------------------- command line
+def _known(text: str) -> tuple[str, ...]:
+    return tuple(word.removeprefix("v") for word in text.split())
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -351,6 +374,10 @@ def main(argv: list[str]) -> int:
     tags.add_argument("version")
     tags.add_argument("--registry", default=REGISTRY)
     tags.add_argument("--image", required=True)
+    tags.add_argument("--known", default="", help="the repository's version tags, space or newline separated, with or without v")
+    newest = sub.add_parser("newest", help="exit 0 if the version is a release no released tag in --known is above")
+    newest.add_argument("version")
+    newest.add_argument("--known", default="")
     bundle = sub.add_parser("bundle")
     bundle.add_argument("--version", required=True)
     bundle.add_argument("--registry", default=REGISTRY)
@@ -368,7 +395,9 @@ def main(argv: list[str]) -> int:
         elif args.command == "notes":
             sys.stdout.write(release_notes((REPO / "CHANGELOG.md").read_text(encoding="utf-8"), args.version, args.unreleased))
         elif args.command == "tags":
-            print("\n".join(image_tags(args.version, args.registry.lower(), args.image)))
+            print("\n".join(image_tags(args.version, args.registry.lower(), args.image, _known(args.known))))
+        elif args.command == "newest":
+            return 0 if is_newest_release(args.version, _known(args.known)) else 1
         else:
             build_release(args.repo, args.version, args.registry.lower(), read_digests(args.digests), args.out, args.unreleased)
             for name in sorted(path.name for path in args.out.iterdir()):

@@ -85,9 +85,18 @@ def test_a_release_gets_its_version_its_minor_line_and_latest():
         "ghcr.io/acme/openassist:0.2.1", "ghcr.io/acme/openassist:0.2", "ghcr.io/acme/openassist:latest"]
 
 
+def test_an_older_release_that_runs_late_leaves_the_shared_names_where_a_newer_one_put_them():
+    known = ("v0.2.0", "v0.2.2", "v0.3.0", "v0.4.0-rc.1")
+    assert rb.image_tags("0.2.1", "r", "i", known) == ["r/i:0.2.1"]
+    assert rb.image_tags("0.2.3", "r", "i", known) == ["r/i:0.2.3", "r/i:0.2"], "a patch to an older line moves its X.Y only"
+    assert rb.image_tags("0.3.1", "r", "i", known) == ["r/i:0.3.1", "r/i:0.3", "r/i:latest"], "a pre-release above does not hold latest back"
+    assert rb.is_newest_release("0.3.1", known) and not rb.is_newest_release("0.2.9", known)
+    assert not rb.is_newest_release("0.5.0-rc.1", known)
+
+
 def test_a_pre_release_never_gets_latest():
     tags = rb.image_tags("0.3.0-rc.2", "ghcr.io/acme", "openassist")
-    assert tags == ["ghcr.io/acme/openassist:0.3.0-rc.2", "ghcr.io/acme/openassist:0.3"]
+    assert tags == ["ghcr.io/acme/openassist:0.3.0-rc.2"], "a pre-release moves neither shared name"
     assert not any(tag.endswith(":latest") for tag in tags)
 
 
@@ -310,8 +319,26 @@ def test_nothing_else_is_in_the_list():
     mounted = {entry["file"] for entry in yaml.safe_load(COMPOSE)["configs"].values()}
     doctor_loads = {"core/inference/ollama_reach.py", "core/inference/proxy_refusal.py", "config/smokescreen/hostd.acl.yaml"}
     scripts = {"deploy/mint-secrets.sh", "deploy/keep-logs.sh", "deploy/doctor.py"}
-    assert set(rb.RUNTIME_FILES) == set(explained) | mounted | doctor_loads | scripts
+    restore_reads = {"deploy/archive_members.py", "core/db/backup/archive.py"}
+    assert set(rb.RUNTIME_FILES) == set(explained) | mounted | doctor_loads | scripts | restore_reads
     assert list(rb.RUNTIME_FILES) == sorted(rb.RUNTIME_FILES)
+
+
+def test_every_file_backup_and_restore_run_or_load_by_path_is_in_the_bundle():
+    runs = set()
+    for script in ("backup.sh", "restore.sh"):
+        text = re.sub(r"^\s*#.*$", "", (REPO / "deploy" / script).read_text(encoding="utf-8"), flags=re.M)
+        runs |= {f"deploy/{name}" for name in re.findall(r"\b([A-Za-z0-9_-]+\.py)\b", text)}
+    assert "deploy/archive_members.py" in runs and runs <= set(rb.RUNTIME_FILES), sorted(runs - set(rb.RUNTIME_FILES))
+    for helper in sorted(runs):
+        text = (REPO / helper).read_text(encoding="utf-8")
+        loaded = re.findall(r'"core" / "([\w/" ]+?\.py)"', text)
+        for found in loaded:
+            path = "core/" + found.replace('" / "', "/")
+            assert path in rb.RUNTIME_FILES, f"{helper} loads {path} by path"
+            module = (REPO / path).read_text(encoding="utf-8")
+            assert not re.search(r"^(?:from|import) (?:core|hostd)\b", module, re.M), f"{path} is loaded alone"
+        assert loaded or "core" not in text
 
 
 def test_backup_and_restore_need_nothing_but_docker_and_the_tree_they_sit_in():
