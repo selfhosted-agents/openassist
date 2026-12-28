@@ -103,6 +103,12 @@ premerge:   ## maintainers: sweep PR=<n> (files, title, body, commits) with the 
 merge:      ## maintainers: sweep PR=<n>, then land it on master as your handle in UTC (never GitHub's merge button)
 	python3 tools/premerge.py $(PR) --merge
 
+.PHONY: release-prep release
+release-prep: ## maintainers: VERSION=X.Y.Z, branch release/vX.Y.Z with CHANGELOG's Unreleased dated (land it as a PR; never pushes)
+	python3 tools/release.py prep $(VERSION)
+release:      ## maintainers: VERSION=X.Y.Z, tag master (green, signed off, swept) and push the tag, which starts the release workflow
+	python3 tools/release.py release $(VERSION)
+
 # .github/workflows/ci.yml runs these same steps nightly on master (a PR's own ci.yml run is the quick tier only).
 # Change the step list here and in ci.yml. The Python suite leaves out the `tooling` and `bench` tests unless the change since
 # the merge base with origin/master touches their paths; no merge base, CHECK_ALL=1 or OPENASSIST_CHECK_ALL=1 leaves out nothing.
