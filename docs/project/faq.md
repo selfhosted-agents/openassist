@@ -77,7 +77,7 @@ been tested against a determined attacker with a capable model. Read [Security](
 
 ## Why did it ask me to approve something?
 
-A card appears when an action cannot be undone, leaves the machine, or a tool is set to Ask. The card shows the exact
+A card appears when an action cannot be undone, sends your data out, or uses a tool set to Ask; not for a search. The card shows the exact
 action. [Approvals and tool settings](../manual/approvals.md).
 
 ## Something broke, or I want a feature

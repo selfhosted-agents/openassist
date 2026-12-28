@@ -37,7 +37,7 @@ OpenAssist ships no model. You bring one, and nothing picks one for you.
 |---|---|---|
 | An Anthropic or OpenAI API key | **Anthropic** or **OpenAI** | the key |
 | Ollama running on this machine | **Ollama on this machine** | nothing (Linux: [Install](install.md#on-linux)) |
-| Any OpenAI-compatible server or gateway | **Custom OpenAI-compatible endpoint** | its address and key |
+| Any OpenAI-compatible server or gateway | **Skip for now**, then finish on **Models** | its address and key on **Models**: approve the endpoint's card, then pick it as the chat model |
 
 - **The key goes to the vault.** The screen can say *configured*, never what the key is. It is not kept in your
   browser, a log or the model's context.
@@ -57,7 +57,8 @@ hardware is yours ([the numbers](../manual/the-numbers.md)).
 
 ## 5. Answer a first approval
 
-By default, edits inside the assistant's own sandbox run without asking; anything that leaves the machine asks. To see
+By default, edits inside the assistant's own sandbox run without asking; sending your data out asks. A web search or a
+page fetch from an allowed site runs without a card, after the private-data check reads what it sends. To see
 a card now, set the chat's **Mode** control (in the composer) to **Manual**, which asks before every edit and command,
 then send:
 

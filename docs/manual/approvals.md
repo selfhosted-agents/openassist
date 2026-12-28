@@ -49,7 +49,8 @@ Each chat has a **Mode** control in the composer; **Settings > Assistant** sets 
 | **Plan** | a plan card first, then Accept edits inside it |
 | **Auto** | also runs the sandbox's deletes and fetched code |
 
-In all four, anything that leaves the machine asks, and the sentinel holds every other line.
+In all four, sending your data out asks; a search, or a fetch from an allowed site, runs once the private-data check
+has read it.
 
 ## Allow, Ask or Off for each plugin tool
 
@@ -63,7 +64,7 @@ Where a tool starts: on a low or medium risk tier a read starts at Allow and eve
 every tool starts at Ask. An unlabelled tool counts as a write.
 
 - **Loosening is proved, tightening is free.** Moving a tool to Allow, or back on from Off, asks for your password and
-  shows a warning first for a write or a send. Moving it to Ask or Off never asks.
+  shows a warning first for a write or a send. Moving an on tool from Allow to Ask, or turning it Off, never asks.
 - **Allow is not the last word.** Your safety settings still apply, a send after the turn read outside text asks
   again, and a tool the checked list marks ask-only can never be set to Allow.
 - **A card shows three marks:** *private* (the plugin holds a secret or folder), *untrusted* (a read that brings outside

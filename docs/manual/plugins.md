@@ -6,7 +6,7 @@ last_reviewed: 2026-12-28
 
 A plugin gives the assistant tools it does not have: read a GitHub issue, open a page in a browser, read your Obsidian
 vault. Each one is a community server speaking MCP, the open standard for model tools, run in its own sealed
-container. This page is how to add one, which six this build vouches for, and what stops a plugin overreaching.
+container.
 
 ## Add a plugin
 
@@ -44,7 +44,8 @@ starts at Ask.
 
 ## What keeps a plugin in bounds
 
-- **A room per plugin.** It starts on the plugin's first call in a turn and stops when the turn ends. A room with no
+- **A room per plugin.** It starts on the plugin's first call in a turn and stops when the turn ends. The browser keeps
+  its room for the whole chat, so the page stays open, until 10 idle minutes pass (50 minutes if it holds a key). A room with no
   hosts has no network at all; one with hosts reaches only those, through its own proxy.
 - **Folders are the ones you pick,** at no wider a mode than the plugin asked. System places and hidden folders are
   refused.

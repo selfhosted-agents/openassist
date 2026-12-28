@@ -44,7 +44,7 @@ picks the value under it, and **Settings > Limits** says which.
 | Key | Shipped | Range | What it limits |
 |---|---|---|---|
 | `max_subagent_slots` | 2 | 1 to 8 | background helpers working at once |
-| `max_subagent_depth` | 1 | 0 to 4 | helpers that may start their own helpers |
+| `max_subagent_depth` | 1 | 1 to 4 | helpers that may start their own helpers |
 | `turn_ttl_secs_max` | 3600 | 60 to 86400 | the longest one answer may take |
 | `max_bash_seconds` | 3600 (ceiling) | 60 to 86400 | the longest one shell command may run |
 | `agent.max_answer_tokens` | 2048 | 256 to 32768 | the longest answer |

@@ -96,7 +96,7 @@ oa.example.com {
 }
 ```
 
-Other proxies need `Host` passed through (nginx: `proxy_set_header Host $host;`) and response buffering off
+Other proxies need `Host` passed through with its port (nginx: `proxy_set_header Host $http_host;`, since `$host` drops the port) and response buffering off
 (`proxy_buffering off;`). Serve HTTPS: plain HTTP on a LAN shows your password to everyone on it.
 
 ## When it does not work
