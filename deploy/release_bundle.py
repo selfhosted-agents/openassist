@@ -232,6 +232,8 @@ def release_compose(compose: str, registry: str, digests: dict[str, str], versio
             continue
         elif (named := _IMAGE.match(line)):
             name = named.group("name")
+            if name not in digests:
+                raise ReleaseError(f"service {service} runs {name}:local, which no build in the compose file makes")
             line = f"    image: {registry}/{name}@{digests[name]}"
             pinned[service or "?"] = True
         out.append(line)
