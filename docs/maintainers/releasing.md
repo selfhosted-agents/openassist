@@ -48,7 +48,7 @@ that makes them; a release moves that section to `## [X.Y.Z] - <date>`. Those wo
    - `git config user.name` is one word and `user.email` ends in `@users.noreply.github.com`.
 
    It then sweeps the tag message with `deploy/no-identity.py --message` (the private list from
-   `OPENASSIST_SCRUB_DENYLIST` or `scrub-denylist.txt`, if there is one; its contents are never printed), makes the
+   `OPENASSIST_SCRUB_DENYLIST` or `scrub-denylist.txt`, which must exist; its contents are never printed), makes the
    annotated tag in UTC with the changelog section as its message, reads it back, and only then runs
    `git push origin vX.Y.Z`.
 4. `gh run watch`, then `gh release view v0.3.0`. Install it on a clean machine with the `curl` line in

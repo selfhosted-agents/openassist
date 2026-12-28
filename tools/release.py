@@ -5,8 +5,8 @@
 updates the compare links and commits it. The maintainer pushes the branch and lands it as any PR (`make merge PR=<n>`).
 
 `release` tags master: an annotated `vX.Y.Z` whose message is the changelog section, made in UTC as this checkout's handle at its noreply
-address, swept like every other published text (deploy/no-identity.py --message, with the private term list when there is one, whose
-contents are never printed), and only then pushed. The push is what starts .github/workflows/release.yml. Nothing is ever force-pushed,
+address, swept like every other published text (deploy/no-identity.py --message, with the private term list, whose contents are
+never printed; no list, no release), and only then pushed. The push is what starts .github/workflows/release.yml. Nothing is ever force-pushed,
 moved or deleted: the org's tag ruleset would refuse it, and so does this.
 
 Refusals, each saying what to do, and none leaves a tag behind:
@@ -129,15 +129,12 @@ def promote(changelog: str, version: str, today: str) -> str:
 
 # -------------------------------------------------------------------------------------------------------- sweep
 def _sweep_env(repo: Path) -> dict[str, str]:
-    """The environment for deploy/no-identity.py: the private term list's path when there is one (never opened here)."""
+    """The environment for deploy/no-identity.py: the private term list's path (never opened here). A tag message is public
+    for good, so with no list there is no release: the built-in rules alone do not know the maintainer's private terms."""
     listed = Path(os.environ.get("OPENASSIST_SCRUB_DENYLIST") or repo / "scrub-denylist.txt")
-    env = dict(os.environ)
-    if listed.is_file():
-        env["OPENASSIST_SCRUB_DENYLIST"] = str(listed)
-    else:
-        env.pop("OPENASSIST_SCRUB_DENYLIST", None)
-        print("release: no private term list here, so only the sweep's built-in rules ran on the text", file=sys.stderr)
-    return env
+    if not listed.is_file():
+        raise Refused("no private term list (scrub-denylist.txt, or OPENASSIST_SCRUB_DENYLIST): a release is swept with it, as a merge is")
+    return {**os.environ, "OPENASSIST_SCRUB_DENYLIST": str(listed)}
 
 
 def _sweep(text: str, what: str, repo: Path) -> None:

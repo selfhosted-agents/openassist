@@ -340,6 +340,12 @@ def test_a_tag_message_the_sweep_refuses_makes_no_tag_and_prints_no_term(dated, 
     assert "zebracorn" not in shown.out + shown.err
 
 
+def test_no_private_term_list_is_no_release_and_no_tag(dated, monkeypatch):
+    monkeypatch.setenv("OPENASSIST_SCRUB_DENYLIST", str(dated.root / "absent.txt"))
+    refused(rt.release, dated.work, "0.3.0", match="no private term list")
+    assert "v0.3.0" not in dated.local_tags() and "v0.3.0" not in dated.remote_tags()
+
+
 def test_a_push_origin_refuses_leaves_the_local_tag_and_says_how_to_finish(dated):
     hook = dated.origin / "hooks" / "pre-receive"
     hook.write_text("#!/bin/sh\necho 'the tag ruleset says no' >&2\nexit 1\n")
