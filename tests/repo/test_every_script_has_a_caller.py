@@ -28,19 +28,23 @@ def _tracked(*paths: str) -> list[str]:
 
 
 def is_entry_point(path: Path) -> bool:
-    """A file someone runs, as against a module its siblings import."""
-    if path.suffix == ".sh" or os.access(path, os.X_OK):
+    """A file someone runs, as against a module its siblings import: a shell script, anything with a shebang or the
+    executable bit, or Python with a `__main__` guard."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if path.suffix == ".sh" or text.startswith("#!") or os.access(path, os.X_OK):
         return True
-    return path.suffix == ".py" and "__main__" in path.read_text(encoding="utf-8", errors="replace")
+    return path.suffix == ".py" and "__main__" in text
 
 
 def names_for(relative: str) -> tuple[str, ...]:
-    """The ways a caller anywhere refers to a script: its path, or its dotted module path (`python -m`)."""
+    """Patterns for how a caller anywhere runs a script: its path, or `python -m` with its dotted module. A package's
+    `__main__.py` runs as the package, and only as a whole name: `tools.pkg.mod` or `tools/pkg/mod.py` imports a
+    sibling, it does not run the package."""
     stem = relative.rsplit(".", 1)[0]
     if stem.endswith("/__main__"):
         package = stem.rsplit("/", 1)[0]
-        return (relative, package, package.replace("/", "."))
-    return (relative, stem.replace("/", "."))
+        return (re.escape(relative), rf"{re.escape(package)}(?![\w./-])", rf"-m\s+{re.escape(package.replace('/', '.'))}(?![\w.])")
+    return (re.escape(relative), rf"-m\s+{re.escape(stem.replace('/', '.'))}(?![\w.])", rf"{re.escape(stem.replace('/', '.'))}(?![\w.])")
 
 
 _SLASH_COMMENTS = (".ts", ".tsx", ".js", ".mjs", ".go")
@@ -60,7 +64,7 @@ def _callers_text() -> dict[str, str]:
 def _calls(script: str, caller: str, text: str) -> bool:
     if caller == script:
         return False
-    if any(name in text for name in names_for(script)):
+    if any(re.search(name, text) for name in names_for(script)):
         return True
     # A bare file name is a sibling's call (`$(dirname "$0")/x.sh`); from anywhere else it may be another `x.sh`.
     folder, base = script.rsplit("/", 1)
@@ -83,7 +87,7 @@ def test_a_script_only_prose_mentions_counts_as_uncalled():
     texts = {"Makefile": "test:\n\tpython3 tools/kept.py\n", "deploy/x.Dockerfile": "COPY deploy/served.sh /x\n"}
     assert uncalled(["tools/kept.py", "deploy/served.sh", "tools/once.py"], texts) == ["tools/once.py"]
     assert uncalled(["tools/self.py"], {"tools/self.py": "python tools/self.py"}) == ["tools/self.py"]
-    assert names_for("tools/grid/__main__.py") == ("tools/grid/__main__.py", "tools/grid", "tools.grid")
+    assert uncalled(["tools/grid/__main__.py"], {"Makefile": "x:\n\tpython -m tools.grid $(ARGS)\n"}) == []
 
 
 def test_a_help_line_or_comment_naming_a_script_is_not_a_caller():
@@ -101,3 +105,21 @@ def test_a_bare_file_name_counts_only_from_the_same_folder():
     elsewhere = {"tools/other/run.sh": "./seed.sh\n"}
     assert uncalled(["deploy/seed.sh"], elsewhere) == ["deploy/seed.sh"]
     assert uncalled(["deploy/seed.sh"], {"deploy/up.sh": "reseed.sh\n"}) == ["deploy/seed.sh"]
+
+
+def test_a_sibling_import_does_not_run_a_package(tmp_path):
+    entry = ["tools/injection_grid/__main__.py"]
+    assert uncalled(entry, {"deploy/journey_attack.py": "from tools.injection_grid import grid as grid_mod\n"}) == entry
+    assert uncalled(entry, {"tests/x.py": "load('tools/injection_grid/grid.py')\n"}) == entry
+    assert uncalled(entry, {"Makefile": "g:\n\tpython3 tools/injection_grid --rows 3\n"}) == []
+
+
+def test_a_shebang_makes_an_entry_point_without_the_executable_bit(tmp_path):
+    node = tmp_path / "once.mjs"
+    node.write_text("#!/usr/bin/env node\nconsole.log(1)\n")
+    node.chmod(0o644)
+    plain = tmp_path / "lib.py"
+    plain.write_text("def f():\n    return 1\n")
+    plain.chmod(0o644)
+    assert is_entry_point(node) and not is_entry_point(plain)
+    assert uncalled(["tools/once.mjs"], {"Makefile": "x:\n\techo\n"}) == ["tools/once.mjs"]

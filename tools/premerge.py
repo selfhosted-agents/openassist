@@ -157,7 +157,7 @@ def _reviews(pr: str) -> dict:
     return data["data"]["repository"]["pullRequest"]
 
 
-def _reviewed(pr: str, head: str, without_copilot: str | None, me: str) -> None:
+def _reviewed(pr: str, head: str, without_copilot: str | None, me: str, env: dict[str, str]) -> None:
     pull = _reviews(pr)
     gaps = review_gaps(pull, head, me)
     copilot_gap = [g for g in gaps if g.startswith("no Copilot review")]
@@ -169,7 +169,10 @@ def _reviewed(pr: str, head: str, without_copilot: str | None, me: str) -> None:
     if gaps:
         raise Refused(f"PR #{pr} is not reviewed: " + "; ".join(gaps))
     if without_copilot:
-        _run("gh", "pr", "comment", pr, "--body", f"Landing without a Copilot review of {head[:12]}: {without_copilot}")
+        waiver = f"Landing without a Copilot review of {head[:12]}: {without_copilot}"
+        if not _sweep(waiver, "the waiver's reason", env):  # it is posted on a public PR, like any other text
+            raise Refused("the waiver's reason is not clean: say why without it")
+        _run("gh", "pr", "comment", pr, "--body", waiver)
 
 
 def _co_authors(pr: str, name: str) -> list[str]:
@@ -185,7 +188,7 @@ def _co_authors(pr: str, name: str) -> list[str]:
 def merge(pr: str, view: dict, head: str, master: str, env: dict[str, str], without_copilot: str | None = None) -> None:
     name, email = _identity()
     _checks_pass(pr, view["isCrossRepository"])
-    _reviewed(pr, head, without_copilot, name)
+    _reviewed(pr, head, without_copilot, name, env)
     ident = {**env, "TZ": "UTC", "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email,
              "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email}
     commits = _git("rev-list", f"{master}..{head}").split()

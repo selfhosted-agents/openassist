@@ -105,7 +105,7 @@ identity:   ## nothing tracked resolves to this owner, this account or this mach
 premerge:   ## maintainers: sweep PR=<n> (files, title, body, commits) with the local private list
 	python3 tools/premerge.py $(PR)
 merge:      ## maintainers: sweep PR=<n>, check its checks and Copilot review, then land it on master as your handle in UTC
-	python3 tools/premerge.py $(PR) --merge $(if $(WITHOUT_COPILOT),'--without-copilot=$(subst ','"'"',$(value WITHOUT_COPILOT))')
+	python3 tools/premerge.py $(PR) --merge $(if $(strip $(value WITHOUT_COPILOT)),'--without-copilot=$(subst ','"'"',$(value WITHOUT_COPILOT))')
 
 # .github/workflows/ci.yml runs these same steps nightly on master (a PR's own ci.yml run is the quick tier only).
 # Change the step list here and in ci.yml. The Python suite leaves out the `tooling` and `bench` tests unless the change since

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+
+import pytest
 from pathlib import Path
 
 _SPEC = importlib.util.spec_from_file_location("premerge", Path(__file__).resolve().parents[2] / "tools" / "premerge.py")
@@ -74,3 +76,48 @@ def test_more_reviews_threads_or_comments_than_one_read_returns_refuses_instead_
     pull = _pull([(COPILOT, HEAD)], [(True, [COPILOT, ME])])
     pull["reviewThreads"]["nodes"][0]["comments"]["totalCount"] = 101
     assert premerge.review_gaps(pull, HEAD, ME) == ["more comments in one thread than one read returns: check this PR by hand"]
+
+
+class _Calls:
+    """`merge()` with git and gh stubbed: what it ran, and a refusal if it tried to push."""
+
+    def __init__(self, monkeypatch, pull, clean=True):
+        self.ran: list[tuple[str, ...]] = []
+        monkeypatch.setattr(premerge, "_identity", lambda: (ME, f"1+{ME}{premerge.NOREPLY}"))
+        monkeypatch.setattr(premerge, "_checks_pass", lambda pr, fork: None)
+        monkeypatch.setattr(premerge, "_reviews", lambda pr: pull)
+        monkeypatch.setattr(premerge, "_sweep", lambda text, what, env: clean)
+        monkeypatch.setattr(premerge, "_run", lambda *args: self.ran.append(("gh",) + args) or "")
+        monkeypatch.setattr(premerge, "_git", self._git)
+
+    def _git(self, *args):
+        self.ran.append(("git",) + args)
+        if args[0] == "push":
+            raise AssertionError("pushed")
+        return ""
+
+    def merge(self, without=None):
+        view = {"isCrossRepository": False, "title": "t", "body": "b"}
+        premerge.merge("7", view, HEAD, "m" * 40, {}, without)
+
+    def posted(self):
+        return [c for c in self.ran if c[:3] == ("gh", "pr", "comment")]
+
+
+def test_merge_refuses_before_any_push_without_a_review_or_with_an_open_thread(monkeypatch):
+    for pull in (_pull([]), _pull([(COPILOT, HEAD)], [(False, [COPILOT])])):
+        calls = _Calls(monkeypatch, pull)
+        with pytest.raises(premerge.Refused, match="is not reviewed"):
+            calls.merge()
+        assert not any(c[:2] == ("git", "push") for c in calls.ran)
+
+
+def test_a_waiver_skips_only_the_copilot_review_and_is_swept_before_it_is_posted(monkeypatch):
+    calls = _Calls(monkeypatch, _pull([], [(False, [ME])]))
+    with pytest.raises(premerge.Refused, match="unresolved thread"):
+        calls.merge(without="quota spent")
+    assert not calls.posted(), "an open thread still stops a waived merge, before anything is posted"
+    calls = _Calls(monkeypatch, _pull([]), clean=False)
+    with pytest.raises(premerge.Refused, match="waiver's reason is not clean"):
+        calls.merge(without="a private word")
+    assert not calls.posted() and not any(c[:2] == ("git", "push") for c in calls.ran)
