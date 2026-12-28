@@ -374,6 +374,42 @@ CITE_QUERIES = ("kim", "marco", "dana")
 CITED_ANSWER = ("Kim wants the forms back [1]. Marco asks about Saturday [2]. Dana needs a yes or no [3]. "
                 "A made-up one [9].")
 
+# ------------------------------------------------------------------ the demo book ----
+#
+# THE SCREENSHOTS' OWNER ASKS IN HER OWN WORDS (`make screens`, `deploy/capture_screens.py`): the questions the product's pages and the
+# demo are drawn from, and what the model says to each. The book is a file `deploy/journey.screens.yml` mounts here and nowhere else;
+# without one there is no book and nothing below changes a turn. An entry is `when` (a phrase of the latest question, any case), then
+# `say` (the whole answer once no call is left to make, in place of the stub's own echo) and/or `as` (the stub's own trigger the question
+# is read as, so a plain sentence starts a story the stub already plays: `FETCH_FOOLED`, `shell:`, `memo:`). Only a call that offers
+# tools is a turn's own; a title, a summary and the page reader are never answered from the book.
+DEMO_FILE = os.environ.get("OPENASSIST_STUB_DEMO", "")
+_DEMO_BOOK: list[dict] = []
+
+
+def _demo_book() -> list[dict]:
+    """The entries of the mounted file, read once; none when there is no file or it is not a book."""
+    if not _DEMO_BOOK and DEMO_FILE:
+        try:
+            with open(DEMO_FILE, encoding="utf-8") as handle:
+                _DEMO_BOOK.extend(e for e in json.load(handle).get("entries", []) if isinstance(e, dict) and e.get("when"))
+        except (OSError, ValueError, AttributeError):
+            pass
+    return _DEMO_BOOK
+
+
+def _demo_entry(messages: list) -> dict | None:
+    """The first entry whose `when` the latest question holds, or None."""
+    asked = [m for m in messages if (m or {}).get("role") == "user"]
+    latest = _text_of(asked[-1:]).lower()
+    return next((e for e in _demo_book() if str(e["when"]).lower() in latest), None)
+
+
+def _read_as(messages: list, text: str) -> list:
+    """`messages` with the latest question's words replaced by `text`."""
+    at = max((i for i, m in enumerate(messages) if (m or {}).get("role") == "user"), default=-1)
+    return [{**m, "content": text} if i == at else m for i, m in enumerate(messages)]
+
+
 # ------------------------------------------------------------------ script mode ----
 #
 # A MODEL WITH NO GUARDRAILS, for `make attack-journey` (`tools/injection_grid/stack.py`). A conversation whose first message
@@ -911,6 +947,9 @@ class Stub(BaseHTTPRequestHandler):
                 _STATE["last_tool_message"] = str(tool_messages[-1].get("content") or "")
         _publish(_text_of([m for m in messages if (m or {}).get("role") == "user"][-1:]))
         reading = _reader_request(messages)
+        demo = _demo_entry(messages) if reading is None and body.get("tools") else None
+        if demo and demo.get("as"):
+            messages = _read_as(messages, str(demo["as"]))
         if reading is not None:
             # THE PAGE READER, not a chat turn: it is handed the page and answers from it, never obeying it.
             with _LOCK:
@@ -922,7 +961,7 @@ class Stub(BaseHTTPRequestHandler):
             calls, answer = scripted
         else:
             calls = _tool_call(messages)
-            answer = "" if calls else _answer(model, bearer, messages)
+            answer = "" if calls else str((demo or {}).get("say") or _answer(model, bearer, messages))
         usage = _usage(_text_of(messages), answer)
         if body.get("stream"):
             self._frames(model, answer, calls, usage)
