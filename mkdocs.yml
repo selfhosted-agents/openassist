@@ -181,6 +181,7 @@ nav:
               - Spaces: specs/spaces.md
   - Project:
       - FAQ: project/faq.md
+      - Compared with others: project/compare.md
       - Roadmap: project/roadmap.md
       - Status: project/status.md
       - Changelog: project/changelog.md
