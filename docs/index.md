@@ -23,6 +23,8 @@ Pre-release. One maintainer. MIT licence.
 
 </div>
 
+![A web page tells the assistant to delete the workspace; a card shows the exact command, the owner says no, and nothing runs.](assets/demo.gif)
+
 ## Ask it things like
 
 - "Read `~/notes/trip.md` and summarise it." (a folder you granted)

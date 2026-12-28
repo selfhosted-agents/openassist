@@ -10,6 +10,8 @@ tune the rest.
 
 ## The card
 
+![Approval card](../assets/screens/approval.png)
+
 ```mermaid
 flowchart TB
     CALL["a tool call's effects<br/>look risky"] --> GW["the gateway holds it"]

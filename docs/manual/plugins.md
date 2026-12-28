@@ -10,6 +10,8 @@ container.
 
 ## Add a plugin
 
+![Install card](../assets/screens/plugin-install.png)
+
 1. Open **Plugins > Marketplace** and search by name, or pick a checked plugin during [first run](../get-started/first-run.md).
 2. Read the **install card**. It lists the hosts the plugin may reach, each secret by name, the folders it asks for,
    every tool with what it does (read, write or send) and where it starts. Nothing is written before you tap.

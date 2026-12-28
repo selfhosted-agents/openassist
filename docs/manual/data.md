@@ -4,6 +4,8 @@ last_reviewed: 2026-09-28
 
 # Memory
 
+![Memory](../assets/screens/memory.png)
+
 What this system keeps about you is one folder of markdown files you can open in any editor:
 
 | File | What it holds |

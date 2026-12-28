@@ -10,7 +10,7 @@ plugins, built on the assumption that the model will sometimes be steered by wha
 
 Pre-release. One maintainer. Docs: <https://selfhosted-agents.github.io/openassist/>
 
-<!-- demo gif goes here -->
+![A web page tells the assistant to delete the workspace; a card shows the exact command, the owner says no, and nothing runs.](docs/assets/demo.gif)
 
 ## Ask it things like
 

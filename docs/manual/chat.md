@@ -9,6 +9,8 @@ compiled, routed, metered and traced, and an irreversible action pauses in the c
 
 ## conversations
 
+![Chat](../assets/screens/chat.png)
+
 The left column: new conversation, rename inline, delete in two taps (the second names what it deletes). A
 conversation is a URL: `/chat/<id>` can be sent to yourself, and a reload puts you back in it.
 
