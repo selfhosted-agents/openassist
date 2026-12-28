@@ -6,7 +6,7 @@ description: Where each setting lives (Settings screens, config/policy.json, the
 # Configuration
 
 Most of what you will want to change is a control in **Settings**. A few limits are numbers in `config/policy.json`,
-which this page lists with their defaults and how to change them. The rest of that file is a set of security rails.
+listed here with their defaults. The rest of that file is security rails.
 
 ## Where a setting lives
 
@@ -49,17 +49,11 @@ picks the value under it, and **Settings > Limits** says which.
 | `max_bash_seconds` | 3600 (ceiling) | 60 to 86400 | the longest one shell command may run |
 | `agent.max_answer_tokens` | 2048 | 256 to 32768 | the longest answer |
 | `agent.local_window_tokens` | 32768 | 4096 to 131072 | what a model on this machine reads at once, when it does not say |
-| `agent.max_spawned_tasks` | 4 | 0 to 16 | tasks a task may start |
-| `agent.max_task_tokens` | 120000 | | reading budget for one background task |
-| `agent.max_task_tool_calls` | 30 | | tool calls in one background task |
-| `agent.max_task_wall_clock_seconds` | 900 | | time one background task may work |
+| `agent.max_task_tokens` | 120000 | | reading budget for one background task (its tool calls and time have their own keys) |
 | `agent.max_memory_snapshots` | 14 | 1 to 100 | memory snapshots kept |
 | `agent.approval_card_ttl_secs` | 21600 | | how long a card waits for you before it closes as a refusal |
 | `approval_max_age_secs` | 3600 | | how long a yes you gave stays usable |
 | `run_grant_ttl_secs` | 1200 | | the longest an "Allow for this task" lasts in a chat |
-| `agent.retention_days_max` | 30 | | the longest prompt and response text is kept |
-| `analyst.window_hours` | 24 | 1 to 48 | hours each nightly check looks back |
-| `analyst.pages_per_night` | 3 | 1 to 10 | alerts one nightly check may send |
 
 The daily ceiling on spend is not in this file: it is **Settings > Daily ceiling** (5 USD a day as shipped, on endpoints
 that bill you).
@@ -81,6 +75,6 @@ These decide what a fooled model can reach. Loosening one widens the walls ([Sec
 | `shell_reader` | `shadow` | the strict shell reader: `shadow` records what it would decide; `off` disables it |
 | `services`, `scopes`, `jobs`, `skills` | tables | which service may call which gateway route, what a scheduled job may do, which skills load |
 
-To add a model provider's host, follow [Extending](../extending.md#model-providers); a host added to
-`egress_allowlist` alone does not reach the vault's proxy. Every key, with its bounds: the schema above and the
-[design spec](../specs/3-gateway.md).
+To add a model provider's host, follow [Extending](../extending.md#model-providers): a host added to
+`egress_allowlist` alone does not reach the vault's proxy. Every key: `contracts/policy.schema.json` and the
+[gateway spec](../specs/3-gateway.md).

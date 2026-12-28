@@ -29,18 +29,11 @@ Start a message with **Remember this:** and it is kept in today's note before th
 
 ## reading a turn
 
-A turn sends frames:
-
-- **accepted**: the door took your message and gave it an id. **queued**: it waits its turn.
-- **routed**: the loop chose a tier and a model. **span**: a unit of work began (a model call, a tool, a task).
-- **delta**: a chunk of the answer. **waiting**: the run is parked on an approval card.
-- **done**, **error** (what broke is in the trace), **lost** (the run died and could not be recovered).
-- **resumed**: a paused or failed turn re-entered at routed. **subagent**: a background task spoke.
-
-Under the frames are five steps: **compile** (your goal becomes an intent), **route** (a
-tier is picked), **retrieve** (memory hands the model a bounded block), **execute** (model and tool calls, every
-effect past the gateway), **ledger** (every call leaves a row). A task cannot launch its own tasks: the gateway
-refuses it. A **waiting** turn is parked and resumes, running the held call, the moment you decide.
+A turn runs five steps: **compile** (your goal becomes an intent), **route** (a tier is picked), **retrieve** (memory
+hands the model a bounded block), **execute** (model and tool calls, every effect past the gateway) and **ledger**
+(every call leaves a row). While it works the thread shows its state: queued, running, **waiting** (parked on an
+approval card; it resumes, running the held call, the moment you decide), done, or an error whose cause is in the
+trace.
 
 Under each answer is a short trace, one line per thing that happened:
 

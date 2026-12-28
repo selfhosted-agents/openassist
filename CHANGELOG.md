@@ -16,8 +16,11 @@ The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.
 - Chat in a web UI with OpenAI, Anthropic, Ollama or an OpenAI-compatible endpoint; approval cards; each tool set
   to Allow, Ask or Off; memory as Markdown notes.
 - Plugins (community MCP servers), each in its own container with only the hosts, secrets and folders it declared;
-  eleven checked plugins; Discord and Telegram channels (tested, not yet used live).
+  six checked plugins (filesystem, documents, Obsidian, GitHub, browser, Google Workspace); Discord and Telegram
+  channels (tested, not yet used live).
 - `./install.sh` with a doctor, update, backup and restore; an attack catalogue with a generated coverage page.
+- A documentation site: install and first run, the manual, backup, remote access, configuration, troubleshooting, a
+  FAQ and a roadmap.
 
 ### Changed
 - A `config/policy.json` carrying a `cedar` key now stops the gateway from starting: delete the `cedar` key, since the policy loader refuses any key it does not define.
