@@ -1,0 +1,185 @@
+""".github/workflows/release.yml: what a tag publishes, which job may write what, and that its image list is the compose file's.
+
+The generic walls (every action pinned by sha, a `permissions:` on every job, no expression in a `run:`, hosted runners only) are
+test_workflow_pins.py and test_workflow_hygiene.py, which read this file with the others. This one holds what is this workflow's own."""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+REPO = Path(__file__).resolve().parents[2]
+TEXT = (REPO / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+DOC = yaml.safe_load(TEXT)
+JOBS = DOC["jobs"]
+
+_spec = importlib.util.spec_from_file_location("release_bundle", REPO / "deploy" / "release_bundle.py")
+rb = importlib.util.module_from_spec(_spec)
+sys.modules.setdefault("release_bundle", rb)
+_spec.loader.exec_module(rb)
+
+#: The org allows GitHub-owned actions, verified creators' and astral-sh/setup-uv: docker/* are Docker, Inc.'s.
+ALLOWED_OWNERS = {"actions", "github", "docker"}
+
+
+def _on() -> dict:
+    return DOC.get("on", DOC.get(True))
+
+
+def _steps(job: str) -> list[dict]:
+    return JOBS[job]["steps"]
+
+
+def _uses(job: str, action: str) -> dict:
+    found = [s for s in _steps(job) if str(s.get("uses", "")).startswith(action + "@")]
+    assert len(found) == 1, f"{job} should use {action} once, not {len(found)} times"
+    return found[0]
+
+
+def _script(job: str) -> str:
+    return "\n".join(str(s.get("run", "")) for s in _steps(job))
+
+
+# ---------------------------------------------------------------------------------------------- the triggers
+def test_a_pushed_version_tag_publishes_and_a_dispatch_only_rehearses():
+    on = _on()
+    assert on["push"] == {"tags": ["v*"]}, "no branch pushes: only a tag starts a release"
+    assert set(on) == {"push", "workflow_dispatch"}
+    version = on["workflow_dispatch"]["inputs"]["version"]
+    assert version["required"] is True and rb.VERSION_RE.match(str(version["default"]))
+
+
+def test_one_run_per_ref_and_never_cancelled_half_way():
+    assert DOC["concurrency"]["cancel-in-progress"] is False and "github.ref" in DOC["concurrency"]["group"]
+
+
+# ------------------------------------------------------------------------------------------------ the graph
+def test_the_jobs_run_verify_then_images_then_bundle_then_publish():
+    assert list(JOBS) == ["verify", "images", "bundle", "publish"]
+    assert "needs" not in JOBS["verify"]
+    assert JOBS["images"]["needs"] == "verify"
+    assert set(JOBS["bundle"]["needs"]) == {"verify", "images"}
+    assert set(JOBS["publish"]["needs"]) == {"verify", "bundle"}
+
+
+def test_each_job_holds_only_the_writes_it_needs():
+    assert DOC["permissions"] == {"contents": "read"}
+    assert JOBS["verify"]["permissions"] == {"contents": "read"}
+    assert JOBS["images"]["permissions"] == {"contents": "read", "packages": "write", "id-token": "write", "attestations": "write"}
+    assert JOBS["bundle"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
+    assert JOBS["publish"]["permissions"] == {"contents": "write"}
+
+
+def test_only_publish_writes_the_repository_and_only_images_writes_packages():
+    writes = {name: {k for k, v in job["permissions"].items() if v == "write"} for name, job in JOBS.items()}
+    assert [n for n, w in writes.items() if "contents" in w] == ["publish"]
+    assert [n for n, w in writes.items() if "packages" in w] == ["images"]
+    assert {n for n, w in writes.items() if w & {"id-token", "attestations"}} == {"images", "bundle"}
+
+
+def test_publish_checks_nothing_out_and_never_runs_on_a_rehearsal():
+    assert not any(str(s.get("uses", "")).startswith("actions/checkout@") for s in _steps("publish")), "the write token meets none of the tag's code"
+    assert JOBS["publish"]["if"] == "needs.verify.outputs.dry != 'true'"
+
+
+def test_no_secret_but_the_workflow_token_is_read():
+    assert set(re.findall(r"secrets\.(\w+)", TEXT)) == {"GITHUB_TOKEN"}
+
+
+def test_every_action_is_a_github_owned_or_docker_one():
+    owners = {re.match(r"([\w.-]+)/", str(s["uses"])).group(1) for job in JOBS for s in _steps(job) if "uses" in s}
+    assert owners == ALLOWED_OWNERS - {"github"}, owners
+
+
+# ------------------------------------------------------------------------------------------------ verify
+def test_verify_holds_the_tag_to_the_rules_before_anything_is_built():
+    script = _script("verify")
+    assert 'git cat-file -t "refs/tags/$tag")" = tag' in script, "an annotated tag"
+    assert 'git merge-base --is-ancestor "$commit" origin/master' in script, "a commit on master"
+    assert 'release_bundle.py check "$version"' in script and "--dry-run" in script
+    assert _steps("verify")[0]["with"]["fetch-depth"] == 0
+    assert set(JOBS["verify"]["outputs"]) == {"version", "tag", "prerelease", "dry"}
+
+
+# ------------------------------------------------------------------------------------------------ images
+def test_the_matrix_is_the_images_the_compose_file_builds_by_the_dockerfile_that_builds_them():
+    matrix = {entry["image"]: entry["dockerfile"] for entry in JOBS["images"]["strategy"]["matrix"]["include"]}
+    assert matrix == rb.built_images((REPO / "docker-compose.yml").read_text(encoding="utf-8"))
+    assert all((REPO / dockerfile).is_file() for dockerfile in matrix.values())
+
+
+def test_every_image_is_built_for_both_architectures_with_its_provenance_and_sbom():
+    build = _uses("images", "docker/build-push-action")["with"]
+    assert build["platforms"] == "linux/amd64,linux/arm64" and build["file"] == "${{ matrix.dockerfile }}" and build["context"] == "."
+    assert "sbom" in build and "provenance" in build and "mode=max" in build["provenance"]
+    assert build["build-args"] == "VERSION=${{ needs.verify.outputs.tag }}", "the stamp core/version.py reads"
+    assert "cache-from" not in build and "cache-to" not in build
+    _uses("images", "docker/setup-qemu-action")
+    _uses("images", "docker/setup-buildx-action")
+
+
+def test_the_image_links_to_its_repository_on_the_image_and_on_the_index():
+    script = _script("images")
+    assert '"org.opencontainers.image.source=$source"' in script and 'source="$SERVER/$REPOSITORY"' in script
+    assert 'echo "index:org.opencontainers.image.source=$source"' in script, "a multi-platform image is linked by its index"
+    for label in ("version", "revision", "licenses", "title", "description"):
+        assert f"org.opencontainers.image.{label}=" in script
+
+
+def test_the_tags_come_from_the_one_function_that_decides_them():
+    assert 'release_bundle.py tags --registry "$registry" --image "$IMAGE" "$VERSION"' in _script("images")
+    assert "latest" not in _script("images"), "`latest` is decided in release_bundle.image_tags, for a release that is not a pre-release"
+
+
+def test_nothing_is_pushed_logged_in_or_attested_on_a_rehearsal():
+    dry = "needs.verify.outputs.dry != 'true'"
+    assert _uses("images", "docker/login-action")["if"] == dry
+    assert _uses("images", "actions/attest-build-provenance")["if"] == dry
+    assert _uses("images", "docker/build-push-action")["with"]["push"] == "${{ needs.verify.outputs.dry != 'true' }}"
+    assert _uses("bundle", "actions/attest-build-provenance")["if"] == dry
+    assert _uses("images", "docker/login-action")["with"]["password"] == "${{ secrets.GITHUB_TOKEN }}"
+
+
+def test_the_attestation_is_pushed_beside_the_image_it_names():
+    attest = _uses("images", "actions/attest-build-provenance")["with"]
+    assert attest["push-to-registry"] is True and attest["subject-digest"] == "${{ steps.build.outputs.digest }}"
+    assert attest["subject-name"] == "${{ steps.names.outputs.name }}" and attest["create-storage-record"] is False
+
+
+def test_each_image_leaves_its_digest_in_the_file_the_bundle_reads():
+    script = _script("images")
+    assert 'printf \'%s\\n\' "$DIGEST" > "$RUNNER_TEMP/digest-$IMAGE.txt"' in script
+    upload = _uses("images", "actions/upload-artifact")["with"]
+    assert upload["name"] == "digest-${{ matrix.image }}" and upload["path"] == "${{ runner.temp }}/digest-${{ matrix.image }}.txt"
+    download = _uses("bundle", "actions/download-artifact")["with"]
+    assert download["pattern"] == "digest-*" and download["merge-multiple"] is True
+    assert "digest-*.txt" in Path(rb.__file__).read_text(encoding="utf-8"), "release_bundle.read_digests reads `digest-<image>.txt`"
+
+
+# ------------------------------------------------------------------------------------------------ bundle and publish
+def test_the_bundle_is_made_by_the_script_checked_and_attested_through_its_checksums():
+    script = _script("bundle")
+    assert "release_bundle.py bundle" in script and "sha256sum -c SHA256SUMS" in script
+    assert _uses("bundle", "actions/attest-build-provenance")["with"]["subject-checksums"] == "dist/SHA256SUMS"
+    assert _uses("bundle", "actions/upload-artifact")["with"]["name"] == "release-assets"
+    assert "--unreleased" in script, "a rehearsal has no changelog section yet"
+
+
+def test_the_release_is_made_from_the_tag_with_the_changelog_as_notes_and_three_assets():
+    script = _script("publish")
+    assert "gh release create" in script and "--verify-tag" in script and "--notes-file dist/RELEASE_NOTES.md" in script
+    assert 'dist/install.sh "dist/openassist-$VERSION.tar.gz" dist/SHA256SUMS' in script
+    assert "--prerelease" in script and "--latest" in script
+    publish = _steps("publish")
+    assert publish[-1]["env"]["GH_TOKEN"] == "${{ github.token }}" and publish[-1]["env"]["GH_REPO"] == "${{ github.repository }}"
+
+
+def test_the_assets_it_publishes_are_the_ones_the_script_makes():
+    """`build_release` writes install.sh, the tarball and SHA256SUMS (and RELEASE_NOTES.md, which is the notes, not an asset)."""
+    made = {"install.sh", "SHA256SUMS", "RELEASE_NOTES.md"}
+    source = Path(rb.__file__).read_text(encoding="utf-8")
+    assert all(name in source for name in made) and 'f"openassist-{version}.tar.gz"' in source

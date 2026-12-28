@@ -1,0 +1,286 @@
+# The release: what a pushed tag `vX.Y.Z` (or `vX.Y.Z-rc.N`) publishes. Only the maintainer pushes one (`make release VERSION=X.Y.Z`,
+# docs/maintainers/releasing.md); the org's tag ruleset keeps every `v*` tag from being moved or deleted.
+#
+#   verify   the tag is annotated, its commit is on master, the version is SemVer and CHANGELOG.md has its section.
+#   images   one GHCR image per Dockerfile the compose file builds (deploy/release_bundle.py names them), linux/amd64 and
+#            linux/arm64, tagged X.Y.Z and X.Y (and latest for a release that is not a pre-release), with OCI labels, the build's own
+#            provenance and SBOM, and a signed build-provenance attestation pushed beside each image.
+#   bundle   the release compose file (every built service pinned by the digests above), the tarball, install.sh with the version
+#            baked in and SHA256SUMS; the checksums are attested too, which attests both files.
+#   publish  the GitHub release: the CHANGELOG section as its notes, install.sh, the tarball and SHA256SUMS as its assets.
+#
+# A DISPATCH IS A REHEARSAL (`gh workflow run release.yml -f version=0.0.0-rc.1`): the same jobs on any branch, but nothing is pushed,
+# attested or published, the tag checks are skipped and the notes are Unreleased's. The bundle it makes is kept as a workflow artifact.
+#
+# THE ONLY WRITE EACH JOB HOLDS: `images` writes packages and attestations, `bundle` attestations, `publish` contents. Every job states its
+# own permissions; the token is GITHUB_TOKEN and no other secret is read. If a run fails after images were pushed, re-run its failed jobs:
+# a tag is never moved, so a release that cannot be rebuilt from this tag is released again as the next patch.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: the version to rehearse, X.Y.Z or X.Y.Z-rc.N (builds everything for it; pushes and publishes nothing)
+        required: true
+        default: 0.0.0-rc.1
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per ref, never cancelled half way: a release that stops between its images and its notes is the worst state to leave.
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      dry: ${{ steps.version.outputs.dry }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0   # every branch and tag, so master's history and the tag's own object are there
+          persist-credentials: false
+
+      - id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ]; then
+            tag="$REF_NAME"
+            version="${tag#v}"
+            dry=false
+            [ "$tag" = "v$version" ] || { echo "::error::$tag does not start with v"; exit 1; }
+            [ "$(git cat-file -t "refs/tags/$tag")" = tag ] \
+              || { echo "::error::$tag is not an annotated tag: make it with 'make release VERSION=$version'"; exit 1; }
+            commit="$(git rev-parse "refs/tags/$tag^{commit}")"
+            git merge-base --is-ancestor "$commit" origin/master \
+              || { echo "::error::$tag points at $commit, which is not on master"; exit 1; }
+            checked="$(python3 deploy/release_bundle.py check "$version")"
+          else
+            version="$INPUT_VERSION"
+            tag="v$version"
+            dry=true
+            checked="$(python3 deploy/release_bundle.py check "$version" --dry-run)"
+          fi
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "dry=$dry"
+            echo "$checked"
+          } >> "$GITHUB_OUTPUT"
+
+  images:
+    name: image ${{ matrix.image }}
+    needs: verify
+    runs-on: ubuntu-latest
+    # arm64 is built under QEMU: the Python image (a UI build, then every dependency) is the slow one.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        # One entry per image the compose file builds, named as the compose file names it without `:local`.
+        # tests/repo/test_release_workflow.py holds this list to docker-compose.yml.
+        include:
+          - image: openassist
+            dockerfile: deploy/openassist.Dockerfile
+          - image: openassist-gateway
+            dockerfile: deploy/gateway.Dockerfile
+          - image: openassist-smokescreen
+            dockerfile: deploy/smokescreen.Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # The names, tags and labels, made here from the version `verify` checked. Lower case: a registry refuses a capital.
+      - id: names
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REPOSITORY: ${{ github.repository }}
+          SERVER: ${{ github.server_url }}
+          SHA: ${{ github.sha }}
+          IMAGE: ${{ matrix.image }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          DRY: ${{ needs.verify.outputs.dry }}
+        run: |
+          set -euo pipefail
+          registry="ghcr.io/$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          source="$SERVER/$REPOSITORY"
+          description="OpenAssist, a self-hosted assistant for one person: the $IMAGE image"
+          {
+            echo "name=$registry/$IMAGE"
+            echo "tags<<__TAGS__"
+            python3 deploy/release_bundle.py tags --registry "$registry" --image "$IMAGE" "$VERSION"
+            echo "__TAGS__"
+            echo "labels<<__LABELS__"
+            echo "org.opencontainers.image.source=$source"
+            echo "org.opencontainers.image.version=$VERSION"
+            echo "org.opencontainers.image.revision=$SHA"
+            echo "org.opencontainers.image.licenses=MIT"
+            echo "org.opencontainers.image.title=$IMAGE"
+            echo "org.opencontainers.image.description=$description"
+            echo "__LABELS__"
+            # The same on the multi-platform index, which is what a registry's page and `gh attestation` read. A rehearsal pushes no index.
+            echo "annotations<<__ANNOTATIONS__"
+            if [ "$DRY" != true ]; then
+              echo "index:org.opencontainers.image.source=$source"
+              echo "index:org.opencontainers.image.version=$VERSION"
+              echo "index:org.opencontainers.image.revision=$SHA"
+              echo "index:org.opencontainers.image.licenses=MIT"
+              echo "index:org.opencontainers.image.title=$IMAGE"
+              echo "index:org.opencontainers.image.description=$description"
+            fi
+            echo "__ANNOTATIONS__"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - if: needs.verify.outputs.dry != 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # No cache in or out, as every other workflow here: a release builds from the tag alone. `VERSION` is the Dockerfile's build
+      # argument that stamps the running version (`core/version.py`); the two Go images declare none and ignore it.
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          push: ${{ needs.verify.outputs.dry != 'true' }}
+          tags: ${{ steps.names.outputs.tags }}
+          labels: ${{ steps.names.outputs.labels }}
+          annotations: ${{ steps.names.outputs.annotations }}
+          build-args: VERSION=${{ needs.verify.outputs.tag }}
+          provenance: ${{ needs.verify.outputs.dry == 'true' && 'false' || 'mode=max' }}
+          sbom: ${{ needs.verify.outputs.dry == 'true' && 'false' || 'true' }}
+
+      # The signed attestation, stored with the image in the registry and with the repository: `gh attestation verify oci://<image>@<digest>`.
+      - if: needs.verify.outputs.dry != 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.names.outputs.name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      # What the bundle job pins. A rehearsal pushed nothing, so it has no digest: the placeholder is all zeros and only a rehearsal's bundle holds it.
+      - env:
+          IMAGE: ${{ matrix.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          DRY: ${{ needs.verify.outputs.dry }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY" = true ]; then DIGEST="sha256:$(printf '%064d' 0)"; fi
+          printf '%s\n' "$DIGEST" > "$RUNNER_TEMP/digest-$IMAGE.txt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.image }}
+          path: ${{ runner.temp }}/digest-${{ matrix.image }}.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  bundle:
+    name: bundle
+    needs: [verify, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: the release's files, and their checksums checked
+        env:
+          OWNER: ${{ github.repository_owner }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          DRY: ${{ needs.verify.outputs.dry }}
+        run: |
+          set -euo pipefail
+          unreleased=()
+          if [ "$DRY" = true ]; then unreleased=(--unreleased); fi
+          python3 deploy/release_bundle.py bundle --version "$VERSION" --digests "$RUNNER_TEMP/digests" --out dist \
+            --registry "ghcr.io/$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')" "${unreleased[@]}"
+          (cd dist && sha256sum -c SHA256SUMS)
+          ls -l dist
+
+      # One attestation per file the checksums name: install.sh and the tarball. `gh attestation verify <file> --repo <owner>/<repo>`.
+      - if: needs.verify.outputs.dry != 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+          create-storage-record: false
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: publish
+    needs: [verify, bundle]
+    # Never from a rehearsal.
+    if: needs.verify.outputs.dry != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The only job with a write to the repository. It checks nothing out and runs nothing of the tag's: it uploads what `bundle` made.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: dist
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          flags=(--verify-tag --title "OpenAssist $VERSION" --notes-file dist/RELEASE_NOTES.md)
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=(--latest); fi
+          gh release create "$TAG" "${flags[@]}" dist/install.sh "dist/openassist-$VERSION.tar.gz" dist/SHA256SUMS
