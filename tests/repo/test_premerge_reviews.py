@@ -87,7 +87,7 @@ class _Calls:
         monkeypatch.setattr(premerge, "_checks_pass", lambda pr, fork: None)
         monkeypatch.setattr(premerge, "_reviews", lambda pr: pull)
         monkeypatch.setattr(premerge, "_sweep", lambda text, what, env: clean)
-        monkeypatch.setattr(premerge, "_run", lambda *args: self.ran.append(("gh",) + args) or "")
+        monkeypatch.setattr(premerge, "_run", lambda *args: self.ran.append(args) or "")
         monkeypatch.setattr(premerge, "_git", self._git)
 
     def _git(self, *args):
