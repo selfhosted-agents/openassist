@@ -1,15 +1,21 @@
-# Manual
+# Using OpenAssist
 
-The user manual: one page per screen, describing the product as it runs.
+How to use it day to day, one page per screen. New here? Read [Start here](start-here.md) for the screens and the few
+ideas they share, then pick the question you have.
 
-- [start-here.md](start-here.md) — what the product is, the screens, the ideas behind them
-- [chat.md](chat.md) — the thread: turns, the trace under each answer, approvals
-- [data.md](data.md) — memory: what it knows, how curation earns trust
-- [automation.md](automation.md) — tasks: what runs without you
-- [runs.md](runs.md) — activity: what it did, what it cost, what left the machine
-- [audit.md](audit.md) — security: the walls, the credentials, the gateway's own log
-- [connectors.md](connectors.md) — mail, calendar and the connector system
-- [settings.md](settings.md) — the levers you go looking for on purpose
-- [discord.md](discord.md) — talking to it from a private Discord bot
-- [telegram.md](telegram.md) — the same from a Telegram bot, by DM
-- [the-numbers.md](the-numbers.md) — what the money figures actually mean
+| You want to | Read |
+|---|---|
+| talk to it, see what it did and what it cost | [Chat](chat.md) |
+| understand a card, or make it ask more or less | [Approvals and tool settings](approvals.md) |
+| see or fix what it remembers | [Memory](data.md) |
+| have it do things on a schedule | [Tasks](automation.md) |
+| check what it did, and what left the machine | [Activity](runs.md) |
+| check that its walls are up | [Security screen](audit.md) |
+| add tools: GitHub, a browser, your files | [Plugins](plugins.md) |
+| let it read your Gmail and Calendar | [Connectors](connectors.md) |
+| talk to it from Discord or Telegram | [Discord](discord.md), [Telegram](telegram.md) |
+| change models, time zone, limits | [Settings](settings.md) |
+| read a money figure | [The numbers](the-numbers.md) |
+
+Looking for install, backup or remote access? Those are in [Getting started](../get-started/install.md) and
+[Running it](../running/backup-restore.md).
