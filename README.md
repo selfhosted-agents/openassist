@@ -25,15 +25,18 @@ four walls around it:
 
 ## Quick start
 
-You need Docker with Compose 2.20+, `git`, `python3`, 4 GiB of Docker memory, 4 GiB of free disk and port 8080 free.
+You need Docker with Compose 2.20+, `curl`, 4 GiB of Docker memory, 4 GiB of free disk and port 8080 free.
 
 ```sh
-git clone https://github.com/selfhosted-agents/openassist.git && cd openassist
-./install.sh
-./install.sh doctor
+curl -fsSL https://github.com/selfhosted-agents/openassist/releases/latest/download/install.sh | bash
+~/openassist/install.sh doctor
 ```
 
-Open <http://127.0.0.1:8080>, make the account, then add a model in Settings. The first build takes a few minutes.
+That installs the latest release into `~/openassist` from published images, checked against the release's `SHA256SUMS`.
+To build from source instead, `git clone` this repository and run `./install.sh` in it (it needs `git` and `python3`, and
+the first build takes a few minutes).
+
+Open <http://127.0.0.1:8080>, make the account, then add a model in Settings.
 Update with `./install.sh update`. Never run `docker compose down -v`: it deletes the vault and its only key.
 More in [`docs/operating.md`](docs/operating.md).
 

@@ -146,6 +146,11 @@ rows it reads are the agent's, so a compromised agent can delay an update, never
 rest; copies the state database with SQLite's backup call into its own volume (`update/before-update.db`, mode 0600);
 starts the new version, which migrates the database, and waits for every service to report healthy.
 
+**An install from a release** does the same with a release in place of a commit: it finds the newest release (it
+refuses one older than the one running; `OPENASSIST_VERSION=X.Y.Z ./install.sh update` names a release), checks its
+bundle against `SHA256SUMS`, pulls its images, and on a failure puts back the previous release's files and `:previous`
+images.
+
 **The agent drains when it stops.** It refuses new turns, tasks and resumes with the reason `restarting` (the chat
 says "The assistant is restarting for an update, so this did not start and nothing ran. Send it again in a
 minute."), lets what runs finish for up to 60 s, then stops what is left as Stop does, at its next step, with

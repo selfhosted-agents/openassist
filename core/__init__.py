@@ -1,8 +1,8 @@
 """The OpenAssist control plane: a namespace, not a feature.
 
-`__version__` stays `0.1.0` in a checkout; `openassist release build` stamps the real one into a
-`git archive`, and `core/version.py` falls through to `git describe` on that literal. This file
-holds only the pycache plumbing and the version line.
+`__version__` stays `0.1.0`, and `core/version.py` treats that literal as no answer: a release's version is its
+git tag, which the image build passes in as `OPENASSIST_VERSION` (`docs/maintainers/releasing.md`); a checkout
+falls through to `git describe`. This file holds only the pycache plumbing and the version line.
 """
 
 __all__ = [

@@ -117,12 +117,10 @@ dev = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-# THE VERSION IS DYNAMIC, read from `core/__init__.py`, so that `openassist release build` can
-# stamp a release into the wheel it produces. It builds from a `git archive` of the commit
-# being released — never from the working tree — and rewrites that one line in the staged
-# copy, so the checkout is never touched and the wheel's metadata is the release. A build
-# from the tree as it stands still says `0.1.0`, and `core/version.py` deliberately treats
-# that value as "no answer" rather than reporting it.
+# THE VERSION IS DYNAMIC, read from `core/__init__.py`, and that line stays `0.1.0`: `core/version.py` deliberately
+# treats that value as "no answer" rather than reporting it. A release's version is its git tag, written nowhere
+# else: `.github/workflows/release.yml` passes it to the image build as the Dockerfile's `VERSION` argument, which
+# becomes `OPENASSIST_VERSION` (docs/maintainers/releasing.md). Nothing rewrites this file or builds a wheel.
 [tool.hatch.version]
 path = "core/__init__.py"
 

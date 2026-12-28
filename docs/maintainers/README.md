@@ -55,7 +55,7 @@ handles, and closed with a link to the commit.
 - **The private term list never meets a PR's code.** `pr-text.yml` sweeps a PR's files and text with the base
   branch's script, which never reads through a symlink and prints a category and a place, never a value; `ci.yml`
   gives the list to runs on `master` itself only.
-- **Release tags** (`v*`) are created by maintainers only.
+- **Release tags** (`v*`) are created by maintainers only, with `make release`: [`releasing.md`](releasing.md).
 
 ## Where checks run
 

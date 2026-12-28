@@ -1,6 +1,6 @@
 ---
 title: Install
-description: Install OpenAssist with Docker: requirements, three commands, and what to know on Linux.
+description: Install OpenAssist with Docker, from a release or from source.
 ---
 
 # Install
@@ -10,20 +10,31 @@ Windows or macOS.
 
 ## You need
 
-- Docker with Compose 2.20+, `git` and `python3`
+- Docker with Compose 2.20+, `curl` and `tar`
 - 4 GiB of Docker memory (6 is comfortable)
 - 4 GiB of free disk (10 is comfortable, plus any local model)
 - port 8080 free
 
-## Install
+## Install from a release
+
+```sh
+curl -fsSL https://github.com/selfhosted-agents/openassist/releases/latest/download/install.sh | bash
+~/openassist/install.sh doctor
+```
+
+It checks the download against the release's `SHA256SUMS`, pulls the published images and starts them in
+`~/openassist` (`OPENASSIST_DIR` moves it; `OPENASSIST_VERSION=X.Y.Z` picks another release). Open
+<http://127.0.0.1:8080>, make the account, add a model in Settings.
+
+## Install from source
+
+Needs `git` and `python3` as well; builds every image.
 
 ```sh
 git clone https://github.com/selfhosted-agents/openassist.git && cd openassist
 ./install.sh
 ./install.sh doctor
 ```
-
-Open <http://127.0.0.1:8080>, make the account, add a model in Settings.
 
 ## On Linux
 
@@ -38,9 +49,9 @@ Open <http://127.0.0.1:8080>, make the account, add a model in Settings.
 
     `docker compose down` stops it. With `-v` it deletes the vault and its only key.
 
-- Back up: `OPENASSIST_PROJECT=openassist make backup < passphrase.txt` saves the vault and your notes, encrypted.
-  A restore has not been tried live.
-- Update: `git pull && ./install.sh`.
+- Back up: `OPENASSIST_PROJECT=openassist bash deploy/backup.sh < passphrase.txt` saves the vault and your notes,
+  encrypted. A restore has not been tried live.
+- Update: `./install.sh update`, from the install's folder; a release install moves to the newest release.
 
 ## Next
 

@@ -150,8 +150,8 @@ def gateway_binary() -> Path:
     built = _repo() / "gateway" / "gateway"
     if built.exists():
         return built
-    # The installed location, third: a wheel cannot carry a per-platform binary, so `openassist release
-    # build` puts it beside the wheel and install copies it into the venv's `bin/`.
+    # The installed location, third: a wheel cannot carry a per-platform binary, so the binary is put in
+    # the venv's `bin/` beside it.
     installed = Path(sys.prefix) / "bin" / INSTALLED_GATEWAY
     if installed.exists():
         return installed

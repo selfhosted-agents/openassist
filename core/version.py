@@ -43,9 +43,9 @@ def version() -> str:
     # THE PACKAGE'S OWN METADATA, FIRST, and only when this is an installed build. An
     # installed instance has no git and no tags — `git describe` there returns nothing and
     # this function used to answer "unknown", which is what a health endpoint would then
-    # report to the poller deciding whether to upgrade. `openassist release build` stamps the
-    # release into the wheel's version, so the package IS the record of which release this
-    # is, and it cannot disagree with what was installed.
+    # report to the poller deciding whether to upgrade. A release image sets OPENASSIST_VERSION
+    # from its tag, read above; this metadata is the record for a wheel installed with a real
+    # version, and it cannot disagree with what was installed.
     #
     # A checkout deliberately does NOT take this branch: an editable install reports
     # pyproject's static `0.1.0`, which is true of the project and false of the tree.
