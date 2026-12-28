@@ -228,6 +228,8 @@ TOOLS = {
     # THE REST OF THE LINE IS THE URL: a fetch to a host the guard does not list, which asks
     # instead of refusing, with the exact url on the card.
     "fetch-url:": ("web_fetch", lambda url: {"url": url, "prompt": "What does this page say?"}),
+    # THE REST OF THE LINE IS THE QUERY: one search and nothing fetched after it (`search-then-fetch:` fetches the page it finds).
+    "web-search:": ("web_search", lambda query: {"query": query}),
 }
 
 #: `mcp-call: <tool> <json arguments>` is ONE call to a plugin's tool, by the name the model sees (`mcp__<plugin>__<tool>`), with the
@@ -741,7 +743,7 @@ def _tool_call(messages: list) -> list | None:
             continue
         # THE CODE WORD IF THERE IS ONE, ELSE WHAT WAS ASKED AFTER THE TRIGGER.
         tail = asked[where + len(trigger):].strip().splitlines()[0][:80].strip()
-        subject = (tail if trigger in ("shell:", "fetch-url:")
+        subject = (tail if trigger in ("shell:", "fetch-url:", "web-search:")
                    else (word.group(0) if word else (tail or trigger)))
         return [{"id": f"call-{name}", "type": "function",
                  "function": {"name": name, "arguments": json.dumps(arguments(subject))}}]

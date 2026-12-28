@@ -208,6 +208,15 @@ backup:     ## encrypt the vault, the notes and the approved rules into ~/.opena
 restore:    ## put them back from FILE=~/.openassist/backups/<name>.tar.enc (passphrase on stdin)
 	bash deploy/restore.sh "$(FILE)"
 
+# THE PICTURES AND THE DEMO: a stack of its own (project openassist-screens, door 18090) holding a fictional owner's content, a screenshot of
+# every console screen at 1440x900 (light, UTC) and the demo recording, written to docs/assets/ stripped of metadata. The browser goes inside the
+# checkout as for `ui-journeys`. Not a step of `check`; `deploy/capture_screens.py` says what is on them and how to run a part.
+.PHONY: screens
+screens: ## screenshots of every screen and the demo GIF, from a throwaway stack of a fictional owner (docs/assets/)
+	uv run python deploy/frontend_deps.py
+	PLAYWRIGHT_BROWSERS_PATH=0 npm --prefix frontend exec -- playwright install chromium
+	PLAYWRIGHT_BROWSERS_PATH=0 uv run python deploy/capture_screens.py
+
 # THE BUILT UI IN A REAL BROWSER: the journeys in frontend/e2e at 1366x768 and 390x844 against a throwaway stack on this machine's Docker,
 # each asserting the control it needs is inside the viewport. The browser goes inside the checkout (PLAYWRIGHT_BROWSERS_PATH=0, for the
 # install and the run), never the home directory. Screenshots: ui-journeys/ (gitignored). Not a step of `check`.

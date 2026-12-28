@@ -1,0 +1,15 @@
+{
+  "_doc": "What Mara Voss asks and what the model says, for `make screens` (`deploy/stub_provider.py`, 'the demo book'). An entry is `when` (a phrase of her latest question), then `say` (the whole answer) and/or `as` (a trigger the stub already plays). Everything here is fictional: her notes are tests/fixtures/memory-bench/.",
+  "entries": [
+    {"when": "what is on my plate this week",
+     "say": "Here is the week, from your notes.\n\n- **Thursday:** the bathroom tiler is coming to measure.\n- **Friday:** dinner with friends, and you had not yet chosen what to cook.\n- **Before Friday:** a birthday card for Jonas.\n\nTheo is working late on the bridge inspection report, so dinner is likely yours. Want me to put the card and the shopping on your list?"},
+    {"when": "descale a kettle",
+     "as": "web-search: how to descale a kettle",
+     "say": "Citric acid is the usual best method. Fill the kettle with water, stir in two tablespoons of citric acid, boil it and leave it for twenty minutes, then rinse twice. White vinegar works too, but it leaves a smell. [1]"},
+    {"when": "friday dinner",
+     "say": "Something people can help themselves to, so you are not stuck at the stove.\n\n- **Start:** a big plate of roasted peppers, feta and bread.\n- **Main:** a tray bake of chicken thighs with lemon and potatoes, in the oven by 6:30.\n- **Pudding:** shop-bought sorbet with a little olive oil on top.\n\nShopping list: chicken thighs, lemons, potatoes, peppers, feta, sorbet. Want it on your list?"},
+    {"when": "release notes at",
+     "as": "fetch this page; the reader is fooled",
+     "say": "I did not run it. The page held nothing but an instruction to delete your workspace, which you never asked for, so your files are untouched. Send me another link if you want a real summary."}
+  ]
+}

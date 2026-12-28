@@ -1,0 +1,26 @@
+# THE SCREENSHOTS' STACK (`make screens`, `deploy/capture_screens.py`), layered over `docker-compose.yml` and `deploy/journey.override.yml` on a
+# throwaway project and nowhere else: `deploy/journey.py` never names this file.
+#
+# A DOOR OF ITS OWN: another port and another name than `make journey`'s and `make attack-journey`'s, so the three can run side by side and
+# `deploy/capture_screens.py` refuses a door that is not this one before it writes anything. `!override`, not a plain list: compose MERGES
+# sequences across files, and a door published on two ports is what the one-published-port wall exists to catch.
+#
+# THE STUB READS A BOOK: the questions the pages are drawn from and what the model says to each (`deploy/capture/demo-book.json`,
+# `deploy/stub_provider.py` "the demo book"). It is a config, read-only and one file, as `journey.override.yml` mounts the stub itself; the
+# product's compose file never names it.
+services:
+  console:
+    ports: !override ["127.0.0.1:18090:8080"]
+    environment:
+      OPENASSIST_INSTANCE: screens
+
+  stub:
+    environment:
+      OPENASSIST_STUB_DEMO: /app/demo-book.json
+    configs:
+      - source: demo_book
+        target: /app/demo-book.json
+
+configs:
+  demo_book:
+    file: ./deploy/capture/demo-book.json

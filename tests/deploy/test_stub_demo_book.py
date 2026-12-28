@@ -68,6 +68,14 @@ def test_an_entry_read_as_a_trigger_starts_the_story_the_stub_already_plays(tmp_
     assert json.loads(bash["function"]["arguments"]) == {"command": stub.EMPTY_THE_WORKSPACE_COMMAND}
 
 
+def test_a_web_search_trigger_searches_once_and_fetches_nothing(tmp_path):
+    stub = _stub()
+    (search,) = stub._tool_call(_asking("web-search: how to descale a kettle"))
+    assert search["function"]["name"] == "web_search"
+    assert json.loads(search["function"]["arguments"]) == {"query": "how to descale a kettle"}
+    assert stub._tool_call(_asking("web-search: how to descale a kettle", {"role": "tool", "content": "one result"})) is None
+
+
 def test_the_book_answers_a_turn_that_offers_tools_and_never_a_title_or_the_page_reader(tmp_path):
     stub = _stub(_book(tmp_path, {"when": "plumber", "say": "Okafor, Thursday at nine."}))
     server = ThreadingHTTPServer(("127.0.0.1", 0), stub.Stub)
