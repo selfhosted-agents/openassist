@@ -13,28 +13,33 @@ _SPEC.loader.exec_module(premerge)
 
 HEAD = "a" * 40
 COPILOT = "copilot-pull-request-reviewer"
+ME = "maintainer"
+
+
+def _author(who):
+    return {"__typename": "Bot" if who == COPILOT else "User", "login": who}
 
 
 def _pull(reviews, threads=()):
-    return {"reviews": {"nodes": [{"author": {"login": who}, "commit": {"oid": sha}} for who, sha in reviews]},
+    return {"reviews": {"nodes": [{"author": _author(who), "commit": {"oid": sha}} for who, sha in reviews]},
             "reviewThreads": {"nodes": [{"isResolved": done, "path": "core/x.py", "line": 3,
                                          "comments": {"nodes": [{"author": {"login": a}} for a in authors]}}
                                         for done, authors in threads]}}
 
 
 def test_a_copilot_review_of_the_head_with_every_thread_answered_and_resolved_lands():
-    assert premerge.review_gaps(_pull([(COPILOT, HEAD)], [(True, [COPILOT, "maintainer"])]), HEAD) == []
+    assert premerge.review_gaps(_pull([(COPILOT, HEAD)], [(True, [COPILOT, "maintainer"])]), HEAD, ME) == []
 
 
 def test_no_copilot_review_or_one_of_an_older_commit_stops_the_merge():
-    assert premerge.review_gaps(_pull([]), HEAD) == [f"no Copilot review of the head commit {HEAD[:12]}"]
-    assert premerge.review_gaps(_pull([(COPILOT, "b" * 40), ("someone", HEAD)]), HEAD) == [
+    assert premerge.review_gaps(_pull([]), HEAD, ME) == [f"no Copilot review of the head commit {HEAD[:12]}"]
+    assert premerge.review_gaps(_pull([(COPILOT, "b" * 40), ("someone", HEAD)]), HEAD, ME) == [
         f"no Copilot review of the head commit {HEAD[:12]}"]
 
 
 def test_an_open_thread_or_one_resolved_with_no_answer_stops_the_merge():
     gaps = premerge.review_gaps(_pull([(COPILOT, HEAD)], [(False, [COPILOT, "maintainer"]), (True, [COPILOT]),
-                                                          (True, [COPILOT, COPILOT])]), HEAD)
+                                                          (True, [COPILOT, COPILOT])]), HEAD, ME)
     assert gaps == ["an unresolved thread at core/x.py:3"] + [
         "a thread at core/x.py:3 resolved with no answer (reply with the fix's sha, or why it is declined)"] * 2
 
@@ -44,3 +49,28 @@ def test_without_copilot_needs_a_reason_and_a_merge(monkeypatch):
         monkeypatch.setattr(sys, "argv", ["premerge.py", *argv])
         assert premerge.main() == 2
 
+
+
+def test_only_the_copilot_bot_counts_not_a_user_whose_login_starts_with_copilot():
+    lookalike = {"reviews": {"nodes": [{"author": {"__typename": "User", "login": "copilot-example-reviewer"},
+                                        "commit": {"oid": HEAD}},
+                                       {"author": {"__typename": "User", "login": COPILOT}, "commit": {"oid": HEAD}}]},
+                 "reviewThreads": {"nodes": []}}
+    assert premerge.review_gaps(lookalike, HEAD, ME) == [f"no Copilot review of the head commit {HEAD[:12]}"]
+
+
+def test_a_thread_the_lander_opened_needs_resolving_but_no_second_voice():
+    assert premerge.review_gaps(_pull([(COPILOT, HEAD)], [(True, [ME]), (True, [ME, ME])]), HEAD, ME) == []
+    assert premerge.review_gaps(_pull([(COPILOT, HEAD)], [(False, [ME])]), HEAD, ME) == [
+        "an unresolved thread at core/x.py:3"]
+
+
+def test_more_reviews_threads_or_comments_than_one_read_returns_refuses_instead_of_guessing():
+    for key in ("reviews", "reviewThreads"):
+        pull = _pull([(COPILOT, HEAD)], [(True, [COPILOT, ME])])
+        pull[key]["totalCount"] = 101
+        assert premerge.review_gaps(pull, HEAD, ME) == [
+            f"more {'reviews' if key == 'reviews' else 'review threads'} than one read returns: check this PR by hand"]
+    pull = _pull([(COPILOT, HEAD)], [(True, [COPILOT, ME])])
+    pull["reviewThreads"]["nodes"][0]["comments"]["totalCount"] = 101
+    assert premerge.review_gaps(pull, HEAD, ME) == ["more comments in one thread than one read returns: check this PR by hand"]

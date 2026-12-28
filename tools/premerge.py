@@ -116,27 +116,36 @@ def _checks_pass(pr: str, fork: bool) -> None:
 
 _REVIEWS = """query($owner: String!, $repo: String!, $pr: Int!) { repository(owner: $owner, name: $repo) {
   pullRequest(number: $pr) {
-    reviews(last: 100) { nodes { author { login } commit { oid } } }
-    reviewThreads(first: 100) { nodes { isResolved path line comments(first: 50) { nodes { author { login } } } } }
+    reviews(last: 100) { totalCount nodes { author { __typename login } commit { oid } } }
+    reviewThreads(first: 100) { totalCount nodes { isResolved path line
+      comments(first: 100) { totalCount nodes { author { login } } } } }
   } } }"""
+#: The one account whose review counts as Copilot's (GraphQL drops REST's `[bot]` suffix); a user named `copilot-x` is not it.
+COPILOT_REVIEWER = "copilot-pull-request-reviewer"
 
 
-def _is_copilot(login: str | None) -> bool:
-    return (login or "").lower().startswith("copilot")
+def _is_copilot(author: dict | None) -> bool:
+    return (author or {}).get("__typename") == "Bot" and (author or {}).get("login") == COPILOT_REVIEWER
 
 
-def review_gaps(pull: dict, head: str) -> list[str]:
-    """What stops a merge in the PR's reviews (GraphQL `pullRequest` above): an empty list lands."""
+def review_gaps(pull: dict, head: str, me: str) -> list[str]:
+    """What stops a merge in the PR's reviews (GraphQL `pullRequest` above): an empty list lands. `me` is the handle
+    landing it: a thread `me` opened needs no answer from someone else, only resolving."""
+    reviews, threads = pull["reviews"], pull["reviewThreads"]
+    partial = [what for what, conn in (("reviews", reviews), ("review threads", threads),
+                                        *(("comments in one thread", t["comments"]) for t in threads["nodes"]))
+               if conn.get("totalCount", 0) > len(conn["nodes"])]
+    if partial:
+        return [f"more {partial[0]} than one read returns: check this PR by hand"]
     gaps = []
-    if not any(_is_copilot((r.get("author") or {}).get("login")) and (r.get("commit") or {}).get("oid") == head
-               for r in pull["reviews"]["nodes"]):
+    if not any(_is_copilot(r.get("author")) and (r.get("commit") or {}).get("oid") == head for r in reviews["nodes"]):
         gaps.append(f"no Copilot review of the head commit {head[:12]}")
-    for thread in pull["reviewThreads"]["nodes"]:
+    for thread in threads["nodes"]:
         authors = [(c.get("author") or {}).get("login") for c in thread["comments"]["nodes"]]
         where = f"{thread.get('path')}:{thread.get('line') or '-'}"
         if not thread["isResolved"]:
             gaps.append(f"an unresolved thread at {where}")
-        elif authors and not any(a != authors[0] for a in authors[1:]):
+        elif authors and authors[0] != me and not any(a != authors[0] for a in authors[1:]):
             gaps.append(f"a thread at {where} resolved with no answer (reply with the fix's sha, or why it is declined)")
     return gaps
 
@@ -148,9 +157,9 @@ def _reviews(pr: str) -> dict:
     return data["data"]["repository"]["pullRequest"]
 
 
-def _reviewed(pr: str, head: str, without_copilot: str | None) -> None:
+def _reviewed(pr: str, head: str, without_copilot: str | None, me: str) -> None:
     pull = _reviews(pr)
-    gaps = review_gaps(pull, head)
+    gaps = review_gaps(pull, head, me)
     copilot_gap = [g for g in gaps if g.startswith("no Copilot review")]
     if copilot_gap and without_copilot:
         gaps.remove(copilot_gap[0])
@@ -176,7 +185,7 @@ def _co_authors(pr: str, name: str) -> list[str]:
 def merge(pr: str, view: dict, head: str, master: str, env: dict[str, str], without_copilot: str | None = None) -> None:
     name, email = _identity()
     _checks_pass(pr, view["isCrossRepository"])
-    _reviewed(pr, head, without_copilot)
+    _reviewed(pr, head, without_copilot, name)
     ident = {**env, "TZ": "UTC", "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email,
              "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email}
     commits = _git("rev-list", f"{master}..{head}").split()
