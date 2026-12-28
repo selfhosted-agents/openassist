@@ -69,8 +69,8 @@ These decide what a fooled model can reach. Loosening one widens the walls ([Sec
 | `irreversible_tools`, `irreversible_bash_patterns` | lists | what counts as irreversible, matched per tool and per shell command |
 | `network_tools`, `tool_hosts`, `network_bash_patterns` | lists | which tools reach the network, and the one host each reaches |
 | `egress_allowlist`, `model_provider_hosts` | host lists | the hosts any run may reach, and the subset that may receive your content |
-| `private_check.mode` | `decide` | `decide` stops a request that would carry private data; the other value only notes it |
-| `read_check.mode` | `observe` | `observe` notes text read earlier that leaves in a request; `decide` stops it |
+| `private_check.mode` | `decide` | `decide` stops a request that would carry private data; `observe` only records it on the audit row |
+| `read_check.mode` | `observe` | `observe` records text read earlier that leaves in a request; `decide` stops it |
 | `recipient_from_outside` | `ask` | a send to an address you did not type, after outside text was read: `ask` (a card naming it) or `deny` |
 | `shell_reader` | `shadow` | the strict shell reader: `shadow` records what it would decide; `off` disables it |
 | `services`, `scopes`, `jobs`, `skills` | tables | which service may call which gateway route, what a scheduled job may do, which skills load |

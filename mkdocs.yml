@@ -121,7 +121,7 @@ nav:
       - Approvals and tool settings: manual/approvals.md
       - Memory: manual/data.md
       - Tasks: manual/automation.md
-      - Activity: manual/runs.md
+      - Activity (History): manual/runs.md
       - Security screen: manual/audit.md
       - Plugins: manual/plugins.md
       - Connectors: manual/connectors.md
