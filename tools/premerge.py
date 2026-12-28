@@ -216,8 +216,10 @@ def merge(pr: str, view: dict, head: str, master: str, env: dict[str, str], with
                 subprocess.run(["git", "-C", str(REPO), "worktree", "remove", "--force", str(tree)], check=False)
     _git("push", "origin", f"{landed}:refs/heads/master")  # the pre-push hook checks identity, time zone and message
     if not as_is:
-        _run("gh", "pr", "close", pr, "--comment", f"Landed on master as {landed}, squashed.",
-             *([] if view["isCrossRepository"] else ["--delete-branch"]))
+        # Landed already: closing and tidying cannot refuse it. The branch goes from origin only; a local one may be a worktree's.
+        _run("gh", "pr", "close", pr, "--comment", f"Landed on master as {landed}, squashed.")
+        if not view["isCrossRepository"]:
+            subprocess.run(["git", "-C", str(REPO), "push", "-q", "origin", "--delete", view["headRefName"]], check=False)
     print(f"merge: PR #{pr} landed on master as {landed[:12]}" + ("" if as_is else ", squashed; the PR is closed with a link"))
 
 
