@@ -12,8 +12,12 @@ from core.rooms.domain import crossing
 from core.rooms.domain.crossing import Call, Close, Decision, Skipped, outlived, read
 
 REPO = Path(__file__).resolve().parents[2]
-FIXTURE = REPO / "tests" / "fixtures" / "smokescreen" / "v0.1.0.stderr.jsonl"
+FIXTURE = REPO / "tests" / "fixtures" / "smokescreen" / "v1.0.1.stderr.jsonl"
 LINES = FIXTURE.read_bytes().splitlines()
+#: Named, so a bump that adds a line of talk moves no test: the first allowed tunnel's decision and its close, and the talk before them.
+DECISION = next(line for line in LINES if b"CANONICAL-PROXY-DECISION" in line)
+CLOSE = next(line for line in LINES if b"CANONICAL-PROXY-CN-CLOSE" in line)
+HEAD = LINES[:LINES.index(DECISION)]
 
 
 def test_the_fixture_is_of_the_binary_the_image_pins():
@@ -36,8 +40,8 @@ def test_an_allowed_tunnel_is_a_decision_that_is_open_and_a_close_that_has_its_b
     assert (decision.host, decision.allow, decision.reason, decision.error) == ("example.com:443", True, "host matched allowed domain in rule", "")
     assert (decision.closed_ms, decision.bytes_in, decision.bytes_out) == (None, None, None), "a tunnel is open until its close line"
     assert (close.conn, close.host, close.opened_ms, close.bytes_in, close.bytes_out, close.error) == (decision.conn, "example.com:443", decision.opened_ms,
-                                                                                                      6519, 1676, "")
-    assert close.closed_ms > close.opened_ms and close.closed_ms % 1000 == 3, "the image writes nanoseconds (`...37.003151508Z`), and they are read"
+                                                                                                      4902, 585, "")
+    assert close.closed_ms > close.opened_ms and close.closed_ms % 1000 == 932, "the image writes nanoseconds (`...28.932794884Z`), and they are read"
 
 
 def test_a_host_off_the_list_is_a_refusal_with_nothing_across():
@@ -48,7 +52,7 @@ def test_a_host_off_the_list_is_a_refusal_with_nothing_across():
 
 def test_a_listed_name_that_resolves_to_a_private_address_is_a_refusal_with_the_proxys_reason():
     (decision,) = crossings_to("localhost:443")
-    assert not decision.allow and "Not Global Unicast" in decision.reason and decision.closed_ms == decision.opened_ms
+    assert not decision.allow and "denied by rule 'Deny: Self Connection'" in decision.reason and decision.closed_ms == decision.opened_ms
 
 
 def test_a_dns_failure_is_allowed_by_the_list_but_nothing_crossed():
@@ -70,11 +74,15 @@ def test_a_tunnel_held_open_across_the_stop_closes_with_nothing_counted_and_the_
     assert isinstance(held, Decision) and isinstance(close, Close) and (close.conn, close.bytes_in, close.bytes_out) == (held.conn, 0, 0)
 
 
+#: goproxy's own plain-text line when a client hung up before the answer, as an earlier pin wrote it.
+GOPROXY_WARN = b"2026/11/14 02:07:10 [007] WARN: Cannot write response that reject http CONNECT: write tcp 172.17.0.7:4750->172.17.0.1:59432: write: broken pipe"
+
+
 def test_what_goproxys_own_logger_writes_is_the_proxys_talk_and_a_plain_line_that_is_not_its_shape_is_unreadable():
-    """The last line of the fixture is the image's own plain-text talk when a client hung up: no crossing, and never a gap."""
-    assert LINES[-1].startswith(b"2026/") and read(LINES[-1]) is Skipped.TALK
-    for line in (b"panic: runtime error: index out of range", b"2026/01/01 00:00:00 something else", b"[007] WARN: no date", b"x" + LINES[-1],
-                 LINES[-1].replace(b"] WARN: ", b"] ERROR: "), LINES[-1].replace(b"] WARN: ", b"] INFO: ")):
+    """goproxy's plain-text talk about a client that hung up: no crossing, and never a gap."""
+    assert read(GOPROXY_WARN) is Skipped.TALK
+    for line in (b"panic: runtime error: index out of range", b"2026/01/01 00:00:00 something else", b"[007] WARN: no date", b"x" + GOPROXY_WARN,
+                 GOPROXY_WARN.replace(b"] WARN: ", b"] ERROR: "), GOPROXY_WARN.replace(b"] WARN: ", b"] INFO: ")):
         assert read(line) is Skipped.UNREADABLE, line
 
 
@@ -156,7 +164,7 @@ def test_a_log_read_whole_begins_with_smokescreens_first_line_and_one_that_lost_
 
 
 def test_a_host_is_cut_to_what_a_name_can_be():
-    found = {**json.loads(LINES[3]), "requested_host": "h" * 5000, "decision_reason": "r" * 5000}
+    found = {**json.loads(next(line for line in LINES if b"CANONICAL-PROXY-DECISION" in line)), "requested_host": "h" * 5000, "decision_reason": "r" * 5000}
     decision = read(json.dumps(found).encode())
     assert isinstance(decision, Decision) and len(decision.host) == crossing.HOST_MAX and len(decision.reason) == crossing.REASON_MAX
 

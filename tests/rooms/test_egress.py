@@ -258,7 +258,7 @@ def test_a_name_that_only_looks_like_a_number_is_a_name(host):
 
 @attack("rt-57")
 def test_the_proxys_config_allows_no_private_or_shared_range_so_the_default_deny_stands():
-    """Smokescreen (v0.1.0) denies private, loopback, link-local and CGNAT (100.64.0.0/10) addresses and the IPv6 forms that embed an IPv4 one, unless the config names ranges to allow."""
+    """Smokescreen denies private, loopback, link-local and CGNAT (100.64.0.0/10) addresses and the IPv6 forms that embed an IPv4 one, unless the config names ranges to allow."""
     rendered = json.loads(egress.config())
     assert not {key for key in rendered if "allow" in key and key != "allow_missing_role"}
     assert "allow_ranges" not in rendered and "unsafe_allow_private_ranges" not in rendered and "deny_ranges" not in rendered

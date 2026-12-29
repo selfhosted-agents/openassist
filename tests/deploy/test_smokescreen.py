@@ -199,7 +199,7 @@ def test_each_instance_loads_its_own_callers_acl():
 
 def test_the_image_is_the_pinned_tag_on_scratch_as_a_non_root_uid_and_is_in_the_vendor_list():
     text = (REPO / "deploy" / "smokescreen.Dockerfile").read_text(encoding="utf-8")
-    (tag,) = re.findall(r"go install .*github\.com/stripe/smokescreen@(v\d+\.\d+\.\d+)\s", text)
+    (tag,) = re.findall(r"go get github\.com/stripe/smokescreen@(v\d+\.\d+\.\d+)\s", text)
     assert re.search(r"^FROM scratch$", text, re.M) and re.search(r"^USER 65532:65532$", text, re.M)
     vendor = {v["id"]: v for v in json.loads((REPO / "config" / "vendors.json").read_text())["vendors"]}["smokescreen"]
     assert vendor["verdict"] == "adopted" and vendor["licence"] == "MIT" and vendor["version"].startswith(tag)

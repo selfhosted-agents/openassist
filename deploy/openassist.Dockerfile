@@ -127,6 +127,10 @@ COPY --from=ui /usr/local/bin/node /usr/local/bin/node
 COPY --from=ui /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+# NO PIP: uv installs everything here, and the base image's pip carries its own copies of urllib3, msgpack and setuptools
+# for a scanner to find. A failed `pip` in the runner is told uv's line (core/agent/bash.py `_FAILURE_NOTES`).
+RUN /usr/local/bin/python3 -m pip uninstall --yes --quiet pip \
+ && rm -f /usr/local/lib/python3.13/ensurepip/_bundled/*.whl /usr/local/bin/pip /usr/local/bin/pip3*
 
 # ----------------------------------------------------------------------- the mounts --
 #

@@ -26,7 +26,13 @@ The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.
   `openassist-gateway`, `openassist-smokescreen`), the bundle, `install.sh` and `SHA256SUMS`, each with a build attestation.
 - A documentation site: install and first run, the manual, backup, remote access, configuration, troubleshooting, a
   FAQ and a roadmap.
+- Each release scans its images before pushing them: a fixable HIGH or CRITICAL CVE stops the release unless
+  `deploy/trivyignore.yaml` accepts it, with a reason and an expiry date.
 
 ### Changed
 - A `config/policy.json` carrying a `cedar` key now stops the gateway from starting: delete the `cedar` key, since the policy loader refuses any key it does not define.
 - A `config/policy.json` carrying a `services.vault.tcp` block now stops the vault from starting: delete the `services.vault.tcp` block, since the vault's grants name callers, not listeners.
+- The egress proxy is smokescreen v1.0.1 (from v0.1.0), built with a patched `golang.org/x/net`. It also refuses the
+  proxy's own addresses on every port, not only its listening one.
+- The image ships no `pip`: install Python packages in the runner with `uv pip`. A `pip` the shell cannot find is told
+  the `uv pip` line that works.

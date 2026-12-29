@@ -160,6 +160,6 @@ def needs_network(command: str) -> str | None:
                 return _sentence(f"`{name} {args[0]}{' ' + names[0] if names else ''}`", f"npm:{names[0]}" if names else "")
         elif name in ("apt", "apt-get", "apk", "brew", "dnf", "yum") and args[:1] and args[0] in ("install", "add"):
             return (f"This shell has no network and no root, so `{name} {args[0]}` cannot install anything; nothing was run and nobody was "
-                    "asked. It already has git, python with uv and pip, node with npm, jq and unzip; for a repo or a package, call "
+                    "asked. It already has git, python with uv, node with npm, jq and unzip; for a repo or a package, call "
                     f"fetch_source, which saves it in sources/. {_INSTALL} {_TELL}")
     return None

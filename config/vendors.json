@@ -201,10 +201,10 @@
       "name": "smokescreen (Stripe's egress proxy)",
       "kind": "external-service",
       "verdict": "adopted",
-      "version": "v0.1.0, built from source by deploy/smokescreen.Dockerfile",
+      "version": "v1.0.1 with golang.org/x/net v0.64.0, built from source by deploy/smokescreen.Dockerfile",
       "licence": "MIT",
       "pinned_exactly": true,
-      "why": "Every route off the machine for a credentialed process or the edge: it allows by hostname and refuses private addresses, so a compromised package in hostd cannot post a key to a host nobody listed. Stripe publishes release binaries and no pullable image, so the Dockerfile `go install`s the tag, which the Go checksum database verifies. One instance per caller, because stock smokescreen names a caller only by TLS client certificate.",
+      "why": "Every route off the machine for a credentialed process or the edge: it allows by hostname and refuses private addresses, so a compromised package in hostd cannot post a key to a host nobody listed. The Dockerfile builds the tag beside the health and proxylist binaries, raising a library past the tag's own requirement when that library has a known vulnerability; the Go checksum database verifies every module. One instance per caller, because stock smokescreen names a caller only by TLS client certificate.",
       "trigger": "A second caller needs its own host list (rooms, plugins) -> a per-caller ACL generated from the caller's declared scopes, and a role mechanism then (client certificates or a RoleFromRequest hook), not another instance each. A bump of the pin -> recapture tests/fixtures/smokescreen/ from the new binary: the rooms broker reads each room's proxy log (core/rooms/domain/crossing.py) and a changed line shape is a room's egress it can no longer see.",
       "recorded_at": "docker-compose.yml"
     },

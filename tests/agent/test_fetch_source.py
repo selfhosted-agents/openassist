@@ -257,6 +257,9 @@ def test_a_shell_command_that_reached_for_the_network_is_pointed_at_fetch_source
 
 @pytest.mark.parametrize(("code", "output", "says"), [
     (126, "/bin/bash: line 1: ./venv/bin/pip: Permission denied\n", "uv pip install --python <venv>/bin/python"),
+    (127, "sh: 1: pip: not found\n", "This shell has no pip: uv pip install --python .venv/bin/python"),
+    (127, "/bin/bash: line 1: pip3: command not found\n", "This shell has no pip: uv pip install --python .venv/bin/python"),
+    (1, "/usr/local/bin/python3: No module named pip\n", "This shell has no pip: uv pip install --python .venv/bin/python"),
     (1, "error: Building source distributions is disabled, but attempted to build `markupsafe`\n", "fetch_source it first"),
     (2, "error: Failed to create virtual environment\n  cause: A virtual environment already exists at: .venv\n",
      "cd /workspace && uv venv --allow-existing. Never reuse a venv inside a fetched folder"),

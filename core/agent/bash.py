@@ -134,6 +134,10 @@ _FAILURE_NOTES = (
     ((126,), re.compile(r"(?:^|: )\S*/\S*: Permission denied$", re.MULTILINE),
      "\n[The workspace is mounted noexec: no file in it runs by path, a venv's pip included. Use uv pip install --python <venv>/bin/python "
      "--offline --no-index --find-links sources <folder or name>, and run what it installs as <venv>/bin/python -m <module>.]"),
+    # THE IMAGE SHIPS NO PIP (deploy/openassist.Dockerfile): uv installs, and the line that works is uv's.
+    ((), re.compile(r"(?:\bpip3?: (?:command )?not found|No module named pip)$", re.MULTILINE),
+     "\n[This shell has no pip: uv pip install --python .venv/bin/python --offline --no-index --find-links sources <folder or name> "
+     "(uv venv --allow-existing makes .venv first).]"),
     ((), re.compile(r"Building source distributions is disabled"),
      "\n[--only-binary :all: refuses to build from source: for a folder you fetched, drop --only-binary; for a dependency with no wheel, "
      "fetch_source it first.]"),

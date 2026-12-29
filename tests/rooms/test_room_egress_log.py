@@ -41,7 +41,7 @@ def iso(ms: int) -> str:
 
 def decision(conn: str, host: str, at_ms: int, *, allow: bool = True, reason: str = "host matched allowed domain in rule", trace_id: str = "",
              error: str = "", kind: str = "connect") -> str:
-    """One CANONICAL-PROXY-DECISION line, as smokescreen v0.1.0 writes it (`tests/fixtures/smokescreen`)."""
+    """One CANONICAL-PROXY-DECISION line, as the pinned smokescreen writes it (`tests/fixtures/smokescreen`)."""
     found = {"allow": allow, "decision_reason": reason, "dns_lookup_time_ms": 1, "enforce_would_deny": not allow, "id": conn, "level": "info",
              "msg": "CANONICAL-PROXY-DECISION", "project": "room", "proxy_type": kind, "requested_host": host, "role": "", "start_time": iso(at_ms),
              "trace_id": trace_id}

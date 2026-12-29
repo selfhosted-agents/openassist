@@ -1,7 +1,7 @@
 """What a room's smokescreen says it did, read into the broker's egress rows.
 
 Smokescreen (pinned) writes logrus JSON lines to its own stderr, which no room can write. `CANONICAL-PROXY-DECISION`
-and `CANONICAL-PROXY-CN-CLOSE` are crossings; all else is talk (`tests/fixtures/smokescreen/v0.1.0.stderr.jsonl`).
+and `CANONICAL-PROXY-CN-CLOSE` are crossings; all else is talk (`tests/fixtures/smokescreen/v1.0.1.stderr.jsonl`).
 Values come from the room's request, so each is bounded; the `trace_id` header is never read, a call owns the
 connections opened in its window. Smokescreen copies headers unbounded, so see `LONG_LINE`.
 """

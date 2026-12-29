@@ -115,11 +115,35 @@ def test_the_matrix_is_the_images_the_compose_file_builds_by_the_dockerfile_that
 def test_every_image_is_built_for_both_architectures_with_its_provenance_and_sbom():
     build = _uses("images", "docker/build-push-action")["with"]
     assert build["platforms"] == "linux/amd64,linux/arm64" and build["file"] == "${{ matrix.dockerfile }}" and build["context"] == "."
-    assert "sbom" in build and "provenance" in build and "mode=max" in build["provenance"]
+    assert "sbom" in build and "provenance" in build and "mode=min" in build["provenance"], \
+        "mode=max writes the whole event payload into the image: the pusher's account and the tagged commit's author"
     assert build["build-args"] == "VERSION=${{ needs.verify.outputs.tag }}", "the stamp core/version.py reads"
     assert "cache-from" not in build and "cache-to" not in build
     assert _uses("images", "docker/setup-qemu-action")["with"]["cache-image"] is False, "no cached privileged image beside the package token"
     _uses("images", "docker/setup-buildx-action")
+
+
+def test_each_image_is_scanned_before_anything_is_pushed_and_a_finding_not_accepted_fails_the_release():
+    steps = _steps("images")
+    (scan,) = [i for i, s in enumerate(steps) if "trivy" in str(s.get("run", ""))]
+    (build,) = [i for i, s in enumerate(steps) if str(s.get("uses", "")).startswith("docker/build-push-action@")]
+    assert scan < build, "a vulnerable image is refused before it has a tag in the registry"
+    run, env = steps[scan]["run"], {**JOBS["images"].get("env", {}), **steps[scan].get("env", {})}
+    assert 'echo "${TRIVY_SHA256}  $tgz" | sha256sum -c -' in run and re.fullmatch(r"[0-9a-f]{64}", env["TRIVY_SHA256"])
+    assert re.fullmatch(r"\d+\.\d+\.\d+", env["TRIVY_VERSION"])
+    assert "docker buildx build --platform linux/amd64 --load" in run, "the push build reuses these layers from the builder"
+    for flag in ("--exit-code 1", "--severity HIGH,CRITICAL", "--ignore-unfixed", "--ignorefile deploy/trivyignore.yaml", "--scanners vuln"):
+        assert flag in run, flag
+
+
+def test_an_accepted_finding_says_why_is_only_in_npms_own_tree_and_expires():
+    import datetime
+    accepted = yaml.safe_load((REPO / "deploy" / "trivyignore.yaml").read_text(encoding="utf-8"))["vulnerabilities"]
+    assert accepted and len({v["id"] for v in accepted}) == len(accepted)
+    for entry in accepted:
+        assert set(entry) == {"id", "paths", "statement", "expired_at"}, entry
+        assert entry["paths"] == ["usr/local/lib/node_modules/npm/**"] and len(entry["statement"]) > 40, entry
+        assert entry["expired_at"] <= datetime.date.today() + datetime.timedelta(days=120), "a reviewed exception is read again within four months"
 
 
 def test_the_image_links_to_its_repository_on_the_image_and_on_the_index():
@@ -128,6 +152,9 @@ def test_the_image_links_to_its_repository_on_the_image_and_on_the_index():
     assert 'echo "index:org.opencontainers.image.source=$source"' in script, "a multi-platform image is linked by its index"
     for label in ("version", "revision", "licenses", "title", "description"):
         assert f"org.opencontainers.image.{label}=" in script
+    for entry in JOBS["images"]["strategy"]["matrix"]["include"]:
+        assert f'            {entry["image"]}) part="' in TEXT, f"the package page of {entry['image']} says what it is"
+    assert "One of three images that run together, never alone: install with the one line in $source" in script
 
 
 def test_the_tags_come_from_the_one_function_that_decides_them():

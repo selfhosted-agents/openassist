@@ -9,7 +9,7 @@
 // `--allow-address`, nothing wider. A row resolving to loopback, link-local or this container's own
 // networks is refused whole, because a smokescreen allow entry beats its own refusal of those.
 //
-// Smokescreen v0.1.0 cannot reload: every signal means quit. So a changed list kills it and starts it
+// The pinned smokescreen cannot reload: every signal means quit. So a changed list kills it and starts it
 // again here, cutting the calls in flight; nobody is given the Docker socket for it. If smokescreen
 // exits on its own, so does this, and Docker restarts the container.
 package main

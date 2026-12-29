@@ -12,7 +12,7 @@ from core.rooms.adapters.follower import Followers, feed
 from core.rooms.domain import crossing
 from core.rooms.ports import EngineError
 from tests.rooms.conftest import eventually
-from tests.rooms.test_crossing_read import LINES
+from tests.rooms.test_crossing_read import CLOSE, DECISION, HEAD, LINES
 
 CLOCK = lambda: 5.0  # noqa: E731
 
@@ -56,13 +56,13 @@ def test_a_line_cut_anywhere_across_chunks_is_one_line():
 
 def test_the_last_line_with_no_newline_is_read_and_empty_lines_are_nothing():
     log = Log()
-    feed("r1", [b"\n\n", LINES[3], b"\n\n   \n", LINES[4]], log, CLOCK)
+    feed("r1", [b"\n\n", DECISION, b"\n\n   \n", CLOSE], log, CLOCK)
     assert kinds(log) == ["Decision", "Close"]
 
 
 def test_a_line_longer_than_any_the_proxy_writes_is_one_unreadable_and_what_follows_it_is_still_read():
     long = b"x" * (crossing.LINE_MAX + 5)
-    for chunks in ([long + b"\n" + LINES[3] + b"\n"], [long[:70_000], long[70_000:], b"\n", LINES[3], b"\n"], [b"y" * 70_000, b"\n" + LINES[3] + b"\n"]):
+    for chunks in ([long + b"\n" + DECISION + b"\n"], [long[:70_000], long[70_000:], b"\n", DECISION, b"\n"], [b"y" * 70_000, b"\n" + DECISION + b"\n"]):
         log = Log()
         feed("r1", chunks, log, CLOCK)
         assert kinds(log) == ["gap", "unreadable", "Decision"], [len(c) for c in chunks]
@@ -76,7 +76,7 @@ def test_a_long_line_with_no_end_is_counted_when_the_stream_ends():
 
 def test_the_proxys_own_talk_is_dropped_and_what_is_not_json_is_counted():
     log = Log()
-    feed("r1", [LINES[0] + b"\n", b"panic: runtime error\n", LINES[1] + b"\n"], log, CLOCK)
+    feed("r1", [HEAD[0] + b"\n", b"panic: runtime error\n", HEAD[1] + b"\n"], log, CLOCK)
     assert log.told == [("unreadable", "r1")]
 
 
@@ -156,7 +156,7 @@ def test_a_stream_that_breaks_is_a_gap_too_and_so_is_a_row_that_could_not_be_kep
     log.crossed = lambda room, seen: (_ for _ in ()).throw(OSError("disk full"))        # type: ignore[method-assign]
     watching.follow("r2", again.open)
     watching.arm("r2")
-    again.chunks.append(LINES[3] + b"\n")
+    again.chunks.append(DECISION + b"\n")
     assert eventually(lambda: lost == ["r1", "r2"])
 
 
@@ -165,8 +165,8 @@ def test_a_stop_that_was_asked_for_is_not_a_loss_and_reads_the_log_to_the_end_fi
     stream = Streams()
     watching.follow("r1", stream.open)
     watching.arm("r1")
-    stream.chunks.append(LINES[3] + b"\n" + LINES[4] + b"\n")
-    watching.drain("r1", stream.ended.set, lambda: [b"\n".join(LINES[:3]) + b"\n"])         # only the start of the log is looked at again: it begins as it did
+    stream.chunks.append(DECISION + b"\n" + CLOSE + b"\n")
+    watching.drain("r1", stream.ended.set, lambda: [b"\n".join(HEAD) + b"\n"])         # only the start of the log is looked at again: it begins as it did
     assert kinds(log) == ["Decision", "Close", "drained"] and lost == [] and not any(t[0] == "gap" for t in log.told)
 
 
@@ -176,8 +176,8 @@ def test_a_followed_proxys_log_that_has_lost_its_start_when_the_follower_is_join
     stream = Streams()
     watching.follow("r1", stream.open)
     watching.arm("r1")
-    stream.chunks.append(LINES[3] + b"\n" + LINES[4] + b"\n")
-    watching.drain("r1", stream.ended.set, lambda: [b"\n".join(LINES[3:5]) + b"\n"])
+    stream.chunks.append(DECISION + b"\n" + CLOSE + b"\n")
+    watching.drain("r1", stream.ended.set, lambda: [b"\n".join([DECISION, CLOSE]) + b"\n"])
     assert kinds(log) == ["Decision", "Close", "gap", "drained"] and ("gap", "r1", "log_rotated") in log.told and lost == []
     log.told.clear()
     again = Streams()
@@ -192,22 +192,22 @@ def test_the_first_line_is_looked_at_and_the_rest_of_the_stream_is_let_go():
 
     def stream():
         try:
-            yield b"\n".join(LINES[:2]) + b"\n"
+            yield b"\n".join(HEAD[:2]) + b"\n"
             yield b"never asked for"
         finally:
             closed.append(True)
 
     assert follower.intact(stream()) is True and closed == [True]
-    assert follower.intact(iter([LINES[0][:20], LINES[0][20:] + b"\n"])) is True, "a first line that arrives in two chunks"
-    assert follower.intact(iter([LINES[3] + b"\n"])) is False and follower.intact(iter([])) is False
+    assert follower.intact(iter([HEAD[0][:20], HEAD[0][20:] + b"\n"])) is True, "a first line that arrives in two chunks"
+    assert follower.intact(iter([DECISION + b"\n"])) is False and follower.intact(iter([])) is False
     assert follower.intact(iter([b"x" * (crossing.LINE_MAX + 1)])) is False
 
 
 def test_a_proxys_begin_check_is_true_for_no_proxy_and_for_no_log_and_false_when_the_engine_cannot_say(followers):
     watching, log = followers
     assert watching.begins(lambda: None) is True
-    assert watching.begins(lambda: SimpleNamespace(logs=lambda **kw: iter([LINES[0] + b"\n"]))) is True
-    assert watching.begins(lambda: SimpleNamespace(logs=lambda **kw: iter([LINES[3] + b"\n"]))) is False
+    assert watching.begins(lambda: SimpleNamespace(logs=lambda **kw: iter([HEAD[0] + b"\n"]))) is True
+    assert watching.begins(lambda: SimpleNamespace(logs=lambda **kw: iter([DECISION + b"\n"]))) is False
 
     def cannot():
         raise OSError("the engine did not answer")
@@ -218,7 +218,7 @@ def test_a_proxys_begin_check_is_true_for_no_proxy_and_for_no_log_and_false_when
 
 def test_a_proxy_nobody_followed_is_read_whole_and_a_log_that_cannot_be_read_is_a_gap(followers):
     watching, log = followers
-    watching.drain("orphan", lambda: None, lambda: [b"\n".join(LINES[:5]) + b"\n"])
+    watching.drain("orphan", lambda: None, lambda: [b"\n".join([*HEAD, DECISION, CLOSE]) + b"\n"])
     assert kinds(log) == ["Decision", "Close", "drained"]
     log.told.clear()
 
@@ -235,13 +235,13 @@ def test_an_orphans_log_of_many_megabytes_is_streamed_and_not_held(followers):
     talk = b'{"level":"info","msg":"a line that is the proxy\'s own talk"}\n'
 
     def chunks():
-        yield LINES[0] + b"\n"
+        yield HEAD[0] + b"\n"
         for _ in range(400):
             yield talk * 600
-        yield LINES[3] + b"\n"
+        yield DECISION + b"\n"
 
     watching.drain("orphan", lambda: None, chunks)
-    assert log.told == [("crossed", "orphan", crossing.read(LINES[3])), ("drained", "orphan")]
+    assert log.told == [("crossed", "orphan", crossing.read(DECISION)), ("drained", "orphan")]
 
 
 def test_a_proxy_that_will_not_stop_is_still_drained_and_removed_by_the_caller(followers):
@@ -272,7 +272,7 @@ def test_a_log_that_cannot_be_written_never_stops_a_proxy_being_removed(follower
 
 
 def long_decision(size: int) -> bytes:
-    return LINES[3].replace(b'"trace_id":""', b'"trace_id":"' + b"<" * size + b'"') + b"\n"
+    return DECISION.replace(b'"trace_id":""', b'"trace_id":"' + b"<" * size + b'"') + b"\n"
 
 
 def in_chunks(data: bytes, size: int = 16_384) -> list[bytes]:
@@ -286,7 +286,7 @@ def test_a_line_longer_than_an_honest_request_makes_is_read_when_it_parses_and_t
     feed("r1", in_chunks(long_decision(100_000)), log, CLOCK)
     assert kinds(log) == ["gap", "Decision"] and log.told[0] == ("gap", "r1", "unreadable")
     short = Log()
-    feed("r1", in_chunks(LINES[3] + b"\n"), short, CLOCK)
+    feed("r1", in_chunks(DECISION + b"\n"), short, CLOCK)
     assert kinds(short) == ["Decision"], "an honest line is no gap"
 
 
@@ -300,7 +300,7 @@ def test_a_line_of_the_most_there_is_costs_framing_two_copies_of_itself_and_read
     """A room's long header is a long line, and rooms are not counted, so what one line holds at its peak is bounded by `LINE_MAX`."""
     import tracemalloc
 
-    data = long_decision(crossing.LINE_MAX - len(LINES[3]) - 1024)
+    data = long_decision(crossing.LINE_MAX - len(DECISION) - 1024)
     assert crossing.LINE_MAX - 4096 < len(data) < crossing.LINE_MAX
 
     def stream():
@@ -328,7 +328,7 @@ def test_a_log_the_engine_rotated_the_start_of_is_a_gap_and_a_whole_one_is_not(f
     watching.drain("whole", lambda: None, lambda: [whole])
     assert not any(t[0] == "gap" for t in log.told)
     log.told.clear()
-    watching.drain("rotated", lambda: None, lambda: [whole[len(LINES[0]) + 1:]])
+    watching.drain("rotated", lambda: None, lambda: [whole[len(HEAD[0]) + 1:]])
     assert log.told[0] == ("gap", "rotated", "log_rotated") and kinds(log)[-1] == "drained", "what was read of it is kept, and the room says what is missing"
     log.told.clear()
     watching.drain("quiet", lambda: None, lambda: [])
@@ -431,10 +431,10 @@ def test_a_follower_still_behind_when_the_stops_wait_is_over_is_a_gap(followers,
 
     def stream():
         stuck.wait(5)                                   # a reader that is busy with a flood
-        yield LINES[3] + b"\n"
+        yield DECISION + b"\n"
 
     watching.follow("r1", stream)
     watching.arm("r1")
-    watching.drain("r1", lambda: None, lambda: [b"\n".join(LINES[:3]) + b"\n"])
+    watching.drain("r1", lambda: None, lambda: [b"\n".join(HEAD) + b"\n"])
     stuck.set()
     assert ("gap", "r1", "stream_behind") in log.told and log.told[-1] == ("drained", "r1")
