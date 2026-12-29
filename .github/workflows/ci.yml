@@ -94,6 +94,8 @@ jobs:
     outputs:
       # The `nightly` job reads it: a green night closes the ci-nightly issue only when the suites ran.
       full: ${{ steps.mode.outputs.full }}
+      # The `journey` job reads it: the base branch's scope says whether this PR changes how the stack is built or wired.
+      journey: ${{ steps.mode.outputs.journey }}
     # The toolchain lanes and tests a PR runs (tools/check_scope.py --lanes, sets in tools/repo_sets.py): a docs-only PR
     # runs the identity sweep and the PR tier's four test directories (no npm or go). Every other event runs every lane.
     env:
@@ -282,6 +284,18 @@ jobs:
 
   # Nobody watches a 3 a.m. run, so the nightly reports where the builders already look. Its own job, so the one token
   # that may write issues never runs beside a pull request's code: `check` holds no write scope at all.
+  # The full-stack journey on a PR that changes how the stack is built or wired (repo_sets.JOURNEY_PATHS): a base-image or
+  # dependency bump lands only on a stack that came up and held its walls. Stub model, no secret. `make merge` requires
+  # it for such a PR from master's own copy of the paths, so dropping this job does not drop the requirement.
+  journey:
+    needs: check
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.check.result == 'success' && needs.check.outputs.journey == 'true'
+    uses: ./.github/workflows/journey-full.yml
+    with:
+      ref: ${{ github.sha }}   # the PR merged with master, the tree `check` judged
+    permissions:
+      contents: read
+
   nightly:
     needs: check
     if: always() && github.event_name == 'schedule' && (needs.check.result == 'failure' || (needs.check.result == 'success' && needs.check.outputs.full == 'true'))
