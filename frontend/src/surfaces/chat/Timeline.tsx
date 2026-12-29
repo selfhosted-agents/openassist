@@ -26,6 +26,7 @@ import Endpoint from "./Endpoint";
 import { Receipt } from "./Receipt";
 import { receiptOf, stayed, withStoredReach } from "./receiptFacts";
 import { isLoaded } from "../../kernel/lib/loadedCall";
+import { keepTap, keptTap } from "./detailsTaps";
 
 import type { Approval, SpanFrame, TraceStep } from "../../contract/wire";
 
@@ -127,7 +128,10 @@ export type TimelineProps = {
 /** One turn's timeline: collapsed to a summary line, expanded to the chronological steps. */
 export function Timeline({ steps, stepsGap, thinking, work, settled, traceId, model,
                           live = false, defaultOpen, onInspect, approvals, waiting, onCopy, onAgain, onFork, pager }: TimelineProps) {
-  const [open, setOpen] = useState(defaultOpen ?? (live && !onInspect));
+  // The owner's own Details tap on this trace, kept across the remount from the live run to the stored message (`detailsTaps.ts`).
+  const kept = keptTap(traceId);
+  const [open, setOpenState] = useState(kept ?? defaultOpen ?? (live && !onInspect));
+  const setOpen = (next: boolean) => { setOpenState(next); if (toggled.current) keepTap(traceId, next); };
   const [min, setMin] = useState(false);
   // THE READER'S OWN TOGGLE WINS, FOREVER, ONCE PRESSED. `wasLive` is what tells a turn
   // that just finished from one that was never live (a reopened message has nothing to
@@ -136,7 +140,7 @@ export function Timeline({ steps, stepsGap, thinking, work, settled, traceId, mo
   // a render, and a ref set from an event handler is read by the very next effect run,
   // which a state update racing this same commit would not guarantee.
   const wasLive = useRef(live);
-  const toggled = useRef(false);
+  const toggled = useRef(kept !== undefined);
   useEffect(() => {
     if (wasLive.current && !live && !toggled.current && !onInspect) setOpen(false);
     wasLive.current = live;

@@ -14,7 +14,10 @@ import { act, configure, getConfig } from "@testing-library/react";
 // React's own scheduler, the instance react-dom queues its work in (a dependency of react-dom, resolved from the same node_modules).
 import { unstable_IdlePriority as idle, unstable_scheduleCallback as schedule } from "scheduler";
 
+import { afterEach } from "vitest";
+
 import { setHoldMs } from "../src/kernel/lib/decidehold";
+import { forgetDetailsTaps } from "../src/surfaces/chat/detailsTaps";
 
 /* A `findBy*` or `waitFor` that resolves has seen the DOM, and not yet the effects of the commit that drew it. React 19 runs a commit's passive effects in a
  * task of its own, and testing-library lets one 0 ms timer go by before it hands back: under load that timer can win (40 commits of 300 on a quiet machine
@@ -42,3 +45,6 @@ configure({
 /* A decide is held four seconds for Undo (`decidehold.ts`). The tests that drive a card to its POST are about the POST, so they run with no
  * hold; `tests/decide-hold.test.tsx` puts the four seconds back and tests the hold itself. */
 setHoldMs(0);
+
+/* The Details taps a Timeline keeps per trace for the tab (`surfaces/chat/detailsTaps.ts`): every test is a fresh tab, and the fixtures reuse trace ids. */
+afterEach(() => forgetDetailsTaps());
