@@ -9,6 +9,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
@@ -72,7 +73,7 @@ if args[:1] == ["compose"]:
 if args[:1] == ["run"]:
     entry, mounts, i = None, [], 1
     while i < len(args) and args[i].startswith("-"):
-        if args[i] in ("--user", "-v", "--entrypoint"):
+        if args[i] in ("--user", "-v", "--entrypoint", "--network"):
             if args[i] == "-v":
                 mounts.append(args[i + 1])
             if args[i] == "--entrypoint":
@@ -88,6 +89,8 @@ if args[:1] == ["run"]:
     log(f"run {entry} while={state()}")
     if entry == "tar":
         extract(cmd)
+    if entry == "python":                       # the image's interpreter: this checkout's, where `core` imports
+        entry = os.environ["FAKE_PYTHON"]
     os.execvp(entry, [entry] + cmd)
 sys.exit(0)
 '''
@@ -118,7 +121,8 @@ def _restore(tmp_path: Path, members: dict[str, bytes], *, passphrase: str = PAS
     archive = tmp_path / "backup.tar.enc"
     _seal(_archive(members), archive)
     env = {k: v for k, v in os.environ.items() if k not in ("DOCKER_CONTEXT", "DOCKER_HOST")}
-    env |= {"OPENASSIST_PROJECT": "p", "FAKE_ROOT": str(tmp_path), "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"}
+    env |= {"OPENASSIST_PROJECT": "p", "FAKE_ROOT": str(tmp_path), "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}",
+            "FAKE_PYTHON": sys.executable}
     done = subprocess.run(["bash", str(REPO / "deploy" / "restore.sh"), str(archive)], env=env, input=passphrase + "\n", capture_output=True, text=True, timeout=60)
     return done, (tmp_path / "log").read_text().splitlines()
 

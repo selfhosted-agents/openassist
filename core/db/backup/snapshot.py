@@ -1,18 +1,13 @@
 """`deploy/backup.sh`'s archive, and `deploy/restore.sh`'s last step for a database it put back.
 
 `python -I -m core.db.backup.snapshot ROOT VOLUME...` writes a tar of each `ROOT/VOLUME` to standard output, as
-`tar -C ROOT -cf - VOLUME...` would, but for two things:
+`tar -C ROOT -cf - VOLUME...` would, but each SQLite database goes in as SQLite's own copy (backup API), under its
+name, owner, mode and time, with its `-wal`, `-shm` and `-journal` left out: a byte copy of a live database is torn or
+fails while its writer checkpoints. `archive.NEVER` stays out, as in every backup.
 
-- **A SQLite database is copied by SQLite, never read file by file.** Its pages are split between the file and its
-  `-wal`, which the writer checkpoints at any moment, so a byte copy of a live database is torn or fails half way
-  (`File removed before we read it`). Each one goes in as a copy made with SQLite's backup API, under its own name,
-  owner, mode and time, and its `-wal`, `-shm` and `-journal` stay out.
-- **`archive.NEVER` stays out**, as everywhere else a backup is made.
-
-`python -I -m core.db.backup.snapshot --settle ROOT` reads an archive's member names on standard input, after
-`restore.sh` extracted it with the stack down: beside each database the archive put back, a `-wal`, `-shm` or
-`-journal` the archive did not hold is a leftover of the database it replaced, which SQLite would replay onto the
-restored pages. It is removed. A database the archive did not hold keeps its own.
+`--settle ROOT` reads the archive's member names on standard input after `restore.sh` extracted it with the stack
+down, and removes each journal the archive did not hold beside a database it put back: SQLite would replay that
+leftover of the replaced file onto the restored pages. A database the archive did not hold keeps its own.
 """
 
 from __future__ import annotations
@@ -104,7 +99,7 @@ def write(root: Path, volumes: Iterable[str], out: BinaryIO) -> int:
                     continue
                 info = archive.gettarinfo(str(path), arcname=arcname)
                 if info.isreg() and is_database(path):
-                    copy = Path(scratch) / "copy.db"
+                    copy = Path(scratch) / "copy"
                     copy_database(path, copy)
                     info.size = copy.stat().st_size
                     with open(copy, "rb") as handle:

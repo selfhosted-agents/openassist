@@ -19,7 +19,12 @@ _RUNNER_HOMES = ("a run's home under the runner's `/workspace`, a tmpfs of a `re
                  "only that container's own files, and Linux's `rmtree` deletes relative to a folder handle")
 
 #: `(file, function, call)` -> why the delete cannot be walked onto another volume by a link the agent planted.
+_BACKUP_SCRATCH = "the snapshot's own scratch file, in a temporary folder this process made and no other process knows of"
 JUSTIFIED: dict[tuple[str, str, str], str] = {
+    ("core/db/backup/snapshot.py", "copy_database", "unlink"): _BACKUP_SCRATCH,
+    ("core/db/backup/snapshot.py", "write", "unlink"): _BACKUP_SCRATCH,
+    ("core/db/backup/snapshot.py", "settle", "unlink"): ("`deploy/restore.sh` with the stack down, in the four volumes it restores, none of "
+                                                         "which the agent can write; a link is skipped, never followed"),
     ("core/skills/grants.py", "_set_pins", "unlink"): _CONSOLE_ONLY,
     ("core/sandbox/runner/protocol.py", "_fresh_dir", "unlink"): _RUNNER_HOMES + "; a link there is removed at the leaf, never followed",
     ("core/sandbox/runner/protocol.py", "_fresh_dir", "rmtree"): _RUNNER_HOMES + "; `rmtree` is reached only once the path is not a link",
