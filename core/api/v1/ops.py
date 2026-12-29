@@ -27,6 +27,7 @@ from core.jobs.scheduler import ready as ready_mod
 from core.obs import api_store as client_errors_store
 from core.api.v1.channels import channels as held_channels
 from core.jobs import modelswatch
+from core.clients import hostd as hostd_client
 from core.api.v1.notes import memory_embedder
 from core.api.v1.plugins_pages import _activity as plugin_activity_of, _pages as plugin_pages, collaborators as plugin_collaborators
 from core.inference import chain as chain_mod
@@ -138,11 +139,13 @@ def scheduler_check(state: dict) -> dict:
     return _check("scheduler", name, OK, state["detail"])
 
 
-def model_rows(roles: list[tuple[str, str, list[dict]]]) -> list[dict]:
+def model_rows(roles: list[tuple[str, str, list[dict]]], refused: dict[str, str] | None = None) -> list[dict]:
     """`(role, name, members)` per role. The roles with no model chosen are one row, first, since choosing is one step; each role
-    with one keeps its own `<name> model` row."""
+    with one keeps its own `<name> model` row, a FAIL when the vault refuses its model (`refused`, role to model: rt-75)."""
     unchosen = [name[0].lower() + name[1:] for _role, name, members in roles if not members]
-    rows = [model_check(role, f"{name} model", members) for role, name, members in roles if members]
+    rows = [_check(f"model:{role}", f"{name} model", FAIL, f"{refused[role]} is not on your list of models, so the vault refuses its calls",
+                   "Settings › Models: choose it, or pick another model for this job")
+            if role in (refused or {}) else model_check(role, f"{name} model", members) for role, name, members in roles if members]
     if not unchosen:
         return rows
     named = unchosen[0] if len(unchosen) == 1 else ", ".join(unchosen[:-1]) + " and " + unchosen[-1]
@@ -217,11 +220,25 @@ def _plugin_checks(request: Request) -> list[dict]:
     return [plugin_check(page, by_plugin.get(name, {})) for name in names if (page := pages.one(name, activity))]
 
 
+def refused_jobs(role_pairs: dict[str, list[tuple[str, str]]], enforce: bool, held: set[tuple[str, str]]) -> dict[str, str]:
+    """Each job whose model the vault refuses now: refusing is on and a pair it answers from is not on the list, as `<slug>/<model>`."""
+    if not enforce:
+        return {}
+    return {role: f"{slug}/{model}" for role, pairs in role_pairs.items()
+            for slug, model in pairs[:1] if (slug, model) not in held}
+
+
 def _model_checks(request: Request) -> list[dict]:
+    used = modelswatch.role_pairs()
+    try:
+        vault = hostd_client.models_chosen(timeout=5.0)
+        refused = refused_jobs(used, vault.enforce, {(row.get("slug"), row.get("model")) for row in vault.pairs if isinstance(row, dict)})
+    except Exception:                                                       # noqa: BLE001  (the vault's own row says it is down)
+        refused = {}
     with contextlib.closing(_conn(request)) as c:
         return model_rows([(role, modelswatch.JOBS.get(role, role), chain_mod.status_of(
                     [chain_mod.Member(*pair) for pair in pairs], c, gate=chain_mod._endpoint_refusal))
-                for role, pairs in modelswatch.role_pairs().items() if role != "embedder"])
+                for role, pairs in used.items() if role != "embedder"], refused)
 
 
 @guarded.get("/health/checks")

@@ -53,6 +53,17 @@ def test_the_roles_no_model_is_chosen_for_are_one_row_and_a_chosen_role_keeps_it
     assert ops.model_rows(chosen) == [ops.model_check(role, f"{name} model", members) for role, name, members in chosen]
 
 
+def test_with_refusing_on_a_job_whose_model_is_not_on_the_list_is_a_fail_that_says_how_to_choose_it():
+    used = {"chat": [("openai", "gpt-x")], "reader": [("ollama-local", "qwen")], "utility": [("ollama-local", "qwen")], "chat2": []}
+    assert ops.refused_jobs(used, False, set()) == {}
+    refused = ops.refused_jobs(used, True, {("openai", "gpt-x")})
+    assert refused == {"reader": "ollama-local/qwen", "utility": "ollama-local/qwen"}
+    rows = ops.model_rows([("chat", "Chat", [_member(last_ok_ms=5)]), ("reader", "Page reader", [_member(last_ok_ms=5)])], refused)
+    assert [(r["id"], r["state"]) for r in rows] == [("model:chat", ops.OK), ("model:reader", ops.FAIL)]
+    assert rows[1]["sentence"] == "ollama-local/qwen is not on your list of models, so the vault refuses its calls"
+    assert rows[1]["fix"].startswith("Settings › Models: choose it")
+
+
 def test_the_embedder_row_reads_the_meaning_arms_own_health():
     assert ops.embedder_check({"on": True, "model": "nomic-embed-text", "present": False})["fix"] == "ollama pull nomic-embed-text"
     assert ops.embedder_check({"on": True, "model": "m", "present": None, "done": 0, "total": 0, "last_error": None})["state"] == "unknown"

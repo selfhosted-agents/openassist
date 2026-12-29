@@ -8,6 +8,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md). Ea
 
 ## [Unreleased]
 
+### Fixed
+- The health check (`./install.sh doctor`, Settings › Health) names each job the vault refuses: with refusing on, a job
+  whose model is not on your list of models, such as the page reader on the local model a new install picks, is a FAIL
+  that says to choose it in Settings › Models. In 0.1.0 those calls were refused with no row saying why.
+
 ## [0.1.0] - 2026-12-29
 
 The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.md`](STATUS.md):
