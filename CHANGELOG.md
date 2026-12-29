@@ -8,6 +8,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md). Ea
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-29
+
 The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.md`](STATUS.md):
 
 ### Added
@@ -38,3 +40,6 @@ The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.
   the `uv pip` line that works.
 - The health check (`./install.sh doctor`, Settings › Health) shows the roles no model is chosen for as one row, not
   one FAIL per role: a fresh install has one step to take.
+
+[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/selfhosted-agents/openassist/releases/tag/v0.1.0
