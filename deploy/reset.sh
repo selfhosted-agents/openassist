@@ -52,7 +52,7 @@ set -euo pipefail
 
 if [ -z "${OPENASSIST_PROJECT:-}" ]; then
   echo "reset: refusing. Name the project:" >&2
-  echo "  OPENASSIST_PROJECT=<project> make reset" >&2
+  echo "  OPENASSIST_PROJECT=<project> bash deploy/reset.sh   (in a checkout: make reset)" >&2
   echo "  (\`docker compose ls\` lists the ones on this machine)" >&2
   echo "With nothing set, compose resolves \`name: openassist\` from docker-compose.yml —" >&2
   echo "your live stack — and this drops its conversations, approvals and spend." >&2

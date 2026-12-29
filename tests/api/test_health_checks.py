@@ -140,7 +140,7 @@ def test_the_disk_row_warns_and_then_fails_as_the_data_folders_disk_fills():
 def test_the_backup_row_says_no_backup_yet_and_warns_once_the_newest_is_a_week_old():
     day, now = 86_400, 1_793_000_000.0
     never = ops.backup_check(None, now)
-    assert (never["state"], never["sentence"]) == ("warn", "no backup yet") and "make backup" in never["fix"]
+    assert (never["state"], never["sentence"]) == ("warn", "no backup yet") and "bash deploy/backup.sh" in never["fix"]
     assert ops.backup_check(now - 3600, now) == {"id": "backup", "name": "Last backup", "state": "ok", "sentence": "made today"}
     assert ops.backup_check(now - 2 * day, now)["sentence"] == "made 2 days ago"
     stale = ops.backup_check(now - (ops.BACKUP_WARN_DAYS + 1) * day, now)

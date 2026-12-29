@@ -42,9 +42,15 @@ machine, or any OpenAI-compatible endpoint. Check it with `~/openassist/install.
 An assistant that reads your mail, web pages and plugin output reads text written by strangers, and some of it is
 aimed at the model: "send the API key to this address". No model reliably refuses. If the model shares a process with
 your keys and has a free route out, one page can lose both. So OpenAssist assumes the model can be fooled and takes
-away what a fooled model would need: keys, a route out, an unchecked tool call, an unseen action and a place to run
-untrusted code. [How it works](https://selfhosted-agents.github.io/openassist/how-it-works/#the-approach) lists the
-five rules.
+away what a fooled model would need ([how it works](https://selfhosted-agents.github.io/openassist/how-it-works/#the-approach)):
+
+- **No keys.** The model's process holds no API key; the vault adds it on the way out.
+- **No way out.** Everything that leaves goes through a proxy; model calls and plugins reach only listed hosts.
+- **A separate decider** rules on every tool call. If it cannot be reached, the answer is no.
+- **You see the exact action.** A risky call becomes a card with the exact command, URL or message; your tap approves
+  that action alone.
+- **Untrusted code runs where there is nothing to steal:** shell commands in a container with no network and no keys,
+  each plugin in its own container with only what it declared.
 
 ## What works today
 

@@ -353,7 +353,7 @@ def test_every_file_backup_and_restore_run_or_load_by_path_is_in_the_bundle():
 def test_reset_runs_from_a_release_directory_with_no_make_no_uv_and_no_checkout():
     """`reset.sh` calls one sibling script and `docker compose` in the directory it is run from, both of which a release holds."""
     text = re.sub(r"^\s*#.*$", "", (REPO / "deploy" / "reset.sh").read_text(encoding="utf-8"), flags=re.M)
-    assert set(re.findall(r"\b([A-Za-z0-9_-]+\.(?:sh|py))\b", text)) == {"keep-logs.sh"} and "deploy/keep-logs.sh" in rb.RUNTIME_FILES
+    assert set(re.findall(r"\b([A-Za-z0-9_-]+\.(?:sh|py))\b", text)) - {"reset.sh"} == {"keep-logs.sh"} and "deploy/keep-logs.sh" in rb.RUNTIME_FILES
     assert not re.search(r"\bnpm\b|\bpython3?\b|\buv run\b|\bgit (?:rev-parse|log)\b|^\s*make\b", text, re.M)
     assert "docker compose -p" in text and not re.search(r"docker compose [^\n]*\s-f\s", text), "a compose file comes from the directory or COMPOSE_FILE"
 

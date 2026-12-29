@@ -83,9 +83,42 @@ is proven.
 
 ## The approach
 
-OpenAssist assumes the model can be fooled and takes away what a fooled model would need: keys, a route out, an
-unchecked tool call, an unseen action and a place to run untrusted code. [How it works](how-it-works.md#the-approach)
-lists the five rules.
+OpenAssist assumes the model can be fooled and takes away what a fooled model would need
+([how it works](how-it-works.md#the-approach)):
+
+<div class="grid cards" markdown>
+
+-   :material-safe-square-outline:{ .lg .middle } **No keys**
+
+    ---
+
+    The model's process holds no API key; the vault adds it on the way out.
+
+-   :material-router-network:{ .lg .middle } **No way out**
+
+    ---
+
+    Everything that leaves goes through a proxy; model calls and plugins reach only listed hosts.
+
+-   :material-gavel:{ .lg .middle } **A separate decider**
+
+    ---
+
+    Every tool call is ruled on by another process. If it cannot be reached, the answer is no.
+
+-   :material-gesture-tap-button:{ .lg .middle } **You see the exact action**
+
+    ---
+
+    A risky call becomes a card with the exact command, URL or message; your tap approves that action alone.
+
+-   :material-package-variant-closed:{ .lg .middle } **Nothing to steal where code runs**
+
+    ---
+
+    Shell commands run with no network and no keys; each plugin in its own container.
+
+</div>
 
 !!! warning "Honest limits"
 
