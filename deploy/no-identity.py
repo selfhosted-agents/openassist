@@ -395,8 +395,9 @@ def _archive_hits(name: str, data: bytes, depth: int = 1) -> list[str]:
                     text += "\n" + body.decode("utf-8")
                 except UnicodeDecodeError:
                     found += _binary_hits(name, body)
+        accounts = _own_accounts()  # a git call: once an archive, not once a line
         for line in text.splitlines():
-            found += [what.split(" — ")[0] for what in _hits(line, _own_accounts())]
+            found += [what.split(" — ")[0] for what in _hits(line, accounts)]
         found += [what.split(" (column")[0] for _, what in _life_hits(name, text)]
     return list(dict.fromkeys(found))
 
@@ -418,8 +419,9 @@ def _binary_hits(name: str, data: bytes) -> list[str]:
                 found.append("an image chunk that keeps metadata (text, a time or EXIF)")
             at += 12 + size
     text = "\n".join(run.decode("ascii") for run in TEXT_RUN.findall(data))
+    accounts = _own_accounts()  # a git call: once a file, not once a line
     for line in text.splitlines():
-        found += [what.split(" — ")[0] for what in _hits(line, _own_accounts())]
+        found += [what.split(" — ")[0] for what in _hits(line, accounts)]
     found += [what.split(" (column")[0] for _, what in _life_hits(name, text)]
     return list(dict.fromkeys(found))
 

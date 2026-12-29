@@ -70,15 +70,20 @@ def make_the_notes_folder(home: Path, root: Path | None = None) -> None:
         (notes / name).chmod(0o644)
 
 
+def owns_the_notes_folder(home: Path, root: Path | None = None) -> bool:
+    """Whether the run kept in `home` made the folder: the folder is the capture's lock, so this is whether it owns the run."""
+    root = root or NOTES_FOLDER.parent
+    try:
+        return (home / HOME_TOKEN).read_text(encoding="utf-8") == (root / OWNER_MARK).read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+
 def remove_the_notes_folder(home: Path, root: Path | None = None) -> bool:
     """The folder `make_the_notes_folder` made for this home, and only if its mark is this home's token: exactly the files
     written, the mark, then the folders if nothing else is in them. Whether it removed anything."""
     root = root or NOTES_FOLDER.parent
-    try:
-        ours = (home / HOME_TOKEN).read_text(encoding="utf-8") == (root / OWNER_MARK).read_text(encoding="utf-8")
-    except OSError:
-        return False
-    if not ours:
+    if not owns_the_notes_folder(home, root):
         return False
     notes = root / NOTES_FOLDER.name
     for name in FOLDER_FILES:

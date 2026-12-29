@@ -93,10 +93,14 @@ def say(line: str) -> None:
 
 def tear_down(home: Path) -> None:
     """Every room this stack's own broker started, then this project and its volumes. The `-p` is on the line that destroys, so
-    `tests/deploy/test_compose.py` can read it there."""
+    `tests/deploy/test_compose.py` can read it there. Only the run that holds the lock (made the notes folder) tears down:
+    a second capture that was refused at its start must not take the first one's stack with it."""
+    if not seed.owns_the_notes_folder(home):
+        say(f"left the stack alone: this home did not start the running capture (or {seed.NOTES_FOLDER.parent} was removed by hand; "
+            f"then: docker compose -p {PROJECT} down -v)")
+        return
     seed.remove_the_rooms(say)
-    if not seed.remove_the_notes_folder(home):
-        say(f"left {seed.NOTES_FOLDER.parent} alone: this run did not make it")
+    seed.remove_the_notes_folder(home)
     teardown = ["docker", "compose", "-p", PROJECT, "-f", str(REPO / "docker-compose.yml"),
                 "-f", str(REPO / "deploy" / "journey.override.yml"), "-f", str(OVERLAY), "down", "-v", "--remove-orphans"]
     subprocess.run(teardown, cwd=REPO, check=False, timeout=TEARDOWN_SECS, capture_output=True, text=True, env=_env())
@@ -176,8 +180,8 @@ def run_playwright(cookie: str, outdir: Path, only: str = "") -> int:
 
 
 def up(home: Path) -> str:
+    seed.make_the_notes_folder(home)  # the run's lock, first: a second capture stops here, before it mints or starts anything
     envs = mint(home)
-    seed.make_the_notes_folder(home)
     bearer = envs["console"].get("OPENASSIST_API_TOKEN", "")
     preflight.assert_the_project_is_not_the_real_one()
     bring_up(bearer)
@@ -188,10 +192,22 @@ def up(home: Path) -> str:
     return bearer
 
 
-def shoot(outdir: Path, only: str = "") -> int:
-    """Pictures and the demo, into `outdir`, then the media made fit to publish."""
+#: The mark `shoot` leaves in its raw folder: a folder with files and without it is not the capture's to empty.
+SHOTS_MARK = ".capture-shots"
+
+
+def claim_shots(outdir: Path) -> None:
+    """`outdir` emptied for a new shoot: only a folder that is new, empty or marked as an earlier shoot's."""
+    if outdir.exists() and any(outdir.iterdir()) and not (outdir / SHOTS_MARK).is_file():
+        raise SystemExit(f"screens: {outdir} holds files a shoot did not leave: name a new or empty folder with --shots")
     shutil.rmtree(outdir, ignore_errors=True)
     outdir.mkdir(parents=True)
+    (outdir / SHOTS_MARK).write_text("raw files of `make screens`; the next shoot empties this folder\n", encoding="utf-8")
+
+
+def shoot(outdir: Path, only: str = "") -> int:
+    """Pictures and the demo, into `outdir`, then the media made fit to publish."""
+    claim_shots(outdir)
     code = run_playwright(sign_in(), outdir, only)
     if code != 0:
         say(f"Playwright exited {code}; nothing is published")

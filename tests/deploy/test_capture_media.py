@@ -94,3 +94,48 @@ def test_publishing_a_capture_with_no_recording_publishes_the_pictures_and_no_de
     raw.mkdir()
     (raw / "chat.png").write_bytes(_png([]))
     assert screens.publish(raw) == (1, 0.0)
+
+
+def _screens(monkeypatch, tmp_path: Path):
+    import sys
+
+    sys.path.insert(0, str(REPO / "deploy"))
+    spec = importlib.util.spec_from_file_location("capture_screens", REPO / "deploy" / "capture_screens.py")
+    screens = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(screens)
+    monkeypatch.setattr(screens.seed, "NOTES_FOLDER", tmp_path / "oa-screens" / "Notes")
+    return screens
+
+
+def test_shoot_empties_only_a_new_empty_or_earlier_shoots_folder(tmp_path: Path, monkeypatch):
+    import pytest
+
+    screens = _screens(monkeypatch, tmp_path)
+    published = tmp_path / "assets"
+    published.mkdir()
+    (published / "demo.gif").write_bytes(b"GIF89a")
+    with pytest.raises(SystemExit, match="did not leave"):
+        screens.claim_shots(published)
+    assert (published / "demo.gif").exists(), "a folder of other files is never emptied"
+    raw = tmp_path / "raw"
+    screens.claim_shots(raw)
+    (raw / "old.png").write_bytes(b"x")
+    screens.claim_shots(raw)
+    assert sorted(p.name for p in raw.iterdir()) == [screens.SHOTS_MARK], "an earlier shoot's folder is emptied"
+
+
+def test_a_capture_refused_at_its_start_leaves_the_running_ones_stack_alone(tmp_path: Path, monkeypatch):
+    screens = _screens(monkeypatch, tmp_path)
+    calls: list[object] = []
+    monkeypatch.setattr(screens.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    monkeypatch.setattr(screens.seed, "remove_the_rooms", lambda say: calls.append("rooms"))
+    monkeypatch.setattr(screens, "mint", lambda home: (_ for _ in ()).throw(AssertionError("minted before taking the lock")))
+    first, second = tmp_path / "first", tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    screens.seed.make_the_notes_folder(first)  # the capture that is running
+    assert screens._all(second, tmp_path / "shots") == 1
+    assert calls == [], "neither the rooms nor `down -v` of the running capture"
+    assert screens.seed.owns_the_notes_folder(first)
+    screens.tear_down(first)
+    assert calls[0] == "rooms" and "down" in calls[1], "the owner still tears down"
