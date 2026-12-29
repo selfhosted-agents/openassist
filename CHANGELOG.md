@@ -8,6 +8,10 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md). Ea
 
 ## [Unreleased]
 
+### Changed
+- The runner's `node` and `npm`, and the UI build, are on Node 24 LTS (24.24.0, npm 11.21.3). The image scan's accepted
+  findings drop from 35 to the 22 in the `tar` that every npm release still bundles.
+
 ## [0.1.1] - 2026-12-29
 
 ### Fixed
