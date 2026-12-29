@@ -173,6 +173,7 @@ nav:
               - Channels: specs/channels.md
               - Compaction and the run budget: specs/compaction-v2.md
               - Park and resume: specs/park-resume.md
+              - Phone: specs/phone.md
               - Plugins: specs/plugins.md
               - Read-leak: specs/read-leak.md
               - Seams: specs/seams.md
