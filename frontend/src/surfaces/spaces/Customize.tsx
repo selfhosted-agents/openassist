@@ -197,7 +197,8 @@ export default function Customize({ row, view, layout, plugins, changed, onClose
           <RemoveSpace row={row} title={layout.title ?? row.manifest_title} onGone={() => { onClose(); navigate("/spaces"); }} />
         </div>
       </div>
-      <div className="flex justify-end px-4 pb-4"><Button primary onClick={close}>{CUSTOMIZE.done}</Button></div>
+      {/* Done stays at the sheet's foot while the rows scroll: a space with six widgets pushed it under the edge of a 768px-high window (e2e/space.spec.ts SP3). */}
+      <div data-testid="customize-foot" className="sticky bottom-0 flex justify-end border-t border-line bg-surface px-4 py-3"><Button primary onClick={close}>{CUSTOMIZE.done}</Button></div>
     </Sheet>
   );
 }
