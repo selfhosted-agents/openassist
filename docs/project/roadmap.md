@@ -5,8 +5,7 @@ description: What is being worked on now, what comes next and what is a known ga
 
 # Roadmap
 
-What the maintainer is doing, in what order. One person maintains this in their own time, so there are **no dates**:
-a group says what comes before what, not when. What is built and how well it is proven today: [Status](status.md).
+What comes before what. One person maintains this in their own time, so there are **no dates**. What is built and how well it is proven today: [Status](status.md).
 Each item links to its issue; add a thumbs-up or a use case there, or ask in
 [Discussions](https://github.com/selfhosted-agents/openassist/discussions).
 

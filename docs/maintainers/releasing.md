@@ -99,13 +99,7 @@ run pushed. A tag is never moved, so a release that cannot be built is skipped a
 
 ## Verifying a release
 
-```sh
-sha256sum -c SHA256SUMS        # macOS: shasum -a 256 -c SHA256SUMS
-gh attestation verify openassist-0.3.0.tar.gz --repo selfhosted-agents/openassist
-gh attestation verify oci://ghcr.io/selfhosted-agents/openassist:0.3.0 --repo selfhosted-agents/openassist
-```
-
-`install.sh` runs the first itself and refuses a bundle that does not match.
+The owner's steps are on the install page, [Verify a release](../get-started/install.md#verify-a-release).
 
 ## Before the first release (once, in the GitHub UI)
 

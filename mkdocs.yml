@@ -14,26 +14,31 @@ theme:
   name: material
   # System fonts: nothing is fetched from a font service, and the first paint waits for none.
   font: false
+  # The product's own mark (a copy of core/ui/static/brand/, held equal by tests/repo/test_docs_site.py); the dark mode
+  # swaps in mark-dark.svg (stylesheets/extra.css). The header is white or black so the mark keeps its own colours.
+  custom_dir: tools/docs_site/overrides
+  logo: assets/brand/mark.svg
+  favicon: assets/brand/favicon.svg
   icon:
-    logo: material/shield-lock-outline
     repo: fontawesome/brands/github
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
-      accent: deep purple
+      primary: white
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: deep purple
-      accent: teal
+      primary: black
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Switch to light mode
   features:
     - navigation.tabs
+    - navigation.tabs.sticky
     - navigation.sections
     - navigation.top
     - navigation.footer
@@ -108,21 +113,35 @@ markdown_extensions:
       base_path: ["."]
       check_paths: true
 
+# Built, so every link to them works, but reached from an index rather than the nav: the specs, the seam graph and the
+# contract formats from the Design specs page, and each redirect stub (an old address, tools/docs_site/overrides/redirect.html).
+not_in_nav: |
+  /specs/
+  /reference/seam-graph.md
+  /reference/contracts/
+  /operating.md
+  /manual/data.md
+  /manual/automation.md
+  /manual/runs.md
+  /manual/audit.md
+
 nav:
-  - Home: index.md
-  - Getting started:
-      - Requirements and install: get-started/install.md
+  - Start:
+      - What it is: index.md
+      - Install: get-started/install.md
       - First run: get-started/first-run.md
-      - Update and uninstall: get-started/update.md
-  - Using OpenAssist:
+      - FAQ: project/faq.md
+      - Compared with others: project/compare.md
+      - Status: project/status.md
+  - Using it:
       - manual/README.md
       - Start here: manual/start-here.md
       - Chat: manual/chat.md
       - Approvals and tool settings: manual/approvals.md
-      - Memory: manual/data.md
-      - Tasks: manual/automation.md
-      - Activity (History): manual/runs.md
-      - Security screen: manual/audit.md
+      - Memory: manual/memory.md
+      - Tasks: manual/tasks.md
+      - Activity (History): manual/activity.md
+      - Security screen: manual/security-screen.md
       - Plugins: manual/plugins.md
       - Connectors: manual/connectors.md
       - Chat channels:
@@ -131,58 +150,25 @@ nav:
       - Settings: manual/settings.md
       - The numbers: manual/the-numbers.md
   - Running it:
+      - running/README.md
+      - Update and uninstall: get-started/update.md
       - Backup and restore: running/backup-restore.md
       - Remote access: running/remote-access.md
       - Configuration: running/configuration.md
       - Doctor and troubleshooting: running/troubleshooting.md
-      - Operating: operating.md
-  - Concepts:
-      - How it works: how-it-works.md
+  - Security:
       - Security model: security.md
-      - Glossary: glossary.md
+      - Security coverage: reference/security-coverage.md
+      - Security policy: project/security.md
   - Reference:
       - Command line: reference/cli.md
-      - Contract formats:
-          - reference/contracts/README.md
-          - HTTP API: reference/contracts/api.md
-          - Channels: reference/contracts/channels.md
-          - Checked list: reference/contracts/checked-list.md
-          - Permissions: reference/contracts/permissions.md
-          - Plugin: reference/contracts/plugin.md
-          - Providers: reference/contracts/providers.md
-          - Space: reference/contracts/space.md
       - Data map: reference/data-map.md
-      - Security coverage: reference/security-coverage.md
+      - Glossary: glossary.md
   - Developers:
+      - Architecture (how it works): how-it-works.md
       - Contributing: project/contributing.md
       - Extending: extending.md
       - Decisions: decisions.md
-      - Seam graph: reference/seam-graph.md
-      - Design specs:
-          - The six parts:
-              - 1 · Model lane: specs/1-model-lane.md
-              - 2 · Tools: specs/2-tools.md
-              - 3 · Gateway: specs/3-gateway.md
-              - 4 · Loop: specs/4-loop.md
-              - 5 · Memory: specs/5-memory.md
-              - 6 · Interface: specs/6-interface.md
-          - More specs:
-              - Analyst: specs/analyst.md
-              - Basics 1: specs/basics-1.md
-              - Browser: specs/browser.md
-              - Channels: specs/channels.md
-              - Compaction and the run budget: specs/compaction-v2.md
-              - Park and resume: specs/park-resume.md
-              - Plugins: specs/plugins.md
-              - Read-leak: specs/read-leak.md
-              - Seams: specs/seams.md
-              - Shell allowlist: specs/shell-allowlist.md
-              - Skills: specs/skills.md
-              - Spaces: specs/spaces.md
-  - Project:
-      - FAQ: project/faq.md
-      - Compared with others: project/compare.md
+      - Design specs: design-specs.md
       - Roadmap: project/roadmap.md
-      - Status: project/status.md
       - Changelog: project/changelog.md
-      - Security policy: project/security.md

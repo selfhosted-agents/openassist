@@ -33,7 +33,7 @@ FAIL for each check, and gives one line to run or change for anything short of O
 | Chat is refused: "less room than a chat turn needs" | Give Ollama a larger context (`OLLAMA_CONTEXT_LENGTH=32768`, as in [Install](../get-started/install.md#on-linux)); the doctor prints its own fix. |
 | The runner holds another key than `.env`, or none | `docker compose up -d --wait runner`, then run the doctor again. |
 | A page answers `400 foreign_host` | You reached the console by a name it was not told: [Remote access](remote-access.md). |
-| Forgot the password | [Forgotten password](../operating.md#forgotten-password). |
+| Forgot the password | [Forgotten password](README.md#forgotten-password). |
 | An update failed | It rolled itself back; read [Update](../get-started/update.md#if-the-new-version-is-not-healthy). |
 | A card you wanted has gone | It closed unanswered (six hours as shipped) and counts as a refusal. Ask again. |
 
@@ -49,9 +49,9 @@ FAIL for each check, and gives one line to run or change for anything short of O
 ## Start over, or recover
 
 - **Start clean, keep what matters:** `cd ~/openassist && OPENASSIST_PROJECT=openassist bash deploy/reset.sh`
-  ([Operating](../operating.md#reset)).
+  ([Running it](README.md#reset)).
 - **Restore:** [Backup and restore](backup-restore.md).
-- **A cut custody trail** (`vault-audit-unavailable`): [Operating](../operating.md#a-cut-custody-trail).
+- **A cut custody trail** (`vault-audit-unavailable`): [Running it](README.md#a-cut-custody-trail).
 
 ## Ask for help
 

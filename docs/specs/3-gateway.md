@@ -411,7 +411,7 @@ kinds `owner` and `child`) for each owner message, steered message and task repo
 ## The machine and the vault
 
 The security model is [security](../security.md); this section is where each of its rules is held in code, and the
-host and vault facts it rests on. Recovery from a cut trail is an owner task: [operating](../operating.md#a-cut-custody-trail).
+host and vault facts it rests on. Recovery from a cut trail is an owner task: [Running it](../running/README.md#a-cut-custody-trail).
 
 ### The ten rules, where each is held
 
@@ -602,7 +602,7 @@ re-confirmation after idle; if a third principal type appears, a per-principal r
 ships first; if a lane needs egress the guard cannot mediate, a job in the room needs a
 `trusted` host beyond its three, a second user or a remote deployment appears, or a measured
 search anomaly rate stays above 20% against a second backend, the v0 egress contract
-(`SECURITY.md`) reopens.
+(`docs/security.md`, "What leaves the machine") reopens.
 
 **A brain is a folder and a view.** One global `allow`, `deny`, `egress_allowlist`, `skills` and
 `pause_irreversible`, enforced identically for every run, because the model does the filing and a rule scoped to a

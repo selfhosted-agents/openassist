@@ -27,7 +27,7 @@ with the reason, never with another model's answer.
 
 Start a message with **Remember this:** and it is kept in today's note before the answer is written; start one with
 **Forget** and the claims that say it are struck through. The answer says what was done. A new conversation reads
-`MEMORY.md` and the lines that match its question ([memory](data.md)).
+`MEMORY.md` and the lines that match its question ([memory](memory.md)).
 
 ## reading a turn
 
@@ -44,7 +44,7 @@ Under each answer is a short trace, one line per thing that happened:
   says `DENIED`.
 - What the turn cost. A model on this machine reads $0.00 ([the numbers](the-numbers.md)).
 
-"How this was answered" on any past message opens the full span tree in [runs](runs.md).
+"How this was answered" on any past message opens the full span tree in [Activity](activity.md).
 
 ## when a turn pauses
 
