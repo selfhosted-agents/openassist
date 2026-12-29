@@ -23,11 +23,11 @@ def _load(path: Path) -> Any:
         return None
 
 
-def _dicts(value: Any) -> list[dict[str, Any]]:
-    """The dict entries of a list, or of a name -> dict mapping (npm), with the name kept."""
-    if isinstance(value, dict):
-        value = [{"name": k, **v} for k, v in value.items() if isinstance(v, dict)]
-    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+def _records(value: Any) -> list[dict[str, Any]] | None:
+    """A list of dicts, or None for anything else: a report of another shape is unreadable, never clean."""
+    if not isinstance(value, list) or not all(isinstance(v, dict) for v in value):
+        return None
+    return value
 
 
 def _go_stream(path: Path) -> list[dict[str, Any]]:
@@ -47,16 +47,23 @@ def _go_stream(path: Path) -> list[dict[str, Any]]:
 
 
 def pip(doc: Any) -> list[str] | None:
-    if not isinstance(doc, dict) or "dependencies" not in doc:
+    deps = _records(doc.get("dependencies")) if isinstance(doc, dict) else None
+    if deps is None:
         return None
-    return sorted({f"{d.get('name', '?')} {d.get('version', '?')}: {v.get('id', '?')}"
-                   for d in _dicts(doc["dependencies"]) for v in _dicts(d.get("vulns"))})
+    rows = set()
+    for dep in deps:
+        vulns = _records(dep.get("vulns", []))
+        if vulns is None:
+            return None
+        rows |= {f"{dep.get('name', '?')} {dep.get('version', '?')}: {v.get('id', '?')}" for v in vulns}
+    return sorted(rows)
 
 
 def npm(doc: Any) -> list[str] | None:
-    if not isinstance(doc, dict) or "vulnerabilities" not in doc:
+    vulns = doc.get("vulnerabilities") if isinstance(doc, dict) else None
+    if not isinstance(vulns, dict) or not all(isinstance(v, dict) for v in vulns.values()):
         return None
-    return sorted(f"{v.get('name', '?')}: {v.get('severity', '?')}" for v in _dicts(doc["vulnerabilities"]))
+    return sorted(f"{name}: {v.get('severity', '?')}" for name, v in vulns.items())
 
 
 def go(stream: list[dict[str, Any]]) -> list[str] | None:
@@ -64,7 +71,7 @@ def go(stream: list[dict[str, Any]]) -> list[str] | None:
     counts. Without a `config` message the scan did not run to the end."""
     if not any("config" in m for m in stream):
         return None
-    traces = [(m["finding"].get("osv", "?"), _dicts(m["finding"].get("trace"))) for m in stream
+    traces = [(m["finding"].get("osv", "?"), _records(m["finding"].get("trace")) or []) for m in stream
               if isinstance(m.get("finding"), dict)]
     return sorted({f"{osv} in {t[0].get('module', '?')}" for osv, t in traces if t and t[0].get("function")})
 
@@ -72,8 +79,8 @@ def go(stream: list[dict[str, Any]]) -> list[str] | None:
 def sections(reports: Path) -> dict[str, list[str] | None]:
     """Each scanner's findings, or None when its report cannot be read."""
     return {
-        "Python (pip-audit)": pip(_load(reports / "pip-audit.json")),
-        "npm (npm audit --omit=dev)": npm(_load(reports / "npm-audit.json")),
+        "Python (pip-audit, dev included)": pip(_load(reports / "pip-audit.json")),
+        "npm (npm audit, dev included)": npm(_load(reports / "npm-audit.json")),
         "Go (govulncheck, called symbols)": go(_go_stream(reports / "govulncheck.json")),
     }
 

@@ -64,8 +64,8 @@ handles, and closed with a link to the commit.
 
 ## Dependencies
 
-- **An open advisory turns `deps-scan` red** on the Monday run, a lockfile change on master and a dispatch (a PR's run
-  only reports). Clear it with a bump in a PR: `uv lock --upgrade-package <name>` for Python, `npm --prefix frontend
+- **An open advisory turns `deps-scan` red**, in a dev tool too, on the Monday run, a lockfile change on master and a
+  dispatch (a PR's run only reports), and so does a scanner that did not finish. Clear it with a bump in a PR: `uv lock --upgrade-package <name>` for Python, `npm --prefix frontend
   update <name>` for the UI (an `overrides` entry in `frontend/package.json` for a transitive one), `go get
   <module>@<version>` in `gateway/`. Dependabot's security update does the same when it can; when it cannot, the red
   run is the only signal.

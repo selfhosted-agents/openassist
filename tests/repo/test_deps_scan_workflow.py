@@ -39,8 +39,8 @@ def _reports(tmp_path: Path) -> Path:
 
 def test_the_summary_counts_each_scanners_findings_once_and_totals_them(tmp_path):
     text = summary.summarize(_reports(tmp_path))
-    assert "### Python (pip-audit): 1" in text and "- certifi 1: PYSEC-1" in text
-    assert "### npm (npm audit --omit=dev): 1" in text and "- lodash: high" in text
+    assert "### Python (pip-audit, dev included): 1" in text and "- certifi 1: PYSEC-1" in text
+    assert "### npm (npm audit, dev included): 1" in text and "- lodash: high" in text
     assert "### Go (govulncheck, called symbols): 1" in text and "- GO-1 in stdlib" in text  # GO-2 is not called
     assert "**Findings: 3**" in text
 
@@ -67,10 +67,37 @@ def test_fail_exits_1_on_a_finding_or_an_unreadable_report_and_0_on_clean_report
     assert summary.main([str(_reports(tmp_path / "again"))]) == 0, "without --fail it only reports"
 
 
+@pytest.mark.parametrize("name, doc", [
+    ("pip-audit.json", {"dependencies": None}),
+    ("pip-audit.json", {"dependencies": [{"name": "x", "version": "1", "vulns": [None]}]}),
+    ("pip-audit.json", {"dependencies": [{"name": "x", "version": "1", "vulns": None}]}),
+    ("pip-audit.json", {"dependencies": ["x"]}),
+    ("npm-audit.json", {"vulnerabilities": None}),
+    ("npm-audit.json", {"vulnerabilities": {"lodash": None}}),
+])
+def test_a_report_of_another_shape_fails_the_run_instead_of_reading_as_clean(tmp_path, name, doc, capsys):
+    (tmp_path / "pip-audit.json").write_text(json.dumps({"dependencies": []}))
+    (tmp_path / "npm-audit.json").write_text(json.dumps({"vulnerabilities": {}}))
+    (tmp_path / "govulncheck.json").write_text(json.dumps({"config": {}}))
+    assert summary.main([str(tmp_path), "--fail"]) == 0
+    (tmp_path / name).write_text(json.dumps(doc))
+    assert summary.main([str(tmp_path), "--fail"]) == 1
+
+
+def test_the_audits_cover_dev_tools_and_the_sboms_only_what_ships():
+    runs = {step.get("name"): step.get("run", "") for step in JOB["steps"]}
+    assert "--all-groups" in runs["Python"] and "--no-dev" not in runs["Python"]
+    assert "--omit=dev" not in runs["npm"], "a dev advisory (@vitest/mocker, #10) must reach the maintainer"
+    assert "--no-dev" in runs["Python SBOM"] and "--omit=dev" in runs["npm SBOM"]
+
+
 def test_an_open_advisory_fails_every_run_but_a_pull_requests_after_the_reports_are_uploaded():
     steps = JOB["steps"]
     last = steps[-1]
-    assert last["run"] == "python3 tools/deps_scan_summary.py reports --fail > /dev/null"
+    assert last["run"].strip().endswith("python3 tools/deps_scan_summary.py reports --fail > /dev/null")
+    (go,) = [s for s in steps if s.get("name") == "Go"]
+    assert go["id"] == "go" and last["env"]["GO_SCAN"] == "${{ steps.go.outcome }}"
+    assert 'if [ "$GO_SCAN" != success ]; then' in last["run"], "govulncheck writes its config before it scans"
     assert last["if"] == "always() && github.event_name != 'pull_request'"
     assert all("continue-on-error" not in step for step in steps[-1:])
     assert [s.get("uses", "").split("@")[0] for s in steps[-3:-1]] == ["actions/upload-artifact"] * 2
