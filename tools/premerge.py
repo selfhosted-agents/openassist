@@ -5,11 +5,10 @@ pr-text.yml sweeps a PR in CI, but GitHub gives a fork's PR no secrets, so there
 the PR's title and body (what the squash commit is made from), each commit's message, and the PR's files, swept by
 master's `deploy/no-identity.py`. The PR's files are fetched and read, never run.
 
-THE MAINTAINER NEVER USES GITHUB'S MERGE BUTTON (or `gh pr merge`): a squash made by GitHub takes the author's NAME from
-their profile, whatever email is passed. `--merge` writes the commit here instead, as this checkout's `user.name` at its
-GitHub noreply address, in UTC, and pushes it to master, where the pre-push hook checks it again. A PR that is one commit
-already written that way, directly on master, is pushed as it is, so GitHub marks it merged; any other is squashed, its
-authors kept as `Co-authored-by` handles at their noreply addresses, and the PR is closed with the commit it landed as.
+After the guards below, `--merge` has GitHub squash the PR (`gh pr merge --squash --admin`, bound to the checked head
+commit), so the PR shows as merged and `master` gets one commit per PR. The author is the maintainer; every
+`Co-authored-by` in the PR's commits (Claude's included) is kept, at no-reply addresses only. `--admin` is the
+maintainer's bypass of the ruleset's approval, which an owner cannot give their own PR; these guards stand in for it.
 
 Guards, each a refusal:
 - run from a clean `master` equal to `origin/master`, with no untracked Python under tools/ or deploy/, so the sweep that
@@ -68,7 +67,7 @@ def _git(*args: str, env: dict[str, str] | None = None) -> str:
 
 def _view(pr: str) -> dict:
     return json.loads(_run("gh", "pr", "view", pr, "--json",
-                           "title,body,headRefOid,headRefName,baseRefName,state,isCrossRepository"))
+                           "title,body,headRefOid,headRefName,baseRefName,state,isCrossRepository,author"))
 
 
 def _sweep(text: str, what: str, env: dict[str, str]) -> bool:
@@ -258,41 +257,17 @@ def merge(pr: str, view: dict, head: str, master: str, env: dict[str, str], with
     if not _holds(master, head):
         raise Refused(f"PR #{pr} at {head[:12]} was checked without master {master[:12]}: bring master into the branch "
                       "(git merge origin/master, then push), which runs CI on the tree that would land, and merge again")
-    name, email = _identity()
+    name, _ = _identity()
     _checks_pass(head, view["isCrossRepository"])
     _reviewed(pr, head, without_copilot, name, env)
-    ident = {**env, "TZ": "UTC", "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email,
-             "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email}
-    commits = _git("rev-list", f"{master}..{head}").split()
-    own = f"{name} <{email}>|{name} <{email}>"
-    as_is = (len(commits) == 1 and _git("rev-parse", f"{head}^") == master
-             and _git("log", "-1", "--format=%an <%ae>|%cn <%ce>", head) == own
-             and _git("log", "-1", "--format=%ai|%ci", head).count("+0000") == 2)
-    if as_is:
-        landed = head
-    else:
-        message = "\n".join([f"{view['title']} (#{pr})", "", view["body"].strip(), "", *_co_authors(pr, name)]).strip() + "\n"
-        if not _sweep(message, "the squash commit's message", env):
-            raise Refused("the squash commit's message is not clean")
-        with tempfile.TemporaryDirectory(prefix="merge.") as work:
-            tree = Path(work) / "squash"
-            _git("worktree", "add", "-q", "--detach", str(tree), master)
-            try:
-                done = subprocess.run(["git", "-C", str(tree), "merge", "--squash", "-q", head], capture_output=True, text=True)
-                if done.returncode:
-                    raise Refused(f"PR #{pr} does not apply cleanly on master: bring master into the branch first")
-                subprocess.run(["git", "-C", str(tree), "commit", "-q", "--no-verify", "-F", "-"], input=message,
-                               text=True, env=ident, check=True)
-                landed = _git("-C", str(tree), "rev-parse", "HEAD")
-            finally:
-                subprocess.run(["git", "-C", str(REPO), "worktree", "remove", "--force", str(tree)], check=False)
-    _git("push", "origin", f"{landed}:refs/heads/master")  # the pre-push hook checks identity, time zone and message
-    if not as_is:
-        # Landed already: closing and tidying cannot refuse it. The branch goes from origin only; a local one may be a worktree's.
-        _run("gh", "pr", "close", pr, "--comment", f"Landed on master as {landed}, squashed.")
-        if not view["isCrossRepository"]:
-            subprocess.run(["git", "-C", str(REPO), "push", "-q", "origin", "--delete", view["headRefName"]], check=False)
-    print(f"merge: PR #{pr} landed on master as {landed[:12]}" + ("" if as_is else ", squashed; the PR is closed with a link"))
+    subject = f"{view['title']} (#{pr})"
+    author = (view.get("author") or {}).get("login") or name   # the squash's author; everyone else is credited
+    body = "\n".join([view["body"].strip(), "", *_co_authors(pr, author)]).strip() + "\n"
+    if not _sweep(f"{subject}\n\n{body}", "the squash commit's message", env):
+        raise Refused("the squash commit's message is not clean")
+    _run("gh", "pr", "merge", pr, "--squash", "--admin", "--match-head-commit", head, "--subject", subject, "--body", body)
+    landed = _run("gh", "pr", "view", pr, "--json", "mergeCommit", "--jq", ".mergeCommit.oid")
+    print(f"merge: PR #{pr} (head {head[:12]}) squashed onto master as {landed[:12] or 'unknown: read the PR'}")
 
 
 def main() -> int:
