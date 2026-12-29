@@ -114,7 +114,7 @@ def tell(conn, vault: hostd_client.api.ModelsChosen, *, now: int | None = None) 
 def run(conn) -> str:
     """The job's pass: the vault's state, its copy for the agent refreshed (`chosen.mirror`), then `tell`; the run's detail line."""
     vault = hostd_client.models_chosen(timeout=10.0)
-    chosen_mod.mirror(vault.pairs)
+    chosen_mod.mirror(vault.pairs, enforce=vault.enforce)
     told = tell(conn, vault)
     since = clean_since(vault.observed)
     days = "no clean run yet" if since is None else f"clean for {(now_ms() - since) // _DAY_MS} of {CLEAN_DAYS} days"

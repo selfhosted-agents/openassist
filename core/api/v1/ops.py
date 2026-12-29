@@ -142,8 +142,9 @@ def scheduler_check(state: dict) -> dict:
 
 
 def model_rows(roles: list[tuple[str, str, list[dict]]], refused: dict[str, str] | None = None) -> list[dict]:
-    """`(role, name, members)` per role. The roles with no model chosen are one row, first, since choosing is one step; each role
-    with one keeps its own `<name> model` row, a FAIL when the vault refuses its model (`refused`, role to model: rt-75)."""
+    """`(role, name, members)` per role. The roles with no model chosen are one WARN row, first: choosing is the owner's next step on a
+    first run, not a fault. Each role with one keeps its own `<name> model` row, a FAIL when the vault refuses its model (`refused`, role
+    to model: rt-75) or it does not answer (`model_check`)."""
     unchosen = [name[0].lower() + name[1:] for _role, name, members in roles if not members]
     rows = [_check(f"model:{role}", f"{name} model", FAIL, f"{refused[role]} is not on your list of models, so the vault refuses its calls",
                    "Settings › Models: choose it, or pick another model for this job")
@@ -151,7 +152,7 @@ def model_rows(roles: list[tuple[str, str, list[dict]]], refused: dict[str, str]
     if not unchosen:
         return rows
     named = unchosen[0] if len(unchosen) == 1 else ", ".join(unchosen[:-1]) + " and " + unchosen[-1]
-    return [_check("model:unchosen", "Models", FAIL, f"no model is chosen for {named}", "Settings › Models: choose one"), *rows]
+    return [_check("model:unchosen", "Models", WARN, f"no model is chosen for {named}", "Settings › Models: choose one"), *rows]
 
 
 def model_check(role: str, label: str, members: list[dict]) -> dict:

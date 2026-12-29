@@ -147,7 +147,7 @@ def models_chosen(request: Request) -> dict:
     except Exception:                                                       # noqa: BLE001
         vault = None
     if vault is not None:
-        chosen_mod.mirror(vault.pairs)
+        chosen_mod.mirror(vault.pairs, enforce=vault.enforce)
         with contextlib.closing(_writable(request)) as c:
             modelswatch.tell(c, vault)
     held = chosen_mod.held()
@@ -189,6 +189,7 @@ def models_enforce(request: Request, body: dict = Body(default={})) -> dict:
                                   "not on your list. Choose that model below, or pick another one for the job."}) from None
     except Exception:                                                       # noqa: BLE001
         raise HTTPException(503, _UNAVAILABLE) from None
+    chosen_mod.mirror(vault.pairs, enforce=vault.enforce)                  # what `auto` may pick changes with the switch (`autos.local_model`)
     return {"enforce": vault.enforce}
 
 
@@ -206,7 +207,7 @@ def unchoose_model(body: dict = Body(default={})) -> dict:
         vault = hostd_client.models_chosen_remove([(slug, model)])
     except Exception:                                                       # noqa: BLE001
         raise HTTPException(503, _UNAVAILABLE) from None
-    chosen_mod.mirror(vault.pairs)
+    chosen_mod.mirror(vault.pairs, enforce=vault.enforce)
     return {"removed": [slug, model]}
 
 
