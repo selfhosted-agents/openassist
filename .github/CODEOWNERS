@@ -33,3 +33,4 @@
 /Makefile                      @selfhosted-agents/maintainers
 /install.sh                    @selfhosted-agents/maintainers
 /deploy/no-identity.py         @selfhosted-agents/maintainers
+/.gitleaksignore               @selfhosted-agents/maintainers
