@@ -111,8 +111,8 @@ class _Calls:
             raise AssertionError("pushed")
         return ""
 
-    def merge(self, without=None):
-        view = {"isCrossRepository": False, "title": "t", "body": "b"}
+    def merge(self, without=None, author=None):
+        view = {"isCrossRepository": False, "title": "t", "body": "b", "author": {"login": author} if author else None}
         premerge.merge("7", view, HEAD, "m" * 40, {}, without)
 
     def posted(self):
@@ -236,3 +236,12 @@ def test_untracked_python_beside_the_tools_refuses_before_the_sweep_runs(monkeyp
                 premerge._clean_master()
         else:
             assert premerge._clean_master() == HEAD
+
+
+def test_a_contributor_pr_credits_everyone_but_its_author_and_the_maintainer_too(monkeypatch):
+    calls = _Calls(monkeypatch, _pull([(COPILOT, HEAD)]))
+    asked = []
+    monkeypatch.setattr(premerge, "_co_authors", lambda pr, author: asked.append(author) or [])
+    calls.merge(author="contributor")
+    assert asked == ["contributor"], "the squash's author is the PR's author, so only they are left out of the credits"
+

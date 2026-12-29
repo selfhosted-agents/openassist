@@ -66,7 +66,7 @@ def _git(*args: str, env: dict[str, str] | None = None) -> str:
 
 def _view(pr: str) -> dict:
     return json.loads(_run("gh", "pr", "view", pr, "--json",
-                           "title,body,headRefOid,headRefName,baseRefName,state,isCrossRepository"))
+                           "title,body,headRefOid,headRefName,baseRefName,state,isCrossRepository,author"))
 
 
 def _sweep(text: str, what: str, env: dict[str, str]) -> bool:
@@ -260,11 +260,13 @@ def merge(pr: str, view: dict, head: str, master: str, env: dict[str, str], with
     _checks_pass(head, view["isCrossRepository"])
     _reviewed(pr, head, without_copilot, name, env)
     subject = f"{view['title']} (#{pr})"
-    body = "\n".join([view["body"].strip(), "", *_co_authors(pr, name)]).strip() + "\n"
+    author = (view.get("author") or {}).get("login") or name   # the squash's author; everyone else is credited
+    body = "\n".join([view["body"].strip(), "", *_co_authors(pr, author)]).strip() + "\n"
     if not _sweep(f"{subject}\n\n{body}", "the squash commit's message", env):
         raise Refused("the squash commit's message is not clean")
     _run("gh", "pr", "merge", pr, "--squash", "--admin", "--match-head-commit", head, "--subject", subject, "--body", body)
-    print(f"merge: PR #{pr} squashed onto master by GitHub at {head[:12]}")
+    landed = _run("gh", "pr", "view", pr, "--json", "mergeCommit", "--jq", ".mergeCommit.oid")
+    print(f"merge: PR #{pr} (head {head[:12]}) squashed onto master as {landed[:12] or 'unknown: read the PR'}")
 
 
 def main() -> int:
