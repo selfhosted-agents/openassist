@@ -12,9 +12,9 @@ decide. It does not say how well any of them works: none was benchmarked or audi
 ## OpenAssist
 
 A self-hosted assistant for one person, built on the assumption that the model can be fooled by what it reads: keys in a
-vault, every way out a proxy with a host list, shell commands in a sandbox with no network, and a separate decider on
+vault, every way out a proxy (a host list for models and plugins), shell commands in a sandbox with no network, and a separate decider on
 every tool call. Models: Anthropic, OpenAI, Ollama or an OpenAI-compatible endpoint. Channels: web UI, Discord and
-Telegram. Install: `git clone` and `./install.sh`, which builds twelve containers. MIT. Pre-release, one maintainer, one
+Telegram. Install: one `curl` line; three published images run as twelve containers. MIT. Pre-release, one maintainer, one
 user.
 
 ## Open WebUI

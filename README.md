@@ -23,17 +23,16 @@ Anything that cannot be undone shows you a card with the exact action first, and
 
 ## Quick start
 
-You need Docker with Compose 2.20+, `git`, `python3`, 4 GiB of Docker memory, 4 GiB of free disk and port 8080 free.
+You need Docker with Compose 2.20+, 4 GiB of Docker memory, 4 GiB of free disk and port 8080 free.
 
 ```sh
-git clone https://github.com/selfhosted-agents/openassist.git && cd openassist
-./install.sh
-./install.sh doctor
+curl -fsSL https://github.com/selfhosted-agents/openassist/releases/latest/download/install.sh | bash
 ```
 
+It checks the download against the release's checksums, pulls the signed images and starts them from `~/openassist`.
 Open <http://127.0.0.1:8080>, make the account, then add a model: your own Anthropic or OpenAI key, Ollama on this
-machine, or any OpenAI-compatible endpoint. The first build takes a few minutes. Update with `./install.sh update`.
-Never run `docker compose down -v`: it deletes the vault and its only key.
+machine, or any OpenAI-compatible endpoint. Check it with `~/openassist/install.sh doctor` and update with
+`~/openassist/install.sh update`. Never run `docker compose down -v`: it deletes the vault and its only key.
 [Install](https://selfhosted-agents.github.io/openassist/get-started/install/) and
 [first run](https://selfhosted-agents.github.io/openassist/get-started/first-run/) have the detail.
 
@@ -45,7 +44,8 @@ your keys and has a free route out, one page can lose both. So OpenAssist assume
 four walls around it:
 
 - **Keys stay in a vault.** The model's process holds no API key; the vault adds it on the way out.
-- **Every way out is a proxy** that passes only listed hosts: model calls, web fetches and plugins alike.
+- **Every way out is a proxy.** Model calls and plugins pass only listed hosts; a web fetch may reach any public site,
+  and every proxy refuses private addresses.
 - **Untrusted code runs in a sandbox:** shell commands in a container with no network and no keys, each plugin in its
   own container with only what it declared.
 - **A separate decider rules on every tool call**, and if it cannot be reached the answer is no. A risky call becomes
@@ -107,10 +107,9 @@ More in [how it works](https://selfhosted-agents.github.io/openassist/how-it-wor
 - **The boundary is Docker, and some controls are heuristics.** Containers share a kernel, so a kernel or Docker escape
   defeats it; the shell reader, the second-opinion model and key redaction can be bypassed
   ([`SECURITY.md`](SECURITY.md)). It is untested against a determined attacker with a capable model.
-- **A heavy install and many approvals.** Twelve containers built from source, no published images yet, and cards are
-  frequent on the first day.
-- **Narrow and young.** One user, two chat channels, six checked plugins; walked on a clean Linux VM, not on Windows or
-  macOS; a restore from backup has not been tried live.
+- **A heavy install and many approvals.** Twelve containers, and cards are frequent on the first day.
+- **Narrow and young.** One user, two chat channels, six checked plugins; installed on Linux and macOS, not on Windows;
+  a restore from backup has not been tried live.
 
 ## Contributing, security, licence
 

@@ -37,7 +37,7 @@ by the maintainer), **tests** (automated tests only) or **no** (not working yet)
 
 ## Not yet
 
-- A light install: twelve long-running containers built from source, no published images.
+- A light install: twelve long-running containers, from published images.
 - Password prompts are frequent on a first day.
 
 Open security rows: the generated [coverage page](docs/reference/security-coverage.md). What is next: [GitHub issues](https://github.com/selfhosted-agents/openassist/issues).

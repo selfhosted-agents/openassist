@@ -213,8 +213,8 @@ capable model. Only the container install carries these guarantees; the develope
   over HTTPS or from this machine only. Passkeys are not built.
 - **Your attention is the last wall.** A card can be read wrongly: a look-alike inside one script, or words that
   mislead by meaning, are not caught.
-- **The rooms broker holds the Docker socket** to start plugin containers. It has no network and leaves the plugin's MCP
-  stream to the bridge, but it is the most powerful process on the machine.
+- **The rooms broker holds the Docker socket** to start plugin containers, and the Docker socket is root on the host:
+  whoever takes the broker over owns the machine. It has no network and leaves the plugin's MCP stream to the bridge.
 
 ## What we do not do
 

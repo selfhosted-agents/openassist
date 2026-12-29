@@ -12,36 +12,29 @@ Each item links to its issue; add a thumbs-up or a use case there, or ask in
 
 ## Now
 
-- **A first release with a one-line install.** A tagged `v0.1.0`, with published images and a `curl` install, so you
-  download OpenAssist instead of building twelve containers from source.
-  [#3](https://github.com/selfhosted-agents/openassist/issues/3),
-  [#14](https://github.com/selfhosted-agents/openassist/issues/14)
-- **A restore tried on a clean machine.** Backup is used live; restore is held by tests only.
-  [#4](https://github.com/selfhosted-agents/openassist/issues/4)
-- **A demo GIF and screenshots** on the README and the docs home.
-  [#1](https://github.com/selfhosted-agents/openassist/issues/1),
-  [#7](https://github.com/selfhosted-agents/openassist/issues/7)
+- **A restore tried on a clean machine,** and a backup that cannot fail on a running stack. [#4](https://github.com/selfhosted-agents/openassist/issues/4), [#34](https://github.com/selfhosted-agents/openassist/issues/34)
+- **No open critical attack:** the vault refuses a model you did not choose. [#36](https://github.com/selfhosted-agents/openassist/issues/36)
+- **A merge gate a PR cannot steer,** and a PR that runs its own area's tests. [#32](https://github.com/selfhosted-agents/openassist/issues/32), [#33](https://github.com/selfhosted-agents/openassist/issues/33)
+- **Live proof for what only tests hold** ([Status](status.md)): mail, calendar, Telegram, Discord, a phone. [#38](https://github.com/selfhosted-agents/openassist/issues/38)
 
 ## Next
 
-- **Scheduled journey tests,** so a break in the install or the walls shows up without anyone running them.
-  [#9](https://github.com/selfhosted-agents/openassist/issues/9)
-- **Visible dependency fixes:** dependency updates that show up in the open.
-  [#10](https://github.com/selfhosted-agents/openassist/issues/10)
-- **An organisation profile** on GitHub.
-  [#11](https://github.com/selfhosted-agents/openassist/issues/11)
-- **Remote access walked on a real tailnet and phone,** so [that guide](../running/remote-access.md) moves from
-  tests to live.
-  [#5](https://github.com/selfhosted-agents/openassist/issues/5)
-- **Live proof for the features that only tests hold:** plugins, the Discord and Telegram channels, and mail and
-  calendar through the Google Workspace plugin. Each row of [Status](status.md) that says *tests* is an item here.
+- **Scheduled tests:** the journey, the UI, an upgrade from the last release, the fuzzers and arm64. [#9](https://github.com/selfhosted-agents/openassist/issues/9)
+- **The release trust chain:** the install checks the build attestation. [#24](https://github.com/selfhosted-agents/openassist/issues/24)
+- **Every screen in the docs,** and a cleaner demo. [#37](https://github.com/selfhosted-agents/openassist/issues/37)
+- **Visible dependency fixes,** and Node 24. [#10](https://github.com/selfhosted-agents/openassist/issues/10), [#28](https://github.com/selfhosted-agents/openassist/issues/28)
+- **An organisation profile** and a way in for contributors. [#11](https://github.com/selfhosted-agents/openassist/issues/11)
+- **Approve a card from your phone.** [#39](https://github.com/selfhosted-agents/openassist/issues/39)
 
 ## Later
 
 Known gaps. They are listed so you can plan around them, not promised.
 
+- **Checked Home Assistant and Proxmox plugins,** each reaching one LAN host. [#40](https://github.com/selfhosted-agents/openassist/issues/40)
+- **Import memory** from another assistant. [#41](https://github.com/selfhosted-agents/openassist/issues/41)
+- **Google without your own OAuth client.** [#42](https://github.com/selfhosted-agents/openassist/issues/42)
 - **A light install.** Fewer long-running containers; today there are twelve.
-- **Windows and macOS walked on a clean machine.** Only a clean Linux VM has been.
+- **Windows walked on a clean machine.**
 - **Fewer password prompts** on a first day.
 - **Scheduled and off-machine backups,** and a restore from the browser.
 - **Crash resume:** a run a crash or restart stopped stays stopped today.

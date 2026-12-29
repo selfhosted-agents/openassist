@@ -5,8 +5,8 @@ description: Install OpenAssist with Docker, from a release or from source.
 
 # Install
 
-OpenAssist runs on your own machine with Docker. It is a pre-release, walked on a clean Linux VM and not tried on
-Windows or macOS.
+OpenAssist runs on your own machine with Docker. It is a pre-release, installed from a release on macOS (Apple silicon,
+Docker Desktop) and from source on a clean Linux VM; not tried on Windows.
 
 ## You need
 
@@ -17,8 +17,6 @@ Windows or macOS.
 
 ## Install from a release
 
-The first release is not out yet: until it is, install from source below.
-
 ```sh
 curl -fsSL https://github.com/selfhosted-agents/openassist/releases/latest/download/install.sh | bash
 ~/openassist/install.sh doctor
@@ -26,7 +24,20 @@ curl -fsSL https://github.com/selfhosted-agents/openassist/releases/latest/downl
 
 It checks the download against the release's `SHA256SUMS`, pulls the published images and starts them in
 `~/openassist` (`OPENASSIST_DIR` moves it; `OPENASSIST_VERSION=X.Y.Z` picks another release). Open
-<http://127.0.0.1:8080>, make the account, add a model in Settings.
+<http://127.0.0.1:8080>, make the account, add a model in Settings. The doctor alone needs `python3`.
+
+### What gets installed
+
+Three images, run together as 12 containers:
+
+| Image | Containers | What they are |
+|---|---|---|
+| `openassist` | 7 | console (the web UI), agent and its scheduler, vault, runner, plugin broker and bridge, chat channels |
+| `openassist-gateway` | 2 | sentinel, which decides every tool call, and edge, which fetches and searches |
+| `openassist-smokescreen` | 3 | an egress proxy per service with a route out |
+
+Each is built from the tagged commit for amd64 and arm64, scanned for CVEs, and attested
+([verifying a release](../maintainers/releasing.md#verifying-a-release)).
 
 ## Install from source
 
