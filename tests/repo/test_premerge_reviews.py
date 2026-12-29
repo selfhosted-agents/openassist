@@ -111,8 +111,8 @@ class _Calls:
             raise AssertionError("pushed")
         return ""
 
-    def merge(self, without=None):
-        view = {"isCrossRepository": False, "title": "t", "body": "b"}
+    def merge(self, without=None, author=None):
+        view = {"isCrossRepository": False, "title": "t", "body": "b", "author": {"login": author} if author else None}
         premerge.merge("7", view, HEAD, "m" * 40, {}, without)
 
     def posted(self):
@@ -134,10 +134,13 @@ def test_a_head_without_the_current_master_is_refused_before_anything_else_and_o
         calls.merge()
     assert not calls.ran, "refused before any check, review read, post or push"
     calls = _Calls(monkeypatch, _pull([(COPILOT, HEAD)]))
-    monkeypatch.setattr(premerge, "_co_authors", lambda pr, name: [])
-    monkeypatch.setattr(premerge.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("squashed")))
-    with pytest.raises(AssertionError, match="squashed"):          # master has not moved: on to the squash
-        calls.merge()
+    claude = "Co-authored-by: Claude <noreply" + "@" + premerge.NOREPLY_DOMAINS[1] + ">"   # spelled from the tool's own list
+    monkeypatch.setattr(premerge, "_co_authors", lambda pr, name: [claude])
+    calls.merge()                                                  # master has not moved: GitHub squashes that head
+    merged = [c for c in calls.ran if c[:3] == ("gh", "pr", "merge")]
+    assert merged == [("gh", "pr", "merge", "7", "--squash", "--admin", "--match-head-commit", HEAD,
+                       "--subject", "t (#7)", "--body", f"b\n\n{claude}\n")]
+    assert not any(c[:2] == ("git", "push") for c in calls.ran), "GitHub lands it; nothing is pushed from here"
 
 
 def test_holds_reads_ancestry_from_git(tmp_path, monkeypatch):
@@ -182,9 +185,7 @@ def test_a_review_of_an_older_commit_is_not_asked_again_and_the_waiver_names_the
     assert not any(c[:3] == ("gh", "pr", "edit") for c in calls.ran), "Copilot reviews once: no second request"
     calls = _Calls(monkeypatch, _pull([(COPILOT, "b" * 40)]))
     monkeypatch.setattr(premerge, "_co_authors", lambda pr, name: [])
-    monkeypatch.setattr(premerge.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("squashed")))
-    with pytest.raises(AssertionError, match="squashed"):          # past the review: the waiver is posted first
-        calls.merge(without="the two threads' fixes")
+    calls.merge(without="the two threads' fixes")                  # past the review: the waiver is posted first
     assert calls.posted()[0][-1] == (f"Landing {HEAD[:12]} without a Copilot review of it (Copilot reviewed {'b' * 12}): "
                                      "the two threads' fixes")
 
@@ -241,3 +242,12 @@ def test_untracked_python_beside_the_tools_refuses_before_the_sweep_runs(monkeyp
                 premerge._clean_master()
         else:
             assert premerge._clean_master() == HEAD
+
+
+def test_a_contributor_pr_credits_everyone_but_its_author_and_the_maintainer_too(monkeypatch):
+    calls = _Calls(monkeypatch, _pull([(COPILOT, HEAD)]))
+    asked = []
+    monkeypatch.setattr(premerge, "_co_authors", lambda pr, author: asked.append(author) or [])
+    calls.merge(author="contributor")
+    assert asked == ["contributor"], "the squash's author is the PR's author, so only they are left out of the credits"
+
