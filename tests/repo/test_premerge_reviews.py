@@ -227,8 +227,9 @@ def test_the_journey_merge_requires_is_the_one_ci_starts_from_the_base_branchs_s
     workflows = Path(__file__).resolve().parents[2] / ".github" / "workflows"
     job = yaml.safe_load((workflows / "ci.yml").read_text(encoding="utf-8"))["jobs"]["journey"]
     called = yaml.safe_load((workflows / "journey-full.yml").read_text(encoding="utf-8"))["jobs"]
-    assert job["uses"] == "./.github/workflows/journey-full.yml" and job["needs"] == "check"
-    assert "needs.check.outputs.journey == 'true'" in job["if"] and "github.event_name == 'pull_request'" in job["if"]
+    assert job["uses"] == "./.github/workflows/journey-full.yml" and job["needs"] == ["check", "check-fork"]
+    assert job["if"].startswith("!cancelled() && github.event_name == 'pull_request'"), "a skipped kick must not skip it"
+    assert "needs.check.outputs.journey == 'true'" in job["if"] and "needs.check-fork.outputs.journey == 'true'" in job["if"]
     assert premerge.JOURNEY == f"journey / {called['journey-full']['name']}"
 
 
