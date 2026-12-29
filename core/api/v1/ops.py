@@ -31,6 +31,7 @@ from core.clients import hostd as hostd_client
 from core.api.v1.notes import memory_embedder
 from core.api.v1.plugins_pages import _activity as plugin_activity_of, _pages as plugin_pages, collaborators as plugin_collaborators
 from core.inference import chain as chain_mod
+from core.inference import chosen as chosen_mod
 from core.api.v1.backup import last_backup_at
 
 
@@ -220,25 +221,32 @@ def _plugin_checks(request: Request) -> list[dict]:
     return [plugin_check(page, by_plugin.get(name, {})) for name in names if (page := pages.one(name, activity))]
 
 
-def refused_jobs(role_pairs: dict[str, list[tuple[str, str]]], enforce: bool, held: set[tuple[str, str]]) -> dict[str, str]:
-    """Each job whose model the vault refuses now: refusing is on and a pair it answers from is not on the list, as `<slug>/<model>`."""
+def refused_jobs(jobs: dict[str, list[dict]], enforce: bool, held: set[tuple[str, str]]) -> dict[str, str]:
+    """Each job whose model the vault refuses now: refusing is on and the member the chain asks first (the first available one, else
+    the head; `chain.status_of` rows) is not on the list, exact or a dated release of it (`chosen.is_chosen`)."""
     if not enforce:
         return {}
-    return {role: f"{slug}/{model}" for role, pairs in role_pairs.items()
-            for slug, model in pairs[:1] if (slug, model) not in held}
+    refused = {}
+    for role, members in jobs.items():
+        asked = next((m for m in members if m["available"]), members[0] if members else None)
+        if asked is not None and not chosen_mod.is_chosen(*asked["model"].split("/", 1), held):
+            refused[role] = asked["model"]
+    return refused
 
 
 def _model_checks(request: Request) -> list[dict]:
-    used = modelswatch.role_pairs()
+    """A vault that cannot say which models are chosen adds an `unknown` row, never a silent OK; the job rows stay."""
+    with contextlib.closing(_conn(request)) as c:
+        jobs = [(role, modelswatch.JOBS.get(role, role), chain_mod.status_of(
+                    [chain_mod.Member(*pair) for pair in pairs], c, gate=chain_mod._endpoint_refusal))
+                for role, pairs in modelswatch.role_pairs().items() if role != "embedder"]
     try:
         vault = hostd_client.models_chosen(timeout=5.0)
-        refused = refused_jobs(used, vault.enforce, {(row.get("slug"), row.get("model")) for row in vault.pairs if isinstance(row, dict)})
-    except Exception:                                                       # noqa: BLE001  (the vault's own row says it is down)
-        refused = {}
-    with contextlib.closing(_conn(request)) as c:
-        return model_rows([(role, modelswatch.JOBS.get(role, role), chain_mod.status_of(
-                    [chain_mod.Member(*pair) for pair in pairs], c, gate=chain_mod._endpoint_refusal))
-                for role, pairs in used.items() if role != "embedder"], refused)
+    except Exception as exc:                                                # noqa: BLE001
+        return [*model_rows(jobs), _check("model:refusing", "Models", UNKNOWN,
+                f"whether the vault refuses a job's model could not be asked: {type(exc).__name__}", "look again once the vault answers")]
+    held = {(row["slug"], row["model"]) for row in vault.pairs if isinstance(row, dict) and row.get("slug") and row.get("model")}
+    return model_rows(jobs, refused_jobs({role: members for role, _name, members in jobs}, vault.enforce, held))
 
 
 @guarded.get("/health/checks")

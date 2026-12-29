@@ -63,8 +63,6 @@ OBSERVED_MAX = 200
 #: How often the counts are written while no new row arrives.
 _FLUSH_S = 5.0
 
-#: A provider's dated release of a chosen name (`claude-sonnet-4-5-20250929`, `gpt-4o-2024-08-06`) is the same choice.
-_DATED = re.compile(r"-(?:\d{8}|\d{4}-\d{2}-\d{2})")
 _LABEL = re.compile(r"[^\x21-\x7e]")
 
 _lock = threading.RLock()
@@ -311,9 +309,8 @@ def remove_slug(slug: str) -> int:
         return len(held) - len(kept)
 
 
-def is_chosen(slug: str, model: str, held: set[tuple[str, str]]) -> bool:
-    """Exact, or a dated release of a chosen name."""
-    return (slug, model) in held or any(s == slug and model.startswith(m) and _DATED.fullmatch(model[len(m):]) for s, m in held)
+#: Exact, or a dated release of a chosen name (`core.inference.chosen.is_chosen`, shared with the console's health check).
+is_chosen = chosen_mod.is_chosen
 
 
 def said_role(raw: str | None) -> str:

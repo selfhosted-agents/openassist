@@ -54,14 +54,25 @@ def test_the_roles_no_model_is_chosen_for_are_one_row_and_a_chosen_role_keeps_it
 
 
 def test_with_refusing_on_a_job_whose_model_is_not_on_the_list_is_a_fail_that_says_how_to_choose_it():
-    used = {"chat": [("openai", "gpt-x")], "reader": [("ollama-local", "qwen")], "utility": [("ollama-local", "qwen")], "chat2": []}
-    assert ops.refused_jobs(used, False, set()) == {}
-    refused = ops.refused_jobs(used, True, {("openai", "gpt-x")})
-    assert refused == {"reader": "ollama-local/qwen", "utility": "ollama-local/qwen"}
-    rows = ops.model_rows([("chat", "Chat", [_member(last_ok_ms=5)]), ("reader", "Page reader", [_member(last_ok_ms=5)])], refused)
+    jobs = {"chat": [_member("openai/gpt-4o-2024-08-06")], "reader": [_member("ollama-local/qwen")], "empty": []}
+    held = {("openai", "gpt-4o")}
+    assert ops.refused_jobs(jobs, False, set()) == {}
+    assert ops.refused_jobs(jobs, True, held) == {"reader": "ollama-local/qwen"}        # a dated release of a chosen name is chosen
+    assert ops.refused_jobs({"chat": [_member("openai/gpt-4o-search-preview")]}, True, held) == {"chat": "openai/gpt-4o-search-preview"}
+    rows = ops.model_rows([("chat", "Chat", [_member(last_ok_ms=5)]), ("reader", "Page reader", [_member(last_ok_ms=5)])],
+                          {"reader": "ollama-local/qwen"})
     assert [(r["id"], r["state"]) for r in rows] == [("model:chat", ops.OK), ("model:reader", ops.FAIL)]
     assert rows[1]["sentence"] == "ollama-local/qwen is not on your list of models, so the vault refuses its calls"
     assert rows[1]["fix"].startswith("Settings › Models: choose it")
+
+
+def test_the_member_the_chain_asks_first_is_judged_so_a_cooling_unchosen_head_with_a_chosen_backup_answers():
+    held = {("openai", "gpt-x")}
+    cooling_head = [_member("ollama-local/qwen", available=False), _member("openai/gpt-x")]
+    assert ops.refused_jobs({"chat": cooling_head}, True, held) == {}
+    assert ops.refused_jobs({"chat": [_member("ollama-local/qwen", available=False)]}, True, held) == {"chat": "ollama-local/qwen"}
+
+
 
 
 def test_the_embedder_row_reads_the_meaning_arms_own_health():
@@ -104,6 +115,7 @@ def test_the_route_answers_every_row_and_a_source_it_cannot_ask_is_unknown(tmp_p
     assert rows["service:vault"]["state"] == "fail" and rows["scheduler"]["state"] in ("fail", "ok")
     assert rows["channels"]["state"] == "unknown" and "docker compose restart channels" in rows["channels"]["sentence"]
     assert rows["model:unchosen"]["state"] == "fail" and "chat" in rows["model:unchosen"]["sentence"], "a fresh database has chosen no chat model"
+    assert rows["model:refusing"]["state"] == "unknown", "a vault that cannot be asked is never a silent OK"
     assert all(row["state"] in ("ok", "warn", "fail", "unknown") for row in rows.values())
 
 

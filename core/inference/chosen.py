@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 import time
 from collections.abc import Iterable
@@ -20,7 +21,7 @@ from core.config import routing as dial_mod
 from core.inference.embeddings import DEFAULT_EMBED_MODEL
 from core.util import atomic
 
-__all__ = ["Pair", "ROLE_KEYS", "MIRROR", "RoutingUnreadable", "routing_pairs", "pair_of", "owner_chose", "settings_saved", "mirror", "held"]
+__all__ = ["Pair", "ROLE_KEYS", "is_chosen", "MIRROR", "RoutingUnreadable", "routing_pairs", "pair_of", "owner_chose", "settings_saved", "mirror", "held"]
 
 #: The console's copy of the vault's pairs, on the policy volume (`datadir.policy_dir`): the agent reads it and cannot write it.
 MIRROR = "chosen-pairs.json"
@@ -45,6 +46,15 @@ def pair_of(value: object) -> Pair | None:
 
 #: The `models.*` keys that name a model a role runs on. Nothing else in the files counts (a legacy `light` list the upgrade drops included).
 ROLE_KEYS = ("chain", "background", "reader_class", "utility", "summariser", "reviewer")
+
+
+#: A provider's dated release of a chosen name (`claude-sonnet-4-5-20250929`, `gpt-4o-2024-08-06`) is the same choice.
+_DATED = re.compile(r"-(?:\d{8}|\d{4}-\d{2}-\d{2})")
+
+
+def is_chosen(slug: str, model: str, held: set[Pair]) -> bool:
+    """Exact, or a dated release of a chosen name: the vault's rule (`hostd/chosen.py`) and the health check's."""
+    return (slug, model) in held or any(s == slug and model.startswith(m) and _DATED.fullmatch(model[len(m):]) for s, m in held)
 
 
 class RoutingUnreadable(ValueError):
