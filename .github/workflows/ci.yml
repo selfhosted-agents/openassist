@@ -84,7 +84,7 @@ jobs:
     # secret. `make merge` needs this job passed on the head, so a Dependabot bump runs it too.
     # `!cancelled()` so a skipped `kick` (every event but the schedule) does not skip this.
     if: "!cancelled() && needs.kick.outputs.start != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
-    # uv, Python and Node are pinned below as series (uv 0.12.x, Python 3.13, Node 22); Go exactly
+    # uv, Python and Node are pinned below as series (uv 0.12.x, Python 3.13, Node 24); Go exactly
     # through gateway/go.mod, and a hosted runner has none of them until these steps install them.
     runs-on: ubuntu-latest
     # Bounds the whole job; each step has its own limit as well.
@@ -146,8 +146,8 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           # No .nvmrc and no `engines` field in frontend/package.json to read instead —
-          # 22 is current Node LTS.
-          node-version: "22"
+          # 24 is the Node LTS the image builds the UI with (deploy/openassist.Dockerfile, `ui`).
+          node-version: "24"
           # No `cache:` here either (see setup-uv above).
 
       # `--locked`: fail loudly if uv.lock and pyproject.toml have drifted, rather than
@@ -358,7 +358,7 @@ jobs:
         if: steps.lanes.outputs.frontend == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: "22"
+          node-version: "24"
 
       - timeout-minutes: 10
         run: uv sync --locked
