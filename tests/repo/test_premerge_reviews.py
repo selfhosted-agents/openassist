@@ -95,8 +95,9 @@ def test_more_reviews_threads_or_comments_than_one_read_returns_refuses_instead_
 class _Calls:
     """`merge()` with git and gh stubbed: what it ran, and a refusal if it tried to push."""
 
-    def __init__(self, monkeypatch, pull, clean=True):
+    def __init__(self, monkeypatch, pull, clean=True, holds=True):
         self.ran: list[tuple[str, ...]] = []
+        monkeypatch.setattr(premerge, "_holds", lambda master, head: holds)
         monkeypatch.setattr(premerge, "_identity", lambda: (ME, f"1+{ME}{premerge.NOREPLY}"))
         monkeypatch.setattr(premerge, "_checks_pass", lambda head, fork: None)
         monkeypatch.setattr(premerge, "_reviews", lambda pr: pull)
@@ -124,6 +125,32 @@ def test_merge_refuses_before_any_push_without_a_review_or_with_an_open_thread(m
         with pytest.raises(premerge.Refused, match="is not reviewed"):
             calls.merge()
         assert not any(c[:2] == ("git", "push") for c in calls.ran)
+
+
+def test_a_head_without_the_current_master_is_refused_before_anything_else_and_one_with_it_goes_on(monkeypatch):
+    """CI checked the PR merged with the master of its run; a squash onto a newer master lands a tree nobody checked."""
+    calls = _Calls(monkeypatch, _pull([(COPILOT, HEAD)]), holds=False)
+    with pytest.raises(premerge.Refused, match="bring master into the branch"):
+        calls.merge()
+    assert not calls.ran, "refused before any check, review read, post or push"
+    calls = _Calls(monkeypatch, _pull([(COPILOT, HEAD)]))
+    monkeypatch.setattr(premerge, "_co_authors", lambda pr, name: [])
+    monkeypatch.setattr(premerge.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("squashed")))
+    with pytest.raises(AssertionError, match="squashed"):          # master has not moved: on to the squash
+        calls.merge()
+
+
+def test_holds_reads_ancestry_from_git(tmp_path, monkeypatch):
+    import subprocess
+    git = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q", "-b", "master")
+    for who in ("a", "b"):
+        (tmp_path / who).write_text(who)
+        git("add", who)
+        git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", who)
+    old, new = git("rev-parse", "HEAD~1"), git("rev-parse", "HEAD")
+    monkeypatch.setattr(premerge, "REPO", tmp_path)
+    assert premerge._holds(old, new) and not premerge._holds(new, old)
 
 
 def test_a_waiver_skips_only_the_copilot_review_and_is_swept_before_it_is_posted(monkeypatch):

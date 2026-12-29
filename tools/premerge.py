@@ -15,6 +15,8 @@ Guards, each a refusal:
 - run from a clean `master` equal to `origin/master`, with no untracked Python under tools/ or deploy/, so the sweep that
   judges the PR is master's and nothing beside it is imported in its place;
 - the sweep is bound to one head commit: the PR's head, title and body are read again after it and must be unchanged;
+- `--merge` lands only a head that already holds the current master, so the squash is that head's own tree, the one CI
+  checked; a branch behind master is told to merge it in, which runs CI again;
 - `--merge` reads the checks of that head commit itself: `check` (`check-fork` for a fork) passed, `gitleaks` and `pr-text`
   ran, every other check passed, and only the jobs that skip on a PR by design skipped; a fork's `pr-text` may fail,
   since it never had the list;
@@ -246,7 +248,15 @@ def _co_authors(pr: str, name: str) -> list[str]:
     return list(seen.values())
 
 
+def _holds(master: str, head: str) -> bool:
+    """Whether `master` is an ancestor of `head`: then squashing `head` onto `master` gives `head`'s own tree."""
+    return subprocess.run(["git", "-C", str(REPO), "merge-base", "--is-ancestor", master, head]).returncode == 0
+
+
 def merge(pr: str, view: dict, head: str, master: str, env: dict[str, str], without_copilot: str | None = None) -> None:
+    if not _holds(master, head):
+        raise Refused(f"PR #{pr} at {head[:12]} was checked without master {master[:12]}: bring master into the branch "
+                      "(git merge origin/master, then push), which runs CI on the tree that would land, and merge again")
     name, email = _identity()
     _checks_pass(head, view["isCrossRepository"])
     _reviewed(pr, head, without_copilot, name, env)

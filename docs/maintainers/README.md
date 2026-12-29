@@ -45,7 +45,8 @@ deletes `master`. No workflow merges from a label and none pushes to `master` wi
 **A maintainer lands a PR with `make merge PR=<n>`, never GitHub's merge button or `gh pr merge`:** a squash made by
 GitHub takes the author's name from their profile, whatever email is given. `make merge` runs from a clean `master`,
 sweeps the PR at its head commit with the local private term list (files, title, body, commits; `make premerge PR=<n>`
-does only this), and reads that same head: `check` (`check-fork` for a fork) passed and every other check green or
+does only this), lands only a head that holds the current master (else: merge master into the branch, which re-runs CI),
+and reads that same head: `check` (`check-fork` for a fork) passed and every other check green or
 skipped by design, a Copilot review of that commit, no change a person still requests, and every thread resolved with an
 answer in it. With no Copilot review it requests one and stops; a head pushed after the review lands only with
 `WITHOUT_COPILOT='<what changed since>'`, posted on the PR with the commit Copilot did review. Then it
