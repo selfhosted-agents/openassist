@@ -1,8 +1,9 @@
-"""The dependency scan's job summary: `python3 tools/deps_scan_summary.py <reports-dir>` prints Markdown.
+"""The dependency scan's job summary: `python3 tools/deps_scan_summary.py <reports-dir> [--fail]` prints Markdown.
 
 Reads what the scanners of .github/workflows/deps-scan.yml wrote (pip-audit.json, npm-audit.json,
-govulncheck.json) and counts findings. It always exits 0, and a report that is missing, truncated
-or of another shape is said so: an empty summary would read as clean.
+govulncheck.json) and counts findings. A report that is missing, truncated or of another shape is said so: an empty
+summary would read as clean. It exits 0, or with `--fail` 1 when there is a finding or a report it cannot read, so an
+open advisory turns the scheduled run red.
 """
 
 from __future__ import annotations
@@ -68,18 +69,30 @@ def go(stream: list[dict[str, Any]]) -> list[str] | None:
     return sorted({f"{osv} in {t[0].get('module', '?')}" for osv, t in traces if t and t[0].get("function")})
 
 
-def summarize(reports: Path) -> str:
-    sections = {
+def sections(reports: Path) -> dict[str, list[str] | None]:
+    """Each scanner's findings, or None when its report cannot be read."""
+    return {
         "Python (pip-audit)": pip(_load(reports / "pip-audit.json")),
         "npm (npm audit --omit=dev)": npm(_load(reports / "npm-audit.json")),
         "Go (govulncheck, called symbols)": go(_go_stream(reports / "govulncheck.json")),
     }
-    out = ["## Dependency scan (report only)", ""]
-    for title, rows in sections.items():
+
+
+def summarize(reports: Path) -> str:
+    out = ["## Dependency scan", ""]
+    found = sections(reports)
+    for title, rows in found.items():
         out.append(f"### {title}: {'no usable report, see the step log' if rows is None else len(rows)}")
         out += [f"- {row}" for row in (rows or [])[:MAX_ROWS]]
-    return "\n".join([*out, "", f"**Findings: {sum(len(r or []) for r in sections.values())}**", ""])
+    return "\n".join([*out, "", f"**Findings: {sum(len(r or []) for r in found.values())}**", ""])
+
+
+def main(argv: list[str]) -> int:
+    fail = "--fail" in argv
+    reports = Path(next((a for a in argv if a != "--fail"), "reports"))
+    sys.stdout.write(summarize(reports))
+    return 1 if fail and any(rows is None or rows for rows in sections(reports).values()) else 0
 
 
 if __name__ == "__main__":
-    sys.stdout.write(summarize(Path(sys.argv[1] if len(sys.argv) > 1 else "reports")))
+    sys.exit(main(sys.argv[1:]))

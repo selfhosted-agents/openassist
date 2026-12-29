@@ -1,8 +1,10 @@
-# A weekly scan of the dependencies we ship for known vulnerabilities, with CycloneDX SBOMs. Report
-# only: the findings are the run's summary and the `deps-scan-reports` artifact, the SBOMs the
-# `sbom-cyclonedx` artifact, and a scanner that finds something does not fail the run. A pull request
-# that changes a lockfile runs it too, a fork's included: it is hosted and report-only, so it never
-# blocks a merge. Monday's run is the backstop for a lockfile change that no PR scan saw.
+# A weekly scan of the dependencies we ship for known vulnerabilities, with CycloneDX SBOMs. The
+# findings are the run's summary and the `deps-scan-reports` artifact, the SBOMs the `sbom-cyclonedx`
+# artifact. An open advisory, or a scanner with no usable report, FAILS a run that is not a PR's
+# (the schedule, a lockfile change on master, a dispatch), so it reaches the maintainer as a red run;
+# GitHub tells the person who last edited the schedule. A pull request that changes a lockfile runs it
+# too, a fork's included, report-only: it never blocks a merge for an advisory the PR did not bring.
+# Monday's run is the backstop for a lockfile change that no PR scan saw.
 # Hosted `ubuntu-latest`, no secret, read-only token (docs/maintainers/README.md, "Where checks run").
 name: deps-scan
 
@@ -94,3 +96,8 @@ jobs:
         with:
           name: sbom-cyclonedx
           path: reports/*.cdx.json
+
+      # Last, so the reports are uploaded first. How to clear one: docs/maintainers/README.md, "Dependencies".
+      - name: an open advisory fails the run
+        if: always() && github.event_name != 'pull_request'
+        run: python3 tools/deps_scan_summary.py reports --fail > /dev/null
