@@ -2,8 +2,9 @@
 # docs/maintainers/releasing.md); the org's tag ruleset keeps every `v*` tag from being moved or deleted.
 #
 #   verify   the tag is annotated, its commit is on master, the version is SemVer and CHANGELOG.md has its section.
-#   images   each image scanned first (a fixable HIGH or CRITICAL CVE not accepted in deploy/trivyignore.yaml stops the release), then
-#            one GHCR image per Dockerfile the compose file builds (deploy/release_bundle.py names them), linux/amd64 and
+#   scan     each image built for both platforms and scanned (a fixable HIGH or CRITICAL CVE not accepted in deploy/trivyignore.yaml
+#            stops the release before anything is pushed), with no write permission.
+#   images   one GHCR image per Dockerfile the compose file builds (deploy/release_bundle.py names them), linux/amd64 and
 #            linux/arm64, tagged X.Y.Z and X.Y (and latest for a release that is not a pre-release), with OCI labels, the build's own
 #            provenance and SBOM, and a signed build-provenance attestation pushed beside each image.
 #   bundle   the release compose file (every built service pinned by the digests above), the tarball, install.sh with the version
@@ -86,15 +87,67 @@ jobs:
             echo "$checked"
           } >> "$GITHUB_OUTPUT"
 
-  images:
-    name: image ${{ matrix.image }}
+  # THE IMAGE SCAN, in a job that can write nothing, before any image is pushed: a fixable HIGH or CRITICAL finding that
+  # deploy/trivyignore.yaml does not accept fails the release, rehearsals included, and `images` waits for every image's
+  # scan, so no tag moves for one image while another fails. Each platform is built and scanned: each installs its own
+  # packages and wheels. The matrix is the images job's (tests/repo/test_release_workflow.py).
+  scan:
+    name: scan ${{ matrix.image }}
     needs: verify
     runs-on: ubuntu-latest
-    # arm64 is built under QEMU: the Python image (a UI build, then every dependency) is the slow one.
     timeout-minutes: 120
     env:
       TRIVY_VERSION: "0.77.0"
       TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: openassist
+            dockerfile: deploy/openassist.Dockerfile
+          - image: openassist-gateway
+            dockerfile: deploy/gateway.Dockerfile
+          - image: openassist-smokescreen
+            dockerfile: deploy/smokescreen.Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+          cache-image: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: the image scan
+        env:
+          IMAGE: ${{ matrix.image }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          set -euo pipefail
+          tgz="$RUNNER_TEMP/trivy.tar.gz"
+          curl -fsSL -o "$tgz" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  $tgz" | sha256sum -c -
+          tar -xzf "$tgz" -C "$RUNNER_TEMP" trivy
+          for platform in linux/amd64 linux/arm64; do
+            echo "::group::$IMAGE $platform"
+            docker buildx build --platform "$platform" --load --file "$DOCKERFILE" --build-arg "VERSION=$TAG" --tag "scan/$IMAGE" .
+            "$RUNNER_TEMP/trivy" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile deploy/trivyignore.yaml \
+              --exit-code 1 "scan/$IMAGE"
+            echo "::endgroup::"
+          done
+
+  images:
+    name: image ${{ matrix.image }}
+    needs: [verify, scan]
+    runs-on: ubuntu-latest
+    # arm64 is built under QEMU: the Python image (a UI build, then every dependency) is the slow one.
+    timeout-minutes: 120
     permissions:
       contents: read
       packages: write
@@ -174,23 +227,6 @@ jobs:
           cache-image: false   # its binfmt image runs --privileged in a job that can write packages: never from a cache
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      # THE IMAGE SCAN, before anything is pushed: a fixable HIGH or CRITICAL finding that deploy/trivyignore.yaml does not accept fails
-      # the release here, rehearsal included. amd64 alone, since arm64 installs the same packages; the push build reuses these layers.
-      - name: the image scan
-        env:
-          IMAGE: ${{ matrix.image }}
-          DOCKERFILE: ${{ matrix.dockerfile }}
-          TAG: ${{ needs.verify.outputs.tag }}
-        run: |
-          set -euo pipefail
-          tgz="$RUNNER_TEMP/trivy.tar.gz"
-          curl -fsSL -o "$tgz" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
-          echo "${TRIVY_SHA256}  $tgz" | sha256sum -c -
-          tar -xzf "$tgz" -C "$RUNNER_TEMP" trivy
-          docker buildx build --platform linux/amd64 --load --file "$DOCKERFILE" --build-arg "VERSION=$TAG" --tag "scan/$IMAGE" .
-          "$RUNNER_TEMP/trivy" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile deploy/trivyignore.yaml \
-            --exit-code 1 "scan/$IMAGE"
 
       - if: needs.verify.outputs.dry != 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

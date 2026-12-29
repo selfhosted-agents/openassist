@@ -58,10 +58,11 @@ def test_one_run_per_ref_and_never_cancelled_half_way():
 
 
 # ------------------------------------------------------------------------------------------------ the graph
-def test_the_jobs_run_verify_then_images_then_bundle_then_publish():
-    assert list(JOBS) == ["verify", "images", "bundle", "publish"]
+def test_the_jobs_run_verify_then_scan_then_images_then_bundle_then_publish():
+    assert list(JOBS) == ["verify", "scan", "images", "bundle", "publish"]
     assert "needs" not in JOBS["verify"]
-    assert JOBS["images"]["needs"] == "verify"
+    assert JOBS["scan"]["needs"] == "verify"
+    assert set(JOBS["images"]["needs"]) == {"verify", "scan"}, "no image is pushed until every image passed its scan"
     assert set(JOBS["bundle"]["needs"]) == {"verify", "images"}
     assert set(JOBS["publish"]["needs"]) == {"verify", "bundle"}
 
@@ -69,6 +70,7 @@ def test_the_jobs_run_verify_then_images_then_bundle_then_publish():
 def test_each_job_holds_only_the_writes_it_needs():
     assert DOC["permissions"] == {"contents": "read"}
     assert JOBS["verify"]["permissions"] == {"contents": "read"}
+    assert JOBS["scan"]["permissions"] == {"contents": "read"}
     assert JOBS["images"]["permissions"] == {"contents": "read", "packages": "write", "id-token": "write", "attestations": "write"}
     assert JOBS["bundle"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
     assert JOBS["publish"]["permissions"] == {"contents": "write"}
@@ -123,15 +125,17 @@ def test_every_image_is_built_for_both_architectures_with_its_provenance_and_sbo
     _uses("images", "docker/setup-buildx-action")
 
 
-def test_each_image_is_scanned_before_anything_is_pushed_and_a_finding_not_accepted_fails_the_release():
-    steps = _steps("images")
-    (scan,) = [i for i, s in enumerate(steps) if "trivy" in str(s.get("run", ""))]
-    (build,) = [i for i, s in enumerate(steps) if str(s.get("uses", "")).startswith("docker/build-push-action@")]
-    assert scan < build, "a vulnerable image is refused before it has a tag in the registry"
-    run, env = steps[scan]["run"], {**JOBS["images"].get("env", {}), **steps[scan].get("env", {})}
+def test_every_image_is_scanned_on_both_platforms_before_any_is_pushed_and_a_finding_not_accepted_fails_the_release():
+    assert JOBS["scan"]["strategy"]["matrix"] == JOBS["images"]["strategy"]["matrix"], "every image the release pushes is scanned"
+    assert JOBS["scan"]["strategy"]["fail-fast"] is True
+    assert not [s for s in _steps("images") if "trivy" in str(s.get("run", ""))], "the job that may write packages runs no scan"
+    (step,) = [s for s in _steps("scan") if "trivy" in str(s.get("run", ""))]
+    run, env = step["run"], {**JOBS["scan"].get("env", {}), **step.get("env", {})}
     assert 'echo "${TRIVY_SHA256}  $tgz" | sha256sum -c -' in run and re.fullmatch(r"[0-9a-f]{64}", env["TRIVY_SHA256"])
     assert re.fullmatch(r"\d+\.\d+\.\d+", env["TRIVY_VERSION"])
-    assert "docker buildx build --platform linux/amd64 --load" in run, "the push build reuses these layers from the builder"
+    assert "for platform in linux/amd64 linux/arm64; do" in run and 'docker buildx build --platform "$platform" --load' in run, \
+        "each platform installs its own packages and wheels, so each is scanned"
+    assert _uses("scan", "docker/setup-qemu-action")["with"]["cache-image"] is False
     for flag in ("--exit-code 1", "--severity HIGH,CRITICAL", "--ignore-unfixed", "--ignorefile deploy/trivyignore.yaml", "--scanners vuln"):
         assert flag in run, flag
 

@@ -65,18 +65,19 @@ all three images for both platforms and assembles the bundle, and pushes, attest
 
 1. **verify** (read-only): the tag is annotated, its commit is on `master`, the version is SemVer and the changelog has
    its section.
-2. **images** (one job per image; the only one that may write packages): first scans the `linux/amd64` build with Trivy and
-   stops on a fixable HIGH or CRITICAL CVE that `deploy/trivyignore.yaml` does not accept; then builds `linux/amd64` and `linux/arm64`, pushes
+2. **scan** (one job per image, read-only): builds each image for `linux/amd64` and `linux/arm64` and scans both with
+   Trivy. A fixable HIGH or CRITICAL CVE that `deploy/trivyignore.yaml` does not accept stops the release here.
+3. **images** (one job per image; the only one that may write packages), once every scan passed: builds `linux/amd64` and `linux/arm64`, pushes
    `ghcr.io/selfhosted-agents/<image>` as `X.Y.Z`; a release also moves `X.Y` and `latest` unless a newer release holds them (never a candidate), with the source label
    `org.opencontainers.image.source`, buildx's provenance (`mode=min`: `max` would embed the event, with the pusher's
    account and the commit's author) and SBOM, and a build attestation. The images are
    `openassist`, `openassist-gateway` and `openassist-smokescreen`.
-3. **bundle**: `deploy/release_bundle.py` writes `docker-compose.yml` with every `build:` replaced by
+4. **bundle**: `deploy/release_bundle.py` writes `docker-compose.yml` with every `build:` replaced by
    `image: ghcr.io/…@sha256:<digest>` of what was just pushed, and packs it with `install.sh` (the version baked in),
    `VERSION`, `LICENSE` and what a running install reads: `deploy/` scripts, the smokescreen host lists in
    `config/smokescreen/` and the two modules the doctor loads. It writes `SHA256SUMS` over `install.sh` and
    `openassist-X.Y.Z.tar.gz`, and attests both.
-4. **publish** (the only job with `contents: write`): `gh release create` with the notes and those three assets.
+5. **publish** (the only job with `contents: write`): `gh release create` with the notes and those three assets.
    A candidate is marked a pre-release, so `releases/latest` never serves it.
 
 **When the scan stops a release**, nothing was pushed. Bump the base image or the pin that carries the package; accept a
