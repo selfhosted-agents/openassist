@@ -63,8 +63,9 @@ all three images for both platforms and assembles the bundle, and pushes, attest
 
 `release.yml` runs on the tag, with one job after another:
 
-1. **verify** (read-only): the tag is annotated, its commit is on `master`, the version is SemVer and the changelog has
-   its section.
+1. **verify** (read-only): the tag is annotated, its commit is on `master` and passed `check` or `check-full`
+   (`tools/release.py green`, so a tag pushed by hand on an untested commit publishes nothing), the version is SemVer
+   and the changelog has its section.
 2. **scan** (one job per image, read-only): builds each image for `linux/amd64` and `linux/arm64` and scans both with
    Trivy. A fixable HIGH or CRITICAL CVE that `deploy/trivyignore.yaml` does not accept stops the release here.
 3. **images** (one job per image; the only one that may write packages), once every scan passed: builds `linux/amd64` and `linux/arm64`, pushes

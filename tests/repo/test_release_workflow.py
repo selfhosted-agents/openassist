@@ -69,7 +69,7 @@ def test_the_jobs_run_verify_then_scan_then_images_then_bundle_then_publish():
 
 def test_each_job_holds_only_the_writes_it_needs():
     assert DOC["permissions"] == {"contents": "read"}
-    assert JOBS["verify"]["permissions"] == {"contents": "read"}
+    assert JOBS["verify"]["permissions"] == {"contents": "read", "checks": "read", "actions": "read"}
     assert JOBS["scan"]["permissions"] == {"contents": "read"}
     assert JOBS["images"]["permissions"] == {"contents": "read", "packages": "write", "id-token": "write", "attestations": "write"}
     assert JOBS["bundle"]["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
@@ -103,6 +103,8 @@ def test_verify_holds_the_tag_to_the_rules_before_anything_is_built():
     assert 'git cat-file -t "refs/tags/$tag")" = tag' in script, "an annotated tag"
     assert 'git merge-base --is-ancestor "$commit" origin/master' in script, "a commit on master"
     assert 'release_bundle.py check "$version"' in script and "--dry-run" in script
+    # On the server: a tag pushed by hand on a commit that never passed the check publishes nothing.
+    assert script.index('python3 -I tools/release.py green "$commit"') < script.index('release_bundle.py check "$version")"')
     assert _steps("verify")[0]["with"]["fetch-depth"] == 0
     assert set(JOBS["verify"]["outputs"]) == {"version", "tag", "prerelease", "dry"}
 

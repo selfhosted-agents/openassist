@@ -6,7 +6,11 @@ stderr why. The change is every path that differs from the merge base with origi
 that is the PR merged with master, so a PR touching tools/repo_sets.py runs the tooling tests. No merge
 base, no git, `--all` or OPENASSIST_CHECK_ALL=1: nothing is left out. The sets are in tools/repo_sets.py. A crash prints
 nothing, and nothing left out is the safe side. `--lanes` prints instead which of ci.yml's toolchain lanes a pull request
-needs (`repo_sets.ci_lanes`), one `name=true|false` line each for $GITHUB_OUTPUT.
+needs (`repo_sets.ci_lanes`), one `name=true|false` line each for $GITHUB_OUTPUT, then the PR tier's Python test paths
+(`tests=`), their marker expression (`marks=`) and whether the Go suite runs (`gosuite=`).
+
+CI RUNS `--lanes` FROM THE BASE BRANCH'S COPY of this file and repo_sets.py, in the PR's checkout: a PR cannot choose its
+own lanes or tests by editing them.
 """
 from __future__ import annotations
 
@@ -42,8 +46,12 @@ def lanes(argv: list[str]) -> int:
     changed = None if forced else changed_paths(Path.cwd())
     chosen = repo_sets.ci_lanes(changed)
     off = [name for name, on in chosen.items() if not on]
-    print(f"check: {'every lane runs' if not off else 'left out, nothing changed needs them: ' + ', '.join(off)}", file=sys.stderr)
+    tests = repo_sets.pr_tests(changed, Path.cwd())
+    print(f"check: {'every lane runs' if not off else 'left out, nothing changed needs them: ' + ', '.join(off)}; "
+          f"python tests: {' '.join(tests)}", file=sys.stderr)
     print("".join(f"{name}={'true' if on else 'false'}\n" for name, on in chosen.items()), end="")
+    print(f"tests={' '.join(tests)}\nmarks={repo_sets.pr_marks(changed)}\n"
+          f"gosuite={'true' if repo_sets.pr_go_suite(changed) else 'false'}")
     return 0
 
 

@@ -45,8 +45,10 @@ deletes `master`. No workflow merges from a label and none pushes to `master` wi
 **A maintainer lands a PR with `make merge PR=<n>`, never GitHub's merge button or `gh pr merge`:** a squash made by
 GitHub takes the author's name from their profile, whatever email is given. `make merge` runs from a clean `master`,
 sweeps the PR at its head commit with the local private term list (files, title, body, commits; `make premerge PR=<n>`
-does only this), needs every check green, a Copilot review of the PR and every thread resolved with an answer in it (with
-no Copilot review it requests one and stops; `WITHOUT_COPILOT='<reason>'` lands without and posts the reason), then
+does only this), and reads that same head: `check` (`check-fork` for a fork) passed and every other check green or
+skipped by design, a Copilot review of that commit, no change a person still requests, and every thread resolved with an
+answer in it. With no Copilot review it requests one and stops; a head pushed after the review lands only with
+`WITHOUT_COPILOT='<what changed since>'`, posted on the PR with the commit Copilot did review. Then it
 writes the commit as the checkout's handle at its noreply address in UTC
 and pushes it with the maintainer's bypass, where the pre-push hook checks it again. A PR that is already one such
 commit on `master` is pushed as it is and shows as merged; any other is squashed, its authors kept as `Co-authored-by`
@@ -64,10 +66,12 @@ handles, and closed with a link to the commit.
 
 Every job runs on a GitHub-hosted runner.
 
-- **A PR** runs `ci.yml` `check`, the quick tier: lint, import layering, the identity sweep, the API contract, the
-  frontend build and vitest, `tests/architecture`, `tests/repo`, `tests/settings`, `tests/contract`. **A fork's PR** runs
-  `check-fork`: the same plus the unit suites, read-only token, no secret. `security-scan.yml` runs gitleaks (blocking)
-  and CodeQL (report-only).
+- **A PR** runs `ci.yml` `check`: lint, import layering, the identity sweep, the API contract, the frontend build and
+  vitest, `tests/architecture`, `tests/repo`, `tests/settings`, `tests/contract`, the test folder of each area it
+  changes (the whole Python suite when a path has no area), and the Go suite when it changes the gateway. The map is
+  `tools/repo_sets.py` (`AREA_TESTS`), and the base branch's copy decides, so a PR cannot switch its own tests off.
+  Dependabot's PRs run it too. **A fork's PR** runs `check-fork`: the same lanes plus the unit suites, read-only token,
+  no secret. `security-scan.yml` runs gitleaks (blocking) and CodeQL (report-only).
 - **The full check** is the nightly's on master, `check-full.yml` on a dispatch, or a maintainer's own `make check`.
 - **The nightly** runs `make check` on master if anything landed in 25 hours; red opens the one
   `ci-nightly` issue, which means master is red: fix it first.

@@ -103,9 +103,9 @@ identity:   ## nothing tracked resolves to this owner, this account or this mach
 
 .PHONY: premerge merge
 premerge:   ## maintainers: sweep PR=<n> (files, title, body, commits) with the local private list
-	python3 tools/premerge.py $(PR)
+	python3 -I tools/premerge.py $(PR)
 merge:      ## maintainers: sweep PR=<n>, check its checks and Copilot review, then land it on master as your handle in UTC
-	python3 tools/premerge.py $(PR) --merge $(if $(strip $(value WITHOUT_COPILOT)),'--without-copilot=$(subst ','"'"',$(value WITHOUT_COPILOT))')
+	python3 -I tools/premerge.py $(PR) --merge $(if $(strip $(value WITHOUT_COPILOT)),'--without-copilot=$(subst ','"'"',$(value WITHOUT_COPILOT))')
 
 .PHONY: release-prep release
 release-prep: ## maintainers: VERSION=X.Y.Z, branch release/vX.Y.Z with CHANGELOG's Unreleased dated (land it as a PR; never pushes)

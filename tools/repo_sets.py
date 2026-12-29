@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import fnmatch
 import posixpath
+import re
+from pathlib import Path
 
 #: The critical set: every path here is a security path in `.github/CODEOWNERS` (tests/repo/test_codeowners.py), so a change
 #: touching one gets a second review pass at the same head (`docs/maintainers/README.md`, "Review"). Nothing enforces it: no
@@ -110,3 +112,72 @@ def ci_lanes(changed: list[str] | None) -> dict[str, bool]:
     frontend = any(path.startswith(FRONTEND_PREFIX) for path in code)
     go = any(path.startswith(GO_PREFIX) for path in code)
     return {"frontend": frontend or bool(other), "go": go or bool(other), "python": frontend or bool(other)}
+
+
+# ------------------------------------------------------------------------------------------- a pull request's tests
+#: The Python tests every pull request runs, whatever it touches: the repository's rules (the docs guards among them), its
+#: layering, its settings and its contracts (the Python-gateway broker test among them).
+PR_TESTS = ("tests/architecture", "tests/contract", "tests/repo", "tests/settings")
+#: The whole Python suite, for a change with no area of its own.
+WHOLE_SUITE = ("tests",)
+#: A path prefix -> the test folders a change under it runs beside PR_TESTS; `None` runs the whole suite. The default for
+#: `core/<pkg>/` and `tests/<dir>/` is `tests/<pkg>` or `tests/<dir>` when that folder exists, else the whole suite; a path
+#: matching nothing runs the whole suite too. The frontend is vitest's and the gateway Go's, so neither adds a folder.
+AREA_TESTS: dict[str, tuple[str, ...] | None] = {
+    "frontend/": (), "gateway/": (), ".github/": (), "contracts/": (),
+    "hostd/": ("tests/hostd",), "security/": ("tests/security",), "plugins/": ("tests/plugins",),
+    "examples/": ("tests/examples",), "tools/": ("tests/tools",), "config/": ("tests/config",),
+    "deploy/": ("tests/deploy",), "install.sh": ("tests/deploy",), "docker-compose.yml": ("tests/deploy",),
+    ".env.example": ("tests/deploy",), ".dockerignore": ("tests/deploy",),
+    ".editorconfig": (), ".gitattributes": (), ".gitignore": (), ".gitleaksignore": (),
+    "tests/fixtures/": None,
+}
+#: A change under one of these runs the gateway's Go suite (`make test-go`) on its pull request: the gateway, and what its
+#: tests read from outside it (the shipped policy and plugins, the contracts and their vectors, the uid table).
+GO_SUITE_PATHS = ("gateway/", "config/", "contracts/", "deploy/uids.table")
+#: A test folder's name that may go into a step's output and a pytest command line: no space, no line break.
+_FOLDER = re.compile(r"[A-Za-z0-9_.-]+")
+
+
+def _area(path: str, repo: Path) -> tuple[str, ...] | None:
+    if any(covers(p, path) for p in CHECK_ALL_PATHS):
+        return None
+    for prefix, tests in AREA_TESTS.items():
+        if covers(prefix, path):
+            return tests
+    parts = path.split("/")
+    if len(parts) > 2 and parts[0] in ("core", "tests") and _FOLDER.fullmatch(parts[1]) and (repo / "tests" / parts[1]).is_dir():
+        return (f"tests/{parts[1]}",)
+    return None
+
+
+def pr_tests(changed: list[str] | None, repo: Path) -> tuple[str, ...]:
+    """The Python test paths a pull request touching `changed` runs in the PR tier: PR_TESTS and each changed area's
+    folder (AREA_TESTS), or the whole suite when a path has no area or the change cannot be read. `repo` is the checkout,
+    whose `tests/` folders the defaults look for."""
+    if changed is None:
+        return WHOLE_SUITE
+    paths = set(PR_TESTS)
+    for path in changed:
+        if is_docs(path):
+            continue
+        area = _area(path, repo)
+        if area is None:
+            return WHOLE_SUITE
+        paths.update(area)
+    return tuple(sorted(paths))
+
+
+def pr_marks(changed: list[str] | None) -> str:
+    """The pytest `-m` expression the PR tier runs its tests with: `make test`'s, without the tests whose toolchain the
+    lanes leave out (`needs_npm`, `needs_go`; tests/conftest.py marks them) and the tooling and bench tests `make check`
+    leaves out (`check_skips`)."""
+    lanes = ci_lanes(changed)
+    off = [*(m for m in check_skips(changed)),
+           *(["needs_npm"] if not lanes["frontend"] else []), *(["needs_go"] if not lanes["go"] else [])]
+    return " and ".join(["not real_engine", *(f"not {m}" for m in off)])
+
+
+def pr_go_suite(changed: list[str] | None) -> bool:
+    """Whether a pull request touching `changed` runs the gateway's Go suite: it touches the gateway or how the suite runs."""
+    return changed is None or any(covers(p, path) for p in (*GO_SUITE_PATHS, *CHECK_ALL_PATHS) for path in changed)

@@ -1,6 +1,7 @@
 # The security paths: a change to any of these needs a second review pass and a rollback note (CONTRIBUTING.md,
 # "Review"). They are the critical set the reviewer reads (tools/repo_sets.py) plus the workload broker, the attack
-# catalogue, the workflows and the API contract; tests/repo/test_codeowners.py keeps the two lists in step.
+# catalogue, the workflows, the API contract, and the code that judges or lands a PR or installs a release (tools/, the
+# Makefile, install.sh, the identity sweep); tests/repo/test_codeowners.py keeps the two lists in step.
 #
 # The owner is the organisation's maintainers team, which the organisation's settings code creates with write access;
 # the repository's ruleset requires a code-owner review on these paths. A team rather than a person, so the file
@@ -28,3 +29,7 @@
 /security/                     @selfhosted-agents/maintainers
 /.github/                      @selfhosted-agents/maintainers
 /contracts/                    @selfhosted-agents/maintainers
+/tools/                        @selfhosted-agents/maintainers
+/Makefile                      @selfhosted-agents/maintainers
+/install.sh                    @selfhosted-agents/maintainers
+/deploy/no-identity.py         @selfhosted-agents/maintainers

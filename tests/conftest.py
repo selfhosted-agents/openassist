@@ -584,9 +584,9 @@ def _repo_sets():
     return sys.modules["repo_sets"]
 
 
-# A test that needs npm (the built bundle) or go (the gateway binary): a PR whose lanes skip those toolchains runs the
-# PR tier's suites with `-m "not toolchain"` (.github/workflows/ci.yml), so its docs guards still run.
-TOOLCHAIN_FIXTURES = {"bundle", "gateway_binary"}
+# A test that needs npm (the built bundle) or go (the gateway binary), by fixture -> its marker: a PR whose lanes skip that
+# toolchain runs the PR tier without it (tools/repo_sets.py `pr_marks`), so its docs guards still run.
+TOOLCHAIN_FIXTURES = {"bundle": "needs_npm", "gateway_binary": "needs_go"}
 
 
 def pytest_collection_modifyitems(config, items):
@@ -602,8 +602,8 @@ def pytest_collection_modifyitems(config, items):
             continue
         if rel in marks:
             item.add_marker(marks[rel])
-        if TOOLCHAIN_FIXTURES & set(getattr(item, "fixturenames", ())):
-            item.add_marker("toolchain")
+        for fixture in TOOLCHAIN_FIXTURES.keys() & set(getattr(item, "fixturenames", ())):
+            item.add_marker(TOOLCHAIN_FIXTURES[fixture])
 
 
 @pytest.fixture

@@ -12,13 +12,17 @@ already written that way, directly on master, is pushed as it is, so GitHub mark
 authors kept as `Co-authored-by` handles at their noreply addresses, and the PR is closed with the commit it landed as.
 
 Guards, each a refusal:
-- run from a clean `master` equal to `origin/master`, so the sweep that judges the PR is master's and not the PR's;
+- run from a clean `master` equal to `origin/master`, with no untracked Python under tools/ or deploy/, so the sweep that
+  judges the PR is master's and nothing beside it is imported in its place;
 - the sweep is bound to one head commit: the PR's head, title and body are read again after it and must be unchanged;
-- `--merge` needs every check passed or skipped; only a fork's `pr-text` may fail, since it never had the list;
-- `--merge` needs the review the ruleset asks for, which the bypass push would skip: a Copilot review of the PR (it
-  reviews once, when the PR opens; fixes after it are not reviewed again, so review rounds stay capped), every review
-  thread resolved, and every thread someone else opened answered in it. With no Copilot review it requests one and
-  refuses; `--without-copilot=<reason>` lands without it and says why on the PR.
+- `--merge` reads the checks of that head commit itself: `check` (`check-fork` for a fork) passed, `gitleaks` and `pr-text`
+  ran, every other check passed, and only the jobs that skip on a PR by design skipped; a fork's `pr-text` may fail,
+  since it never had the list;
+- `--merge` needs the review the ruleset asks for, which the bypass push would skip: a Copilot review of that head
+  commit, no change still requested by a person, every review thread resolved, and every thread someone else opened
+  answered in it. With no Copilot review at all it requests one and refuses. Copilot reviews once, when the PR opens, so
+  review rounds stay capped: a head pushed after its review lands only with `--without-copilot=<what changed>`, which is
+  posted on the PR with the commit Copilot did review.
 """
 
 from __future__ import annotations
@@ -36,6 +40,12 @@ SWEEP = REPO / "deploy" / "no-identity.py"
 NOREPLY = "@users.noreply.github.com"
 #: Checks a fork's PR may fail: pr-text fails by design without the list, which this tool applies instead.
 FORK_MAY_FAIL = frozenset({"pr-text"})
+#: The job that must have passed on the head: the same-repository PR tier, or a fork's.
+GATE = {False: "check", True: "check-fork"}
+#: Checks the master ruleset requires beside the gate, which must have run on the head as well.
+REQUIRED = ("gitleaks", "pr-text")
+#: Jobs that skip on a pull request by design: the other side's gate, the nightly's two jobs and the docs site's deploy.
+MAY_SKIP = frozenset({"check", "check-fork", "kick", "nightly", "deploy"})
 
 
 class Refused(Exception):
@@ -71,6 +81,10 @@ def _clean_master() -> str:
         raise Refused("run from master at origin/master (git switch master && git pull), so the sweep is master's own")
     if _git("status", "--porcelain", "--untracked-files=no"):
         raise Refused("the checkout has uncommitted changes to tracked files, so the sweep may not be master's own")
+    # Ignored files too: a gitignored tools/json.py would still be imported before the standard library's.
+    shadows = [p for p in _git("ls-files", "--others", "-z", "--", "tools", "deploy").split("\0") if p.endswith(".py")]
+    if shadows:
+        raise Refused(f"untracked Python beside the tools could be imported in their place: {', '.join(shadows[:3])}; move it out")
     return _git("rev-parse", "HEAD")
 
 
@@ -108,22 +122,44 @@ def sweep(pr: str, env: dict[str, str]) -> tuple[dict, str]:
     return view, head
 
 
-def _checks_pass(pr: str, fork: bool) -> None:
-    checks = json.loads(_run("gh", "pr", "checks", pr, "--json", "name,bucket"))
-    bad = [c["name"] for c in checks if c["bucket"] not in ("pass", "skipping")
-           and not (fork and c["bucket"] == "fail" and c["name"] in FORK_MAY_FAIL)]
-    if not checks or bad:
-        raise Refused(f"PR #{pr}'s checks are not all green: {', '.join(bad) or 'none reported'}")
+def check_gaps(runs: list[dict], fork: bool) -> list[str]:
+    """What stops a merge in the head commit's check-runs (`id`, `name`, `status`, `conclusion`); each name counts by its
+    newest run. An empty list lands."""
+    newest: dict[str, dict] = {}
+    for run in runs:
+        if run["name"] not in newest or run["id"] > newest[run["name"]]["id"]:
+            newest[run["name"]] = run
+    gate = GATE[fork]
+    gaps = [] if (newest.get(gate) or {}).get("conclusion") == "success" else [f"`{gate}` has not passed on the head"]
+    gaps += [f"`{name}` did not run on the head" for name in REQUIRED if name not in newest]
+    for name, run in sorted(newest.items()):
+        conclusion = run.get("conclusion")
+        if name == gate or conclusion == "success" or (conclusion == "skipped" and name in MAY_SKIP):
+            continue
+        if fork and conclusion == "failure" and name in FORK_MAY_FAIL:
+            continue
+        gaps.append(f"{name} is {conclusion or run.get('status')}")
+    return gaps
+
+
+def _checks_pass(head: str, fork: bool) -> None:
+    listed = _run("gh", "api", "--paginate", f"repos/{{owner}}/{{repo}}/commits/{head}/check-runs?per_page=100",
+                  "--jq", ".check_runs[] | {id, name, status, conclusion}")
+    gaps = check_gaps([json.loads(line) for line in listed.splitlines() if line.strip()], fork)
+    if gaps:
+        raise Refused(f"the checks of {head[:12]} do not allow a merge: {'; '.join(gaps)}")
 
 
 _REVIEWS = """query($owner: String!, $repo: String!, $pr: Int!) { repository(owner: $owner, name: $repo) {
   pullRequest(number: $pr) {
-    reviews(last: 100) { totalCount nodes { author { __typename login } commit { oid } } }
+    reviews(last: 100) { totalCount nodes { author { __typename login } state commit { oid } } }
     reviewThreads(first: 100) { totalCount nodes { isResolved path line
       comments(first: 100) { totalCount nodes { author { login } } } } }
   } } }"""
 #: The one account whose review counts as Copilot's (GraphQL drops REST's `[bot]` suffix); a user named `copilot-x` is not it.
 COPILOT_REVIEWER = "copilot-pull-request-reviewer"
+NO_COPILOT = "no Copilot review of this PR"
+OLD_COPILOT = "no Copilot review of the head"
 
 
 def _is_copilot(author: dict | None) -> bool:
@@ -140,8 +176,17 @@ def review_gaps(pull: dict, head: str, me: str) -> list[str]:
     if partial:
         return [f"more {partial[0]} than one read returns: check this PR by hand"]
     gaps = []
-    if not any(_is_copilot(r.get("author")) for r in reviews["nodes"]):
-        gaps.append("no Copilot review of this PR")
+    copilot = [r for r in reviews["nodes"] if _is_copilot(r.get("author")) and r.get("state") != "DISMISSED"]
+    if not copilot:
+        gaps.append(NO_COPILOT)
+    elif not any((r.get("commit") or {}).get("oid") == head for r in copilot):
+        gaps.append(f"{OLD_COPILOT} {head[:12]}: it reviewed {((copilot[-1].get('commit') or {}).get('oid') or '?')[:12]}")
+    standing: dict[str, str] = {}                     # each person's newest review that approves, asks or was dismissed
+    for review in reviews["nodes"]:
+        who = (review.get("author") or {}).get("login")
+        if who and not _is_copilot(review.get("author")) and review.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
+            standing[who] = review["state"]
+    gaps += [f"{who} requested changes" for who, state in standing.items() if state == "CHANGES_REQUESTED"]
     for thread in threads["nodes"]:
         authors = [(c.get("author") or {}).get("login") for c in thread["comments"]["nodes"]]
         where = f"{thread.get('path')}:{thread.get('line') or '-'}"
@@ -162,16 +207,20 @@ def _reviews(pr: str) -> dict:
 def _reviewed(pr: str, head: str, without_copilot: str | None, me: str, env: dict[str, str]) -> None:
     pull = _reviews(pr)
     gaps = review_gaps(pull, head, me)
-    copilot_gap = [g for g in gaps if g.startswith("no Copilot review")]
+    copilot_gap = [g for g in gaps if g.startswith((NO_COPILOT, OLD_COPILOT))]
     if copilot_gap and without_copilot:
         gaps.remove(copilot_gap[0])
-    if copilot_gap and not without_copilot:
+    elif copilot_gap and copilot_gap[0] == NO_COPILOT:
         _run("gh", "pr", "edit", pr, "--add-reviewer", "@copilot")
-        gaps[gaps.index(copilot_gap[0])] += " (requested now: run again once it has reviewed)"
+        gaps[gaps.index(NO_COPILOT)] += " (requested now: run again once it has reviewed)"
+    elif copilot_gap:                                # it reviews once: say what changed since, rather than ask again
+        gaps[gaps.index(copilot_gap[0])] += " (answer its threads, then land with WITHOUT_COPILOT='<what changed since>')"
     if gaps:
         raise Refused(f"PR #{pr} is not reviewed: " + "; ".join(gaps))
     if without_copilot:
-        waiver = f"Landing {head[:12]} without a Copilot review: {without_copilot}"
+        reviewed = copilot_gap[0].split(": it reviewed ")[-1] if copilot_gap and ": it reviewed " in copilot_gap[0] else ""
+        waiver = (f"Landing {head[:12]} without a Copilot review of it"
+                  + (f" (Copilot reviewed {reviewed})" if reviewed else "") + f": {without_copilot}")
         if not _sweep(waiver, "the waiver's reason", env):  # it is posted on a public PR, like any other text
             raise Refused("the waiver's reason is not clean: say why without it")
         _run("gh", "pr", "comment", pr, "--body", waiver)
@@ -199,7 +248,7 @@ def _co_authors(pr: str, name: str) -> list[str]:
 
 def merge(pr: str, view: dict, head: str, master: str, env: dict[str, str], without_copilot: str | None = None) -> None:
     name, email = _identity()
-    _checks_pass(pr, view["isCrossRepository"])
+    _checks_pass(head, view["isCrossRepository"])
     _reviewed(pr, head, without_copilot, name, env)
     ident = {**env, "TZ": "UTC", "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email,
              "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email}
