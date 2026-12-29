@@ -20,8 +20,8 @@ which unpacks the checked bundle into `~/openassist` and runs its `./install.sh`
 | `./install.sh update [--now]` | moves a running install to the newest release (a checkout: commit), or puts it back as it was. `--now` does not wait for running turns (it waits up to 10 minutes otherwise). |
 | `./install.sh --help` | the header of the script. |
 
-Environment: `OPENASSIST_VERSION=X.Y.Z` names the release to install or update to; `OPENASSIST_DIR` the folder (default
-`~/openassist`); `OPENASSIST_REPO_URL=<git url> bash install.sh` clones into it outside a checkout;
+Environment: `OPENASSIST_VERSION=X.Y.Z` names the release to install or update to; `OPENASSIST_DIR` the folder (a release:
+`~/openassist`); `OPENASSIST_REPO_URL=<git url> bash install.sh` clones into `./openassist`, or `OPENASSIST_DIR`;
 `COMPOSE_PROJECT_NAME=<name>` makes a second stack (it still needs port 8080 free); `OPENASSIST_HOME` moves the
 credentials folder from `~/.openassist`.
 

@@ -45,7 +45,7 @@ your keys and has a free route out, one page can lose both. So OpenAssist assume
 away what a fooled model would need ([how it works](https://selfhosted-agents.github.io/openassist/how-it-works/#the-approach)):
 
 - **No keys.** The model's process holds no API key; the vault adds it on the way out.
-- **No way out.** Everything that leaves goes through a proxy; model calls and plugins reach only listed hosts.
+- **No way out.** Model calls, plugins and page fetches leave through a proxy that reaches only listed hosts; the console's notification and vulnerability-feed calls are the one exception (rt-36).
 - **A separate decider** rules on every tool call. If it cannot be reached, the answer is no.
 - **You see the exact action.** A risky call becomes a card with the exact command, URL or message; your tap approves
   that action alone.

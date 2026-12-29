@@ -210,9 +210,9 @@ capable model. Only the container install carries these guarantees; the develope
 - **Approval fatigue.** Cards are the control, so a busy tainted chat asks often, and a person who taps yes by
   habit has turned the control off.
 - **Tokens and time.** The reviewer is an extra model call at each pause; fences and banners add to every prompt.
-- **A single owner.** One account, one machine. Whoever holds your session cookie is you. A card for a standing
-  permission or a destructive action also asks for your password, except, by default, when you reach the console
-  over HTTPS or from this machine only. Passkeys are not built.
+- **A single owner.** One account, one machine. Whoever holds your session cookie is you. Changing a standing
+  permission in Settings always asks for your password; allowing a card that grants one, or a destructive action,
+  asks too, except, by default, when you reach the console over HTTPS or from this machine only. Passkeys are not built.
 - **Your attention is the last wall.** A card can be read wrongly: a look-alike inside one script, or words that
   mislead by meaning, are not caught.
 - **The rooms broker holds the Docker socket** to start plugin containers, and the Docker socket is root on the host:

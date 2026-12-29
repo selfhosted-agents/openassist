@@ -56,10 +56,11 @@ A bypass of a heuristic (see "Heuristics that are not boundaries" below) is welc
 - Whoever holds the owner's session cookie or browser: the cookie is the owner until it expires, the browser signs
   out or the password changes, with one exception (rt-31): making or widening a standing permission (an "Always
   allow", a tool set to Allow or turned back on, a task turned on, a plugin installed, an account connected, a folder,
-  a credential, a provider, a channel, a bearer, a setting that loosens, a standing No taken back) and allowing an
-  action marked destructive or irreversible also need the account password on that request. By default
-  (`approvals.reauth: auto`) it is not asked over HTTPS or on a console only this machine reaches
-  (`resolve_reauth` in `core/security/presence.py`). A single ordinary read,
+  a credential, a provider, a channel, a bearer, a setting that loosens, a standing No taken back) needs the account
+  password on that request, outside the first-run grace (`require_presence` in `core/api/v1/account.py`). A card's
+  Allow that does so, or that allows an action marked destructive or irreversible, asks too, except by default
+  (`approvals.reauth: auto`) over HTTPS or on a console only this machine reaches (`resolve_reauth` in
+  `core/security/presence.py`). A single ordinary read,
   send or write at Ask does not need it, so a cookie alone still allows it. Script running in the page can read a typed
   password, plain HTTP on a LAN shows it, and a password once seen works again. Use the tailnet or TLS. Passkeys are
   not built.

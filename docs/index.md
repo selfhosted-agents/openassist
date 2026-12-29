@@ -98,7 +98,7 @@ OpenAssist assumes the model can be fooled and takes away what a fooled model wo
 
     ---
 
-    Everything that leaves goes through a proxy; model calls and plugins reach only listed hosts.
+    Model calls, plugins and page fetches leave through a proxy that reaches only listed hosts; the console's notification and vulnerability-feed calls are the one exception (rt-36).
 
 -   :material-gavel:{ .lg .middle } **A separate decider**
 

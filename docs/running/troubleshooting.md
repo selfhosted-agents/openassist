@@ -48,9 +48,9 @@ FAIL for each check, and gives one line to run or change for anything short of O
 
 ## Start over, or recover
 
-- **Start clean, keep what matters:** `OPENASSIST_PROJECT=openassist bash deploy/reset.sh`
+- **Start clean, keep what matters:** `cd ~/openassist && OPENASSIST_PROJECT=openassist bash deploy/reset.sh`
   ([Operating](../operating.md#reset)).
-- **Put a backup back:** [Backup and restore](backup-restore.md).
+- **Restore:** [Backup and restore](backup-restore.md).
 - **A cut custody trail** (`vault-audit-unavailable`): [Operating](../operating.md#a-cut-custody-trail).
 
 ## Ask for help
