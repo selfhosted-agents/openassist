@@ -209,6 +209,12 @@ def test_the_checks_of_the_head_land_only_with_the_gate_passed_and_nothing_else_
         assert premerge.check_gaps([r for r in GREEN if r["name"] != required], fork=False) == [f"`{required}` did not run on the head"]
 
 
+def test_a_skipped_journey_lands_and_a_failed_or_running_one_does_not():
+    assert premerge.check_gaps([*GREEN, _run_of("journey", "skipped")], fork=False) == []
+    assert premerge.check_gaps([*GREEN, _run_of("journey", "failure")], fork=False) == ["journey is failure"]
+    assert premerge.check_gaps([*GREEN, _run_of("journey", None, "in_progress")], fork=False) == ["journey is in_progress"]
+
+
 def test_a_forks_head_needs_check_fork_and_may_fail_only_pr_text():
     fork = [_run_of("check", "skipped"), _run_of("check-fork"), _run_of("pr-text", "failure"), _run_of("nightly", "skipped"),
             _run_of("gitleaks")]
