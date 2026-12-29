@@ -36,7 +36,8 @@ import release_bundle as rb  # noqa: E402  (a script directory, not a package)
 SWEEP = REPO / "deploy" / "no-identity.py"
 NOREPLY = "@users.noreply.github.com"
 #: `check` is the PR tier and the nightly's whole check; `check-full` is the dispatched one. Either, green on HEAD, is the gate.
-REQUIRED_CHECKS = ("check", "check-full")
+FULL_CHECK = "check-full"
+REQUIRED_CHECKS = ("check", FULL_CHECK)
 #: Conclusions that are not a failure; a check-run's own name beginning with a report-only prefix never blocks (CodeQL reports, it does not gate).
 NOT_FAILED = frozenset({"success", "skipped", "neutral"})
 REPORT_ONLY = ("codeql",)
@@ -150,8 +151,11 @@ def _sweep(text: str, what: str, repo: Path) -> None:
 
 
 # ------------------------------------------------------------------------------------------------------- checks
-def ci_problem(runs: list[dict]) -> str | None:
-    """Why HEAD's check-runs do not allow a release, or None. Each name counts by its newest run."""
+def ci_problem(runs: list[dict], sha: str = "") -> str | None:
+    """Why HEAD's check-runs do not allow a release, or None. Each name counts by its newest run.
+
+    A check-full run attaches to the commit it was dispatched from, not the `ref` input it checked out, so its success
+    counts only when its run title (`check-full <ref>`) names `sha` itself."""
     newest: dict[str, dict] = {}
     for run in runs:
         if run["name"] not in newest or run["id"] > newest[run["name"]]["id"]:
@@ -162,15 +166,23 @@ def ci_problem(runs: list[dict]) -> str | None:
     failed = sorted(name for name, run in newest.items() if run["conclusion"] not in NOT_FAILED and not name.lower().startswith(REPORT_ONLY))
     if failed:
         return f"failed on HEAD: {', '.join(failed)}"
-    if not any(newest.get(name, {}).get("conclusion") == "success" for name in REQUIRED_CHECKS):
-        return f"none of {' or '.join(REQUIRED_CHECKS)} ran green on HEAD"
+    def tested_head(name: str) -> bool:
+        run = newest.get(name, {})
+        return run.get("conclusion") == "success" and (name != FULL_CHECK or run.get("title") == f"{FULL_CHECK} {sha}")
+
+    if not any(map(tested_head, REQUIRED_CHECKS)):
+        return f"none of {' or '.join(REQUIRED_CHECKS)} ran green on HEAD ({FULL_CHECK} counts only when dispatched with ref={sha})"
     return None
 
 
 def _checks_green(repo: Path, sha: str) -> None:
     listed = _run(["gh", "api", "--paginate", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs?per_page=100",
-                   "--jq", ".check_runs[] | {id, name, status, conclusion}"], repo)
-    problem = ci_problem([json.loads(line) for line in listed.splitlines() if line.strip()])
+                   "--jq", ".check_runs[] | {id, name, status, conclusion, url: .details_url}"], repo)
+    runs = [json.loads(line) for line in listed.splitlines() if line.strip()]
+    for run in runs:
+        if run["name"] == FULL_CHECK and (found := re.search(r"/actions/runs/(\d+)", run.get("url") or "")):
+            run["title"] = _run(["gh", "api", f"repos/{{owner}}/{{repo}}/actions/runs/{found[1]}", "--jq", ".display_title"], repo).strip()
+    problem = ci_problem(runs, sha)
     if problem:
         raise Refused(f"the checks are not green: {problem}. Master's full check on HEAD: "
                       f"gh workflow run check-full.yml --ref master -f ref={sha}, then run this again when it passes")

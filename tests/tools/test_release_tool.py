@@ -45,7 +45,7 @@ UNRELEASED = "\n### Fixed\n- A note with a long title no longer hides its tags.\
 GH = """#!/bin/sh
 echo "$@" >> "$FAKE_GH/calls"
 case "$1" in
-  api) cat "$FAKE_GH/runs" ;;
+  api) case "$*" in *actions/runs/*) cat "$FAKE_GH/title" ;; *) cat "$FAKE_GH/runs" ;; esac ;;
   issue) cat "$FAKE_GH/issues" ;;
   *) echo "unexpected gh $*" >&2; exit 2 ;;
 esac
@@ -315,7 +315,9 @@ def test_a_failure_the_next_run_replaced_does_not_count(dated):
 
 
 def test_the_full_check_alone_is_enough_and_report_only_scanning_never_blocks(dated):
-    dated.runs([check_run("check-full"), check_run("CodeQL / Analyze (go)", "failure", id=2), check_run("docs", "skipped", id=3)])
+    full = {**check_run("check-full"), "url": "https://github.com/o/r/actions/runs/5/job/9"}
+    dated.runs([full, check_run("CodeQL / Analyze (go)", "failure", id=2), check_run("docs", "skipped", id=3)])
+    (dated.fake / "title").write_text(f"check-full {git(dated.work, 'rev-parse', 'HEAD')}\n")
     assert rt.release(dated.work, "0.3.0") == "v0.3.0"
 
 
@@ -376,7 +378,25 @@ def test_the_checks_come_before_the_sweep_and_the_sweep_before_the_tag(dated, mo
 def test_ci_problem_takes_each_name_by_its_newest_run():
     assert rt.ci_problem([check_run(id=3), check_run(conclusion="failure", id=2)]) is None
     assert rt.ci_problem([check_run(id=2), check_run(conclusion="failure", id=3)]) == "failed on HEAD: check"
-    assert rt.ci_problem([]) == "none of check or check-full ran green on HEAD"
+    assert rt.ci_problem([]).startswith("none of check or check-full ran green on HEAD")
+
+
+def test_a_green_full_check_counts_only_when_it_checked_out_head_itself():
+    full = check_run(name="check-full")
+    assert rt.ci_problem([{**full, "title": "check-full abc123"}], "abc123") is None
+    for title in ("check-full 0ld5ha", "check-full master", None):
+        assert rt.ci_problem([{**full, "title": title}], "abc123").startswith("none of check or check-full ran green on HEAD")
+
+
+def test_a_full_check_dispatched_for_another_commit_is_no_release(dated):
+    head = git(dated.work, "rev-parse", "HEAD")
+    run = {**check_run(name="check-full"), "url": "https://github.com/o/r/actions/runs/77/job/1"}
+    (dated.fake / "runs").write_text(json.dumps(run) + "\n")
+    (dated.fake / "title").write_text("check-full 0ld5ha\n")
+    refused(rt.release, dated.work, "0.3.0", match=f"dispatched with ref={head}")
+    assert "actions/runs/77" in (dated.fake / "calls").read_text() and "v0.3.0" not in dated.remote_tags()
+    (dated.fake / "title").write_text(f"check-full {head}\n")
+    assert rt.release(dated.work, "0.3.0") == "v0.3.0"
 
 
 # ------------------------------------------------------------------------------------------------------------ promote

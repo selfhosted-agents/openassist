@@ -160,6 +160,10 @@ release_fetch() {
   is_checkout "$dest" || die "$asset has no compose file and scripts" "do not use it: report it"
   [ -z "$(find "$dest" ! -type f ! -type d -print -quit)" ] && [ -z "$(find "$dest" -type f -links +1 -print -quit)" ] \
     || die "$asset unpacked a link or a special file" "do not use it: report it (SECURITY.md in the repository)"
+  # `.release-files` is one name a line: a name with a line break in it would read as two, one of them any path at all.
+  local nl=$'\n' cr=$'\r'
+  [ -z "$(find "$dest" \( -name "*$nl*" -o -name "*$cr*" \) -print -quit)" ] \
+    || die "$asset holds a file whose name has a line break" "do not use it: report it (SECURITY.md in the repository)"
   (cd "$dest" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) > "$RELEASE_TMP/files"
   cp "$RELEASE_TMP/files" "$dest/.release-files"
   RELEASE_PARTIAL=""
@@ -172,7 +176,8 @@ release_fetch() {
 update_by_hand() {
   local base="$RELEASE_BASE/download/v$1" bundle="openassist-$1.tar.gz" check="sha256sum -c -"
   [ "$(uname -s)" = Darwin ] && check="shasum -a 256 -c -"
-  printf '%s' "./deploy/backup.sh && curl -fsSLO $base/$bundle && curl -fsSL $base/SHA256SUMS | grep ' $bundle\$' | $check "
+  printf '%s' "OPENASSIST_PROJECT=${COMPOSE_PROJECT_NAME:-openassist} ./deploy/backup.sh < passphrase.txt "
+  printf '%s' "&& curl -fsSLO $base/$bundle && curl -fsSL $base/SHA256SUMS | grep ' $bundle\$' | $check "
   printf '%s' "&& tar -xzf $bundle --strip-components=1 && ./install.sh"
 }
 
@@ -214,6 +219,8 @@ version_lt() { local x y; x="$(version_key "$1")"; y="$(version_key "$2")"; [[ "
 release_put() {
   local src="$1" f
   [ -f "$src/.release-files" ] || return 1
+  # Every name stays inside this directory, whatever wrote the list.
+  ! grep -qE '^/|(^|/)\.\.(/|$)' "$src/.release-files" || return 1
   while IFS= read -r f; do
     mkdir -p "$(dirname "$f")" && cp -p "$src/$f" "$f.new.$$" && mv -f "$f.new.$$" "$f" || return 1
   done < "$src/.release-files"
@@ -223,6 +230,14 @@ release_put() {
     done < .release-files
   fi
   cp -p "$src/.release-files" .release-files.new.$$ && mv -f .release-files.new.$$ .release-files
+}
+
+# Removes each file release $1 lists that release $2 does not: what a put of $1 that stopped partway may have added.
+release_drop_new() {
+  local f
+  while IFS= read -r f; do
+    grep -qxF -- "$f" "$2/.release-files" || rm -f "$f"
+  done < "$1/.release-files"
 }
 
 # Keeps the release that is here in `.release-previous`, laid out as a release is, for a rollback to `release_put`.
@@ -619,7 +634,7 @@ update_swap() {
   rm -rf .release-next
   release_fetch "$1" .release-next
   release_keep || return 1
-  if ! release_put .release-next; then release_put .release-previous || true; return 1; fi
+  if ! release_put .release-next; then release_drop_new .release-next .release-previous; release_put .release-previous || true; return 1; fi
   rm -rf .release-next
 }
 
@@ -662,7 +677,7 @@ update() {
   if ! stranger="$(update_unknown_volume)"; then
     update_files_back
     die "the new version names a volume this update cannot roll back: $stranger; nothing was changed" \
-      "read the release notes, then update by hand: $([ "$UPDATE_RELEASE" -eq 1 ] && update_by_hand "$new" || echo "git pull, then ./install.sh")"
+      "read the release notes, then update by hand$([ "$UPDATE_RELEASE" -eq 1 ] && printf '%s' ", passphrase.txt holding your backup passphrase: $(update_by_hand "$new")" || echo ": git pull, then ./install.sh")"
   fi
   mint first >/dev/null || true
   if [ "$UPDATE_RELEASE" -eq 1 ]; then

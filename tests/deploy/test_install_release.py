@@ -278,6 +278,15 @@ def test_a_bundle_with_a_link_or_a_special_member_is_refused_unread(tmp_path, ki
     assert not box.dir.exists()
 
 
+def test_a_bundle_with_a_line_break_in_a_name_is_refused_before_its_list_is_written(tmp_path):
+    # Read one name a line, "x<newline>openassist-0.2.0/y" would pass the member check as two names inside the bundle.
+    box = Box(tmp_path, _publish(tmp_path, "0.2.0"))
+    _repack(tmp_path / "releases" / "download" / "v0.2.0", "0.2.0", {"x\nopenassist-0.2.0/y": b"evil"})
+    done = box.run(_asset(tmp_path, "0.2.0"))
+    assert done.returncode == 1 and "has a line break" in done.stderr, done.stderr
+    assert not box.dir.exists() and not any(line.startswith("docker compose up") for line in box.calls())
+
+
 def test_a_bundle_that_is_another_versions_is_refused(tmp_path):
     box = Box(tmp_path, _publish(tmp_path, "0.1.0", "0.2.0"))
     out = tmp_path / "releases" / "download" / "v0.2.0"
@@ -398,7 +407,9 @@ def test_a_new_release_with_a_volume_no_list_names_is_refused_before_anything_st
     done = box.run(box.dir / "install.sh", "update", cwd=box.dir, FAKE_VOLUMES=f"{OLD_VOLUMES} brandnew")
     assert done.returncode == 1 and "brandnew" in done.stderr and "v0.2.0/openassist-0.2.0.tar.gz" in done.stderr \
         and "&& tar -xzf openassist-0.2.0.tar.gz --strip-components=1 && ./install.sh" in done.stderr \
-        and "grep ' openassist-0.2.0.tar.gz$' |" in done.stderr and ";" not in done.stderr.split("update by hand: ")[1]
+        and "grep ' openassist-0.2.0.tar.gz$' |" in done.stderr
+    command = done.stderr.split("holding your backup passphrase: ")[1].splitlines()[0]
+    assert command.startswith("OPENASSIST_PROJECT=openassist ./deploy/backup.sh < passphrase.txt && curl ") and ";" not in command
     assert box.version() == "0.1.0"
     assert not any(line.startswith(("docker compose pull", "docker compose stop")) for line in box.calls())
 
@@ -413,6 +424,18 @@ def test_a_damaged_download_stops_an_update_before_a_file_changes(tmp_path):
     assert done.returncode == 1 and "does not match SHA256SUMS" in done.stderr
     assert (box.dir / "docker-compose.yml").read_bytes() == before and box.version() == "0.1.0"
     assert not (box.dir / ".release-next").exists() and not (box.dir / ".release-previous").exists() and not list(box.tmp.iterdir())
+
+
+def test_a_put_that_stops_partway_rolls_back_and_leaves_no_file_only_the_new_release_had(tmp_path):
+    box = _installed(tmp_path, extra={"0.2.0": {"docs/brand-new.md": b"new\n", "zz/blocked.txt": b"new\n"}})
+    (box.dir / "zz").write_text("the owner's own file, where the new release wants a folder\n")
+    before = (box.dir / "docker-compose.yml").read_bytes()
+    done = box.run(box.dir / "install.sh", "update", cwd=box.dir)
+    assert done.returncode == 1 and "nothing was changed" in done.stderr, done.stderr
+    assert not (box.dir / "docs" / "brand-new.md").exists()
+    assert (box.dir / "zz").read_text() == "the owner's own file, where the new release wants a folder\n"
+    assert (box.dir / "docker-compose.yml").read_bytes() == before and box.version() == "0.1.0"
+    assert "docs/brand-new.md" not in (box.dir / ".release-files").read_text()
 
 
 def test_update_run_from_a_pipe_updates_the_install_it_finds(tmp_path):
