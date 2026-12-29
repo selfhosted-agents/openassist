@@ -139,3 +139,16 @@ def test_a_capture_refused_at_its_start_leaves_the_running_ones_stack_alone(tmp_
     assert screens.seed.owns_the_notes_folder(first)
     screens.tear_down(first)
     assert calls[0] == "rooms" and "down" in calls[1], "the owner still tears down"
+
+
+def test_the_lock_outlives_the_teardown_so_no_second_capture_starts_on_a_project_being_deleted(tmp_path: Path, monkeypatch):
+    screens = _screens(monkeypatch, tmp_path)
+    held: list[bool] = []
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setattr(screens.subprocess, "run", lambda cmd, **kw: held.append(screens.seed.owns_the_notes_folder(home)))
+    monkeypatch.setattr(screens.seed, "remove_the_rooms", lambda say: None)
+    screens.seed.make_the_notes_folder(home)
+    screens.tear_down(home)
+    assert held == [True], "`down -v` runs while this capture still holds the lock"
+    assert not screens.seed.owns_the_notes_folder(home), "and the lock is gone once the project is"
