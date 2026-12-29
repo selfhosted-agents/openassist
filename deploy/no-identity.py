@@ -499,7 +499,8 @@ def main() -> int:
     if sys.argv[1:] not in ([], ["--message"]):
         print(USAGE, file=sys.stderr)
         return 2
-    if os.environ.get(DENYLIST_ENV) and not _denylist_lines(_denylist_path()):
+    named = _denylist_path()
+    if os.environ.get(DENYLIST_ENV) and not (_denied(named) or _hosts(named) or _subnets(named)):
         print(f"no-identity: {DENYLIST_ENV} names a file that is missing, not UTF-8 or holds no terms; nothing was swept",
               file=sys.stderr)
         return 2

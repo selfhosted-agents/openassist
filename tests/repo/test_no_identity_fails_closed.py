@@ -22,8 +22,8 @@ def _sweep(*args: str, listing: Path | None, text: str = "") -> subprocess.Compl
 
 @pytest.mark.parametrize(
     "content",
-    [None, b"", b"# only a comment\n\n   \n", b"\xff\xfe not utf-8\n"],
-    ids=["missing", "empty", "comments-only", "not-utf8"],
+    [None, b"", b"# only a comment\n\n   \n", b"\xff\xfe not utf-8\n", b"name:\nhost:\nsubnet: not-a-network\n"],
+    ids=["missing", "empty", "comments-only", "not-utf8", "labels-only"],
 )
 def test_a_named_list_that_gives_no_terms_fails_the_sweep(tmp_path: Path, content: bytes | None) -> None:
     listing = tmp_path / "list.txt"
