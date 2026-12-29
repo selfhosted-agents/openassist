@@ -42,11 +42,14 @@ def test_a_model_nobody_asked_is_unknown_never_ok():
 
 
 def test_the_roles_no_model_is_chosen_for_are_one_row_and_a_chosen_role_keeps_its_own():
-    """A fresh install has chosen no model for most roles: the owner's next step, so one warn row, not one fail per role."""
-    rows = ops.model_rows([("chat", "Chat", []), ("reader", "Page reader", [_member(last_ok_ms=5)]), ("reviewer", "Safety check", []),
-                           ("summariser", "Summariser", [])])
+    """A fresh install has chosen no model for any job: the owner's next step, one warn row. Once a job has one, a job that resolves to
+    nothing lost a model it had (a local model removed from Ollama): a fail."""
+    empty = [("chat", "Chat", []), ("reviewer", "Safety check", []), ("summariser", "Summariser", [])]
+    first = ops.model_rows(empty)
+    assert [(r["id"], r["state"], r["fix"]) for r in first] == [("model:unchosen", "warn", "Settings › Models: choose one")]
+    rows = ops.model_rows([empty[0], ("reader", "Page reader", [_member(last_ok_ms=5)]), *empty[1:]])
     assert [r["id"] for r in rows] == ["model:unchosen", "model:reader"]
-    assert (rows[0]["name"], rows[0]["state"], rows[0]["fix"]) == ("Models", "warn", "Settings › Models: choose one")
+    assert (rows[0]["name"], rows[0]["state"], rows[0]["fix"]) == ("Models", "fail", "Settings › Models: choose one")
     assert rows[0]["sentence"] == "no model is chosen for chat, safety check and summariser"
     assert ops.model_rows([("chat", "Chat", [])])[0]["sentence"] == "no model is chosen for chat"
     chosen = [("chat", "Chat", [_member(last_ok_ms=5)]), ("utility", "Utility", [_member()])]
