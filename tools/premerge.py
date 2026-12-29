@@ -46,8 +46,9 @@ FORK_MAY_FAIL = frozenset({"pr-text"})
 GATE = {False: "check", True: "check-fork"}
 #: Checks the master ruleset requires beside the gate, which must have run on the head as well.
 REQUIRED = ("gitleaks", "pr-text")
-#: Jobs that skip on a pull request by design: the other side's gate, the nightly's two jobs and the docs site's deploy.
-MAY_SKIP = frozenset({"check", "check-fork", "kick", "nightly", "deploy"})
+#: Jobs that skip on a pull request by design: the other side's gate, the nightly's two jobs, the docs site's deploy, and
+#: the full-stack journey on a PR that does not change how the stack is built (#66).
+MAY_SKIP = frozenset({"check", "check-fork", "kick", "nightly", "deploy", "journey"})
 
 
 class Refused(Exception):
