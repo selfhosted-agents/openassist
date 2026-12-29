@@ -146,7 +146,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           # No .nvmrc and no `engines` field in frontend/package.json to read instead —
-          # 22 is current Node LTS.
+          # 24 is the Node LTS the image builds the UI with (deploy/openassist.Dockerfile, `ui`).
           node-version: "24"
           # No `cache:` here either (see setup-uv above).
 
