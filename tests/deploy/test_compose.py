@@ -824,7 +824,7 @@ def test_a_backup_from_the_machine_leaves_the_health_page_its_time_in_the_data_v
     done = subprocess.run(["bash", str(REPO / "deploy" / "backup.sh")], input="a passphrase\n", env=env, capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr
     runs = [line for line in log.read_text().splitlines() if line.startswith("run ")]
-    assert len(runs) == 2 and "--entrypoint tar" in runs[0], runs
+    assert len(runs) == 2 and "--entrypoint python" in runs[0] and "-m core.db.backup.snapshot /v" in runs[0], runs
     assert "-v oa_state:/data " in runs[1] and f"/data/{LAST}" in runs[1] and "--network none" in runs[1], runs[1]
 
 

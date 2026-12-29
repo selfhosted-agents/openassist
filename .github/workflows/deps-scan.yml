@@ -1,8 +1,11 @@
-# A weekly scan of the dependencies we ship for known vulnerabilities, with CycloneDX SBOMs. Report
-# only: the findings are the run's summary and the `deps-scan-reports` artifact, the SBOMs the
-# `sbom-cyclonedx` artifact, and a scanner that finds something does not fail the run. A pull request
-# that changes a lockfile runs it too, a fork's included: it is hosted and report-only, so it never
-# blocks a merge. Monday's run is the backstop for a lockfile change that no PR scan saw.
+# A weekly scan of the dependencies, dev tools included (they run in CI and on contributors' machines),
+# for known vulnerabilities, with CycloneDX SBOMs of what ships. The
+# findings are the run's summary and the `deps-scan-reports` artifact, the SBOMs the `sbom-cyclonedx`
+# artifact. An open advisory, or a scanner with no usable report, FAILS a run that is not a PR's
+# (the schedule, a lockfile change on master, a dispatch), so it reaches the maintainer as a red run;
+# GitHub tells the person who last edited the schedule. A pull request that changes a lockfile runs it
+# too, a fork's included, report-only: it never blocks a merge for an advisory the PR did not bring.
+# Monday's run is the backstop for a lockfile change that no PR scan saw.
 # Hosted `ubuntu-latest`, no secret, read-only token (docs/maintainers/README.md, "Where checks run").
 name: deps-scan
 
@@ -53,7 +56,7 @@ jobs:
       - name: Python
         continue-on-error: true
         run: |
-          uv export --frozen --no-dev --all-extras --no-emit-project --format requirements.txt > reports/requirements.txt
+          uv export --frozen --all-groups --all-extras --no-emit-project --format requirements.txt > reports/requirements.txt
           uvx pip-audit==2.10.1 -r reports/requirements.txt --no-deps --disable-pip --format json -o reports/pip-audit.json
 
       - name: Python SBOM
@@ -61,15 +64,17 @@ jobs:
         run: uv export --frozen --no-dev --all-extras --format cyclonedx1.5 > reports/sbom-python.cdx.json
 
       - name: Go
+        id: go
         continue-on-error: true
-        # -format json exits 0 whatever it finds, so a non-zero exit here is the scanner failing.
+        # -format json exits 0 whatever it finds, so a non-zero exit here is the scanner failing; it writes its
+        # `config` before scanning, so the last step reads this outcome, not only the report.
         run: |
           GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
           cd gateway && "$RUNNER_TEMP/bin/govulncheck" -format json ./... > ../reports/govulncheck.json
 
       - name: npm
         continue-on-error: true
-        run: npm audit --omit=dev --json --prefix frontend > reports/npm-audit.json
+        run: npm audit --json --prefix frontend > reports/npm-audit.json
 
       - name: npm SBOM
         continue-on-error: true
@@ -94,3 +99,12 @@ jobs:
         with:
           name: sbom-cyclonedx
           path: reports/*.cdx.json
+
+      # Last, so the reports are uploaded first. How to clear one: docs/maintainers/README.md, "Dependencies".
+      - name: an open advisory fails the run
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GO_SCAN: ${{ steps.go.outcome }}
+        run: |
+          if [ "$GO_SCAN" != success ]; then echo "govulncheck did not finish: see the Go step"; exit 1; fi
+          python3 tools/deps_scan_summary.py reports --fail > /dev/null

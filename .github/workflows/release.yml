@@ -102,9 +102,6 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    env:
-      TRIVY_VERSION: "0.77.0"
-      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
     permissions:
       contents: read
     strategy:
@@ -136,15 +133,10 @@ jobs:
           TAG: ${{ needs.verify.outputs.tag }}
         run: |
           set -euo pipefail
-          tgz="$RUNNER_TEMP/trivy.tar.gz"
-          curl -fsSL -o "$tgz" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
-          echo "${TRIVY_SHA256}  $tgz" | sha256sum -c -
-          tar -xzf "$tgz" -C "$RUNNER_TEMP" trivy
           for platform in linux/amd64 linux/arm64; do
             echo "::group::$IMAGE $platform"
             docker buildx build --platform "$platform" --load --file "$DOCKERFILE" --build-arg "VERSION=$TAG" --tag "scan/$IMAGE" .
-            "$RUNNER_TEMP/trivy" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile deploy/trivyignore.yaml \
-              --exit-code 1 "scan/$IMAGE"
+            deploy/image_scan.sh "scan/$IMAGE" "$platform"
             echo "::endgroup::"
           done
 
@@ -198,14 +190,8 @@ jobs:
             *) echo "no description for $IMAGE" >&2; exit 1 ;;
           esac
           description="OpenAssist, a self-hosted assistant: $part. One of three images that run together, never alone: install with the one line in $source"
-          # The tags that exist now, not when the tag was pushed: an older release that runs late, or is re-run, leaves the
-          # shared names where a newer release put them (release_bundle.image_tags decides which).
-          known="$(git ls-remote --tags --refs "$SERVER/$REPOSITORY.git" 'v*' | sed 's|.*refs/tags/||' | tr '\n' ' ')"
           {
             echo "name=$registry/$IMAGE"
-            echo "tags<<__TAGS__"
-            python3 deploy/release_bundle.py tags --registry "$registry" --image "$IMAGE" --known "$known" "$VERSION"
-            echo "__TAGS__"
             echo "labels<<__LABELS__"
             echo "org.opencontainers.image.source=$source"
             echo "org.opencontainers.image.version=$VERSION"
@@ -243,14 +229,14 @@ jobs:
 
       # No cache in or out, as every other workflow here: a release builds from the tag alone. `VERSION` is the Dockerfile's build
       # argument that stamps the running version (`core/version.py`); the two Go images declare none and ignore it.
+      # PUSHED BY DIGEST, WITH NO TAG: nobody pulls it by a name until `rescan` has scanned these bytes and `tag` names them.
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: ${{ matrix.dockerfile }}
           platforms: linux/amd64,linux/arm64
-          push: ${{ needs.verify.outputs.dry != 'true' }}
-          tags: ${{ steps.names.outputs.tags }}
+          outputs: type=image,name=${{ steps.names.outputs.name }},push-by-digest=true,name-canonical=true,push=${{ needs.verify.outputs.dry != 'true' }}
           labels: ${{ steps.names.outputs.labels }}
           annotations: ${{ steps.names.outputs.annotations }}
           build-args: VERSION=${{ needs.verify.outputs.tag }}
@@ -266,15 +252,19 @@ jobs:
           push-to-registry: true
           create-storage-record: false
 
-      # What the bundle job pins. A rehearsal pushed nothing, so it has no digest: the placeholder is all zeros and only a rehearsal's bundle holds it.
+      # What the bundle job pins, and what `rescan` and `tag` act on: the pushed digest. A rehearsal pushed
+      # nothing, so it has no digest: the placeholder is all zeros and only a rehearsal's bundle holds it.
       - env:
           IMAGE: ${{ matrix.image }}
+          NAME: ${{ steps.names.outputs.name }}
           DIGEST: ${{ steps.build.outputs.digest }}
           DRY: ${{ needs.verify.outputs.dry }}
         run: |
           set -euo pipefail
           if [ "$DRY" = true ]; then DIGEST="sha256:$(printf '%064d' 0)"; fi
           printf '%s\n' "$DIGEST" > "$RUNNER_TEMP/digest-$IMAGE.txt"
+          mkdir -p "$RUNNER_TEMP/pushed"
+          printf '%s@%s\n' "$NAME" "$DIGEST" > "$RUNNER_TEMP/pushed/$IMAGE.ref"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -282,6 +272,108 @@ jobs:
           path: ${{ runner.temp }}/digest-${{ matrix.image }}.txt
           if-no-files-found: error
           retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pushed-${{ matrix.image }}
+          path: ${{ runner.temp }}/pushed
+          if-no-files-found: error
+          retention-days: 7
+
+  # THE PUSHED BYTES, SCANNED: each digest `images` pushed, on both platforms, in a job that can write nothing. Never on a
+  # rehearsal, which pushed nothing.
+  rescan:
+    name: rescan ${{ matrix.image }}
+    needs: [verify, images]
+    if: needs.verify.outputs.dry != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: true
+      matrix:
+        image: [openassist, openassist-gateway, openassist-smokescreen]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pushed-${{ matrix.image }}
+          path: ${{ runner.temp }}/pushed
+
+      - name: the pushed image's scan
+        env:
+          IMAGE: ${{ matrix.image }}
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ref="$(cat "$RUNNER_TEMP/pushed/$IMAGE.ref")"
+          for platform in linux/amd64 linux/arm64; do
+            echo "::group::$ref $platform"
+            deploy/image_scan.sh "$ref" "$platform"
+            echo "::endgroup::"
+          done
+
+  # THE TAGS, ON THE SCANNED BYTES: each tag is pointed at the digest `rescan` passed, copied with every digest kept, then
+  # read back. It runs no scanner and builds nothing. Which shared names (`X.Y`, `latest`) it moves is decided here, from the
+  # tags that exist when it runs, one release at a time per image: a re-run of an older release's failed jobs after a newer
+  # release went out leaves them where the newer one put them (release_bundle.image_tags).
+  tag:
+    name: tag ${{ matrix.image }}
+    needs: [verify, rescan]
+    if: needs.verify.outputs.dry != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: release-tags-${{ matrix.image }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        image: [openassist, openassist-gateway, openassist-smokescreen]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pushed-${{ matrix.image }}
+          path: ${{ runner.temp }}/pushed
+
+      - name: the release's tags point at the scanned digest
+        env:
+          IMAGE: ${{ matrix.image }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          REPOSITORY: ${{ github.repository }}
+          SERVER: ${{ github.server_url }}
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          command -v skopeo > /dev/null || { echo "::error::skopeo is not on this runner"; exit 1; }
+          ref="$(cat "$RUNNER_TEMP/pushed/$IMAGE.ref")"
+          digest="${ref#*@}"
+          name="${ref%@*}"
+          known="$(git ls-remote --tags --refs "$SERVER/$REPOSITORY.git" 'v*' | sed 's|.*refs/tags/||' | tr '\n' ' ')"
+          python3 deploy/release_bundle.py tags --registry "${name%/*}" --image "$IMAGE" --known "$known" "$VERSION" \
+            > "$RUNNER_TEMP/tags.txt"
+          printf '%s' "$TOKEN" | skopeo login ghcr.io --username "$ACTOR" --password-stdin
+          while IFS= read -r target; do
+            [ -n "$target" ] || continue
+            skopeo copy --all --preserve-digests "docker://$ref" "docker://$target"
+            got="sha256:$(skopeo inspect --raw "docker://$target" | sha256sum | cut -d' ' -f1)"
+            [ "$got" = "$digest" ] || { echo "::error::$target is $got, not the scanned $digest"; exit 1; }
+            echo "$target -> $digest"
+          done < "$RUNNER_TEMP/tags.txt"
 
   bundle:
     name: bundle
@@ -333,7 +425,7 @@ jobs:
 
   publish:
     name: publish
-    needs: [verify, bundle]
+    needs: [verify, bundle, tag]
     # Never from a rehearsal.
     if: needs.verify.outputs.dry != 'true'
     runs-on: ubuntu-latest

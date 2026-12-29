@@ -17,6 +17,9 @@ if the owner mounted it on the host first.
 - `restore.py`: `stage` reads a file through while the stack is up, so a bad passphrase is found early, and
   records size and time (never a checksum of text) of the first 400 notes; `verify` compares them afterwards, the
   console's only evidence that a restore ran.
+- `snapshot.py`: `deploy/backup.sh`'s archive of the four volumes with the stack up. Each SQLite database is SQLite's
+  own copy (backup API, read-only), never read file by file while its writer checkpoints, and its journals stay out;
+  `--settle` is `deploy/restore.sh`'s last step, which drops a leftover journal beside a database it put back.
 - `folder.py`: every name is checked against a backup's shape; the walk opens each entry without following
   a link, relative to its listed folder, because the agent writes the notes and a name looked up twice can be a link.
 

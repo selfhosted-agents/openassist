@@ -92,21 +92,24 @@ echo "backup: approved. NOT your conversations, approvals or spend — a reset d
 # `--user 0:0` because the volumes belong to the table's uids (deploy/uids.table) and `/v` inside the image does not
 # exist at all — Docker creates it root-owned, which the image's own user cannot write into
 # even to hold a mount point. Root here reads four volumes and writes a tar to stdout.
-# `-C /v` so the archive's top level is the four volume names and nothing above them:
-# `tar tf` on a decrypted file is then a readable answer to "what is in this".
-# TWO FILES OF THE POLICY VOLUME ARE LEFT OUT, and `restore.sh` leaves them alone: `client-tokens.json` and `job-ledger.json` record things that only go one way. Putting back
-# a token file older than a revoke would make a token the owner revoked work again, and a ledger older than a run would let the clock take that run again. The list is
-# `core.db.backup.archive.NEVER`; a test holds the three copies of it together. Client tokens are made again on a machine that was restored from nothing.
-docker run --rm --user 0:0 \
+# The archive's top level is the four volume names and nothing above them: `tar tf` on a decrypted file is then a
+# readable answer to "what is in this".
+# NOT `tar`: `core.db.backup.snapshot` writes the archive, so the stack can stay up. A live SQLite database (hostd's
+# `spend.db`) goes in as SQLite's own copy, never read file by file while its writer checkpoints; and the two files of
+# the policy volume that only go one way stay out (`core.db.backup.archive.NEVER`; `restore.sh` leaves them alone too).
+# Putting back a token file older than a revoke would make a token the owner revoked work again, and a ledger older
+# than a run would let the clock take that run again. Client tokens are made again on a machine restored from nothing.
+# A BACKUP THAT FAILS HALF WAY LEAVES NO FILE: a file there is one somebody will later trust.
+trap 'rm -f "$OUT"; echo "backup: it did not finish, and the partial file was removed" >&2' ERR
+docker run --rm --user 0:0 --network none \
   -v "${PROJECT}_secrets:/v/secrets:ro" \
   -v "${PROJECT}_memory:/v/memory:ro" \
   -v "${PROJECT}_memwrite:/v/memwrite:ro" \
   -v "${PROJECT}_policy:/v/policy:ro" \
-  --entrypoint tar openassist:local -cf - \
-    --anchored --exclude=policy/client-tokens.json --exclude=policy/job-ledger.json \
-    -C /v "${VOLUMES[@]}" \
+  --entrypoint python openassist:local -I -m core.db.backup.snapshot /v "${VOLUMES[@]}" \
   | openssl enc -aes-256-cbc -pbkdf2 -salt -pass fd:3 -out "$OUT" \
     3< <(printf '%s' "$PASSPHRASE")
+trap - ERR
 
 chmod 600 "$OUT"
 echo "backup: wrote $OUT ($(wc -c < "$OUT" | tr -d ' ') bytes, 0600)"

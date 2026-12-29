@@ -68,20 +68,28 @@ all three images for both platforms and assembles the bundle, and pushes, attest
    and the changelog has its section.
 2. **scan** (one job per image, read-only): builds each image for `linux/amd64` and `linux/arm64` and scans both with
    Trivy. A fixable HIGH or CRITICAL CVE that `deploy/trivyignore.yaml` does not accept stops the release here.
-3. **images** (one job per image; the only one that may write packages), once every scan passed: builds `linux/amd64` and `linux/arm64`, pushes
-   `ghcr.io/selfhosted-agents/<image>` as `X.Y.Z`; a release also moves `X.Y` and `latest` unless a newer release holds them (never a candidate), with the source label
+3. **images** (one job per image), once every scan passed: builds `linux/amd64` and `linux/arm64` and pushes
+   `ghcr.io/selfhosted-agents/<image>` **by digest, with no tag**, with the source label
    `org.opencontainers.image.source`, buildx's provenance (`mode=min`: `max` would embed the event, with the pusher's
-   account and the commit's author) and SBOM, and a build attestation. The images are
-   `openassist`, `openassist-gateway` and `openassist-smokescreen`.
-4. **bundle**: `deploy/release_bundle.py` writes `docker-compose.yml` with every `build:` replaced by
+   account and the commit's author) and SBOM, and a build attestation. The images are `openassist`,
+   `openassist-gateway` and `openassist-smokescreen`.
+4. **rescan** (one job per image, read-only): scans that pushed digest on both platforms with the same Trivy
+   (`deploy/image_scan.sh`), so what is published is what was scanned, even where a second build resolved a package
+   differently.
+5. **tag** (one job per image; with **images**, the only ones that may write packages, and it runs no scanner): points
+   `X.Y.Z` at the scanned digest, and `X.Y` and `latest` unless a newer release holds them (never a candidate), copying
+   every digest as it is (`skopeo copy --preserve-digests`), and reads each tag back as that digest. Which shared names
+   move is decided when it runs, one release at a time per image, so re-running an older release's failed jobs never
+   takes them back.
+6. **bundle**: `deploy/release_bundle.py` writes `docker-compose.yml` with every `build:` replaced by
    `image: ghcr.io/…@sha256:<digest>` of what was just pushed, and packs it with `install.sh` (the version baked in),
    `VERSION`, `LICENSE` and what a running install reads: `deploy/` scripts, the smokescreen host lists in
    `config/smokescreen/` and the two modules the doctor loads. It writes `SHA256SUMS` over `install.sh` and
    `openassist-X.Y.Z.tar.gz`, and attests both.
-5. **publish** (the only job with `contents: write`): `gh release create` with the notes and those three assets.
+7. **publish** (the only job with `contents: write`), once every image is tagged: `gh release create` with the notes and those three assets.
    A candidate is marked a pre-release, so `releases/latest` never serves it.
 
-**When the scan stops a release**, nothing was pushed. Bump the base image or the pin that carries the package; accept a
+**When the scan stops a release**, nothing was pushed; when the rescan does, nothing was tagged or published, and the pushed digest is an untagged version nobody pulls by name. Bump the base image or the pin that carries the package; accept a
 finding in `deploy/trivyignore.yaml` only when no release has the fix, or the fix needs a larger move tracked in an issue
 the entry links, with the reason and a date at most four months out,
 and cut the next patch from the fixed commit.

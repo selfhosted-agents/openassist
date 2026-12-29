@@ -12,6 +12,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md). Ea
 - The runner's `node` and `npm`, and the UI build, are on Node 24 LTS (24.24.0, npm 11.21.3). The image scan's accepted
   findings drop from 35 to the 22 in the `tar` that every npm release still bundles.
 
+### Fixed
+- `make backup` of a running stack no longer fails when the vault's spend database checkpoints during the copy
+  (`File removed before we read it`): each SQLite database goes into the file as SQLite's own copy. A restore drops a
+  leftover journal beside a database it puts back, which SQLite would otherwise replay onto the restored copy.
+
 ## [0.1.1] - 2026-12-29
 
 ### Fixed

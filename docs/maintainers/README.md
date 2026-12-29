@@ -62,6 +62,19 @@ handles, and closed with a link to the commit.
   gives the list to runs on `master` itself only.
 - **Release tags** (`v*`) are created by maintainers only, with `make release`: [`releasing.md`](releasing.md).
 
+## Dependencies
+
+- **An open advisory turns `deps-scan` red**, in a dev tool too, on the Monday run, a lockfile change on master and a
+  dispatch (a PR's run only reports), and so does a scanner that did not finish. Clear it with a bump in a PR: `uv lock --upgrade-package <name>` for Python, `npm --prefix frontend
+  update <name>` for the UI (an `overrides` entry in `frontend/package.json` for a transitive one), `go get
+  <module>@<version>` in `gateway/`. Dependabot's security update does the same when it can; when it cannot, the red
+  run is the only signal.
+- **A date in `exclude-newer-package` (`pyproject.toml`) is moved only on purpose,** in its own PR: it holds a
+  dependency at a release that was at least two weeks old, since a release from the last few days is the one a
+  hijacked account ships. Set the package's date just after the release you want, once that release is two weeks
+  old (sooner only for a security fix, and the PR says so), run `uv lock --upgrade-package <name>`, and check that
+  only that package moved in `uv.lock`.
+
 ## Where checks run
 
 Every job runs on a GitHub-hosted runner.
