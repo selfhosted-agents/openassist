@@ -133,7 +133,7 @@ def test_an_explicit_local_is_never_swapped_when_the_local_model_goes(conn, buil
     settings_mod.set_value(conn, KEY, "local")
     enrolled(monkeypatch, anthropic=("claude-haiku-4-5",))
 
-    with pytest.raises(model_mod.ModelUnavailable, match="local model"):
+    with pytest.raises(model_mod.ModelUnavailable, match="no model on this machine is chosen"):
         _reads_on(conn)
     assert built == []
 

@@ -538,7 +538,7 @@ def test_a_lan_page_in_a_private_chat_is_read_only_here(world):
 def test_a_page_that_must_stay_here_with_no_local_model_is_not_read(world):
     cloud = Cloud()
     out = _private(world, chat_on="ollama-local", reader=CLOUD, doubles={"anthropic": cloud}, local_model=None)
-    assert isinstance(out, FailedAnswer) and cloud.calls == [] and "no local model" in out
+    assert isinstance(out, FailedAnswer) and cloud.calls == [] and "no model on it is chosen" in out
 
 
 RELAY = ("ollama-local", "gpt-oss:120b-cloud")

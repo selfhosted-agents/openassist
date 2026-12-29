@@ -1,7 +1,7 @@
 """What a role left on `auto` answers with today, as `(members, words)` for `core.inference.resolve`.
 
 Invariant 6: `auto` is never silent. A model here is picked only among the pairs the owner chose (`chosen.held`) that `ollama-local`
-lists; until the owner has chosen a chat model here, the first one listed, so an upgrade never moves a role off this machine.
+lists; until the owner has chosen one, the first listed only while refusing is off (`chosen.refusing`, rt-75), never one the vault refuses.
 
 * background: this machine's model while one fits, else the chat chain (it reads attacker-influenced text,
   so local is recommended; it never reaches a provider the owner did not choose for chat).
@@ -46,10 +46,12 @@ def _chosen_first() -> str | None:
 
 
 def local_model() -> str | None:
-    """The first model on this machine the owner chose that `ollama-local` lists, by name; while they have chosen none, the first it lists.
-    None when there is none."""
+    """The first model on this machine the owner chose that `ollama-local` lists, by name; while they have chosen none and refusing is off,
+    the first it lists. None when there is none: with refusing on, a model nobody chose would be refused, so it is offered (`offers`)."""
     here = _here()
-    return _chosen_first() if _picked() else (here[0] if here else None)
+    if _picked():
+        return _chosen_first()
+    return here[0] if here and not chosen.refusing() else None
 
 
 def offers() -> list[str]:
@@ -78,7 +80,7 @@ def background(chat: Members) -> tuple[Members, str]:
         return ((LOCAL_PROVIDER_SLUG, model),), f"{model}, on this machine"
     if chat:
         return chat, "your chat models"
-    return (), "nothing yet, since no local model fits this machine and no chat model is set"
+    return (), "nothing yet, since no chosen model on this machine fits it and no chat model is set"
 
 
 def reader(chat: Members) -> tuple[Members, str]:
@@ -88,4 +90,4 @@ def reader(chat: Members) -> tuple[Members, str]:
     model = local_model()
     if model:
         return ((LOCAL_PROVIDER_SLUG, model),), f"the local model {model}, since no chat model is set"
-    return (), "nothing yet, since no chat model is set and no local model is installed"
+    return (), "nothing yet, since no chat model is set and no model on this machine is chosen"

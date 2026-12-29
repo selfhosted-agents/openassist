@@ -1,8 +1,8 @@
 """Which `(provider, model)` pairs the owner chose, as the console tells the vault (observe only for now).
 
 `routing_pairs` reads only the two routing files; `owner_chose` hands pairs to the vault on an owner act, and `mirror` copies the vault's
-answer to the policy volume, which the console alone writes, for `held` (what `auto` may pick, `autos`). Never from the model cache or
-`/data`: both are on the agent-writable state volume."""
+answer to the policy volume, which the console alone writes, for `held` and `refusing` (what `auto` may pick, `autos`). Never from the
+model cache or `/data`: both are on the agent-writable state volume."""
 
 from __future__ import annotations
 
@@ -21,7 +21,8 @@ from core.config import routing as dial_mod
 from core.inference.embeddings import DEFAULT_EMBED_MODEL
 from core.util import atomic
 
-__all__ = ["Pair", "ROLE_KEYS", "is_chosen", "MIRROR", "RoutingUnreadable", "routing_pairs", "pair_of", "owner_chose", "settings_saved", "mirror", "held"]
+__all__ = ["Pair", "ROLE_KEYS", "is_chosen", "MIRROR", "RoutingUnreadable", "routing_pairs", "pair_of", "owner_chose", "settings_saved", "mirror", "held",
+           "refusing"]
 
 #: The console's copy of the vault's pairs, on the policy volume (`datadir.policy_dir`): the agent reads it and cannot write it.
 MIRROR = "chosen-pairs.json"
@@ -137,7 +138,7 @@ def owner_chose(pairs: Iterable[Pair | None], *, source: str, replace: bool = Fa
         _log.warning("chosen models: the vault did not take %d pair(s) from %s: %s", len(wanted), source, type(exc).__name__)
         return False
     if isinstance(getattr(answer, "pairs", None), list):
-        mirror(answer.pairs)
+        mirror(answer.pairs, enforce=answer.enforce)
     return True
 
 
@@ -145,12 +146,13 @@ def _mirror_path() -> Path:
     return datadir.policy_dir() / MIRROR
 
 
-def mirror(rows: Iterable[dict]) -> None:
-    """Copy the vault's pairs (`GET /v1/models/chosen`'s rows) where the agent reads them. Never raises: logged."""
+def mirror(rows: Iterable[dict], *, enforce: bool = True) -> None:
+    """Copy the vault's pairs (`GET /v1/models/chosen`'s rows) and its `enforce` where the agent reads them. Never raises: logged."""
     pairs = sorted({(row["slug"], row["model"]) for row in rows
                     if isinstance(row, dict) and isinstance(row.get("slug"), str) and isinstance(row.get("model"), str)})
     try:
-        atomic.atomic_write_bytes(_mirror_path(), (json.dumps({"schema_version": 1, "pairs": [list(pair) for pair in pairs]}) + "\n").encode())
+        atomic.atomic_write_bytes(_mirror_path(), (json.dumps({"schema_version": 1, "pairs": [list(pair) for pair in pairs],
+                                                               "enforce": bool(enforce)}) + "\n").encode())
     except OSError as exc:
         _log.warning("chosen models: the copy for the agent could not be written (%s)", type(exc).__name__)
 
@@ -165,3 +167,13 @@ def held() -> set[Pair]:
     except (OSError, ValueError, KeyError, TypeError) as exc:
         _log.warning("chosen models: the copy for the agent could not be read (%s); the routing files stand for it", type(exc).__name__)
     return routing_pairs()
+
+
+def refusing() -> bool:
+    """Whether the vault refuses a pair not chosen, as it last told the console (`mirror`). Until it has, or when the copy cannot be read
+    or predates `enforce`, True: a new install refuses (`hostd/chosen.NEW_RECORD`), and assuming so only narrows what `auto` picks."""
+    try:
+        data = json.loads(_mirror_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    return not (isinstance(data, dict) and data.get("enforce") is False)

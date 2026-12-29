@@ -60,7 +60,7 @@ def test_no_local_model_is_a_refusal_not_the_chat_model(chat_is_off_box, monkeyp
     assert model_mod.local_default() is None
     with pytest.raises(ModelUnavailable) as exc:
         model_mod.client_for("utility")
-    assert str(exc.value) == "no local model is installed for utility work"
+    assert str(exc.value) == "no model on this machine is chosen for utility work"
 
 
 def test_with_no_chat_model_a_turn_is_refused_in_words(monkeypatch):
