@@ -17,10 +17,9 @@ Each item links to its issue; add a thumbs-up or a use case there, or ask in
 
 ## Next
 
-- **Scheduled tests:** the journey, the UI, an upgrade from the last release, the fuzzers and arm64. [#9](https://github.com/selfhosted-agents/openassist/issues/9)
+- **Scheduled tests:** an upgrade from the last release, and arm64 (the weekly run on master has the rest). [#9](https://github.com/selfhosted-agents/openassist/issues/9)
 - **The release trust chain:** the install checks the build attestation. [#24](https://github.com/selfhosted-agents/openassist/issues/24)
 - **Every screen in the docs,** and a cleaner demo. [#37](https://github.com/selfhosted-agents/openassist/issues/37)
-- **Visible dependency fixes,** and Node 24. [#10](https://github.com/selfhosted-agents/openassist/issues/10), [#28](https://github.com/selfhosted-agents/openassist/issues/28)
 - **An organisation profile** and a way in for contributors. [#11](https://github.com/selfhosted-agents/openassist/issues/11)
 - **Approve a card from your phone.** [#39](https://github.com/selfhosted-agents/openassist/issues/39)
 
