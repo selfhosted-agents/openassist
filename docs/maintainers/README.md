@@ -38,13 +38,16 @@ resolved before the merge.
 ## Merging
 
 The `master` ruleset requires a PR, one approving review from a code owner, the `check` (or `check-fork`), `gitleaks`
-and `pr-text` checks, a clean CodeQL result and every thread resolved; history stays linear and nothing force-pushes or
+and `pr-text` checks, a clean CodeQL result and every thread resolved, and has Copilot review each PR and each push
+(its review is never the approval; its threads count like anyone's); history stays linear and nothing force-pushes or
 deletes `master`. No workflow merges from a label and none pushes to `master` with the workflow token.
 
 **A maintainer lands a PR with `make merge PR=<n>`, never GitHub's merge button or `gh pr merge`:** a squash made by
 GitHub takes the author's name from their profile, whatever email is given. `make merge` runs from a clean `master`,
 sweeps the PR at its head commit with the local private term list (files, title, body, commits; `make premerge PR=<n>`
-does only this), needs every check green, then writes the commit as the checkout's handle at its noreply address in UTC
+does only this), needs every check green, a Copilot review of the head commit and every thread resolved with an answer in it (with
+no Copilot review it requests one and stops; `WITHOUT_COPILOT='<reason>'` lands without and posts the reason), then
+writes the commit as the checkout's handle at its noreply address in UTC
 and pushes it with the maintainer's bypass, where the pre-push hook checks it again. A PR that is already one such
 commit on `master` is pushed as it is and shows as merged; any other is squashed, its authors kept as `Co-authored-by`
 handles, and closed with a link to the commit.

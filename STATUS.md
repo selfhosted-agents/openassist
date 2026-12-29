@@ -26,6 +26,8 @@ by the maintainer), **tests** (automated tests only) or **no** (not working yet)
 | Plugins from a pasted `npx`, `uvx` or `docker run` line, or an `mcpServers` block | tests | Never tried live; its room starts with no host or folder, every tool on Ask |
 | Discord channel | tests | Never connected live; approvals are given in the browser only |
 | Telegram channel | tests | Never connected live (no real token); DMs only; approvals are given in the browser only |
+| Mail and calendar, through the Google Workspace plugin | tests | Never signed in live; this build ships no Google client, so you register your own ([setup](docs/manual/connectors.md)) |
+| Reach the console from a phone or another machine (Tailscale, SSH tunnel, TLS proxy) | tests | The host check and cookie flags are tested; never walked on a real tailnet |
 | The agent holds no key and has no route out; shell commands have no network | tests | rt-12 (critical) is narrowed, not closed; the boundary is Docker on a shared kernel. `tests/deploy/test_compose.py` |
 | Every tool call passes the sentinel, which fails closed | tests | rt-27 is interim by design (data-flow asks are the control; reopen trigger in its catalogue note): see the [coverage page](docs/reference/security-coverage.md). `tests/agent/test_loop.py` |
 | Plugin rooms reach only their declared hosts | tests | rt-57 is narrowed, not closed. `tests/rooms/test_egress.py` |

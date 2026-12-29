@@ -4,8 +4,8 @@ last_reviewed: 2026-09-28
 
 # Chat
 
-Where you drive OpenAssist. Every turn is compiled, routed, metered and traced, and an irreversible action pauses
-in the conversation instead of happening.
+Where you talk to OpenAssist: send a message, watch it work, see what it cost, and stop or retry it. Every turn is
+compiled, routed, metered and traced, and an irreversible action pauses in the conversation instead of happening.
 
 ## conversations
 
@@ -29,19 +29,11 @@ Start a message with **Remember this:** and it is kept in today's note before th
 
 ## reading a turn
 
-A turn sends frames:
-
-- **accepted**: the door took your message and gave it an id. **queued**: it waits its turn.
-- **routed**: the loop chose a tier and a model. **span**: a unit of work began (a model call, a tool, a task).
-- **delta**: a chunk of the answer. **waiting**: the run is parked on an approval card.
-- **done**, **error** (what broke is in the trace), **lost** (the run died and could not be recovered).
-- **resumed**: a paused or failed turn re-entered at routed. **subagent**: a background task spoke.
-
-Under the frames are five steps: **compile** (your goal becomes an intent), **route** (a
-tier is picked), **retrieve** (memory hands the model a bounded block), **execute** (model and tool calls, every
-effect past the gateway), **ledger** (every call leaves a row). A task cannot launch its own tasks: the gateway
-refuses it. A **waiting** turn is not stuck: it is parked
-and resumes, running the held call, the moment you decide.
+A turn runs five steps: **compile** (your goal becomes an intent), **route** (a tier is picked), **retrieve** (memory
+hands the model a bounded block), **execute** (model and tool calls, every effect past the gateway) and **ledger**
+(every call leaves a row). While it works the thread shows its state: queued, running, **waiting** (parked on an
+approval card; it resumes, running the held call, the moment you decide), done, or an error whose cause is in the
+trace.
 
 Under each answer is a short trace, one line per thing that happened:
 
@@ -54,30 +46,10 @@ Under each answer is a short trace, one line per thing that happened:
 
 ## when a turn pauses
 
-```mermaid
-flowchart TB
-    CALL["a tool call's effects<br/>look risky"] --> GW["the gateway holds it"]
-    GW --> FILE["an approval card is filed<br/>sealed: what you see is<br/>what you'd allow"]
-    FILE --> PARK["the run parks"]
-    PARK --> YOU{"only the owner decides"}
-    YOU -->|Approve| GO["held call executes<br/>run resumes"]
-    YOU -->|Deny| CLOSE["the run closes<br/>the held act never runs"]
-    YOU -->|silence for 24h| EXP["expired<br/>reads as a refusal"]
-    PARK -->|run finished<br/>while waiting| MOOT["moot: kept as history<br/>never shown as a question"]
-```
-
-- **Only you clear a card**: tap it in Chat (or `openassist approve`). A grant is per call; a task does not
-  inherit its parent's yes.
-- **The card cannot lie.** It carries a seal over exactly what would run; if what
-  is shown and what would run differ, deciding is refused. An amendment you make is hashed too.
-- **Deny** closes the run; the held act never runs.
-- **Timeout**: after 24 hours a pending card closes as
-  **expired**, which reads as a refusal everywhere. A card whose run already ended is *moot*: visible as history
-  for a day, never offered as a question.
-
-A **Paused:** line in the thread, where the pause happened, shows the actual command, never the tool's name ("Bash"
-would ask you to authorise a category). The card (Allow once / Allow for this task / Deny) opens in a sheet above
-the composer, and the run resumes from where it stopped once you decide.
+A **Paused:** line in the thread, where the pause happened, shows the actual command, never the tool's name. The card
+(Allow once, Allow for this task, Deny) opens in a sheet above the composer, and the run resumes from where it
+stopped once you decide. A waiting turn is not stuck. What a card seals, when it expires and how to ask more or less:
+[Approvals and tool settings](approvals.md).
 
 ## stopping and retrying
 

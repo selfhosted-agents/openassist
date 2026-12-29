@@ -39,6 +39,10 @@ imports:    ## the import-layering contract (pyproject.toml [tool.importlinter])
 openapi:    ## regenerate contracts/openapi.json from the door app (tests/contract/test_openapi_lockstep.py fails when it is stale)
 	PYTHONDONTWRITEBYTECODE=1 uv run python tools/gen_openapi.py
 
+.PHONY: bench-keys
+bench-keys: ## regenerate the memory bench fixture's search keys with a local model, after the fixture's claims change (tools/bench/fixture_keys.py)
+	uv run python tools/bench/fixture_keys.py
+
 .PHONY: docs-reference
 docs-reference: ## regenerate docs/reference/contracts/ from contracts/, the channel rows and the settings table (tests/repo/test_docs_reference.py fails when it is stale)
 	PYTHONDONTWRITEBYTECODE=1 uv run python tools/gen_docs.py
@@ -100,8 +104,8 @@ identity:   ## nothing tracked resolves to this owner, this account or this mach
 .PHONY: premerge merge
 premerge:   ## maintainers: sweep PR=<n> (files, title, body, commits) with the local private list
 	python3 tools/premerge.py $(PR)
-merge:      ## maintainers: sweep PR=<n>, then land it on master as your handle in UTC (never GitHub's merge button)
-	python3 tools/premerge.py $(PR) --merge
+merge:      ## maintainers: sweep PR=<n>, check its checks and Copilot review, then land it on master as your handle in UTC
+	python3 tools/premerge.py $(PR) --merge $(if $(strip $(value WITHOUT_COPILOT)),'--without-copilot=$(subst ','"'"',$(value WITHOUT_COPILOT))')
 
 .PHONY: release-prep release
 release-prep: ## maintainers: VERSION=X.Y.Z, branch release/vX.Y.Z with CHANGELOG's Unreleased dated (land it as a PR; never pushes)

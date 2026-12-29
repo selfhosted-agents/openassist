@@ -2,7 +2,7 @@
 last_reviewed: 2026-09-28
 ---
 
-# Security
+# Security screen
 
 One question: can this thing do something you would not have let it do? The landing lists every wall this machine
 has and how often each was consulted; credentials and the log have screens of their own.

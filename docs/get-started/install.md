@@ -17,6 +17,8 @@ Windows or macOS.
 
 ## Install from a release
 
+The first release is not out yet: until it is, install from source below.
+
 ```sh
 curl -fsSL https://github.com/selfhosted-agents/openassist/releases/latest/download/install.sh | bash
 ~/openassist/install.sh doctor

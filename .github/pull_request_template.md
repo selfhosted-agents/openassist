@@ -9,6 +9,8 @@ Closes # <!-- `Part of #N` when part of the issue stays open (`Closes` shuts the
 - [ ] One change: `Closes #N` with the issue claimed before I started, or "small fix" if it needs no issue.
 - [ ] Tests added that fail without this change (I broke the fix and watched them go red).
 - [ ] I ran `make check` after my last commit, on a clean tree; its tail and exit code are below.
+- [ ] Nothing one-off: every new file is used by the product, its build or its tests, and the diff holds only this change.
+- [ ] Every review thread (Copilot's included) answered with a fix's sha or the reason it is declined, then resolved.
 - [ ] No personal data: names, addresses, notes, logs, databases or keys (`make identity` passes).
 
 AI-assisted: <!-- no, or yes and which tool; if yes, you ran the code and the tests yourself -->

@@ -4,9 +4,22 @@ last_reviewed: 2026-11-07
 
 # Connectors
 
-Outside accounts and what they may do. Mail and calendar come through the Google Workspace plugin, and a sign-in
-the plugin needs is a consent here. Notes under `sources/` are somebody else's words: nothing a turn is handed as
-memory reads them.
+How to let OpenAssist read and draft your Gmail and read your Calendar. Mail and calendar come through the
+[Google Workspace plugin](plugins.md), and the sign-in it needs is a consent here. Notes under `sources/` are somebody
+else's words: nothing a turn is handed as memory reads them.
+
+**Proof:** tests. It has not been used live, so expect rough edges and say so in an issue.
+
+## Before you connect: your own Google client
+
+This build ships no Google OAuth client, so you register one, once, in the Google Cloud Console (about fifteen
+minutes): create a project, enable the Gmail and Calendar APIs, set up the consent screen with yourself as the only
+user, and create an OAuth client of type **Desktop app**. Publish the consent screen: in Testing mode Google expires
+the refresh token after seven days. In **Settings > Security**, under Connected accounts, **Connect Google** shows
+each step with the redirect address already worked out (`docker compose exec console openassist connect google
+--setup` prints the same card). Paste the client ID and secret into its form: they go straight to the vault's
+credential process and never come back. A Desktop client's secret is not a user credential; your refresh token is, and
+the vault holds it.
 
 **Before any sign-in, the consent.** A connector cannot be connected without a consent file shipped with this build;
 the sign-in runs through the vault, so the credential lands there, never in a room

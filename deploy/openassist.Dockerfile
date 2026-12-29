@@ -26,7 +26,7 @@ RUN npm run build
 
 # Tag python:3.13-slim-bookworm, pinned by digest (rt-32): a moved tag cannot change what this builds.
 # The digest is the tag's multi-arch index, read with `docker buildx imagetools inspect`; a bump is a reviewed PR.
-FROM python:3.15-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017
+FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7
 
 # uv as a static binary copied out of its own published image — never curl-piped into a
 # shell. Same move the retired core.Dockerfile made, and the reason is unchanged: a
