@@ -134,6 +134,13 @@ def _sweep_env(repo: Path) -> dict[str, str]:
     listed = Path(os.environ.get("OPENASSIST_SCRUB_DENYLIST") or repo / "scrub-denylist.txt")
     if not listed.is_file():
         raise Refused("no private term list (scrub-denylist.txt, or OPENASSIST_SCRUB_DENYLIST): a release is swept with it, as a merge is")
+    # The sweep reads an unreadable or empty list as no rules and passes, so count its entries as it does (never printed).
+    try:
+        entries = [line for line in listed.read_text(encoding="utf-8").splitlines() if line.strip() and not line.strip().startswith("#")]
+    except (OSError, UnicodeDecodeError):
+        raise Refused("the private term list cannot be read as UTF-8 text, so it would apply no rule") from None
+    if not entries:
+        raise Refused("the private term list has no entries, so it would apply no rule")
     return {**os.environ, "OPENASSIST_SCRUB_DENYLIST": str(listed)}
 
 

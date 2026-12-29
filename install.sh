@@ -170,9 +170,10 @@ release_fetch() {
 # How to move a release directory to release $1 by hand. The bundle holds no .env and the data lives in Docker volumes,
 # so unpacking it over this directory keeps both.
 update_by_hand() {
-  local base="$RELEASE_BASE/download/v$1"
-  printf '%s' "./deploy/backup.sh; curl -fsSLO $base/openassist-$1.tar.gz -O $base/SHA256SUMS; "
-  printf '%s' "shasum -a 256 -c SHA256SUMS (sha256sum -c on Linux); tar -xzf openassist-$1.tar.gz --strip-components=1; ./install.sh"
+  local base="$RELEASE_BASE/download/v$1" bundle="openassist-$1.tar.gz" check="sha256sum -c -"
+  [ "$(uname -s)" = Darwin ] && check="shasum -a 256 -c -"
+  printf '%s' "./deploy/backup.sh && curl -fsSLO $base/$bundle && curl -fsSL $base/SHA256SUMS | grep ' $bundle\$' | $check "
+  printf '%s' "&& tar -xzf $bundle --strip-components=1 && ./install.sh"
 }
 
 # A first install: release $1 into the directory $2, which does not exist yet.

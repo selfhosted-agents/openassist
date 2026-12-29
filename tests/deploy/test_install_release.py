@@ -397,7 +397,8 @@ def test_a_new_release_with_a_volume_no_list_names_is_refused_before_anything_st
     box = _installed(tmp_path)
     done = box.run(box.dir / "install.sh", "update", cwd=box.dir, FAKE_VOLUMES=f"{OLD_VOLUMES} brandnew")
     assert done.returncode == 1 and "brandnew" in done.stderr and "v0.2.0/openassist-0.2.0.tar.gz" in done.stderr \
-        and "tar -xzf openassist-0.2.0.tar.gz --strip-components=1; ./install.sh" in done.stderr
+        and "&& tar -xzf openassist-0.2.0.tar.gz --strip-components=1 && ./install.sh" in done.stderr \
+        and "grep ' openassist-0.2.0.tar.gz$' |" in done.stderr and ";" not in done.stderr.split("update by hand: ")[1]
     assert box.version() == "0.1.0"
     assert not any(line.startswith(("docker compose pull", "docker compose stop")) for line in box.calls())
 

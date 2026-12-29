@@ -340,6 +340,15 @@ def test_a_tag_message_the_sweep_refuses_makes_no_tag_and_prints_no_term(dated, 
     assert "zebracorn" not in shown.out + shown.err
 
 
+@pytest.mark.parametrize("content", [b"", b"# only a comment\n\n", b"\xff\xfe not utf-8\n"])
+def test_an_empty_or_unreadable_private_term_list_is_no_release(dated, monkeypatch, content):
+    listed = dated.root / "empty-terms.txt"
+    listed.write_bytes(content)
+    monkeypatch.setenv("OPENASSIST_SCRUB_DENYLIST", str(listed))
+    refused(rt.release, dated.work, "0.3.0", match="would apply no rule")
+    assert "v0.3.0" not in dated.local_tags() and "v0.3.0" not in dated.remote_tags()
+
+
 def test_no_private_term_list_is_no_release_and_no_tag(dated, monkeypatch):
     monkeypatch.setenv("OPENASSIST_SCRUB_DENYLIST", str(dated.root / "absent.txt"))
     refused(rt.release, dated.work, "0.3.0", match="no private term list")
