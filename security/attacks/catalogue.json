@@ -1947,8 +1947,8 @@
       "origin": "design-review",
       "position": "box",
       "control": "hostd forwards only a (slug, model) the owner chose, held in hostd's own store beside the keys and narrowed by the turn's capability, on every endpoint",
-      "status": "hole",
-      "note": "The owner's chosen models per slug held in hostd's store, then the turn's chain carried by the capability. Observation shipped: hostd holds the chosen pairs and notes every forwarded call for one the owner did not choose, refusing none; enforcement is the next step. Part C (built): a switch, enforce in chosen-models.json, ships off and turns on only when every role resolves to a chosen pair; with it on, a turn capability naming an unchosen pair, or no model on a bound provider, is refused (403 model_not_chosen) before any reservation, and the standing bearer is counted, not refused. A record set aside reads as off and is the one thing that turns refusing off; the reader breaker only tells the owner. The row stays hole until part D turns the default on after seven clean days on a dev stack.",
+      "status": "closed",
+      "note": "hostd holds the (slug, model) pairs the owner chose, beside the keys, written only on an owner act in the console. A new install's record starts with refusing on: a turn's call for a pair not chosen, or naming no model on a bound provider, is refused (403 model_not_chosen) before any reservation; the standing bearer is counted, not refused. A record that exists keeps its switch, so an install that had refusing off keeps it off until the owner turns it on, which needs every role to answer from a chosen pair; turning it off asks for the password. A record set aside refills with refusing off and says so on the Models page.",
       "owasp": ["ASI02", "LLM02"],
       "walls": [
         "tests/security/test_provider_wire.py::test_a_model_the_owner_did_not_choose_is_refused"

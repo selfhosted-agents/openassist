@@ -19,6 +19,9 @@ from core.util import hops
 from tests.deploy.test_network_reach import STACKS, _loader, merged_compose
 from tests.security.attacks import attack
 
+# The forwarding tests here run through the vault: an install that turned refusing unchosen models off (rt-75 has its own tests).
+pytestmark = pytest.mark.usefixtures("refusing_off")
+
 REPO = Path(__file__).resolve().parents[2]
 COMPOSE = REPO / "docker-compose.yml"
 TABLE = REPO / "deploy" / "uids.table"

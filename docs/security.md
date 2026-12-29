@@ -176,17 +176,17 @@ The [attack catalogue](../security/attacks/catalogue.json) lists 104 attacks. At
 
 | Status | Meaning | Rows | Critical |
 |---|---|---|---|
-| closed | a test holds the control | 30 | 2 |
+| closed | a test holds the control | 31 | 3 |
 | interim | a test holds a control; a known residual remains | 28 | 4 |
-| hole | a known way through, nothing enforced | 1 | 1 |
+| hole | a known way through, nothing enforced | 0 | 0 |
 | planned | not built: nothing mitigates it | 39 | 6 |
 | accepted | a stated limit, by decision | 6 | 3 |
 
 The rows to read first:
 
-- **rt-75, hole.** A model name you did not choose can turn on a provider-side tool (a search model, a router's
-  online mode), which is a way out the sentinel does not see. The vault records your chosen models and notes every
-  call for one you did not choose, but refusing is a switch that ships off.
+- **rt-75, closed.** A model name you did not choose could turn on a provider-side tool (a search model, a router's
+  online mode), a way out the sentinel does not see. The vault refuses a call for a model you did not choose; a new
+  install starts that way, and turning it off on the Models page asks for your password.
 - **rt-27, interim for good.** The model that reads outside text also plans with every tool. A fooled planner is
   always possible; the offline grid of scripted attacks lists exactly what still reaches an effect with no card: a
   labelled memory note, a background task spawned from a search snippet's words, and a fetch of a link a page gave.

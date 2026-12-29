@@ -8,9 +8,9 @@ The first read fills it from the routing files alone (source `backfill`). An unr
 and refilled with `refilled_from` naming that file; one that cannot be moved is never written. Writes are atomic; a Models save whose `seq`
 is not above the last is dropped.
 
-Refusing is the record's `enforce`: off unless the owner turned it on, and off for a record missing, set aside or unreadable. `observe`
-counts each call (bounded, `OBSERVED_MAX`); with refusing on, a turn's call for a pair not chosen or naming no model is `REFUSED`. Three
-refused reader calls in a row for one pair mark its row (`breaker_ms`); refusing stays on. The agent's role word (`X-OA-Pick`) only labels.
+Refusing is the record's `enforce`: on for a new install (`NEW_RECORD`, rt-75), kept as held by a record that exists, off for one set
+aside or unreadable. `observe` counts each call (bounded, `OBSERVED_MAX`); with refusing on, a turn's call for a pair not chosen or naming
+no model is `REFUSED`. Three refused reader calls in a row for one pair mark its row (`breaker_ms`); the role word (`X-OA-Pick`) labels.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from core.inference import chosen as chosen_mod
 from core.security import vault as vault_mod
 from core.tools import overlay as overlay_mod
 
-__all__ = ["CHOSEN", "UNCHOSEN", "SAID_AUTO", "NO_MODEL", "REFUSED", "ROLES", "BREAKER", "SOURCES", "OBSERVED_MAX", "TRAIL_MOUNT", "RecordUnreadable",
+__all__ = ["CHOSEN", "UNCHOSEN", "NEW_RECORD", "SAID_AUTO", "NO_MODEL", "REFUSED", "ROLES", "BREAKER", "SOURCES", "OBSERVED_MAX", "TRAIL_MOUNT", "RecordUnreadable",
            "path", "observed_path", "pairs", "rows", "change", "remove_slug", "enforcing", "switch", "enforce", "is_chosen", "said_role", "observe",
            "observed"]
 
@@ -42,6 +42,8 @@ NO_MODEL = "no model named"
 #: A turn's call refused because refusing is on and its pair is not chosen, or it names no model.
 REFUSED = "refused"
 
+#: A new install's switch (rt-75): refusing on, since no record yet means nothing was chosen.
+NEW_RECORD = {"enforce": True}
 #: The roles the console resolves to pairs when it turns refusing on; each must answer from chosen pairs.
 ROLES = ("reader", "chat", "background", "summariser", "reviewer", "utility", "embedder")
 #: Refused reader calls in a row for one pair, with no chosen reader call between, that mark its observed row for the owner.
@@ -198,7 +200,7 @@ def _load() -> tuple[dict[tuple[str, str], dict[str, int]], bool, int, dict]:
     try:
         held, pending, seq, flags = _parse(path().read_text(encoding="utf-8"))
     except FileNotFoundError:
-        held, pending, seq, flags = {}, True, 0, {}
+        held, pending, seq, flags = {}, True, 0, dict(NEW_RECORD)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         aside = _set_aside(exc)
         held, pending, seq, flags = {}, True, 0, {"refilled_from": aside}

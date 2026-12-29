@@ -483,7 +483,7 @@ It owns no routing, model choice or memory: `hostd/server.py`, `hostd/spend.py` 
 - **The forward is not an exit through the body (rt-12, interim).** `hostd/wire_shape.py` reads a request before it
   reserves, records or keys it: strict UTF-8 JSON, at most 32 MiB and 64 deep, no repeated key, and only the fields
   and content parts core sends. URL-bearing parts, hosted tools, `mcp_servers`, `container`, a query string and
-  `anthropic-beta` are refused with a 400 naming the field. The model name is not yet bound to the owner's choice (rt-75).
+  `anthropic-beta` are refused with a 400 naming the field. The model name is bound to the owner's choice (rt-75, `hostd/chosen.py`).
 - **Every forward is recorded before it is sent** (`hostd/forwards.py`; `hostd/README.md` holds the row).
 - **Room secrets** (`hostd/routes/roomsecrets.py`): `POST /v1/rooms/{room}/secrets` opens to the rooms broker's uid
   alone, spends the sentinel's ticket, re-derives the room from the plugin store or the checked list, refuses any

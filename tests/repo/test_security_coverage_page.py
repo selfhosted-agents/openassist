@@ -78,7 +78,8 @@ def test_an_open_rows_internal_note_is_not_on_the_page():
 def test_negative_control_an_open_row_without_a_public_sentence_fails_the_run(monkeypatch):
     tool = _tool()
     rows, owasp, public = tool.load()
-    some_open = next(r["id"] for r in rows if r["status"] == "hole")
+    rows = [{**rows[0], "status": "hole"}, *rows[1:]]                 # an open row, whether or not the catalogue has one today
+    some_open = rows[0]["id"]
     monkeypatch.setattr(tool, "load", lambda: (rows, owasp, {k: v for k, v in public.items() if k != some_open}))
     with pytest.raises(SystemExit, match=some_open):
         tool.render()

@@ -604,3 +604,17 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(marks[rel])
         if TOOLCHAIN_FIXTURES & set(getattr(item, "fixturenames", ())):
             item.add_marker("toolchain")
+
+
+@pytest.fixture
+def refusing_off(monkeypatch):
+    """A vault whose owner turned refusing unchosen models off (`hostd/chosen.py`, rt-75): for tests of forwarding, not of choosing."""
+    from hostd import chosen
+    monkeypatch.setattr(chosen, "NEW_RECORD", {})
+
+
+@pytest.fixture
+def new_install(refusing_off, monkeypatch):
+    """A new install's vault, as shipped: refusing unchosen models on (rt-75), whatever a module's `refusing_off` set first."""
+    from hostd import chosen
+    monkeypatch.setattr(chosen, "NEW_RECORD", {"enforce": True})

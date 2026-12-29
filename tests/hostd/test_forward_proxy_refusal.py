@@ -9,11 +9,15 @@ from __future__ import annotations
 
 import httpcore
 import httpx
+import pytest
 
 from core.inference import proxy_refusal
 from hostd.routes import forward
 from tests.hostd.streamed import streamed
 from tests.hostd.test_forward_record import BODY, CAPABILITY, KEY, _Wire, anthropic, client, provider  # noqa: F401  (fixtures)
+
+# Forwarding, not choosing: the vault holds an install that turned refusing unchosen models off (rt-75 has its own tests).
+pytestmark = pytest.mark.usefixtures("refusing_off")
 
 REFUSED = b"HTTP/1.1 407 Request Rejected by Proxy\r\nX-Smokescreen-Error: host not allowed\r\n\r\n"
 BAD_GATEWAY = b"HTTP/1.1 502 Bad Gateway\r\nX-Smokescreen-Error: could not resolve\r\n\r\n"

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -176,13 +177,22 @@ def _reviewed(pr: str, head: str, without_copilot: str | None, me: str, env: dic
         _run("gh", "pr", "comment", pr, "--body", waiver)
 
 
+#: A `Co-authored-by` trailer in a PR's commit is kept only with a no-reply address, so a squash never publishes a mailbox.
+_TRAILER = re.compile(r"^co-authored-by:\s*([^<\n]+?)\s*<([^>\s]+@(?:users\.noreply\.github\.com|anthropic\.com))>\s*$", re.I | re.M)
+
+
 def _co_authors(pr: str, name: str) -> list[str]:
+    """Each other author of the PR's commits, and each no-reply co-author their messages name (an agent among them), as GitHub's
+    squash keeps them."""
     pages = json.loads(_run("gh", "api", "--paginate", "--slurp", f"repos/{{owner}}/{{repo}}/pulls/{pr}/commits"))
     seen: dict[str, str] = {}
     for commit in (c for page in pages for c in page):
         user = commit.get("author") or {}
         if user.get("login") and user["login"] != name:
             seen[user["login"]] = f"Co-authored-by: {user['login']} <{user['id']}+{user['login']}{NOREPLY}>"
+        for who, address in _TRAILER.findall((commit.get("commit") or {}).get("message") or ""):
+            if who.strip() != name and address.lower() not in {line.split("<")[-1].rstrip(">").lower() for line in seen.values()}:
+                seen[address.lower()] = f"Co-authored-by: {who.strip()} <{address}>"
     return list(seen.values())
 
 

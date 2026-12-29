@@ -69,7 +69,7 @@ A bypass of a heuristic (see "Heuristics that are not boundaries" below) is welc
 
 ## Where it stands
 
-104 listed attacks; 58 have a test that holds a control (30 closed, 28 narrowed). 1 is open, 6 are accepted limits,
+104 listed attacks; 59 have a test that holds a control (31 closed, 28 narrowed). 0 are open, 6 are accepted limits,
 and 25 are not built, which means nothing mitigates them today (4 of those are critical and 8 high). 14 more are not
 applicable: they describe a microVM design that this Docker product does not have.
 [`docs/reference/security-coverage.md`](docs/reference/security-coverage.md) lists every row with its status and the test file
@@ -112,8 +112,9 @@ Held by `tests/deploy/test_compose.py::test_the_room_is_on_an_internal_network_a
 `deploy/journey.py`'s `assert_the_room_has_no_route_out` and `assert_the_room_reaches_exactly_its_three`.
 **The model lane is a way out the sentinel does not decide:** the vault relays its model calls to the provider. It
 reads each request first and refuses one that would have the provider fetch an address or run a tool of its own
-(row rt-12). It holds the model name to the owner's choice only behind a switch that ships off, so a model chosen by name can
-search on the provider's side (row rt-75). Their status is on the [coverage page](docs/reference/security-coverage.md).
+(row rt-12). It holds the model name to the models the owner chose, so a model the agent names cannot turn on a search
+on the provider's side (row rt-75); an install made before 0.1.0 keeps its switch as it was. Their status is on the
+[coverage page](docs/reference/security-coverage.md).
 
 **The sentinel is a separate process.** It is a Go service in its own container under its own uid, and it decides
 every tool call (allow, hold for the owner, or refuse). An agent that cannot reach it is refused, and a decision

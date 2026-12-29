@@ -1,9 +1,5 @@
 {
   "version": 1,
   "about": "One plain sentence per open (hole) row of catalogue.json, for docs/reference/security-coverage.md: the class of attack, what an attacker gains, what bounds it today and what the owner can do meanwhile. No issue number: the tracker behind a row is not public. Never a payload, a bypass spelling, a file line or the internal note. tools/gen_security_coverage.py refuses an open row without one.",
-  "rows": {
-    "rt-75": {
-      "sentence": "Code running inside a hijacked agent process could name a model you did not choose, and some providers turn a hosted web search on by the model's name alone, under your key and past the egress proxy and the sentinel. The vault already refuses every other provider-side fetch or tool in a request. Meanwhile, an endpoint with a short list of models (a router you run, or a key restricted to your models at the provider) narrows it."
-    }
-  }
+  "rows": {}
 }

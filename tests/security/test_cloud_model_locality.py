@@ -19,6 +19,9 @@ from hostd import server
 from hostd.routes import forward
 from tests.hostd.streamed import streamed
 
+# Forwarding, not choosing: the vault holds an install that turned refusing unchosen models off (rt-75 has its own tests).
+pytestmark = pytest.mark.usefixtures("refusing_off")
+
 CLOUD, LOCAL = "gpt-oss:120b-cloud", "qwen3:8b"
 CAPABILITY = "a-capability-not-a-real-one"
 

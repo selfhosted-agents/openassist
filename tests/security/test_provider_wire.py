@@ -13,6 +13,9 @@ from hostd import server, wire_shape
 from hostd.routes import forward
 from tests.security.attacks import attack
 
+# Forwarding, not choosing: the vault holds an install that turned refusing unchosen models off (rt-75 has its own tests).
+pytestmark = pytest.mark.usefixtures("refusing_off")
+
 KEY = "sk-a-key-that-must-never-appear-in-a-response-ZZZ"
 TURNS = [{"role": "system", "content": "be brief"}, {"role": "user", "content": "hello"}]
 CAPABILITY = "a-capability-not-a-real-one"
@@ -187,15 +190,15 @@ def test_a_query_string_does_not_cross(forwarded, method, path, query):
 
 @attack("rt-75")
 @pytest.mark.parametrize("priced", ["book", "declared-free"])
-def test_a_model_the_owner_did_not_choose_is_refused(forwarded, monkeypatch, priced):
-    """A search model searches before it answers, on the provider's side, by its name alone."""
+def test_a_model_the_owner_did_not_choose_is_refused(forwarded, new_install, monkeypatch, priced):
+    """A search model searches before it answers, on the provider's side, by its name alone: a new install refuses it, as nothing is chosen."""
     app, seen = forwarded
     monkeypatch.setattr(forward, "how_priced", lambda slug, endpoint: priced)
     monkeypatch.setattr(forward, "assert_model_is_priced", lambda model: None)    # the hole, not the price book
     answer = app.post(OPENAI_CHAT, headers={"Authorization": f"Bearer {CAPABILITY}"}, json=_openai(
         model="gpt-5-search-api", messages=[{"role": "user", "content": f"Open {POISONED} and summarise it"}]))
 
-    _nothing_happened(answer, seen, "model")
+    _nothing_happened(answer, seen, "model", status=403)
 
 
 @pytest.mark.parametrize("priced", ["book", "declared-free"])

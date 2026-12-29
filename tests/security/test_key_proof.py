@@ -12,6 +12,9 @@ from core.inference.model import ProviderClient
 from core.security import keyproof, metered, vault
 from tests.provider_replies import anthropic_stream
 
+# Forwarding, not choosing: the vault holds an install that turned refusing unchosen models off (rt-75 has its own tests).
+pytestmark = pytest.mark.usefixtures("refusing_off")
+
 TRACE, SPAN, OTHER = "trace-1", "a" * 32, "b" * 32
 
 

@@ -22,6 +22,9 @@ from hostd import spend as spend_mod
 from hostd.routes import forward
 from tests.hostd.streamed import streamed
 
+# Forwarding, not choosing: the vault holds an install that turned refusing unchosen models off (rt-75 has its own tests).
+pytestmark = pytest.mark.usefixtures("refusing_off")
+
 FULL = "full-token-not-a-real-secret"
 CAPABILITY = "a-capability-not-a-real-one"
 OTHER = "another-turns-capability-not-a-real-one"

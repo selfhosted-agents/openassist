@@ -14,6 +14,9 @@ from core.config import wire
 from hostd.routes import forward
 from tests.hostd.test_forward_openai import call, client, provider  # noqa: F401 -- fixtures and the caller
 
+# Forwarding, not choosing: the vault holds an install that turned refusing unchosen models off (rt-75 has its own tests).
+pytestmark = pytest.mark.usefixtures("refusing_off")
+
 CLIENT_DEFAULT = 5.0                # what the fixture's stand-in client is built with
 
 

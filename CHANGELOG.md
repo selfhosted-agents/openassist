@@ -38,3 +38,6 @@ The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.
   the `uv pip` line that works.
 - The health check (`./install.sh doctor`, Settings › Health) shows the roles no model is chosen for as one row, not
   one FAIL per role: a fresh install has one step to take.
+- The vault refuses a model call for a model you did not choose (rt-75, now closed), so a model name cannot turn on a
+  search on the provider's side. A new install starts that way. An install made before this release keeps its switch
+  as it was: turn it on in Settings › Models.

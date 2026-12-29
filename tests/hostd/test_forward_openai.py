@@ -25,6 +25,9 @@ from tests.hostd.streamed import streamed
 from hostd.routes.forward import MAX_OUTPUT_TOKENS_CAP
 from tests.security.attacks import attack
 
+# Forwarding, not choosing: the vault holds an install that turned refusing unchosen models off (rt-75 has its own tests).
+pytestmark = pytest.mark.usefixtures("refusing_off")
+
 ROOT = Path(__file__).resolve().parents[2]
 FULL = "full-token-not-a-real-secret"
 CAPABILITY = "a-capability-not-a-real-one"

@@ -20,7 +20,8 @@ volume, each with the act that added it: filled once from the routing files, the
 route the agent cannot drive (a Models save, a chat pinned to a model, a task's model; `core/inference/chosen.owner_chose`), never
 from the model cache or a chat turn's model. Every forwarded call is counted by provider, model, the role the agent said and outcome
 (`chosen`, `would refuse`, `would refuse (reported as auto, unverified)`, `no model named`) at `GET /v1/models/chosen`, and the
-outcomes that are not `chosen` are logged at WARNING. For now it only counts: nothing is refused.
+outcomes that are not `chosen` are logged at WARNING. With refusing on, which a new install starts with, a turn's call for a pair not
+chosen is refused (403 `model_not_chosen`) before anything is reserved.
 
 ---
 

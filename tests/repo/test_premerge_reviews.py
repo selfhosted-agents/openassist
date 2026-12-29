@@ -122,3 +122,13 @@ def test_a_waiver_skips_only_the_copilot_review_and_is_swept_before_it_is_posted
     with pytest.raises(premerge.Refused, match="waiver's reason is not clean"):
         calls.merge(without="a private word")
     assert not calls.posted() and not any(c[:2] == ("git", "push") for c in calls.ran)
+
+
+def test_the_squash_keeps_each_no_reply_co_author_and_never_a_mailbox(monkeypatch):
+    commits = [{"author": {"login": ME, "id": 1}, "commit": {"message": "x\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"}},
+               {"author": {"login": ME, "id": 1}, "commit": {"message": "y\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>\n"
+                                                                        "Co-authored-by: Someone <someone@example.com>\n"}},
+               {"author": {"login": "helper", "id": 7}, "commit": {"message": "z"}}]
+    monkeypatch.setattr(premerge, "_run", lambda *argv: premerge.json.dumps([commits]))
+    assert premerge._co_authors("1", ME) == ["Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+                                              f"Co-authored-by: helper <7+helper{premerge.NOREPLY}>"]

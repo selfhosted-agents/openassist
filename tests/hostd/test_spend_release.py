@@ -29,6 +29,9 @@ from hostd.routes import forward
 from hostd.server import create_app
 from tests.hostd.test_forward_record import BODY, CAPABILITY, anthropic, client, provider, reservations  # noqa: F401  (the fixtures and the call)
 
+# Forwarding, not choosing: the vault holds an install that turned refusing unchosen models off (rt-75 has its own tests).
+pytestmark = pytest.mark.usefixtures("refusing_off")
+
 MODEL = "claude-sonnet-5-5"
 DAY_MS = 86_400_000
 #: What the reservations here are for: a call that may write 80,000 tokens, which under the $1 ceiling below leaves no room for another of the same.

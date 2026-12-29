@@ -37,8 +37,9 @@ def routing(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def hostd_app(tmp_path, monkeypatch, routing):
-    """A real hostd with a key for `openai`, a live turn capability, and a provider that records what it is sent."""
+def hostd_app(tmp_path, monkeypatch, routing, refusing_off):
+    """A real hostd with a key for `openai`, a live turn capability, and a provider that records what it is sent. Its record starts with
+    refusing off, as an install whose owner turned it off; `fresh_hostd_app` is a new install's."""
     from core.security import vault
 
     seen: list[httpx.Request] = []
@@ -306,12 +307,17 @@ def _enforce(app, on: bool, bearer: str = STANDING, **roles):
                    json={"on": on, **({"roles": {**ROLES_OFF, **roles}} if on else {})})
 
 
-def test_refusing_ships_off_and_a_fresh_record_reads_off(hostd_app, routing):
-    app, _ = hostd_app
+def test_a_new_install_refuses_and_a_record_without_the_switch_keeps_it_off(hostd_app, routing, new_install):
+    app, seen = hostd_app
     routing({"chain": ["openai/gpt-x"], "embedder_on": False})
     answer = app.get("/v1/models/chosen", headers={"Authorization": f"Bearer {STANDING}"}).json()
-    assert chosen.enforcing() is False and answer["enforce"] is False and answer["refilled_from"] is None
-    assert "enforce" not in json.loads(chosen.path().read_text(encoding="utf-8"))
+    assert chosen.enforcing() is True and answer["enforce"] is True
+    assert json.loads(chosen.path().read_text(encoding="utf-8"))["enforce"] is True
+    assert _chat(app, "gpt-5-search-api").status_code == 403 and not seen
+    record = json.loads(chosen.path().read_text(encoding="utf-8"))
+    record.pop("enforce")                                    # an install made before refusing shipped on, or one the owner turned off
+    chosen.path().write_text(json.dumps(record), encoding="utf-8")
+    assert chosen.enforcing() is False and _chat(app, "gpt-5-search-api").status_code == 200
 
 
 def test_a_turns_call_for_an_unchosen_model_is_refused_typed_with_the_switch_on_and_counted_with_it_off(hostd_app, routing):
