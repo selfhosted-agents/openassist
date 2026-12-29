@@ -42,9 +42,9 @@ def strip(data: bytes) -> bytes:
 
 
 def publish_pictures(raw: Path, into: Path) -> int:
-    """Every `<name>.png` of `raw`, stripped, as `into/<name>.png`; how many."""
-    shutil.rmtree(into, ignore_errors=True)
-    into.mkdir(parents=True)
+    """Every `<name>.png` of `raw`, stripped, as `into/<name>.png`; how many. Pictures this run did not take are kept: a
+    `--only` run replaces its own and leaves the rest that the docs show."""
+    into.mkdir(parents=True, exist_ok=True)
     found = sorted(raw.glob("*.png"))
     for picture in found:
         (into / picture.name).write_bytes(strip(picture.read_bytes()))

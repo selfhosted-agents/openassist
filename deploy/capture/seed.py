@@ -9,6 +9,7 @@ fictional, from the memory benchmark's fixtures (`tests/fixtures/memory-bench/`)
 from __future__ import annotations
 
 import json
+import secrets
 import subprocess
 import urllib.parse
 from collections.abc import Callable
@@ -43,25 +44,53 @@ TASKS = (
 LEFT_OUT = "allerg"
 
 
-def make_the_notes_folder() -> None:
-    """Her notes folder: two small text files, readable by a room's user and nobody's to write."""
-    NOTES_FOLDER.mkdir(parents=True, exist_ok=True)
-    for parent in (NOTES_FOLDER.parent, NOTES_FOLDER):
+#: The run that made the folder writes this token into it and into its home; only that run's teardown removes the folder.
+OWNER_MARK = ".capture-run"
+HOME_TOKEN = "notes-folder.token"
+
+
+def make_the_notes_folder(home: Path, root: Path | None = None) -> None:
+    """Her notes folder: two small text files, readable by a room's user and nobody's to write. The folder is made here or
+    not at all: one that exists is another run's, or not ours, and is never written into."""
+    root = root or NOTES_FOLDER.parent
+    try:
+        root.mkdir(mode=0o755)
+    except FileExistsError:
+        raise SystemExit(f"screens: {root} exists already. A run that failed left it, or it is not ours: look, remove it, "
+                         "then run again (`down --home <dir>` removes one its own run made)") from None
+    token = secrets.token_hex(16)
+    (root / OWNER_MARK).write_text(token, encoding="utf-8")
+    (home / HOME_TOKEN).write_text(token, encoding="utf-8")
+    notes = root / NOTES_FOLDER.name
+    notes.mkdir(mode=0o755)
+    for parent in (root, notes):
         parent.chmod(0o755)
     for name, text in FOLDER_FILES.items():
-        (NOTES_FOLDER / name).write_text(text, encoding="utf-8")
-        (NOTES_FOLDER / name).chmod(0o644)
+        (notes / name).write_text(text, encoding="utf-8")
+        (notes / name).chmod(0o644)
 
 
-def remove_the_notes_folder() -> None:
-    """Exactly the files `make_the_notes_folder` wrote, then the folders if nothing else is in them."""
+def remove_the_notes_folder(home: Path, root: Path | None = None) -> bool:
+    """The folder `make_the_notes_folder` made for this home, and only if its mark is this home's token: exactly the files
+    written, the mark, then the folders if nothing else is in them. Whether it removed anything."""
+    root = root or NOTES_FOLDER.parent
+    try:
+        ours = (home / HOME_TOKEN).read_text(encoding="utf-8") == (root / OWNER_MARK).read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if not ours:
+        return False
+    notes = root / NOTES_FOLDER.name
     for name in FOLDER_FILES:
-        (NOTES_FOLDER / name).unlink(missing_ok=True)
-    for parent in (NOTES_FOLDER, NOTES_FOLDER.parent):
+        (notes / name).unlink(missing_ok=True)
+    (root / OWNER_MARK).unlink(missing_ok=True)
+    (home / HOME_TOKEN).unlink(missing_ok=True)
+    for parent in (notes, root):
         try:
             parent.rmdir()
         except OSError:
             pass
+    return True
 
 
 def the_account(J, owner: str, password: str) -> str:

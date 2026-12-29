@@ -91,11 +91,12 @@ def say(line: str) -> None:
     print(f"screens: {line}", flush=True)
 
 
-def tear_down() -> None:
+def tear_down(home: Path) -> None:
     """Every room this stack's own broker started, then this project and its volumes. The `-p` is on the line that destroys, so
     `tests/deploy/test_compose.py` can read it there."""
     seed.remove_the_rooms(say)
-    seed.remove_the_notes_folder()
+    if not seed.remove_the_notes_folder(home):
+        say(f"left {seed.NOTES_FOLDER.parent} alone: this run did not make it")
     teardown = ["docker", "compose", "-p", PROJECT, "-f", str(REPO / "docker-compose.yml"),
                 "-f", str(REPO / "deploy" / "journey.override.yml"), "-f", str(OVERLAY), "down", "-v", "--remove-orphans"]
     subprocess.run(teardown, cwd=REPO, check=False, timeout=TEARDOWN_SECS, capture_output=True, text=True, env=_env())
@@ -176,7 +177,7 @@ def run_playwright(cookie: str, outdir: Path, only: str = "") -> int:
 
 def up(home: Path) -> str:
     envs = mint(home)
-    seed.make_the_notes_folder()
+    seed.make_the_notes_folder(home)
     bearer = envs["console"].get("OPENASSIST_API_TOKEN", "")
     preflight.assert_the_project_is_not_the_real_one()
     bring_up(bearer)
@@ -201,7 +202,8 @@ def shoot(outdir: Path, only: str = "") -> int:
 def publish(outdir: Path) -> tuple[int, float]:
     """`outdir`'s pictures and recording as the files under `OUT`: stripped, recompressed, the recording as a GIF and an MP4."""
     pictures = media.publish_pictures(outdir, OUT / "screens")
-    seconds = media.publish_demo(outdir / "demo.webm", OUT)
+    recording = outdir / "demo.webm"  # only the demo spec records one: a `--only` run of screens has none
+    seconds = media.publish_demo(recording, OUT) if recording.exists() else 0.0
     return pictures, seconds
 
 
@@ -231,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
         pictures, seconds = publish(shots)
         say(f"{pictures} pictures, demo {seconds:.0f} s")
         return 0
-    tear_down()
+    tear_down(home)
     return 0
 
 
@@ -260,7 +262,7 @@ def _all(home: Path, shots: Path) -> int:
         code = 1
     finally:
         say("tearing down")
-        tear_down()
+        tear_down(home)
     return code
 
 

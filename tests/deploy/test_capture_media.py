@@ -47,3 +47,50 @@ def test_publish_pictures_writes_each_png_stripped_and_nothing_else(tmp_path: Pa
     assert media.publish_pictures(raw, out) == 1
     assert [p.name for p in out.iterdir()] == ["chat.png"]
     assert b"Comment" not in (out / "chat.png").read_bytes()
+
+
+def test_a_partial_capture_replaces_its_own_pictures_and_keeps_the_rest(tmp_path: Path):
+    raw, out = tmp_path / "raw", tmp_path / "out"
+    raw.mkdir()
+    out.mkdir()
+    (out / "approval.png").write_bytes(b"kept: this run did not take it")
+    (raw / "chat.png").write_bytes(_png([]))
+    assert media.publish_pictures(raw, out) == 1
+    assert (out / "approval.png").read_bytes() == b"kept: this run did not take it" and (out / "chat.png").exists()
+
+
+_seed_spec = importlib.util.spec_from_file_location("capture_seed", REPO / "deploy" / "capture" / "seed.py")
+seed = importlib.util.module_from_spec(_seed_spec)
+_seed_spec.loader.exec_module(seed)
+
+
+def test_the_notes_folder_is_made_only_if_absent_and_removed_only_by_the_run_that_made_it(tmp_path: Path):
+    import pytest
+
+    root, home, other = tmp_path / "oa-screens", tmp_path / "home", tmp_path / "other-home"
+    home.mkdir()
+    other.mkdir()
+    assert not seed.remove_the_notes_folder(home, root), "a run that failed before making it removes nothing"
+    seed.make_the_notes_folder(home, root)
+    assert sorted(p.name for p in (root / "Notes").iterdir()) == sorted(seed.FOLDER_FILES)
+    with pytest.raises(SystemExit, match="exists already"):
+        seed.make_the_notes_folder(other, root)
+    assert not seed.remove_the_notes_folder(other, root) and (root / "Notes").is_dir(), "another run's teardown leaves it"
+    (root / "Notes" / "mine.txt").write_text("not the capture's")
+    assert seed.remove_the_notes_folder(home, root)
+    assert (root / "Notes" / "mine.txt").exists() and not (root / seed.OWNER_MARK).exists(), "only the files it wrote go"
+
+
+def test_publishing_a_capture_with_no_recording_publishes_the_pictures_and_no_demo(tmp_path: Path, monkeypatch):
+    import sys
+
+    sys.path.insert(0, str(REPO / "deploy"))
+    spec = importlib.util.spec_from_file_location("capture_screens", REPO / "deploy" / "capture_screens.py")
+    screens = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(screens)
+    monkeypatch.setattr(screens, "OUT", tmp_path / "assets")
+    monkeypatch.setattr(screens.media, "publish_demo", lambda *a: (_ for _ in ()).throw(AssertionError("no recording to encode")))
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "chat.png").write_bytes(_png([]))
+    assert screens.publish(raw) == (1, 0.0)
