@@ -12,7 +12,7 @@ from pathlib import Path
 
 from core.types import Capabilities, now_ms
 from core import datadir, runtime
-from core.util import shape
+from core.util import atomic, shape
 
 __all__ = [
     "DEFAULT_TTL_S",
@@ -144,13 +144,21 @@ def _environment_fingerprint() -> str:
 
 def save_cache(caps: Capabilities) -> None:
     """Best effort: a cache that cannot be written is a slower next call, not a failure (the dashboard
-    container mounts ./data read-only by design)."""
+    container mounts ./data read-only by design).
+
+    Only a service writes it, through `atomic_write_bytes`, which gives the file its folder's shape. A process in a
+    container that claimed no role (a `docker compose exec`, which runs as the service's uid but without its umask)
+    probes and keeps the answer to itself: its file, `0644` under a uid the volume's table does not name, is what the
+    volume initializer then rewrote (`deploy/journey/uids.py`, "a second run of the volume initializer changes no
+    owner or mode")."""
+    if runtime.in_container() and runtime.service_role() is None:
+        return
     try:
         path = _resolve_cache_path()
         shape.ensure_folder(path.parent)
         payload = caps.to_dict()
         payload["_env"] = _environment_fingerprint()
-        path.write_text(json.dumps(payload, indent=2))
+        atomic.atomic_write_bytes(path, json.dumps(payload, indent=2).encode("utf-8"))
     except OSError:
         return
 
