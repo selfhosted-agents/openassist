@@ -48,7 +48,7 @@ You need Tailscale on the host and on the phone, signed in to one tailnet, with 
 enabled in the admin console's DNS page ([Tailscale's steps](https://tailscale.com/kb/1153/enabling-https)). Certificates
 list your machine's name in a public log; rename the machine first if the name says something private.
 
-1. **Tell the console its new name.** In the checkout, create `docker-compose.override.yml` next to
+1. **Tell the console its new name.** In the install folder, create `docker-compose.override.yml` next to
    `docker-compose.yml`. Keep the three names already there and add yours (the admin console's Machines page shows it):
 
    ```yaml

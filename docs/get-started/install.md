@@ -28,16 +28,20 @@ It checks the download against the release's `SHA256SUMS`, pulls the published i
 
 ### What gets installed
 
-Three images, run together as 12 containers:
+Three images, `openassist`, `openassist-gateway` and `openassist-smokescreen`, run together as 12 containers
+([what each does](../how-it-works.md#the-containers)). Each is built from the tagged commit for amd64 and arm64,
+scanned for CVEs, and attested.
 
-| Image | Containers | What they are |
-|---|---|---|
-| `openassist` | 7 | console (the web UI), agent and its scheduler, vault, runner, plugin broker and bridge, chat channels |
-| `openassist-gateway` | 2 | sentinel, which decides every tool call, and edge, which fetches and searches |
-| `openassist-smokescreen` | 3 | an egress proxy per service with a route out |
+### Verify a release
 
-Each is built from the tagged commit for amd64 and arm64, scanned for CVEs, and attested
-([verifying a release](../maintainers/releasing.md#verifying-a-release)).
+`install.sh` checks the bundle against `SHA256SUMS`: that catches a damaged or swapped download, not a release made by
+someone else. With a release's files downloaded, `gh` checks where they were built:
+
+```sh
+sha256sum -c SHA256SUMS        # macOS: shasum -a 256 -c SHA256SUMS
+gh attestation verify openassist-X.Y.Z.tar.gz --repo selfhosted-agents/openassist
+gh attestation verify oci://ghcr.io/selfhosted-agents/openassist:X.Y.Z --repo selfhosted-agents/openassist
+```
 
 ## Install from source
 

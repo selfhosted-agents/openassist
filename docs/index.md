@@ -81,38 +81,15 @@ is proven.
 
 </div>
 
-## The four walls
+## The approach
 
-<div class="grid cards oa-why" markdown>
-
--   :material-safe-square-outline:{ .lg .middle } **Keys stay in a vault**
-
-    ---
-
-    The model's process holds no API key; the vault adds the key on the way out.
-
--   :material-router-network:{ .lg .middle } **Every way out is a proxy**
-
-    ---
-
-    Model calls and plugins leave through proxies that pass only listed hosts; a web fetch refuses private addresses.
-
--   :material-gavel:{ .lg .middle } **A separate decider rules on every tool call**
-
-    ---
-
-    If the decider cannot be reached, the answer is no.
-
--   :material-gesture-tap-button:{ .lg .middle } **You approve the exact action**
-
-    ---
-
-    A risky call becomes a card showing the exact command, URL or message. Your tap approves that action alone.
-
-</div>
+OpenAssist assumes the model can be fooled and takes away what a fooled model would need: keys, a route out, an
+unchecked tool call, an unseen action and a place to run untrusted code. [How it works](how-it-works.md#the-approach)
+lists the five rules.
 
 !!! warning "Honest limits"
 
     The boundary is Docker containers on a shared kernel, and a kernel or Docker escape defeats it. Some controls are
-    heuristics. Walked on a clean Linux VM; not tried on Windows or macOS. Read [the security model](security.md) and
-    [Status](project/status.md) before you trust it with anything. Questions: the [FAQ](project/faq.md).
+    heuristics. Installed from source on a clean Linux VM and from a release on macOS; not tried on Windows. Read
+    [the security model](security.md) and [Status](project/status.md) before you trust it with anything. Questions: the
+    [FAQ](project/faq.md).

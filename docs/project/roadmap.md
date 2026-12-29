@@ -12,9 +12,7 @@ Each item links to its issue; add a thumbs-up or a use case there, or ask in
 
 ## Now
 
-- **A restore tried on a clean machine,** and a backup that cannot fail on a running stack. [#4](https://github.com/selfhosted-agents/openassist/issues/4), [#34](https://github.com/selfhosted-agents/openassist/issues/34)
-- **No open critical attack:** the vault refuses a model you did not choose. [#36](https://github.com/selfhosted-agents/openassist/issues/36)
-- **A merge gate a PR cannot steer,** and a PR that runs its own area's tests. [#32](https://github.com/selfhosted-agents/openassist/issues/32), [#33](https://github.com/selfhosted-agents/openassist/issues/33)
+- **A restore tried on a clean machine.** [#4](https://github.com/selfhosted-agents/openassist/issues/4)
 - **Live proof for what only tests hold** ([Status](status.md)): mail, calendar, Telegram, Discord, a phone. [#38](https://github.com/selfhosted-agents/openassist/issues/38)
 
 ## Next

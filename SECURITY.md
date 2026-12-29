@@ -17,7 +17,7 @@ no bug bounty and no paid disclosure, but a clear report is valued and will be a
 on when it includes:
 
 - the file and function that carry the flaw (`gateway/internal/policy/authorize.go`, naming the check inside it),
-- the version (`uv run openassist env`, or the commit you are on),
+- the version (`cat ~/openassist/VERSION` for a release install, or the commit you are on),
 - what you ran and what the machine did, rather than only the conclusion, and
 - which boundary below you believe it crosses.
 
@@ -26,7 +26,7 @@ own time. Please give the maintainer a reasonable window to ship a fix before di
 
 ## Supported versions
 
-OpenAssist is pre-release and cuts no version tags. Only the latest `master` is supported, and a fix lands there.
+OpenAssist is pre-release. The latest release and `master` are supported; a fix ships as a patch release.
 
 ## In scope
 
@@ -57,8 +57,10 @@ A bypass of a heuristic (see "Heuristics that are not boundaries" below) is welc
   out or the password changes, with one exception (rt-31): making or widening a standing permission (an "Always
   allow", a tool set to Allow or turned back on, a task turned on, a plugin installed, an account connected, a folder,
   a credential, a provider, a channel, a bearer, a setting that loosens, a standing No taken back) and allowing an
-  action marked destructive or irreversible also need the account password on that request. A single ordinary read,
-  send or write at Ask does not, so a cookie alone still allows it. Script running in the page can read a typed
+  action marked destructive or irreversible also need the account password on that request. By default
+  (`approvals.reauth: auto`) it is not asked over HTTPS or on a console only this machine reaches
+  (`resolve_reauth` in `core/security/presence.py`). A single ordinary read,
+  send or write at Ask does not need it, so a cookie alone still allows it. Script running in the page can read a typed
   password, plain HTTP on a LAN shows it, and a password once seen works again. Use the tailnet or TLS. Passkeys are
   not built.
 - The first account: until one exists, whoever can reach the console can create it. That is a chosen trade; the

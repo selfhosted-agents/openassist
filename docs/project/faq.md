@@ -11,10 +11,9 @@ Short answers to what people ask first. Each links to the page that holds the de
 
 A plain chat UI sends your messages to a model and shows the reply. OpenAssist also acts: it reads folders you grant,
 searches the web, keeps memory as Markdown notes, runs plugins and runs tasks on a schedule. Because that means
-reading text written by strangers, it is built on the assumption that the model will sometimes be steered by it: the
-keys sit in a vault the model never sees, every way out is a proxy with a host list, shell commands run with no
-network, and a separate decider rules on every tool call. The price is a heavier install and more approval cards.
-[How it works](../how-it-works.md).
+reading text written by strangers, it is built on the assumption that the model will sometimes be steered by it, and
+takes away what a fooled model would need ([the approach](../how-it-works.md#the-approach)). The price is a heavier
+install and more approval cards.
 
 ## Which models can I use?
 
@@ -38,9 +37,10 @@ refuses spend past it. A model on your own machine costs nothing but electricity
 ## Where is my data, and what leaves the machine?
 
 On your machine, in Docker volumes: your notes as plain Markdown, their undo history, the rules you approved, chats
-and the vault. The services' credentials, backups and logs are under `~/.openassist`. What leaves goes through a proxy
-that passes only listed hosts: your model provider, web search (DuckDuckGo's HTML page), the pages you ask it to fetch
-and the hosts of plugins you install. There is no account with us. [Backup and restore](../running/backup-restore.md),
+and the vault. The services' credentials, backups and logs are under `~/.openassist`. What leaves goes through a proxy,
+bar the console's two scheduled calls (a notification and a vulnerability feed; rt-36). Your model provider and the
+hosts of plugins you install pass a host list; web search (DuckDuckGo's HTML page) and the pages you ask it to fetch
+pass any public address. There is no account with us. [Backup and restore](../running/backup-restore.md),
 [Data map](../reference/data-map.md).
 
 ## Can it reach my home network?
@@ -62,8 +62,8 @@ Yes, over Tailscale, an SSH tunnel or a TLS proxy you run. The console never lis
 
 ## Which systems does it run on?
 
-Docker with Compose 2.20 or later. It was walked on a clean Linux VM; Windows and macOS are not tried. On a Mac the
-containers run in Docker Desktop's VM.
+Docker with Compose 2.20 or later. It was installed from source on a clean Linux VM and from a release on macOS (Apple
+silicon, Docker Desktop); Windows is not tried. On a Mac the containers run in Docker Desktop's VM.
 
 ## Can several people share one?
 

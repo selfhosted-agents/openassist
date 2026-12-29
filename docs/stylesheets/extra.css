@@ -33,7 +33,3 @@
 [data-md-color-scheme="slate"] .oa-hero {
   background: linear-gradient(135deg, #311b92 0%, #512da8 55%, #00695c 120%);
 }
-
-.md-typeset .grid.cards.oa-why {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-}
