@@ -534,3 +534,9 @@ def test_green_is_a_command_with_a_commit(monkeypatch, capsys):
     monkeypatch.setattr(rt, "_check_runs", lambda repo, sha: [])
     assert rt.main(["green", "abc123"]) == 1 and "has not passed the check" in capsys.readouterr().err
     assert rt.main(["green"]) == 2
+
+
+def test_a_skipped_check_newer_than_a_green_one_is_no_release():
+    """An idle nightly skips `check` on a commit an earlier run passed or failed: the newest run says nothing was tested."""
+    assert rt.ci_problem([check_run(id=1), check_run(conclusion="skipped", id=2)]).startswith("none of check or check-full ran green")
+    assert rt.ci_problem([check_run(conclusion="failure", id=1), check_run(conclusion="skipped", id=2)]).startswith("none of")

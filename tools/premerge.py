@@ -15,8 +15,9 @@ Guards, each a refusal:
 - run from a clean `master` equal to `origin/master`, with no untracked Python under tools/ or deploy/, so the sweep that
   judges the PR is master's and nothing beside it is imported in its place;
 - the sweep is bound to one head commit: the PR's head, title and body are read again after it and must be unchanged;
-- `--merge` reads the checks of that head commit itself: `check` (`check-fork` for a fork) passed, every other check
-  passed, and only the jobs that skip on a PR by design skipped; a fork's `pr-text` may fail, since it never had the list;
+- `--merge` reads the checks of that head commit itself: `check` (`check-fork` for a fork) passed, `gitleaks` and `pr-text`
+  ran, every other check passed, and only the jobs that skip on a PR by design skipped; a fork's `pr-text` may fail,
+  since it never had the list;
 - `--merge` needs the review the ruleset asks for, which the bypass push would skip: a Copilot review of that head
   commit, no change still requested by a person, every review thread resolved, and every thread someone else opened
   answered in it. With no Copilot review at all it requests one and refuses. Copilot reviews once, when the PR opens, so
@@ -41,8 +42,10 @@ NOREPLY = "@users.noreply.github.com"
 FORK_MAY_FAIL = frozenset({"pr-text"})
 #: The job that must have passed on the head: the same-repository PR tier, or a fork's.
 GATE = {False: "check", True: "check-fork"}
-#: Jobs that skip on a pull request by design: the other side's gate, the nightly report and the docs site's deploy.
-MAY_SKIP = frozenset({"check", "check-fork", "nightly", "deploy"})
+#: Checks the master ruleset requires beside the gate, which must have run on the head as well.
+REQUIRED = ("gitleaks", "pr-text")
+#: Jobs that skip on a pull request by design: the other side's gate, the nightly's two jobs and the docs site's deploy.
+MAY_SKIP = frozenset({"check", "check-fork", "kick", "nightly", "deploy"})
 
 
 class Refused(Exception):
@@ -128,6 +131,7 @@ def check_gaps(runs: list[dict], fork: bool) -> list[str]:
             newest[run["name"]] = run
     gate = GATE[fork]
     gaps = [] if (newest.get(gate) or {}).get("conclusion") == "success" else [f"`{gate}` has not passed on the head"]
+    gaps += [f"`{name}` did not run on the head" for name in REQUIRED if name not in newest]
     for name, run in sorted(newest.items()):
         conclusion = run.get("conclusion")
         if name == gate or conclusion == "success" or (conclusion == "skipped" and name in MAY_SKIP):

@@ -15,8 +15,9 @@
 #                      A FORK's PR is skipped by `check`; `check-fork` runs the same quick tier plus the Go,
 #                      frontend and Python unit suites, read-only token, no secret
 #                      (docs/maintainers/README.md, "Where checks run"). tests/repo/test_workflow_hygiene.py holds the rule.
-#   schedule           the whole of `make check` on master — skipped when nothing landed in
-#                      the last 25 h; a failure files or updates one `ci-nightly` issue, a
+#   schedule           the whole of `make check` on master — `check` is SKIPPED, not green, when
+#                      nothing landed in the last 25 h (the `kick` job), so an idle night is never a
+#                      release's evidence; a failure files or updates one `ci-nightly` issue, a
 #                      pass closes it.
 #   workflow_dispatch  the whole of `make check` on the ref it is dispatched on. Runs on
 #                      master share one concurrency group, so a newer dispatch replaces an older one
@@ -50,12 +51,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The nightly's first question, in its own job: did anything land on master in 25 h? An idle night skips `check`
+  # outright, because a `check` that ran no test and reported success would count as master passing
+  # (tools/release.py `ci_problem` reads the newest run of each name).
+  kick:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      start: ${{ steps.landed.outputs.start }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: landed
+        run: |
+          if [ -n "$(git log --since='25 hours ago' --format=%h -1)" ]; then
+            echo "start=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "nothing landed on master in 25 h: the nightly runs nothing"
+            echo "start=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # ONE JOB, NAMED `check`, because branch protection requires a job by name.
   check:
     name: check
+    needs: kick
     # A pull request runs here only from a branch of this repository: a fork's PR runs `check-fork`, which holds no
     # secret. `make merge` needs this job passed on the head, so a Dependabot bump runs it too.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # `!cancelled()` so a skipped `kick` (every event but the schedule) does not skip this.
+    if: "!cancelled() && needs.kick.outputs.start != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
     # uv, Python and Node are pinned below as series (uv 0.12.x, Python 3.13, Node 22); Go exactly
     # through gateway/go.mod, and a hosted runner has none of them until these steps install them.
     runs-on: ubuntu-latest
@@ -75,12 +103,11 @@ jobs:
         with:
           persist-credentials: false
           # Tests that resolve a commit via `git rev-parse` or take a merge base cannot run on a
-          # depth-1 clone for any commit older than the tip. The nightly's 25 h test reads it too.
+          # depth-1 clone for any commit older than the tip.
           fetch-depth: 0
 
       # `full` decides whether the suites run. A PR never runs them here, whatever its branch is
-      # called: its gate is the quick tier. The schedule and workflow_dispatch run them. A nightly with nothing new on master runs
-      # nothing past this step.
+      # called: its gate is the PR tier. The schedule (past `kick`) and workflow_dispatch run them.
       # The lanes and tests are chosen by the BASE branch's tools/check_scope.py and tools/repo_sets.py, read out of git
       # and run isolated (`-I`) against the PR's checkout: a PR that edits them is judged by the rule it replaces.
       - id: mode
@@ -94,13 +121,6 @@ jobs:
               base="$RUNNER_TEMP/base" && mkdir -p "$base"
               git archive "$BASE_SHA" tools/check_scope.py tools/repo_sets.py | tar -x -C "$base"
               python3 -I "$base/tools/check_scope.py" --lanes >> "$GITHUB_OUTPUT" ;;
-            schedule)
-              if [ -n "$(git log --since='25 hours ago' --format=%h -1)" ]; then
-                echo "full=true" >> "$GITHUB_OUTPUT"; echo "run=true" >> "$GITHUB_OUTPUT"
-              else
-                echo "nothing landed on master in 25 h — skipping"
-                echo "full=false" >> "$GITHUB_OUTPUT"; echo "run=false" >> "$GITHUB_OUTPUT"
-              fi ;;
             *) echo "full=true" >> "$GITHUB_OUTPUT"; echo "run=true" >> "$GITHUB_OUTPUT" ;;
           esac
 
@@ -236,7 +256,8 @@ jobs:
 
       - id: prgo
         name: the gateway's go suite, for a change to the gateway
-        if: steps.mode.outputs.run == 'true' && steps.mode.outputs.full == 'false' && steps.mode.outputs.gosuite == 'true'
+        # A base whose scope script prints no `gosuite` falls back to the Go lane.
+        if: steps.mode.outputs.run == 'true' && steps.mode.outputs.full == 'false' && (steps.mode.outputs.gosuite == 'true' || (steps.mode.outputs.gosuite == '' && steps.mode.outputs.go == 'true'))
         timeout-minutes: 15
         run: make test-go
 

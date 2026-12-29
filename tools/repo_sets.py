@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import fnmatch
 import posixpath
+import re
 from pathlib import Path
 
 #: The critical set: every path here is a security path in `.github/CODEOWNERS` (tests/repo/test_codeowners.py), so a change
@@ -131,8 +132,11 @@ AREA_TESTS: dict[str, tuple[str, ...] | None] = {
     ".editorconfig": (), ".gitattributes": (), ".gitignore": (), ".gitleaksignore": (),
     "tests/fixtures/": None,
 }
-#: A change under one of these runs the gateway's Go suite (`make test-go`) on its pull request.
-GO_SUITE_PATHS = ("gateway/",)
+#: A change under one of these runs the gateway's Go suite (`make test-go`) on its pull request: the gateway, and what its
+#: tests read from outside it (the shipped policy and plugins, the contracts and their vectors, the uid table).
+GO_SUITE_PATHS = ("gateway/", "config/", "contracts/", "deploy/uids.table")
+#: A test folder's name that may go into a step's output and a pytest command line: no space, no line break.
+_FOLDER = re.compile(r"[A-Za-z0-9_.-]+")
 
 
 def _area(path: str, repo: Path) -> tuple[str, ...] | None:
@@ -142,7 +146,7 @@ def _area(path: str, repo: Path) -> tuple[str, ...] | None:
         if covers(prefix, path):
             return tests
     parts = path.split("/")
-    if len(parts) > 2 and parts[0] in ("core", "tests") and (repo / "tests" / parts[1]).is_dir():
+    if len(parts) > 2 and parts[0] in ("core", "tests") and _FOLDER.fullmatch(parts[1]) and (repo / "tests" / parts[1]).is_dir():
         return (f"tests/{parts[1]}",)
     return None
 

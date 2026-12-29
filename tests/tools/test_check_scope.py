@@ -215,6 +215,8 @@ def test_lanes_prints_one_github_output_line_a_lane_then_the_pr_tiers_tests(move
     (["core/ui/static/app.css"], ("tests",)),              # an area with no test folder: the whole suite
     (["tests/fixtures/mail/one.eml"], ("tests",)),         # shared fixtures
     (["tests/doubles.py"], ("tests",)),
+    (["tests/a b/test_x.py"], ("tests",)),               # a folder name that is no safe word: the whole suite, never split
+    (["tests/a\nmarks=x/test_x.py"], ("tests",)),       # nor a line of the step's output
     (["Makefile"], ("tests",)),
     (None, ("tests",)),
 ])
@@ -233,6 +235,9 @@ def test_every_area_folder_exists_so_a_renamed_one_is_noticed():
     (["frontend/src/app.tsx"], "not real_engine and not tooling and not bench and not needs_go", False),
     (["core/memory/store.py"], "not real_engine and not tooling", False),
     (["Makefile"], "not real_engine", True),
+    (["config/policy.json"], "not real_engine and not tooling and not bench", True),     # the Go suite reads the shipped policy
+    (["contracts/policy.schema.json"], "not real_engine and not tooling and not bench", True),
+    (["deploy/uids.table"], "not real_engine and not tooling and not bench", True),
     (None, "not real_engine", True),
 ])
 def test_the_pr_tier_leaves_out_only_the_tests_whose_toolchain_or_set_is_off(changed, marks, go):
@@ -262,6 +267,15 @@ def test_the_lanes_are_the_base_branchs_rule_never_the_prs_own(job, step):
     assert 'git archive "$BASE_SHA" tools/check_scope.py tools/repo_sets.py | tar -x -C "$base"' in run["run"]
     assert 'python3 -I "$base/tools/check_scope.py" --lanes' in run["run"]
     assert "python3 tools/check_scope.py" not in run["run"]
+
+
+def test_an_idle_nightly_skips_check_rather_than_passing_it_with_no_test_run():
+    jobs = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))["jobs"]
+    assert jobs["kick"]["if"] == "github.event_name == 'schedule'"
+    assert "--since='25 hours ago'" in jobs["kick"]["steps"][-1]["run"] and "start=false" in jobs["kick"]["steps"][-1]["run"]
+    assert jobs["check"]["needs"] == "kick"
+    assert jobs["check"]["if"].startswith("!cancelled() && needs.kick.outputs.start != 'false' && ")
+    assert "25 hours" not in str(jobs["check"]["steps"]), "the check job itself never decides to run nothing"
 
 
 def test_a_dependabot_pull_request_runs_the_check_job():

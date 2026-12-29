@@ -178,10 +178,13 @@ def test_the_checks_of_the_head_land_only_with_the_gate_passed_and_nothing_else_
     assert premerge.check_gaps([*GREEN, _run_of("gitleaks", "skipped", id=2)], fork=False) == ["gitleaks is skipped"]
     assert premerge.check_gaps([*GREEN, _run_of("codeql", None, "in_progress")], fork=False) == ["codeql is in_progress"]
     assert premerge.check_gaps([*GREEN, _run_of("check", "failure", id=2)], fork=False) == ["`check` has not passed on the head"]
+    for required in premerge.REQUIRED:                     # the ruleset's other checks: absent is no pass
+        assert premerge.check_gaps([r for r in GREEN if r["name"] != required], fork=False) == [f"`{required}` did not run on the head"]
 
 
 def test_a_forks_head_needs_check_fork_and_may_fail_only_pr_text():
-    fork = [_run_of("check", "skipped"), _run_of("check-fork"), _run_of("pr-text", "failure"), _run_of("nightly", "skipped")]
+    fork = [_run_of("check", "skipped"), _run_of("check-fork"), _run_of("pr-text", "failure"), _run_of("nightly", "skipped"),
+            _run_of("gitleaks")]
     assert premerge.check_gaps(fork, fork=True) == []
     assert premerge.check_gaps(fork, fork=False) == ["`check` has not passed on the head", "pr-text is failure"]
     assert premerge.check_gaps([r for r in fork if r["name"] != "check-fork"], fork=True) == ["`check-fork` has not passed on the head"]
