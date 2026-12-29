@@ -183,6 +183,8 @@ NONE, ALL = {"frontend": False, "go": False, "python": False}, {"frontend": True
     (["gateway/cmd/main.go", "docs/x.md"], {"frontend": False, "go": True, "python": False}),
     (["frontend/src/app.tsx"], {"frontend": True, "go": False, "python": True}),
     (["core/agent/loop.py"], ALL),
+    (["core/skills/bundled/analyst/SKILL.md"], ALL),   # a bundled skill is hashed and parsed, not prose
+    (["examples/notes/README.md"], ALL),                # only a root, docs/ or .github/ .md is prose
     ([".github/workflows/ci.yml"], ALL),          # a workflow is not prose
     (["Makefile"], ALL),
     (["uv.lock", "README.md"], ALL),
@@ -200,9 +202,9 @@ def test_lanes_prints_one_github_output_line_a_lane(moved_tree):
     assert all(line.split("=")[1] in ("true", "false") for line in done.stdout.splitlines())
 
 
-def _check_steps() -> list[dict]:
+def _check_steps(job: str = "check") -> list[dict]:
     workflow = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
-    return workflow["jobs"]["check"]["steps"]
+    return workflow["jobs"][job]["steps"]
 
 
 def test_the_identity_sweep_and_the_repository_tests_run_on_every_pull_request_whatever_it_touches():
@@ -218,3 +220,15 @@ def test_every_toolchain_step_of_the_pr_tier_names_its_lane():
     steps = {step.get("id"): step for step in _check_steps()}
     for step, lane in lanes.items():
         assert f"steps.mode.outputs.{lane} == 'true'" in steps[step]["if"], step
+
+
+def test_a_fork_pull_request_runs_the_same_lanes_and_always_the_sweep_and_the_repository_tests():
+    lanes = {"go": "go", "node": "frontend", "npm": "frontend", "lint": "python", "felint": "frontend",
+             "imports": "python", "govet": "go", "openapi": "python", "schemas": "python", "build": "frontend",
+             "gotest": "go", "vitest": "frontend", "python": "python"}
+    steps = {step.get("id"): step for step in _check_steps("check-fork")}
+    assert "--lanes" in steps["lanes"]["run"]
+    for step, lane in lanes.items():
+        assert steps[step]["if"] == f"steps.lanes.outputs.{lane} == 'true'", step
+    assert "if" not in steps["identity"], "the sweep has no lane"
+    assert steps["repo"]["if"] == "steps.lanes.outputs.python != 'true'" and "tests/repo" in steps["repo"]["run"]

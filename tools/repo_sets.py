@@ -87,11 +87,13 @@ CI_LANES = ("frontend", "go", "python")
 
 
 def is_docs(path: str) -> bool:
+    """Prose no toolchain reads: docs/, the issue and PR templates, and a `.md` at the root or under .github/. A `.md`
+    anywhere else is an input (a bundled skill's SKILL.md is hashed and parsed by core/skills/bundled.py)."""
     if path.startswith((".github/ISSUE_TEMPLATE/", ".github/PULL_REQUEST_TEMPLATE")):
         return True
     if path.startswith(".github/"):
         return path.endswith(".md") and "/workflows/" not in path
-    return path.startswith(DOCS_PREFIXES) or path in DOCS_FILES or path.endswith(".md")
+    return path.startswith(DOCS_PREFIXES) or path in DOCS_FILES or (path.endswith(".md") and "/" not in path)
 
 
 def ci_lanes(changed: list[str] | None) -> dict[str, bool]:
