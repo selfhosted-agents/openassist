@@ -36,3 +36,5 @@ The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.
   proxy's own addresses on every port, not only its listening one.
 - The image ships no `pip`: install Python packages in the runner with `uv pip`. A `pip` the shell cannot find is told
   the `uv pip` line that works.
+- The health check (`./install.sh doctor`, Settings › Health) shows the roles no model is chosen for as one row, not
+  one FAIL per role: a fresh install has one step to take.

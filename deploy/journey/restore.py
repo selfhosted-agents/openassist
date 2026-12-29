@@ -145,11 +145,11 @@ def assert_the_health_page_has_no_fail_row_and_knows_the_backup(bearer: str) -> 
     """`GET /health/checks` on the stack every wall above has used, after `make backup` stamped its data volume (`core.db.backup.archive.LAST`)."""
     code, said = J.get(J._door("/health/checks"), bearer=bearer, timeout=60)
     rows = (J.last_json(said) or {}).get("rows") or []
-    # This stack pins a model on each turn and never chooses one per role, so "no model is chosen" for a role is a true
+    # This stack pins a model on each turn and never chooses one per role, so the `model:unchosen` row is a true
     # fail here and is left out; every other row (services, disk, backup, plugins, channels) must not fail.
     failed = [f"{r.get('id')}: {r.get('sentence')}" for r in rows
               if r.get("state") == "fail"
-              and not (str(r.get("id", "")).startswith("model:") and r.get("sentence") == "no model is chosen")]
+              and r.get("id") != "model:unchosen"]
     J.say("the Health page answers with its rows, the disk and the last backup among them",
           code == 200 and {"disk", "backup"} <= {r.get("id") for r in rows}, f"HTTP {code}: {said[:160]}")
     J.say("and no row of it is a fail but the role choices this stack never makes", code == 200 and not failed, "; ".join(failed)[:400])

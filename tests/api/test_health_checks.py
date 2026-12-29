@@ -39,7 +39,18 @@ def test_a_model_nobody_asked_is_unknown_never_ok():
     assert ops.model_check("chat", "Chat", [_member(last_ok_ms=5)])["state"] == "ok"
     failed = ops.model_check("chat", "Chat", [_member(available=False, reason="unreachable", last_error="connection refused")])
     assert failed["state"] == "fail" and "unreachable" in failed["sentence"] and "connection refused" in failed["sentence"] and failed["fix"]
-    assert ops.model_check("utility", "Utility", [])["sentence"] == "no model is chosen"
+
+
+def test_the_roles_no_model_is_chosen_for_are_one_row_and_a_chosen_role_keeps_its_own():
+    """A fresh install has chosen no model for most roles: one step to take, so one row, not one fail per role."""
+    rows = ops.model_rows([("chat", "Chat", []), ("reader", "Page reader", [_member(last_ok_ms=5)]), ("reviewer", "Safety check", []),
+                           ("summariser", "Summariser", [])])
+    assert [r["id"] for r in rows] == ["model:unchosen", "model:reader"]
+    assert (rows[0]["name"], rows[0]["state"], rows[0]["fix"]) == ("Models", "fail", "Settings › Models: choose one")
+    assert rows[0]["sentence"] == "no model is chosen for chat, safety check and summariser"
+    assert ops.model_rows([("chat", "Chat", [])])[0]["sentence"] == "no model is chosen for chat"
+    chosen = [("chat", "Chat", [_member(last_ok_ms=5)]), ("utility", "Utility", [_member()])]
+    assert ops.model_rows(chosen) == [ops.model_check(role, f"{name} model", members) for role, name, members in chosen]
 
 
 def test_the_embedder_row_reads_the_meaning_arms_own_health():
@@ -81,7 +92,7 @@ def test_the_route_answers_every_row_and_a_source_it_cannot_ask_is_unknown(tmp_p
     rows = {row["id"]: row for row in client.get("/api/v1/health/checks").json()["rows"]}
     assert rows["service:vault"]["state"] == "fail" and rows["scheduler"]["state"] in ("fail", "ok")
     assert rows["channels"]["state"] == "unknown" and "docker compose restart channels" in rows["channels"]["sentence"]
-    assert "model:chat" in rows and rows["model:chat"]["state"] != "ok", "no model has answered on a fresh database"
+    assert rows["model:unchosen"]["state"] == "fail" and "chat" in rows["model:unchosen"]["sentence"], "a fresh database has chosen no chat model"
     assert all(row["state"] in ("ok", "warn", "fail", "unknown") for row in rows.values())
 
 

@@ -138,11 +138,20 @@ def scheduler_check(state: dict) -> dict:
     return _check("scheduler", name, OK, state["detail"])
 
 
+def model_rows(roles: list[tuple[str, str, list[dict]]]) -> list[dict]:
+    """`(role, name, members)` per role. The roles with no model chosen are one row, first, since choosing is one step; each role
+    with one keeps its own `<name> model` row."""
+    unchosen = [name[0].lower() + name[1:] for _role, name, members in roles if not members]
+    rows = [model_check(role, f"{name} model", members) for role, name, members in roles if members]
+    if not unchosen:
+        return rows
+    named = unchosen[0] if len(unchosen) == 1 else ", ".join(unchosen[:-1]) + " and " + unchosen[-1]
+    return [_check("model:unchosen", "Models", FAIL, f"no model is chosen for {named}", "Settings › Models: choose one"), *rows]
+
+
 def model_check(role: str, label: str, members: list[dict]) -> dict:
-    """A role answers when a member answered its last try; one nobody asked is not known to answer."""
+    """A role answers when a member answered its last try; one nobody asked is not known to answer. `members` is never empty: `model_rows`."""
     id_, fix = f"model:{role}", "Settings › Models: check its key or endpoint, or pick another model"
-    if not members:
-        return _check(id_, label, FAIL, "no model is chosen", "Settings › Models: choose one")
     answered = next((m for m in members if m["available"] and m["last_ok_ms"] and not m["last_failed"]), None)
     if answered is not None:
         return _check(id_, label, OK, f"{answered['model']} answered its last call")
@@ -210,9 +219,9 @@ def _plugin_checks(request: Request) -> list[dict]:
 
 def _model_checks(request: Request) -> list[dict]:
     with contextlib.closing(_conn(request)) as c:
-        return [model_check(role, f"{modelswatch.JOBS.get(role, role)} model", chain_mod.status_of(
+        return model_rows([(role, modelswatch.JOBS.get(role, role), chain_mod.status_of(
                     [chain_mod.Member(*pair) for pair in pairs], c, gate=chain_mod._endpoint_refusal))
-                for role, pairs in modelswatch.role_pairs().items() if role != "embedder"]
+                for role, pairs in modelswatch.role_pairs().items() if role != "embedder"])
 
 
 @guarded.get("/health/checks")
