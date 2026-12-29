@@ -710,22 +710,29 @@ def test_a_stop_asks_the_silent_agent_for_one_probe_and_no_longer(db, conn, monk
 
 
 def test_a_stop_is_answered_at_once_however_long_the_agent_takes_to_say_it_is_there(db, conn, monkeypatch):
-    """Click to acknowledged: the stop is a row, recorded at once; the agent's health is asked with a short patience, so a busy agent never holds the answer."""
-    import time
-
+    """Click to acknowledged: the stop is a row, recorded before the agent is asked anything, and the agent's health is
+    asked with `STOP_PROBE_S` of patience, so a busy agent never holds the answer. What is held is that order and that
+    patience, not a wall-clock time a loaded runner can miss."""
     from core.jobs.scheduler import ready as ready_mod
 
     trace = start(conn, "t-agent-slow")
-    monkeypatch.setattr(ready_mod, "_answer", lambda url, headers=None, timeout=None: time.sleep(timeout or 0))
+    path = conn.execute("PRAGMA database_list").fetchone()[2]
+    seen: list[tuple[float | None, bool]] = []
+
+    def slow_agent(url, headers=None, timeout=None):       # the request's own thread: a connection of its own
+        other = migrations.connect(path)
+        try:
+            seen.append((timeout, cancel_mod.requested(other, trace)))
+        finally:
+            other.close()
+
+    monkeypatch.setattr(ready_mod, "_answer", slow_agent)
     from core.clients import cell as cell_client
 
     monkeypatch.setenv(cell_client.CELL_URL_ENV, "http://agent:8081")
     client = TestClient(create_app(db))
-    client.get("/api/v1/runs", headers={"Authorization": f"Bearer {TOKEN}"})        # the app's first request, which asks nothing of the agent
-    began = time.monotonic()
     assert client.post(f"/api/v1/runs/{trace}/cancel", headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 200
-    took = time.monotonic() - began
-    assert took < 0.75, f"the stop was answered after {took * 1000:.0f} ms"
+    assert seen == [(runs_routes.STOP_PROBE_S, True)], "asked once, with the short patience, after the stop was recorded"
 
 
 def test_a_stop_says_nothing_extra_while_the_agent_answers(db, conn, monkeypatch):
