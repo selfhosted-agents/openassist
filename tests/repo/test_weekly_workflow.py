@@ -23,13 +23,15 @@ def test_it_runs_on_a_schedule_and_by_dispatch_with_no_secret():
 
 
 def test_each_proof_the_issue_names_runs():
-    assert JOBS["journey"]["uses"] == "./.github/workflows/journey-full.yml" and JOBS["journey"]["with"] == {"ref": "master"}
-    assert "make test-engine" in _runs("engine")
+    assert JOBS["journey"]["uses"] == "./.github/workflows/journey-full.yml" and JOBS["journey"]["with"] == {"ref": "${{ github.sha }}"}
+    engine = _runs("engine")
+    assert "docker build -q -f deploy/smokescreen.Dockerfile -t openassist-smokescreen:local ." in engine, "else the flood tests skip"
+    assert engine.index("docker build") < engine.index("make test-engine") and "a real-engine test skipped" in engine
     assert "make ui-journeys" in _runs("ui")
     fuzz = _runs("fuzz")
     assert '-fuzz "^${name}\\$" -fuzztime "$FUZZ_TIME"' in fuzz and JOBS["fuzz"]["env"]["FUZZ_TIME"] == "10m", "fuzzed, not only seeds"
     leaks = _runs("leaks")
-    assert "gitleaks\" git --no-banner --redact --exit-code 1 ." in leaks and "gitleaks\" dir --no-banner --redact --exit-code 1 ." in leaks
+    assert "gitleaks\" git --no-banner --redact --exit-code 1 --log-opts=\"--full-history -m\" ." in leaks and "gitleaks\" dir --no-banner --redact --exit-code 1 ." in leaks
 
 
 def test_the_journey_workflow_can_be_called_and_dispatched():

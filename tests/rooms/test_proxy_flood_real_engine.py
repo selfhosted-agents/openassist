@@ -39,7 +39,7 @@ def _engine():
 
 
 ENGINE = _engine()
-# `real_engine` keeps these out of `make test` and so out of `make check`: a flood needs the engine to itself, and the nightly's `make test-engine` gives it
+# `real_engine` keeps these out of `make test` and so out of `make check`: a flood needs the engine to itself, and the weekly's `make test-engine` (weekly.yml) gives it
 # (tests/repo/test_real_engine_lane.py).
 pytestmark = [pytest.mark.skipif(ENGINE is None, reason=f"no Docker engine holds {IMAGE}"), pytest.mark.real_engine]
 

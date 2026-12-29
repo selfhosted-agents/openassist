@@ -24,7 +24,7 @@ jobs:
   journey:
     uses: ./.github/workflows/journey-full.yml
     with:
-      ref: master
+      ref: ${{ github.sha }}   # the commit this run reports on, not a master that moved since
     permissions:
       contents: read
 
@@ -43,7 +43,12 @@ jobs:
           python-version: "3.13"
           enable-cache: false
       - run: uv sync --locked
-      - run: make test-engine
+      # The flood tests skip on an engine without this image; a weekly that skipped them proved nothing.
+      - run: docker build -q -f deploy/smokescreen.Dockerfile -t openassist-smokescreen:local .
+      - run: |
+          set -o pipefail
+          make test-engine 2>&1 | tee "$RUNNER_TEMP/engine.log"
+          if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/engine.log"; then echo "::error::a real-engine test skipped"; exit 1; fi
 
   ui:
     runs-on: ubuntu-latest
@@ -128,8 +133,9 @@ jobs:
           curl -fsSL -o "$tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  $tgz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/bin" && tar -xzf "$tgz" -C "$RUNNER_TEMP/bin" gitleaks
+      # `-m`: a merge's own diff too, so a secret typed while resolving one, and removed later, is still found.
       - name: no secret in any commit of master
-        run: '"$RUNNER_TEMP/bin/gitleaks" git --no-banner --redact --exit-code 1 .'
+        run: '"$RUNNER_TEMP/bin/gitleaks" git --no-banner --redact --exit-code 1 --log-opts="--full-history -m" .'
       - name: no secret in the tree as it is
         run: '"$RUNNER_TEMP/bin/gitleaks" dir --no-banner --redact --exit-code 1 .'
 
