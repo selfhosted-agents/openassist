@@ -31,7 +31,7 @@ def test_each_proof_the_issue_names_runs():
     fuzz = _runs("fuzz")
     assert '-fuzz "^${name}\\$" -fuzztime "$FUZZ_TIME"' in fuzz and JOBS["fuzz"]["env"]["FUZZ_TIME"] == "10m", "fuzzed, not only seeds"
     leaks = _runs("leaks")
-    assert "gitleaks\" git --no-banner --redact --exit-code 1 --log-opts=\"--full-history -m\" ."  in leaks
+    assert "gitleaks\" git --no-banner --redact --exit-code 1 --log-opts=\"--full-history -m\" ." in leaks and "gitleaks\" dir --no-banner --redact --exit-code 1 ." in leaks
 
 
 def test_the_journey_workflow_can_be_called_and_dispatched():
