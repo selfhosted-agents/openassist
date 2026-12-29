@@ -152,7 +152,7 @@ def build_parser() -> argparse.ArgumentParser:
     hostd.add_argument("--port", type=int, default=None)
     hostd.set_defaults(func=_cmd_hostd)
 
-    cell = sub.add_parser("cell", help="run the room: the loop, the tools and the clock")
+    cell = sub.add_parser("cell", help="run the room: the loop and the tools")
     cell.add_argument("--host", default=None, help="default OPENASSIST_BIND_ADDR, else loopback")
     cell.add_argument("--port", type=int, default=None)
     cell.set_defaults(func=_cmd_cell)

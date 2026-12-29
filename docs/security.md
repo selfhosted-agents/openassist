@@ -57,8 +57,8 @@ flowchart LR
     RPROXY --> HOSTS((the plugin's declared hosts))
 ```
 
-What to see: every arrow that leaves the machine starts at a proxy, and the agent's own arrows all end at a
-service it cannot override.
+What to see: every arrow that leaves the machine starts at a proxy, except the console's two scheduled calls
+(notifications and a vulnerability feed, rt-36), and the agent's own arrows all end at a service it cannot override.
 
 - **Trusted** (console, sentinel, vault) runs only our code and never interprets model output. If it is hijacked,
   everything is lost, so nothing foreign runs there.
@@ -179,8 +179,9 @@ The [attack catalogue](../security/attacks/catalogue.json) lists 104 attacks. At
 | closed | a test holds the control | 31 | 3 |
 | interim | a test holds a control; a known residual remains | 28 | 4 |
 | hole | a known way through, nothing enforced | 0 | 0 |
-| planned | not built: nothing mitigates it | 39 | 6 |
+| planned | not built: nothing mitigates it | 25 | 4 |
 | accepted | a stated limit, by decision | 6 | 3 |
+| not applicable | a microVM design this Docker product does not have | 14 | 2 |
 
 The rows to read first:
 
@@ -194,8 +195,9 @@ The rows to read first:
 - **Other critical rows, interim:** rt-06 (labels laundered through the model), rt-10 (replying to an attacker who
   sent the thread).
 - **Critical rows, planned:** rt-09 (exfiltration through allowed build hosts), rt-14 (a later plan step diverges
-  from what you approved), rt-18 (the workspace as a backdoor into a later session), rt-24 (a password filled into a
-  look-alike site), and two rows for a box runtime the product does not ship (idn-02, rt-19).
+  from what you approved), rt-18 (the workspace as a backdoor into a later session) and rt-24 (a password filled into a
+  look-alike site). idn-02 and rt-19, the other two critical rows, are not applicable: they describe a box runtime the
+  product does not ship.
 
 Stated limits: containers share one kernel, so a kernel or container-runtime escape is outside these controls.
 The console's two scheduled calls (notifications, a vulnerability feed) leave with no proxy (rt-36).
@@ -208,9 +210,9 @@ capable model. Only the container install carries these guarantees; the develope
 - **Approval fatigue.** Cards are the control, so a busy tainted chat asks often, and a person who taps yes by
   habit has turned the control off.
 - **Tokens and time.** The reviewer is an extra model call at each pause; fences and banners add to every prompt.
-- **A single owner.** One account, one machine. Whoever holds your session cookie is you. A card for a standing
-  permission or a destructive action also asks for your password, except, by default, when you reach the console
-  over HTTPS or from this machine only. Passkeys are not built.
+- **A single owner.** One account, one machine. Whoever holds your session cookie is you. Changing a standing
+  permission in Settings always asks for your password; allowing a card that grants one, or a destructive action,
+  asks too, except, by default, when you reach the console over HTTPS or from this machine only. Passkeys are not built.
 - **Your attention is the last wall.** A card can be read wrongly: a look-alike inside one script, or words that
   mislead by meaning, are not caught.
 - **The rooms broker holds the Docker socket** to start plugin containers, and the Docker socket is root on the host:

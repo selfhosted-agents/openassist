@@ -25,9 +25,10 @@ nothing is deleted when you do.
 
 1. **What will you use it for?** Picks the spaces and plugins it suggests. Start empty brings none.
 2. **How chatty should it be?** Whether it speaks up unasked. It never contacts anyone for you.
-3. **Which model?** See below.
-4. **Which plugins?** Each one you pick starts an install card that waits for you; nothing is accepted for you.
-5. **First chat.** Offered only once a chat model is set.
+3. **Choose a model.** See below.
+4. **Connect something, or nothing.** Each plugin you pick starts an install card that waits for you; nothing is
+   accepted for you.
+5. **Ready.** Your first question; without a chat model it reads **Almost ready**.
 
 ## 3. Add a model
 

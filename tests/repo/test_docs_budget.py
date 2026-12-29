@@ -18,8 +18,8 @@ CONCEPT_BUDGET = 13_500
 #: backup, remote access, configuration and troubleshooting (what `operating.md` held, split by task); `project` is the FAQ, the
 #: roadmap and the comparison beside the stubs that show the root pages (STATUS.md and the others, which are not counted here) on the site
 #: (mkdocs.yml). `reference` holds the hand-written data map and the command line.
-AREAS = {"manual": 7_550, "specs": 37_000, "maintainers": 4_500, "reference": 3_450, "design": 100,
-         "get-started": 1_750, "running": 3_100, "project": 1_750}
+AREAS = {"manual": 7_550, "specs": 37_000, "maintainers": 4_500, "reference": 3_480, "design": 100,
+         "get-started": 1_750, "running": 3_136, "project": 1_685}
 
 #: Not counted: frozen history, and pages a generator writes (a test holds each to its generator).
 UNCOUNTED = ("archive/", "reference/contracts/", "reference/security-coverage.md", "reference/seam-graph.md")

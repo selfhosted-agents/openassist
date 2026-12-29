@@ -22,5 +22,5 @@ others appear in code and older pages.
 | **ticket** | A signed, single-use permission the gateway issues for one exact call; the runner, edge and rooms check it. |
 | **capability** | A short-lived credential minted for one turn; the agent uses it instead of a standing password. |
 | **posture**, **taint** | What a session has read: once it has read outside text (a web page, a plugin's answer) it is tainted, and some writes and sends are held to stricter rules. |
-| **lever** | A setting in Settings › Safety that says whether a class of action (send, private data leaving, unattended writes, read, write, spend and others) is allowed, asks, or is refused. |
+| **lever** | A setting in Settings › Privacy and asking that says whether a class of action (send, private data leaving, unattended writes, read, write, spend and others) is allowed, asks, or is refused. |
 | **space** | A data package that arranges your plugins for one part of your life: blocks, a memory area, watch rules, quick asks. |

@@ -28,7 +28,8 @@ core/                     the console and its services
 frontend/                 the web UI
 contracts/                schemas and test vectors
 security/                 the attack catalogue
-deploy/                   compose, Dockerfiles, installer
+deploy/                   Dockerfiles, scripts
+./                        docker-compose.yml, install.sh
 examples/                 a plugin, skill and space to copy
 tests/                    Python tests (Go's sit beside their code)
 docs/                     the design, manual and specs
@@ -38,7 +39,7 @@ Directory names differ from product names; the glossary maps them.
 
 ## Setup
 
-Python 3.11+ with uv, Go 1.26+ and Node 24:
+Python 3.13 with uv, Go 1.26+ and Node 24:
 
 ```sh
 uv sync && npm --prefix frontend ci && uv run openassist migrate

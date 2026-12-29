@@ -7,7 +7,8 @@ Questions, setup trouble and "is this a bug?" belong in the repository's
 [issues](https://github.com/selfhosted-agents/openassist/issues), and security reports go to GitHub's private
 vulnerability reporting (see [`SECURITY.md`](SECURITY.md)), never to a public thread.
 
-Paste the output of `uv run openassist env` (which instance, its paths and ports) with the question.
+Paste `cat ~/openassist/VERSION` (a release install) or the commit you are on, and the output of
+`docker compose exec console openassist env` (which instance, its paths and ports), with the question.
 
 ## What an issue is for
 

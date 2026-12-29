@@ -13,8 +13,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: Output of `uv run openassist env`, or the commit SHA you are on (there are no version tags yet). Trim the home-directory paths it prints.
-      placeholder: "the output of uv run openassist env, or a commit SHA"
+      description: Output of `cat ~/openassist/VERSION` for a release install, or the commit SHA you are on. `docker compose exec console openassist env` also helps; trim the home-directory paths it prints.
+      placeholder: "0.1.1, or a commit SHA"
     validations:
       required: true
   - type: textarea
@@ -37,7 +37,8 @@ body:
     attributes:
       label: How you run it
       options:
-        - the container lane (docker compose up)
+        - a release install (~/openassist)
+        - the container lane, built from source (./install.sh in a checkout)
         - the host lane (make serve)
         - not sure
     validations:
