@@ -12,32 +12,35 @@ careless command can delete them. Every command that could hit the wrong stack r
 
 | To | Run | Read |
 |---|---|---|
-| Install | `./install.sh` | [Install](get-started/install.md) |
+| Install | the `curl` line (a release), or `./install.sh` (a checkout) | [Install](get-started/install.md) |
 | Check it | `./install.sh doctor` | [Doctor and troubleshooting](running/troubleshooting.md) |
 | Update, roll back | `./install.sh update` | [Update and uninstall](get-started/update.md) |
-| Back up, restore | `make backup`, `make restore` | [Backup and restore](running/backup-restore.md) |
+| Back up, restore | `bash deploy/backup.sh`, `bash deploy/restore.sh` | [Backup and restore](running/backup-restore.md) |
 | Reach it from a phone | `tailscale serve`, an SSH tunnel | [Remote access](running/remote-access.md) |
-| Change a limit | edit `config/policy.json`, `./install.sh` | [Configuration](running/configuration.md) |
-| Start clean | `make reset` | [Reset](#reset) |
+| Change a limit | edit `config/policy.json` in a source checkout, then `./install.sh` | [Configuration](running/configuration.md) |
+| Start clean | `bash deploy/reset.sh` | [Reset](#reset) |
 | Stop | `docker compose down` (never `-v`) | [Uninstall](get-started/update.md#uninstall) |
 
-Every command and flag: [Command line](reference/cli.md).
+Run these from the install's folder (`~/openassist` for a release). Every command and flag:
+[Command line](reference/cli.md).
 
 ## What a host must provide
 
-- Docker with Compose 2.20 or later, `git` and `python3`; 4 GiB of memory for Docker (the installer warns under 6),
-  4 GiB of free disk (warns under 10), and port 8080 free.
+- Docker with Compose 2.20 or later, `curl` and `tar` (`git` for a source install, `python3` for the doctor); 4 GiB of
+  memory for Docker (the installer warns under 6), 4 GiB of free disk (warns under 10), and port 8080 free.
 - A Linux kernel that gives a container an internal network with no route off the machine, a container with no
   network at all, read-only root filesystems and separate user ids. Docker on Linux provides these; on a Mac the
   containers run in Docker Desktop's Linux VM. The security claims rest on these four properties.
 
-**Proof:** install is live on a clean Linux VM. Not tried on Windows or macOS.
+**Proof:** a source install is live on a clean Linux VM and a release install on macOS (Apple silicon, Docker
+Desktop). Not tried on Windows.
 
 ## Reset
 
-`OPENASSIST_PROJECT=openassist make reset` drops conversations, approvals, cost history, the search index, tasks you
-wrote, installed skills, reports and the decision ledger. It keeps the vault (with its spend ledger), your notes and
-their undo history, the rules you approved and the index of your folders. **Proof:** tests on a throwaway stack.
+`OPENASSIST_PROJECT=openassist bash deploy/reset.sh` (`make reset` in a source checkout) drops conversations,
+approvals, cost history, the search index, tasks you wrote, installed skills, reports and the decision ledger. It keeps
+the vault (with its spend ledger), your notes and their undo history, the rules you approved and the index of your
+folders. **Proof:** tests on a throwaway stack.
 
 ## Forgotten password
 
@@ -59,7 +62,7 @@ than start a fresh chain that hides the cut. To recover, in order:
 2. If you hold a copy, put it back as `vault.jsonl` in the vault's audit folder (`/secrets/vault.jsonl` in the
    container). The next line chains onto its end.
 3. With no copy, `docker compose restart vault` begins a new chain on purpose. The console's anchor reports the old
-   chain as `truncated` until `make reset` drops the anchor.
+   chain as `truncated` until a reset drops the anchor.
 
 The check lives in the running process: after a restart, only the anchor still names the cut. **Proof:** tests.
 
@@ -67,7 +70,7 @@ The check lives in the running process: after a restart, only the anchor still n
 
 - **Scheduled or off-machine backups:** a backup runs only when you run it.
 - **Restore from the browser**, and a restore tried on a real install.
-- **Downgrade** past the last update, versioned releases and published images: you build from source what you pulled.
+- **Downgrade** past the last update: a rollback reaches back one.
 - **Crash resume:** a run a crash or a restart stopped stays stopped; ask again.
 - **More than one user**, and passkeys.
 
@@ -79,7 +82,7 @@ Scripts run on the machine rather than in the browser because a restore writes o
 
 ## What it costs you
 
-- A heavier install: twelve long-running containers, built from source.
+- A heavier install: twelve long-running containers.
 - Backups are manual and need a passphrase you must not lose.
 - Upgrades roll back one update; a backup is your rollback for notes and keys, not for chats.
 - Everything assumes one owner on one machine.

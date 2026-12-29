@@ -119,7 +119,8 @@ def disk_check(free: int) -> dict:
 
 def backup_check(at: float | None, now: float) -> dict:
     """The newest backup's age, from `core.db.backup.backup.last_at`; none is a `warn` that says so."""
-    fix = "Settings › Data: Back up, or on the machine: make backup"
+    fix = ("Settings › Data: Back up, or in the install folder: "
+           "OPENASSIST_PROJECT=openassist bash deploy/backup.sh < passphrase.txt (the passphrase on standard input)")
     if at is None:
         return _check("backup", "Last backup", WARN, "no backup yet", fix)
     days = int(max(now - at, 0) // 86_400)

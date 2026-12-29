@@ -43,7 +43,7 @@ VOLUMES=(secrets memory memwrite policy)
 
 if [ -z "${OPENASSIST_PROJECT:-}" ]; then
   echo "backup: refusing. Name the project:" >&2
-  echo "  OPENASSIST_PROJECT=<project> make backup < passphrase.txt" >&2
+  echo "  OPENASSIST_PROJECT=<project> bash deploy/backup.sh < passphrase.txt   (in a checkout: make backup)" >&2
   echo "  (\`docker compose ls\` lists the ones on this machine)" >&2
   exit 2
 fi
@@ -74,7 +74,7 @@ OUT="$OUT_DIR/$PROJECT-$STAMP.tar.enc"
 IFS= read -rs PASSPHRASE || true
 if [ -z "${PASSPHRASE:-}" ]; then
   echo "backup: refusing. The passphrase comes on stdin, and it was empty:" >&2
-  echo "  OPENASSIST_PROJECT=$PROJECT make backup < passphrase.txt" >&2
+  echo "  OPENASSIST_PROJECT=$PROJECT bash deploy/backup.sh < passphrase.txt" >&2
   exit 2
 fi
 

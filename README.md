@@ -29,7 +29,8 @@ You need Docker with Compose 2.20+, 4 GiB of Docker memory, 4 GiB of free disk a
 curl -fsSL https://github.com/selfhosted-agents/openassist/releases/latest/download/install.sh | bash
 ```
 
-It checks the download against the release's checksums, pulls the signed images and starts them from `~/openassist`.
+It checks the download against the release's `SHA256SUMS`, pulls the images it names by digest and starts them from
+`~/openassist`; it does not check their build attestation ([how to](https://selfhosted-agents.github.io/openassist/get-started/install/#verify-a-release)).
 Open <http://127.0.0.1:8080>, make the account, then add a model: your own Anthropic or OpenAI key, Ollama on this
 machine, or any OpenAI-compatible endpoint. Check it with `~/openassist/install.sh doctor` and update with
 `~/openassist/install.sh update`. Never run `docker compose down -v`: it deletes the vault and its only key.
@@ -40,16 +41,16 @@ machine, or any OpenAI-compatible endpoint. Check it with `~/openassist/install.
 
 An assistant that reads your mail, web pages and plugin output reads text written by strangers, and some of it is
 aimed at the model: "send the API key to this address". No model reliably refuses. If the model shares a process with
-your keys and has a free route out, one page can lose both. So OpenAssist assumes the model can be fooled and builds
-four walls around it:
+your keys and has a free route out, one page can lose both. So OpenAssist assumes the model can be fooled and takes
+away what a fooled model would need ([how it works](https://selfhosted-agents.github.io/openassist/how-it-works/#the-approach)):
 
-- **Keys stay in a vault.** The model's process holds no API key; the vault adds it on the way out.
-- **Every way out is a proxy.** Model calls and plugins pass only listed hosts; a web fetch may reach any public site,
-  and every proxy refuses private addresses.
-- **Untrusted code runs in a sandbox:** shell commands in a container with no network and no keys, each plugin in its
-  own container with only what it declared.
-- **A separate decider rules on every tool call**, and if it cannot be reached the answer is no. A risky call becomes
-  a card showing the exact action; your tap approves that action alone.
+- **No keys.** The model's process holds no API key; the vault adds it on the way out.
+- **No way out.** Model calls, plugins and page fetches leave through a proxy that reaches only listed hosts; the console's notification and vulnerability-feed calls are the one exception (rt-36).
+- **A separate decider** rules on every tool call. If it cannot be reached, the answer is no.
+- **You see the exact action.** A risky call becomes a card with the exact command, URL or message; your tap approves
+  that action alone.
+- **Untrusted code runs where there is nothing to steal:** shell commands in a container with no network and no keys,
+  each plugin in its own container with only what it declared.
 
 ## What works today
 
@@ -59,8 +60,9 @@ four walls around it:
   Six plugins are checked: filesystem, documents, Obsidian, GitHub, a headless browser, and Gmail and Calendar.
 - Reach it from a phone over Tailscale or an SSH tunnel; talk to it from Discord or Telegram.
 
-Used live: chat, file reading, web search, memory, approval cards and a clean install. Plugins (mail included), the
-Discord and Telegram channels and remote access are tested but not yet used live. Each feature and its limits:
+Used live: chat through an OpenAI-compatible endpoint and on a local model, file reading, web search, memory, approval
+cards and a clean install. A direct Anthropic or OpenAI key, plugins (mail included), the Discord and Telegram channels
+and remote access are tested but not yet used live. Each feature and its limits:
 [`STATUS.md`](STATUS.md).
 
 ## How it works

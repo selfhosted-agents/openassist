@@ -81,38 +81,48 @@ is proven.
 
 </div>
 
-## The four walls
+## The approach
 
-<div class="grid cards oa-why" markdown>
+OpenAssist assumes the model can be fooled and takes away what a fooled model would need
+([how it works](how-it-works.md#the-approach)):
 
--   :material-safe-square-outline:{ .lg .middle } **Keys stay in a vault**
+<div class="grid cards" markdown>
 
-    ---
-
-    The model's process holds no API key; the vault adds the key on the way out.
-
--   :material-router-network:{ .lg .middle } **Every way out is a proxy**
+-   :material-safe-square-outline:{ .lg .middle } **No keys**
 
     ---
 
-    Model calls and plugins leave through proxies that pass only listed hosts; a web fetch refuses private addresses.
+    The model's process holds no API key; the vault adds it on the way out.
 
--   :material-gavel:{ .lg .middle } **A separate decider rules on every tool call**
-
-    ---
-
-    If the decider cannot be reached, the answer is no.
-
--   :material-gesture-tap-button:{ .lg .middle } **You approve the exact action**
+-   :material-router-network:{ .lg .middle } **No way out**
 
     ---
 
-    A risky call becomes a card showing the exact command, URL or message. Your tap approves that action alone.
+    Model calls, plugins and page fetches leave through a proxy that reaches only listed hosts; the console's notification and vulnerability-feed calls are the one exception (rt-36).
+
+-   :material-gavel:{ .lg .middle } **A separate decider**
+
+    ---
+
+    Every tool call is ruled on by another process. If it cannot be reached, the answer is no.
+
+-   :material-gesture-tap-button:{ .lg .middle } **You see the exact action**
+
+    ---
+
+    A risky call becomes a card with the exact command, URL or message; your tap approves that action alone.
+
+-   :material-package-variant-closed:{ .lg .middle } **Nothing to steal where code runs**
+
+    ---
+
+    Shell commands run with no network and no keys; each plugin in its own container.
 
 </div>
 
 !!! warning "Honest limits"
 
     The boundary is Docker containers on a shared kernel, and a kernel or Docker escape defeats it. Some controls are
-    heuristics. Walked on a clean Linux VM; not tried on Windows or macOS. Read [the security model](security.md) and
-    [Status](project/status.md) before you trust it with anything. Questions: the [FAQ](project/faq.md).
+    heuristics. Installed from source on a clean Linux VM and from a release on macOS; not tried on Windows. Read
+    [the security model](security.md) and [Status](project/status.md) before you trust it with anything. Questions: the
+    [FAQ](project/faq.md).

@@ -34,6 +34,23 @@ def test_the_headline_counts_are_the_catalogues_on_the_page_and_in_security_md()
     assert line in security, "SECURITY.md states the coverage page's counts: copy tool.headline() into it"
 
 
+def test_docs_security_carries_the_catalogues_counts_table():
+    """`docs/security.md` shows the rows per status and how many are critical: the table is `tool.status_table`, never typed by hand."""
+    tool = _tool()
+    rows, _, _ = tool.load()
+    page = (ROOT / "docs" / "security.md").read_text(encoding="utf-8")
+    assert f"lists {len(rows)} attacks" in page, "docs/security.md states the catalogue's row count: copy len(rows) into it"
+    assert tool.status_table(rows) in page, "docs/security.md states the catalogue's counts: paste tool.status_table(rows) into it"
+    assert sum(int(line.split("|")[3]) for line in tool.status_table(rows).splitlines()[2:]) == len(rows), "the table accounts for every row"
+
+
+def test_negative_control_the_table_follows_the_rows():
+    tool = _tool()
+    rows, _, _ = tool.load()
+    assert tool.status_table(rows[:-1]) != tool.status_table(rows), "a row moved and the table did not: a stale page would pass"
+    assert tool.status_table([{**r, "status": "closed"} for r in rows]) != tool.status_table(rows)
+
+
 def _cited(text: str) -> dict[str, set[str]]:
     return {
         "ids": set(re.findall(r"\b((?:rt|esc|idn|lsn)-\d{2}|gh-\d{3})\b", text)),
@@ -44,9 +61,10 @@ def _cited(text: str) -> dict[str, set[str]]:
     }
 
 
-def test_every_row_test_and_path_security_md_cites_exists():
-    """SECURITY.md names rows, tests and files by hand; each one must resolve."""
-    cited = _cited((ROOT / "SECURITY.md").read_text(encoding="utf-8"))
+@pytest.mark.parametrize("name", ["SECURITY.md", "docs/security.md"])
+def test_every_row_test_and_path_security_md_cites_exists(name):
+    """SECURITY.md and docs/security.md name rows, tests and files by hand; each one must resolve."""
+    cited = _cited((ROOT / name).read_text(encoding="utf-8"))
     rows = {r["id"] for r in json.loads((ROOT / "security/attacks/catalogue.json").read_text(encoding="utf-8"))["attacks"]}
     python = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "tests").rglob("*.py"))
     go = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "gateway").rglob("*_test.go"))
@@ -56,8 +74,10 @@ def test_every_row_test_and_path_security_md_cites_exists():
                + sorted(n for n in cited["python"] if f"def {n}(" not in python)
                + sorted(n for n in cited["go"] if f"func {n}(" not in go)
                + sorted(n for n in cited["journey"] if f"def {n}(" not in journey))
-    assert not missing, f"SECURITY.md cites what does not exist: {missing}"
-    assert cited["ids"] and cited["python"] and cited["go"] and cited["journey"], "the scan found nothing: the patterns broke"
+    assert not missing, f"{name} cites what does not exist: {missing}"
+    assert cited["ids"], "the scan found nothing: the pattern broke"
+    if name == "SECURITY.md":
+        assert cited["python"] and cited["go"] and cited["journey"], "the scan found nothing: the patterns broke"
 
 
 def test_negative_control_a_cite_that_names_nothing_is_found():

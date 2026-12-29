@@ -11,8 +11,8 @@ A row's control and residual stay in the catalogue, which the page links to. An 
 internal note, file lines or a payload; an open row with no public sentence fails the run, and a sentence for a row
 that is no longer open is warned about. A `not_applicable` row describes a design this product does not have (the
 microVM box lane): it stays on the page, so the old design's attacks stay on record, but it is not counted as unbuilt.
-Stdlib only, deterministic: the page is a function of the three files, held by
-`tests/repo/test_security_coverage_page.py`.
+`status_table` is the summary table that `docs/security.md` carries. Stdlib only, deterministic: the page is a function of the three
+files, held by `tests/repo/test_security_coverage_page.py`.
 """
 
 from __future__ import annotations
@@ -104,6 +104,21 @@ def headline(rows: list[dict]) -> str:
 def table(header: list[str], lines: list[list[str]]) -> list[str]:
     return (["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
             + ["| " + " | ".join(cell(c) for c in line) + " |" for line in lines])
+
+
+#: The summary table's statuses in its order, each with what it means: `docs/security.md` carries it, held by the test beside this tool.
+SUMMARY_MEANINGS = {"closed": "a test holds the control", "interim": "a test holds a control; a known residual remains",
+                    "hole": "a known way through, nothing enforced", "planned": "not built: nothing mitigates it",
+                    "accepted": "a stated limit, by decision",
+                    "not_applicable": "a microVM design this Docker product does not have"}
+
+
+def status_table(rows: list[dict]) -> str:
+    """The rows per status and how many of them are critical, as the table `docs/security.md` shows under "Where it stands"."""
+    lines = [[status.replace("_", " "), meaning, str(sum(r["status"] == status for r in rows)),
+              str(sum(r["status"] == status and r["severity"] == "critical" for r in rows))]
+             for status, meaning in SUMMARY_MEANINGS.items()]
+    return "\n".join(table(["Status", "Meaning", "Rows", "Critical"], lines))
 
 
 def render() -> str:

@@ -30,7 +30,7 @@ VOLUMES=(secrets memory memwrite policy)
 
 if [ -z "${OPENASSIST_PROJECT:-}" ]; then
   echo "restore: refusing. Name the project:" >&2
-  echo "  OPENASSIST_PROJECT=<project> make restore FILE=~/.openassist/backups/<name>.tar.enc < pass.txt" >&2
+  echo "  OPENASSIST_PROJECT=<project> bash deploy/restore.sh ~/.openassist/backups/<name>.tar.enc < pass.txt   (in a checkout: make restore FILE=...)" >&2
   echo "  (\`docker compose ls\` lists the ones on this machine)" >&2
   exit 2
 fi
@@ -39,7 +39,7 @@ PROJECT="$OPENASSIST_PROJECT"
 ARCHIVE="${1:-}"
 if [ -z "$ARCHIVE" ] || [ ! -f "$ARCHIVE" ]; then
   echo "restore: refusing. Name the file to restore from:" >&2
-  echo "  OPENASSIST_PROJECT=$PROJECT make restore FILE=~/.openassist/backups/<name>.tar.enc" >&2
+  echo "  OPENASSIST_PROJECT=$PROJECT bash deploy/restore.sh ~/.openassist/backups/<name>.tar.enc" >&2
   exit 2
 fi
 

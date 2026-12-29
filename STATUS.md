@@ -15,9 +15,10 @@ by the maintainer), **tests** (automated tests only) or **no** (not working yet)
 | Multi-step plan | live | Slow to start |
 | Remember a fact, recall it in a new chat | live | An unmarked yes/no question can be saved as a fact |
 | Follow-up, recovery from a tool error, long answer | live | |
-| Approval card, with the password for standing permissions | live | Ask-mode cards are less exact than Act-mode ones |
+| Approval card, with the password for standing permissions | live | Not re-walked since the modes became Manual, Accept edits, Plan and Auto |
 | First-run wizard, with a model on this machine | live | The bridge and custom-endpoint rows are finished on Models, not in the wizard |
-| First install on a clean Linux VM | live | Not tried on Windows or macOS |
+| First install on a clean Linux VM | live | From source |
+| Install from a release on macOS (Apple silicon, Docker Desktop) | live | Not tried on Windows |
 | Phone layout | live | |
 | Backup | live | A restore has not been tried live |
 | "What did I do last week" | tests | Failed live; the fix is not re-walked |
