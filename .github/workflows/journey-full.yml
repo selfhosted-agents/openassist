@@ -1,5 +1,5 @@
-# `make journey` for any ref, on a hosted runner. It starts only by dispatch
-# (`gh workflow run journey-full.yml -f ref=<sha or branch>`). A pull request does not start it. The transcript is the
+# `make journey` for any ref, on a hosted runner. It starts by dispatch (`gh workflow run journey-full.yml -f ref=<sha or
+# branch>`) or from weekly.yml on master. A pull request does not start it. The transcript is the
 # journey's own output (first line `journey-full: …`, then `journey: HEAD=<sha> tree=…` … `journey: N/N walls held`), its last
 # line `EXIT=<n>`: the journey's exit code (0 held, 1 a wall did not), 124 the time limit cut it, 70 this runner cannot run one
 # (no Docker, a port taken). It is uploaded as the artifact `journey-<sha12>`.
@@ -20,6 +20,11 @@ on:
     inputs:
       ref:
         description: the sha or branch to check out and run `make journey` on
+        required: true
+        type: string
+  workflow_call:   # weekly.yml, on master
+    inputs:
+      ref:
         required: true
         type: string
 
