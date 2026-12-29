@@ -8,6 +8,10 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ## [Unreleased]
 
+### Changed
+- The runner's `node` and `npm`, and the UI build, are on Node 24 LTS (24.24.0, npm 11.21.3). The image scan's accepted
+  findings drop from 35 to the 22 in the `tar` that every npm release still bundles.
+
 ### Fixed
 - The release bundle holds `deploy/reset.sh`, so a release install can start clean.
 - `deploy/backup.sh` of a running stack no longer fails when the vault's spend database checkpoints during the copy
