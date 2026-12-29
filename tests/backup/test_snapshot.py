@@ -161,3 +161,88 @@ def test_the_command_writes_the_archive_to_standard_output_and_says_how_it_is_us
     assert done.returncode == 0, done.stderr
     assert "memory/MEMORY.md" in tarfile.open(fileobj=io.BytesIO(done.stdout)).getnames()
     assert snapshot.main([]) == 2 and snapshot.main(["--settle"]) == 2
+
+
+def _hot_journal(folder: Path) -> Path:
+    """A rollback-mode database whose writer was killed mid-transaction: its pages half written, its `-journal` hot."""
+    live = folder / "live"
+    live.mkdir(parents=True)
+    conn = sqlite3.connect(live / "spend.db", isolation_level=None)
+    conn.execute("PRAGMA journal_mode=DELETE")
+    conn.execute("PRAGMA cache_size=1")
+    conn.execute("CREATE TABLE spent (id INTEGER PRIMARY KEY, note BLOB)")
+    conn.executemany("INSERT INTO spent (note) VALUES (?)", [(b"c" * 2000,)] * 50)
+    conn.execute("BEGIN")
+    conn.executemany("UPDATE spent SET note = ? WHERE id = ?", [(b"u" * 2000, i) for i in range(1, 51)])
+    crashed = folder / "crashed"
+    crashed.mkdir()
+    for name in ("spend.db", "spend.db-journal"):
+        (crashed / name).write_bytes((live / name).read_bytes())
+    conn.execute("ROLLBACK")
+    conn.close()
+    return crashed / "spend.db"
+
+
+def test_a_hot_rollback_journal_stops_the_copy_instead_of_reading_its_half_written_pages(tmp_path):
+    db = _hot_journal(tmp_path)
+    assert db.with_name("spend.db-journal").stat().st_size > 0
+    os.chmod(db.parent, 0o555)
+    try:
+        with pytest.raises(sqlite3.OperationalError, match="unfinished transaction in spend.db-journal"):
+            snapshot.copy_database(db, tmp_path / "copy.db")
+    finally:
+        os.chmod(db.parent, 0o755)
+
+
+def test_a_note_swapped_for_a_link_between_its_listing_and_its_read_stops_the_backup(tmp_path, monkeypatch):
+    """The walk saw a note; before it opens it, the note becomes a link to the vault key beside it in the backup."""
+    _tree(tmp_path / "v")
+    note = tmp_path / "v" / "memory" / "people" / "mara.md"
+    real_stat = os.stat
+
+    def swap_after_looking(path, *args, **kwargs):  # noqa: ANN001, ANN002, ANN003, ANN202
+        seen = real_stat(path, *args, **kwargs)
+        if path == "mara.md" and not note.is_symlink():
+            note.unlink()
+            os.symlink("../../secrets/.vault-key", note)
+        return seen
+
+    monkeypatch.setattr(snapshot.os, "stat", swap_after_looking)
+    with pytest.raises(OSError, match="memory/people/mara.md changed while it was read"):
+        snapshot.write(tmp_path / "v", VOLUMES, io.BytesIO())
+
+
+def test_a_database_swapped_while_it_is_copied_stops_the_backup(tmp_path, monkeypatch):
+    db = _tree(tmp_path / "v")
+    _open_wal(db).close()
+    other = tmp_path / "other.db"
+    _open_wal(other).close()
+    copy = snapshot.copy_database
+
+    def swap_then_copy(source, target):  # noqa: ANN001, ANN202
+        os.replace(other, source)
+        copy(source, target)
+
+    monkeypatch.setattr(snapshot, "copy_database", swap_then_copy)
+    with pytest.raises(OSError, match="secrets/spend.db changed while it was read"):
+        snapshot.write(tmp_path / "v", VOLUMES, io.BytesIO())
+
+
+def test_a_link_goes_in_as_a_link_and_a_file_as_the_bytes_it_held(tmp_path):
+    _tree(tmp_path / "v")
+    out = io.BytesIO()
+    snapshot.write(tmp_path / "v", VOLUMES, out)
+    with tarfile.open(fileobj=io.BytesIO(out.getvalue())) as archive:
+        link = archive.getmember("memory/mara")
+        assert link.issym() and link.linkname == "people/mara.md"
+        key = archive.getmember("secrets/.vault-key")
+        assert key.isreg() and stat.S_IMODE(key.mode) == 0o600
+        assert archive.extractfile("memory/people/mara.md").read() == b"Mara keeps bees.\n"
+
+
+def test_a_database_named_another_way_in_the_archive_keeps_the_journal_it_held(tmp_path):
+    root = tmp_path / "v"
+    (root / "secrets").mkdir(parents=True)
+    _open_wal(root / "secrets" / "spend.db").close()
+    (root / "secrets" / "spend.db-wal").write_bytes(b"frames from the same backup")
+    assert snapshot.settle(root, ["./secrets/./spend.db", "secrets/spend.db-wal"]) == []
