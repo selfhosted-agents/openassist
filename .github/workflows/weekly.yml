@@ -1,0 +1,168 @@
+# THE WEEKLY PROOF ON MASTER: what `check` cannot run in a PR's time, on hosted runners, Monday 05:17 UTC or by dispatch.
+#   journey      `make journey`, the walls on a real stack (journey-full.yml)
+#   engine       `make test-engine`, the real-engine room tests, the engine to themselves
+#   ui           `make ui-journeys`, the built UI in Chromium at two viewports
+#   fuzz         each Go fuzz target for FUZZ_TIME, not only its seeds
+#   leaks        gitleaks over every commit and over the tree as it is
+# A red run opens or updates the one `ci-nightly` issue titled "Weekly proof on master is red"; a green one closes it.
+# NO SECRET OF ANY KIND: every job mints what it needs or uses fixtures (docs/maintainers/README.md, "Where checks run").
+name: weekly
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly
+  cancel-in-progress: false
+
+jobs:
+  journey:
+    uses: ./.github/workflows/journey-full.yml
+    with:
+      ref: ${{ github.sha }}   # the commit this run reports on, not a master that moved since
+    permissions:
+      contents: read
+
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.x"
+          python-version: "3.13"
+          enable-cache: false
+      - run: uv sync --locked
+      # The flood tests skip on an engine without this image; a weekly that skipped them proved nothing.
+      - run: docker build -q -f deploy/smokescreen.Dockerfile -t openassist-smokescreen:local .
+      - run: |
+          set -o pipefail
+          make test-engine 2>&1 | tee "$RUNNER_TEMP/engine.log"
+          if grep -Eq '[0-9]+ skipped' "$RUNNER_TEMP/engine.log"; then echo "::error::a real-engine test skipped"; exit 1; fi
+
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.x"
+          python-version: "3.13"
+          enable-cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+      - run: uv sync --locked
+      - run: OPENASSIST_DOCKER_GID="$(stat -c %g /var/run/docker.sock)" make ui-journeys
+      - name: the screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-journeys
+          path: ui-journeys
+          if-no-files-found: ignore
+
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      FUZZ_TIME: 10m
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: gateway/go.mod
+          cache: false
+      # Every `func FuzzX` in the gateway, each in its own package for FUZZ_TIME; a crash writes its input under testdata/fuzz.
+      - working-directory: gateway
+        run: |
+          set -euo pipefail
+          targets="$(grep -rl --include='*_test.go' '^func Fuzz' . | sort)"
+          [ -n "$targets" ] || { echo "::error::no fuzz target found"; exit 1; }
+          for file in $targets; do
+            for name in $(grep -o '^func Fuzz[A-Za-z0-9_]*' "$file" | cut -d' ' -f2); do
+              echo "::group::$name in $(dirname "$file")"
+              go test -run '^$' -fuzz "^${name}\$" -fuzztime "$FUZZ_TIME" "./$(dirname "$file")"
+              echo "::endgroup::"
+            done
+          done
+      - name: a crashing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-crashers
+          path: gateway/**/testdata/fuzz
+          if-no-files-found: ignore
+
+  leaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      # As security-scan.yml: https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1, gitleaks_8.30.1_checksums.txt
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: the gitleaks release, checked by sha256
+        run: |
+          tgz="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -fsSL -o "$tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin" && tar -xzf "$tgz" -C "$RUNNER_TEMP/bin" gitleaks
+      # `-m`: a merge's own diff too, so a secret typed while resolving one, and removed later, is still found.
+      - name: no secret in any commit of master
+        run: '"$RUNNER_TEMP/bin/gitleaks" git --no-banner --redact --exit-code 1 --log-opts="--full-history -m" .'
+      - name: no secret in the tree as it is
+        run: '"$RUNNER_TEMP/bin/gitleaks" dir --no-banner --redact --exit-code 1 .'
+
+  # Its own job, so the one token that may write issues never runs beside the code under test.
+  report:
+    needs: [journey, engine, ui, fuzz, leaks]
+    if: always() && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write   # the ci-nightly issue; nothing else
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          set -euo pipefail
+          url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          n=$(gh issue list --label ci-nightly --state open --search 'in:title "Weekly proof"' --json number -q '.[0].number')
+          if [ "$RED" = true ]; then
+            gh label create ci-nightly --color B60205 --description "Nightly check on master is red" --force >/dev/null 2>&1 || true
+            if [ -z "$n" ]; then
+              gh issue create --label ci-nightly --title "Weekly proof on master is red" --body "master at ${GITHUB_SHA::8}: $url"
+            else
+              gh issue comment "$n" --body "Still red at ${GITHUB_SHA::8}: $url"
+            fi
+          elif [ -n "$n" ]; then
+            gh issue close "$n" --comment "Green at ${GITHUB_SHA::8}: $url"
+          fi

@@ -298,7 +298,7 @@ jobs:
         run: |
           gh label create ci-nightly --color B60205 --description "Nightly check on master is red" --force >/dev/null 2>&1 || true
           url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          n=$(gh issue list --label ci-nightly --state open --json number -q '.[0].number')
+          n=$(gh issue list --label ci-nightly --state open --search 'in:title "Nightly check"' --json number -q '.[0].number')
           if [ -z "$n" ]; then
             gh issue create --label ci-nightly --title "Nightly check on master is red" \
               --body "master at ${GITHUB_SHA::8} fails \`make check\`: $url"
@@ -312,7 +312,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          n=$(gh issue list --label ci-nightly --state open --json number -q '.[0].number')
+          n=$(gh issue list --label ci-nightly --state open --search 'in:title "Nightly check"' --json number -q '.[0].number')
           [ -z "$n" ] || gh issue close "$n" --comment "Green at ${GITHUB_SHA::8}: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
   # A fork's pull request: the quick tier and the unit suites on a GitHub-hosted runner. A read-only token, no

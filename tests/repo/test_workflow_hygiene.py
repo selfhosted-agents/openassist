@@ -274,9 +274,13 @@ def test_every_workflow_keeps_the_hygiene_rules(path):
 
 
 def test_a_public_repository_never_registers_a_self_hosted_runner():
-    """Every job asks for a literal GitHub-hosted label: no list, no expression, no variable that could name a runner of ours."""
-    found = {(path.name, name): job["runs-on"] for path in WORKFLOWS
-             for name, job in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].items() if not _hosted(job["runs-on"])}
+    """Every job asks for a literal GitHub-hosted label: no list, no expression, no variable that could name a runner of ours.
+    A job that calls a workflow of this repository runs where that file says, and that file is checked here too; a call to
+    another repository's workflow is refused."""
+    jobs = [(path.name, name, job) for path in WORKFLOWS for name, job in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].items()]
+    called = {(f, n): job["uses"] for f, n, job in jobs if "uses" in job}
+    assert all(uses.startswith("./.github/workflows/") for uses in called.values()), called
+    found = {(f, n): job["runs-on"] for f, n, job in jobs if "uses" not in job and not _hosted(job["runs-on"])}
     assert found == {}
 
 

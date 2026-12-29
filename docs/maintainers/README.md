@@ -89,6 +89,9 @@ Every job runs on a GitHub-hosted runner.
 - **The full check** is the nightly's on master, `check-full.yml` on a dispatch, or a maintainer's own `make check`.
 - **The nightly** runs `make check` on master if anything landed in 25 hours; red opens the one
   `ci-nightly` issue, which means master is red: fix it first.
+- **The weekly** (`weekly.yml`, Monday and by dispatch) runs on master what a PR cannot: the journey, the real-engine
+  tests, the UI journeys, ten minutes of each Go fuzz target, and gitleaks over every commit and the tree. Red opens
+  the `ci-nightly` issue titled "Weekly proof on master is red".
 - **A public repository never registers self-hosted runners** (`tests/repo/test_workflow_hygiene.py`).
 
 ## The local lanes
