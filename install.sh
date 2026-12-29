@@ -232,7 +232,35 @@ release_put() {
   cp -p "$src/.release-files" .release-files.new.$$ && mv -f .release-files.new.$$ .release-files
 }
 
-# Removes each file release $1 lists that release $2 does not: what a put of $1 that stopped partway may have added.
+# Whether $1 and every folder above it inside this directory are no link: a write or a removal through a link lands outside.
+plain_path() {
+  local d="$1"
+  while :; do
+    [ ! -L "$d" ] || return 1
+    case "$d" in */*) d="${d%/*}" ;; *) return 0 ;; esac
+  done
+}
+
+# Prints the first path that makes putting release $1 here unsafe and returns 1, or returns 0: a link on the way to any
+# file it writes or removes, a folder it needs that is a file, or a file only $1 has that is here already (the owner's own:
+# a put would overwrite it). So a put changes only files of the two releases, and a rollback removes only what it made.
+release_clash() {
+  local src="$1" f d
+  while IFS= read -r f; do
+    plain_path "$f" || { printf '%s' "$f"; return 1; }
+    d="$f"
+    while case "$d" in */*) d="${d%/*}" ;; *) false ;; esac; do
+      [ ! -e "$d" ] || [ -d "$d" ] || { printf '%s' "$d"; return 1; }
+    done
+    if [ -e "$f" ] && ! { [ -f .release-files ] && grep -qxF -- "$f" .release-files; }; then printf '%s' "$f"; return 1; fi
+  done < "$src/.release-files"
+  if [ -f .release-files ]; then
+    while IFS= read -r f; do plain_path "$f" || { printf '%s' "$f"; return 1; }; done < .release-files
+  fi
+}
+
+# Removes each file release $1 lists that release $2 does not: what a put of $1 that stopped partway may have added
+# (release_clash ran first, so none of them was here before it).
 release_drop_new() {
   local f
   while IFS= read -r f; do
@@ -631,8 +659,14 @@ update_target() {
 # Release $1 fetched and put in place of the one here, which is kept in `.release-previous`. `.env` and everything else that is not a file of a
 # release stays as it is. Nothing is changed unless the release was fetched and checked first.
 update_swap() {
+  local clash
   rm -rf .release-next
   release_fetch "$1" .release-next
+  if ! clash="$(release_clash .release-next)"; then
+    rm -rf .release-next
+    die "release $1 would write over or through $clash, which is a link or not a file of the release here; nothing was changed" \
+      "move $clash out of the way, then run ./install.sh update again"
+  fi
   release_keep || return 1
   if ! release_put .release-next; then release_drop_new .release-next .release-previous; release_put .release-previous || true; return 1; fi
   rm -rf .release-next

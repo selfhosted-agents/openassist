@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import io
+import os
 import shutil
 import subprocess
 import sys
@@ -426,16 +427,50 @@ def test_a_damaged_download_stops_an_update_before_a_file_changes(tmp_path):
     assert not (box.dir / ".release-next").exists() and not (box.dir / ".release-previous").exists() and not list(box.tmp.iterdir())
 
 
-def test_a_put_that_stops_partway_rolls_back_and_leaves_no_file_only_the_new_release_had(tmp_path):
+def _unchanged(box: Box, done: subprocess.CompletedProcess, before: bytes) -> None:
+    assert done.returncode == 1 and "nothing was changed" in done.stderr, done.stderr
+    assert (box.dir / "docker-compose.yml").read_bytes() == before and box.version() == "0.1.0"
+    assert not (box.dir / ".release-next").exists() and not (box.dir / ".release-previous").exists()
+    assert not any(line.startswith(("docker compose pull", "docker compose stop")) for line in box.calls())
+
+
+@pytest.mark.parametrize("owners", ["docs/brand-new.md", "zz"])
+def test_an_update_that_would_write_over_the_owners_own_file_is_refused_before_any_change(tmp_path, owners):
     box = _installed(tmp_path, extra={"0.2.0": {"docs/brand-new.md": b"new\n", "zz/blocked.txt": b"new\n"}})
-    (box.dir / "zz").write_text("the owner's own file, where the new release wants a folder\n")
+    (box.dir / owners).parent.mkdir(parents=True, exist_ok=True)
+    (box.dir / owners).write_text("the owner's own\n")
     before = (box.dir / "docker-compose.yml").read_bytes()
     done = box.run(box.dir / "install.sh", "update", cwd=box.dir)
+    _unchanged(box, done, before)
+    assert f"over or through {owners}," in done.stderr and (box.dir / owners).read_text() == "the owner's own\n"
+
+
+def test_an_update_through_a_linked_folder_is_refused_and_writes_nothing_outside(tmp_path):
+    box = _installed(tmp_path)
+    outside = tmp_path / "outside-deploy"
+    shutil.move(box.dir / "deploy", outside)
+    (box.dir / "deploy").symlink_to(outside)
+    kept = {p: p.read_bytes() for p in outside.rglob("*") if p.is_file()}
+    before = (box.dir / "docker-compose.yml").read_bytes()
+    done = box.run(box.dir / "install.sh", "update", cwd=box.dir)
+    _unchanged(box, done, before)
+    assert "through deploy" in done.stderr
+    assert {p: p.read_bytes() for p in outside.rglob("*") if p.is_file()} == kept
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="a read-only folder stops nobody running as root")
+def test_a_put_that_stops_partway_rolls_back_and_removes_only_what_it_made(tmp_path):
+    box = _installed(tmp_path, extra={"0.2.0": {"aaa/brand-new.md": b"new\n"}})
+    (box.dir / "notes.txt").write_text("the owner's own\n")
+    (box.dir / "deploy").chmod(0o555)  # the put writes aaa/brand-new.md, then cannot write into deploy/
+    try:
+        done = box.run(box.dir / "install.sh", "update", cwd=box.dir)
+    finally:
+        (box.dir / "deploy").chmod(0o755)
     assert done.returncode == 1 and "nothing was changed" in done.stderr, done.stderr
-    assert not (box.dir / "docs" / "brand-new.md").exists()
-    assert (box.dir / "zz").read_text() == "the owner's own file, where the new release wants a folder\n"
-    assert (box.dir / "docker-compose.yml").read_bytes() == before and box.version() == "0.1.0"
-    assert "docs/brand-new.md" not in (box.dir / ".release-files").read_text()
+    assert not (box.dir / "aaa" / "brand-new.md").exists(), "the file only the failed release had is gone"
+    assert (box.dir / "notes.txt").read_text() == "the owner's own\n" and box.version() == "0.1.0"
+    assert "aaa/brand-new.md" not in (box.dir / ".release-files").read_text()
 
 
 def test_update_run_from_a_pipe_updates_the_install_it_finds(tmp_path):

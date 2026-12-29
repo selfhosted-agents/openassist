@@ -118,7 +118,7 @@ def test_every_image_is_built_for_both_architectures_with_its_provenance_and_sbo
     assert "sbom" in build and "provenance" in build and "mode=max" in build["provenance"]
     assert build["build-args"] == "VERSION=${{ needs.verify.outputs.tag }}", "the stamp core/version.py reads"
     assert "cache-from" not in build and "cache-to" not in build
-    _uses("images", "docker/setup-qemu-action")
+    assert _uses("images", "docker/setup-qemu-action")["with"]["cache-image"] is False, "no cached privileged image beside the package token"
     _uses("images", "docker/setup-buildx-action")
 
 
