@@ -113,8 +113,11 @@ rather than spending another round. A finding that needs a design decision becom
 linked from the pull request, never argued out on the diff; a bug the diff introduces is always
 blocking, never a suggestion.
 
-An automated review is extra input, never a gate. Nobody waits for one.
+Copilot reviews every PR, and again on each push. Its review of the head commit is required before the merge
+(`make merge` checks it), but it never counts as the approval. When Copilot cannot review, the maintainer lands with
+`make merge PR=<n> WITHOUT_COPILOT='<reason>'`, which posts the reason on the pull request.
 
-A PR merges once CI passes, every thread is resolved and no review requests changes. The maintainer
+A PR merges once CI passes, Copilot has reviewed the head commit, every thread is resolved and no review requests
+changes. The maintainer
 merges it, squashed. A review that requests changes blocks the merge until the reviewer re-reviews
 or says otherwise on the pull request.

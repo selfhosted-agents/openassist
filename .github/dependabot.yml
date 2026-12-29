@@ -45,8 +45,11 @@ updates:
         patterns:
           - "*"
     # A runtime major (Go, Node, Python) is a deliberate PR with an image build and a smoke run, never a weekly bump.
+    # So is a Python minor: `uv.lock` must carry wheels for it (tests/repo/test_python_pin.py), as it did not for 3.15.
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "python"
+        update-types: ["version-update:semver-minor"]
     commit-message:
       prefix: "deploy"
