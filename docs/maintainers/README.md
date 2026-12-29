@@ -42,18 +42,15 @@ and `pr-text` checks, a clean CodeQL result and every thread resolved, and has C
 (its review is never the approval; its threads count like anyone's); history stays linear and nothing force-pushes or
 deletes `master`. No workflow merges from a label and none pushes to `master` with the workflow token.
 
-**A maintainer lands a PR with `make merge PR=<n>`, never GitHub's merge button or `gh pr merge`:** a squash made by
-GitHub takes the author's name from their profile, whatever email is given. `make merge` runs from a clean `master`,
-sweeps the PR at its head commit with the local private term list (files, title, body, commits; `make premerge PR=<n>`
-does only this), lands only a head that holds the current master (else: merge master into the branch, which re-runs CI),
-and reads that same head: `check` (`check-fork` for a fork) passed and every other check green or
-skipped by design, a Copilot review of that commit, no change a person still requests, and every thread resolved with an
-answer in it. With no Copilot review it requests one and stops; a head pushed after the review lands only with
-`WITHOUT_COPILOT='<what changed since>'`, posted on the PR with the commit Copilot did review. Then it
-writes the commit as the checkout's handle at its noreply address in UTC
-and pushes it with the maintainer's bypass, where the pre-push hook checks it again. A PR that is already one such
-commit on `master` is pushed as it is and shows as merged; any other is squashed, its authors kept as `Co-authored-by`
-handles, and closed with a link to the commit.
+**A maintainer lands a PR with `make merge PR=<n>`:** it runs from a clean `master`, sweeps the PR at its head commit
+with the local private term list (files, title, body, commits; `make premerge PR=<n>` does only this), lands only a head
+that holds the current master (else: merge master into the branch, which re-runs CI), and reads that same head:
+`check` (`check-fork` for a fork) passed and every other check green or skipped by design, a Copilot review of that
+commit, no change a person still requests, and every thread resolved with an answer in it. With no Copilot review it
+requests one and stops; a head pushed after the review lands only with `WITHOUT_COPILOT='<what changed since>'`, posted
+on the PR with the commit Copilot did review. Then GitHub squashes it (`gh pr merge --squash --admin`, bound to that
+head): one commit per PR on `master`, the PR shown as merged, the PR's author as author and every `Co-authored-by` in
+its commits kept. `--admin` is the maintainer's bypass of the approval an owner cannot give their own PR.
 
 - **A fork's PR** runs its workflows only after a maintainer approves the run; its code runs with a read-only token
   and no secret (`ci.yml`). GitHub withholds the private term list from it too, so its `pr-text` fails saying so;
