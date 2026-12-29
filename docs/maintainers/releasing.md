@@ -78,7 +78,9 @@ all three images for both platforms and assembles the bundle, and pushes, attest
    differently.
 5. **tag** (one job per image; with **images**, the only ones that may write packages, and it runs no scanner): points
    `X.Y.Z` at the scanned digest, and `X.Y` and `latest` unless a newer release holds them (never a candidate), copying
-   every digest as it is (`skopeo copy --preserve-digests`), and reads each tag back as that digest.
+   every digest as it is (`skopeo copy --preserve-digests`), and reads each tag back as that digest. Which shared names
+   move is decided when it runs, one release at a time per image, so re-running an older release's failed jobs never
+   takes them back.
 6. **bundle**: `deploy/release_bundle.py` writes `docker-compose.yml` with every `build:` replaced by
    `image: ghcr.io/…@sha256:<digest>` of what was just pushed, and packs it with `install.sh` (the version baked in),
    `VERSION`, `LICENSE` and what a running install reads: `deploy/` scripts, the smokescreen host lists in

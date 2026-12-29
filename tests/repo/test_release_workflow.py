@@ -162,6 +162,12 @@ def test_what_is_published_is_the_digest_that_was_scanned():
     tag = _script("tag")
     assert 'skopeo copy --all --preserve-digests "docker://$ref" "docker://$target"' in tag
     assert '[ "$got" = "$digest" ]' in tag, "each tag is read back as the scanned digest"
+    # The shared names are chosen when `tag` runs, one release at a time per image: a re-run of an older release's
+    # failed jobs after a newer one went out must not take `latest` back with a list saved at build time.
+    assert "git ls-remote --tags --refs" in tag and 'release_bundle.py tags --registry "${name%/*}"' in tag
+    assert 'done < "$RUNNER_TEMP/tags.txt"' in tag and ".tags" not in _script("images")
+    assert "release_bundle.py tags" not in _script("images")
+    assert JOBS["tag"]["concurrency"] == {"group": "release-tags-${{ matrix.image }}", "cancel-in-progress": False}
     assert 'printf \'%s@%s\\n\' "$NAME" "$DIGEST" > "$RUNNER_TEMP/pushed/$IMAGE.ref"' in _script("images")
     for job in ("rescan", "tag"):
         assert JOBS[job]["if"] == "needs.verify.outputs.dry != 'true'", "a rehearsal pushed nothing to scan or tag"
@@ -189,8 +195,9 @@ def test_the_image_links_to_its_repository_on_the_image_and_on_the_index():
 
 
 def test_the_tags_come_from_the_one_function_that_decides_them():
-    assert 'release_bundle.py tags --registry "$registry" --image "$IMAGE" --known "$known" "$VERSION"' in _script("images")
-    assert "latest" not in _script("images"), "`latest` is decided in release_bundle.image_tags, for a release that is not a pre-release"
+    assert 'release_bundle.py tags --registry "${name%/*}" --image "$IMAGE" --known "$known" "$VERSION"' in _script("tag")
+    for job in ("images", "tag"):
+        assert "latest" not in _script(job), "`latest` is decided in release_bundle.image_tags, for a release that is not a pre-release"
 
 
 def test_nothing_is_pushed_logged_in_or_attested_on_a_rehearsal():
