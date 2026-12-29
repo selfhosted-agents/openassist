@@ -74,3 +74,37 @@ def check_skips(changed: list[str] | None) -> tuple[str, ...]:
         return ()
     return tuple(marker for marker, paths in CHECK_SKIPPABLE.items()
                  if not any(covers(p, path) for p in paths for path in changed))
+
+
+# ------------------------------------------------------------------------------------------------- CI lanes
+#: A pull request's paths that are only prose: they need the identity sweep and the repository tests (the docs rules live in
+#: tests/repo), never a toolchain. A file under .github/ other than a template is a workflow, so it is not prose.
+DOCS_PREFIXES = ("docs/",)
+DOCS_FILES = ("mkdocs.yml", "LICENSE")
+FRONTEND_PREFIX = "frontend/"
+GO_PREFIX = "gateway/"
+CI_LANES = ("frontend", "go", "python")
+
+
+def is_docs(path: str) -> bool:
+    if path.startswith((".github/ISSUE_TEMPLATE/", ".github/PULL_REQUEST_TEMPLATE")):
+        return True
+    if path.startswith(".github/"):
+        return path.endswith(".md") and "/workflows/" not in path
+    return path.startswith(DOCS_PREFIXES) or path in DOCS_FILES or path.endswith(".md")
+
+
+def ci_lanes(changed: list[str] | None) -> dict[str, bool]:
+    """Which of ci.yml's toolchain lanes a pull request touching `changed` runs; the identity sweep and tests/repo always run.
+
+    The frontend lane (npm, eslint, build, vitest) runs for frontend/ and for anything but prose and gateway/: a Python
+    file's move has broken a frontend test. The Go lane runs for gateway/ and for anything but prose and frontend/. The
+    Python lane (ruff, imports, openapi, the contract tests) runs for anything but prose and gateway/. None (the change
+    cannot be read) runs every lane."""
+    if changed is None:
+        return dict.fromkeys(CI_LANES, True)
+    code = [path for path in changed if not is_docs(path)]
+    other = [path for path in code if not path.startswith((FRONTEND_PREFIX, GO_PREFIX))]
+    frontend = any(path.startswith(FRONTEND_PREFIX) for path in code)
+    go = any(path.startswith(GO_PREFIX) for path in code)
+    return {"frontend": frontend or bool(other), "go": go or bool(other), "python": frontend or bool(other)}

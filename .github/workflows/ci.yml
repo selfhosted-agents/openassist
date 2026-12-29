@@ -65,6 +65,10 @@ jobs:
     outputs:
       # The `nightly` job reads it: a green night closes the ci-nightly issue only when the suites ran.
       full: ${{ steps.mode.outputs.full }}
+    # The toolchain lanes a PR runs (tools/check_scope.py --lanes, sets in tools/repo_sets.py): a docs-only PR runs the
+    # identity sweep and tests/repo and nothing else. Every other event runs every lane.
+    env:
+      LANE_ALL: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -81,7 +85,8 @@ jobs:
           case "$GITHUB_EVENT_NAME" in
             pull_request)
               echo "full=false" >> "$GITHUB_OUTPUT"
-              echo "run=true" >> "$GITHUB_OUTPUT" ;;
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              python3 tools/check_scope.py --lanes >> "$GITHUB_OUTPUT" ;;
             schedule)
               if [ -n "$(git log --since='25 hours ago' --format=%h -1)" ]; then
                 echo "full=true" >> "$GITHUB_OUTPUT"; echo "run=true" >> "$GITHUB_OUTPUT"
@@ -103,14 +108,14 @@ jobs:
           # No Actions cache: saving it cost 42 s of a 71 s run. A hosted run starts cold, as `check-fork` does.
           enable-cache: false
 
-      - if: steps.mode.outputs.run == 'true'
+      - if: steps.mode.outputs.run == 'true' && (env.LANE_ALL == 'true' || steps.mode.outputs.go == 'true')
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: gateway/go.mod
           # The gateway has one third-party require (see .github/dependabot.yml): the Actions cache would buy nothing.
           cache: false
 
-      - if: steps.mode.outputs.run == 'true'
+      - if: steps.mode.outputs.run == 'true' && (env.LANE_ALL == 'true' || steps.mode.outputs.frontend == 'true')
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           # No .nvmrc and no `engines` field in frontend/package.json to read instead —
@@ -125,25 +130,25 @@ jobs:
         run: uv sync --locked
       # The Python suite reads the built bundle, so the toolchain is installed whenever it runs; the
       # quick check's eslint and build need it too. No audit or funding request.
-      - if: steps.mode.outputs.run == 'true'
+      - if: steps.mode.outputs.run == 'true' && (env.LANE_ALL == 'true' || steps.mode.outputs.frontend == 'true')
         timeout-minutes: 10
         run: npm --prefix frontend ci --no-audit --no-fund
 
       - id: lint
         name: ruff
-        if: steps.mode.outputs.run == 'true'
+        if: steps.mode.outputs.run == 'true' && (env.LANE_ALL == 'true' || steps.mode.outputs.python == 'true')
         timeout-minutes: 5
         run: make lint
 
       - id: felint
         name: frontend lint
-        if: steps.mode.outputs.run == 'true'
+        if: steps.mode.outputs.run == 'true' && (env.LANE_ALL == 'true' || steps.mode.outputs.frontend == 'true')
         timeout-minutes: 5
         run: npm --prefix frontend run lint --silent
 
       - id: imports
         name: the import-layering contract
-        if: steps.mode.outputs.run == 'true'
+        if: steps.mode.outputs.run == 'true' && (env.LANE_ALL == 'true' || steps.mode.outputs.python == 'true')
         timeout-minutes: 5
         run: make imports
 
@@ -170,7 +175,7 @@ jobs:
       # Static checks only; the Go suite is `make test-go`, which vets again under the full tier.
       - id: govet
         name: go vet
-        if: steps.mode.outputs.run == 'true'
+        if: steps.mode.outputs.run == 'true' && (env.LANE_ALL == 'true' || steps.mode.outputs.go == 'true')
         timeout-minutes: 5
         run: go -C gateway vet ./...
 
@@ -179,19 +184,19 @@ jobs:
       # check read it.
       - id: openapi
         name: the API contract is what the app makes
-        if: steps.mode.outputs.run == 'true'
+        if: steps.mode.outputs.run == 'true' && (env.LANE_ALL == 'true' || steps.mode.outputs.python == 'true')
         timeout-minutes: 5
         run: uv run python tools/gen_openapi.py --check
 
       - id: schemas
         name: the schema lockstep tests
-        if: steps.mode.outputs.run == 'true'
+        if: steps.mode.outputs.run == 'true' && (env.LANE_ALL == 'true' || steps.mode.outputs.python == 'true')
         timeout-minutes: 5
         run: uv run pytest -q tests/contract -k "schema or openapi or lockstep"
 
       - id: build
         name: the frontend types and bundle
-        if: steps.mode.outputs.run == 'true'
+        if: steps.mode.outputs.run == 'true' && (env.LANE_ALL == 'true' || steps.mode.outputs.frontend == 'true')
         timeout-minutes: 10
         # `make build` runs `tsc -b --noEmit` before vite, so a type error fails here. Before the
         # Python suite, which reads the bundle.
@@ -202,7 +207,7 @@ jobs:
       # layering and its contracts. After the build, which some of them read. The full runs have these in their suites.
       - id: prvitest
         name: frontend unit tests, the whole suite
-        if: steps.mode.outputs.run == 'true' && steps.mode.outputs.full == 'false'
+        if: steps.mode.outputs.run == 'true' && steps.mode.outputs.full == 'false' && steps.mode.outputs.frontend == 'true'
         timeout-minutes: 10
         # Four workers, as `prsuites` below (`frontend/vitest.config.ts` reads it).
         env:
@@ -215,8 +220,12 @@ jobs:
         timeout-minutes: 10
         env:
           PYTEST_ADDOPTS: "-rs"
-        # Four workers: a hosted runner has four vCPUs.
-        run: uv run pytest -q -n 4 --dist loadgroup tests/architecture tests/repo tests/settings tests/contract
+          PYTHON_LANE: ${{ steps.mode.outputs.python }}
+        # Four workers: a hosted runner has four vCPUs. tests/repo always (the docs rules are there); the rest with Python.
+        run: |
+          suites="tests/repo"
+          [ "$PYTHON_LANE" = "true" ] && suites="tests/architecture tests/repo tests/settings tests/contract"
+          uv run pytest -q -n 4 --dist loadgroup $suites
 
       - id: python
         name: the python suite

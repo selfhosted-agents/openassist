@@ -170,3 +170,51 @@ def test_the_nightly_runs_the_python_suite_through_make_test_so_it_runs_the_tool
     steps = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text())["jobs"]["check"]["steps"]
     suite = next(s for s in steps if s.get("name") == "the python suite")
     assert suite["run"] == "make test"
+
+
+# ------------------------------------------------------------------------------------------------- CI lanes
+NONE, ALL = {"frontend": False, "go": False, "python": False}, {"frontend": True, "go": True, "python": True}
+
+
+@pytest.mark.parametrize("changed, lanes", [
+    (["README.md", "docs/manual/chat.md", "docs/assets/screens/chat.png", "mkdocs.yml", "AGENTS.md"], NONE),
+    ([".github/copilot-instructions.md", ".github/ISSUE_TEMPLATE/bug.yml"], NONE),
+    (["gateway/cmd/main.go"], {"frontend": False, "go": True, "python": False}),
+    (["gateway/cmd/main.go", "docs/x.md"], {"frontend": False, "go": True, "python": False}),
+    (["frontend/src/app.tsx"], {"frontend": True, "go": False, "python": True}),
+    (["core/agent/loop.py"], ALL),
+    ([".github/workflows/ci.yml"], ALL),          # a workflow is not prose
+    (["Makefile"], ALL),
+    (["uv.lock", "README.md"], ALL),
+    ([], NONE),
+    (None, ALL),                                 # the change cannot be read: every lane
+])
+def test_a_pull_request_runs_only_the_toolchain_lanes_its_paths_need(changed, lanes):
+    assert repo_sets.ci_lanes(changed) == lanes
+
+
+def test_lanes_prints_one_github_output_line_a_lane(moved_tree):
+    done = subprocess.run([sys.executable, str(REPO / "tools" / "check_scope.py"), "--lanes"], cwd=moved_tree,
+                          capture_output=True, text=True, check=True)
+    assert [line.split("=")[0] for line in done.stdout.splitlines()] == list(repo_sets.CI_LANES)
+    assert all(line.split("=")[1] in ("true", "false") for line in done.stdout.splitlines())
+
+
+def _check_steps() -> list[dict]:
+    workflow = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    return workflow["jobs"]["check"]["steps"]
+
+
+def test_the_identity_sweep_and_the_repository_tests_run_on_every_pull_request_whatever_it_touches():
+    steps = {step.get("id"): step for step in _check_steps()}
+    assert "outputs." not in steps["identity"]["if"].replace("steps.mode.outputs.run", ""), "the sweep has no lane"
+    assert "outputs." not in steps["prsuites"]["if"].replace("steps.mode.outputs.run", "").replace("steps.mode.outputs.full", "")
+    assert 'suites="tests/repo"' in steps["prsuites"]["run"]
+
+
+def test_every_toolchain_step_of_the_pr_tier_names_its_lane():
+    lanes = {"lint": "python", "felint": "frontend", "imports": "python", "govet": "go", "openapi": "python",
+             "schemas": "python", "build": "frontend", "prvitest": "frontend"}
+    steps = {step.get("id"): step for step in _check_steps()}
+    for step, lane in lanes.items():
+        assert f"steps.mode.outputs.{lane} == 'true'" in steps[step]["if"], step

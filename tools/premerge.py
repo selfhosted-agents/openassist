@@ -15,9 +15,10 @@ Guards, each a refusal:
 - run from a clean `master` equal to `origin/master`, so the sweep that judges the PR is master's and not the PR's;
 - the sweep is bound to one head commit: the PR's head, title and body are read again after it and must be unchanged;
 - `--merge` needs every check passed or skipped; only a fork's `pr-text` may fail, since it never had the list;
-- `--merge` needs the review the ruleset asks for, which the bypass push would skip: a Copilot review of the head
-  commit, every review thread resolved, and every thread someone else opened answered in it. With no Copilot review of
-  the head it requests one and refuses; `--without-copilot=<reason>` lands without it and says why on the PR.
+- `--merge` needs the review the ruleset asks for, which the bypass push would skip: a Copilot review of the PR (it
+  reviews once, when the PR opens; fixes after it are not reviewed again, so review rounds stay capped), every review
+  thread resolved, and every thread someone else opened answered in it. With no Copilot review it requests one and
+  refuses; `--without-copilot=<reason>` lands without it and says why on the PR.
 """
 
 from __future__ import annotations
@@ -138,8 +139,8 @@ def review_gaps(pull: dict, head: str, me: str) -> list[str]:
     if partial:
         return [f"more {partial[0]} than one read returns: check this PR by hand"]
     gaps = []
-    if not any(_is_copilot(r.get("author")) and (r.get("commit") or {}).get("oid") == head for r in reviews["nodes"]):
-        gaps.append(f"no Copilot review of the head commit {head[:12]}")
+    if not any(_is_copilot(r.get("author")) for r in reviews["nodes"]):
+        gaps.append("no Copilot review of this PR")
     for thread in threads["nodes"]:
         authors = [(c.get("author") or {}).get("login") for c in thread["comments"]["nodes"]]
         where = f"{thread.get('path')}:{thread.get('line') or '-'}"
@@ -169,7 +170,7 @@ def _reviewed(pr: str, head: str, without_copilot: str | None, me: str, env: dic
     if gaps:
         raise Refused(f"PR #{pr} is not reviewed: " + "; ".join(gaps))
     if without_copilot:
-        waiver = f"Landing without a Copilot review of {head[:12]}: {without_copilot}"
+        waiver = f"Landing {head[:12]} without a Copilot review: {without_copilot}"
         if not _sweep(waiver, "the waiver's reason", env):  # it is posted on a public PR, like any other text
             raise Refused("the waiver's reason is not clean: say why without it")
         _run("gh", "pr", "comment", pr, "--body", waiver)

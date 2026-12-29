@@ -1,4 +1,4 @@
-"""`make merge` lands by bypass, so it holds the review the ruleset would: a Copilot review of the head commit, every
+"""`make merge` lands by bypass, so it holds the review the ruleset would: a Copilot review of the PR, every
 thread resolved, and every thread someone else opened answered before it was resolved (tools/premerge.py)."""
 
 from __future__ import annotations
@@ -34,9 +34,10 @@ def test_a_copilot_review_of_the_head_with_every_thread_answered_and_resolved_la
 
 
 def test_no_copilot_review_or_one_of_an_older_commit_stops_the_merge():
-    assert premerge.review_gaps(_pull([]), HEAD, ME) == [f"no Copilot review of the head commit {HEAD[:12]}"]
-    assert premerge.review_gaps(_pull([(COPILOT, "b" * 40), ("someone", HEAD)]), HEAD, ME) == [
-        f"no Copilot review of the head commit {HEAD[:12]}"]
+    assert premerge.review_gaps(_pull([]), HEAD, ME) == ["no Copilot review of this PR"]
+    assert premerge.review_gaps(_pull([("someone", HEAD)]), HEAD, ME) == ["no Copilot review of this PR"]
+    # Copilot reviews once, when the PR opens: the fixes pushed after that review are not reviewed again (round cap).
+    assert premerge.review_gaps(_pull([(COPILOT, "b" * 40)]), HEAD, ME) == []
 
 
 def test_an_open_thread_or_one_resolved_with_no_answer_stops_the_merge():
@@ -58,7 +59,7 @@ def test_only_the_copilot_bot_counts_not_a_user_whose_login_starts_with_copilot(
                                         "commit": {"oid": HEAD}},
                                        {"author": {"__typename": "User", "login": COPILOT}, "commit": {"oid": HEAD}}]},
                  "reviewThreads": {"nodes": []}}
-    assert premerge.review_gaps(lookalike, HEAD, ME) == [f"no Copilot review of the head commit {HEAD[:12]}"]
+    assert premerge.review_gaps(lookalike, HEAD, ME) == ["no Copilot review of this PR"]
 
 
 def test_a_thread_the_lander_opened_needs_resolving_but_no_second_voice():

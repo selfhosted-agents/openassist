@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""check_scope.py [--all]: the part of the Python suite `make check` leaves out for this change, as a pytest marker suffix.
+"""check_scope.py [--all] [--lanes]: the part of the Python suite `make check` leaves out for this change, as a pytest marker suffix.
 
 Prints ` and not tooling and not bench`, part of it, or nothing, for the Makefile to append to `not real_engine`; says on
 stderr why. The change is every path that differs from the merge base with origin/master, committed or not. In a PR check
 that is the PR merged with master, so a PR touching tools/repo_sets.py runs the tooling tests. No merge
 base, no git, `--all` or OPENASSIST_CHECK_ALL=1: nothing is left out. The sets are in tools/repo_sets.py. A crash prints
-nothing, and nothing left out is the safe side.
+nothing, and nothing left out is the safe side. `--lanes` prints instead which of ci.yml's toolchain lanes a pull request
+needs (`repo_sets.ci_lanes`), one `name=true|false` line each for $GITHUB_OUTPUT.
 """
 from __future__ import annotations
 
@@ -35,7 +36,20 @@ def changed_paths(repo: Path, base: str = BASE) -> list[str] | None:
         return None
 
 
+def lanes(argv: list[str]) -> int:
+    """`--lanes`: ci.yml's lanes for this change, as `name=true|false` lines for $GITHUB_OUTPUT; says on stderr why."""
+    forced = "--all" in argv or os.environ.get("OPENASSIST_CHECK_ALL") == "1"
+    changed = None if forced else changed_paths(Path.cwd())
+    chosen = repo_sets.ci_lanes(changed)
+    off = [name for name, on in chosen.items() if not on]
+    print(f"check: {'every lane runs' if not off else 'left out, nothing changed needs them: ' + ', '.join(off)}", file=sys.stderr)
+    print("".join(f"{name}={'true' if on else 'false'}\n" for name, on in chosen.items()), end="")
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if "--lanes" in argv:
+        return lanes(argv)
     forced = "--all" in argv or os.environ.get("OPENASSIST_CHECK_ALL") == "1"
     changed = None if forced else changed_paths(Path.cwd())
     skips = repo_sets.check_skips(changed)

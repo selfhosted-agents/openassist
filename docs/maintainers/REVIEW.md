@@ -113,11 +113,14 @@ rather than spending another round. A finding that needs a design decision becom
 linked from the pull request, never argued out on the diff; a bug the diff introduces is always
 blocking, never a suggestion.
 
-Copilot reviews every PR, and again on each push. Its review of the head commit is required before the merge
-(`make merge` checks it), but it never counts as the approval. When Copilot cannot review, the maintainer lands with
+Copilot reviews every PR once, when it opens; it does not review again on push. That review is required before the
+merge (`make merge` checks it), but it never counts as the approval. Its findings get the same two rounds as any review:
+the author fixes the first round and may request one more review (`gh pr edit <n> --add-reviewer @copilot`); a finding
+after that is fixed only if it is a concrete security hole, leak or data loss in the change, otherwise it becomes an
+issue linked in the reply, and the thread is resolved either way. When Copilot cannot review, the maintainer lands with
 `make merge PR=<n> WITHOUT_COPILOT='<reason>'`, which posts the reason on the pull request.
 
-A PR merges once CI passes, Copilot has reviewed the head commit, every thread is resolved and no review requests
+A PR merges once CI passes, Copilot has reviewed it, every thread is resolved and no review requests
 changes. The maintainer
 merges it, squashed. A review that requests changes blocks the merge until the reviewer re-reviews
 or says otherwise on the pull request.
