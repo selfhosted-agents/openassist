@@ -584,6 +584,11 @@ def _repo_sets():
     return sys.modules["repo_sets"]
 
 
+# A test that needs npm (the built bundle) or go (the gateway binary): a PR whose lanes skip those toolchains runs the
+# PR tier's suites with `-m "not toolchain"` (.github/workflows/ci.yml), so its docs guards still run.
+TOOLCHAIN_FIXTURES = {"bundle", "gateway_binary"}
+
+
 def pytest_collection_modifyitems(config, items):
     """Mark the tooling tests `tooling` and the memory bench `bench` by path, from the lists in tools/repo_sets.py: `make check`
     leaves them out unless the change touches their paths (tools/check_scope.py)."""
@@ -597,3 +602,5 @@ def pytest_collection_modifyitems(config, items):
             continue
         if rel in marks:
             item.add_marker(marks[rel])
+        if TOOLCHAIN_FIXTURES & set(getattr(item, "fixturenames", ())):
+            item.add_marker("toolchain")

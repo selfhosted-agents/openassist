@@ -157,6 +157,7 @@ markers = [
     "slow: needs a real socket, a subprocess, or wall-clock sleeps. These stay in the default suite (like `anonymous`, this marker is documentation and selection, not exclusion — `make check` runs everything); `pytest -m slow` runs just them, `pytest -m 'not slow'` skips them.",
     "tooling: a test of this repository's own tooling (the soak, the benches, the workflows), by path from tools/repo_sets.py TOOLING_TESTS (tests/conftest.py). `make check` leaves it out unless the change touches tools/repo_sets.py TOOLING_PATHS (tools/check_scope.py); `make check-all` and `make test` run it.",
     "bench: the memory recall bench's floors (tools/repo_sets.py BENCH_TESTS), minutes of index building. `make check` leaves it out unless the change touches BENCH_PATHS; `make check-all` and `make test` run it.",
+    "toolchain: needs npm (the built bundle) or go (the gateway binary), by fixture (tests/conftest.py TOOLCHAIN_FIXTURES). A pull request whose CI lanes skip those toolchains runs the PR tier with `-m 'not toolchain'`.",
     "shipped_reauth: reads `approvals.reauth` as shipped, without the suite's `risky` override (tests/conftest.py).",
     "real_engine: floods a real Docker engine's port forward and needs the engine to itself (a journey beside it starves the forward and every connection goes unanswered). `make test`, so `make check`, deselects it; `make test-engine` runs it.",
 ]

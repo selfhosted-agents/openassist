@@ -211,7 +211,9 @@ def test_the_identity_sweep_and_the_repository_tests_run_on_every_pull_request_w
     steps = {step.get("id"): step for step in _check_steps()}
     assert "outputs." not in steps["identity"]["if"].replace("steps.mode.outputs.run", ""), "the sweep has no lane"
     assert "outputs." not in steps["prsuites"]["if"].replace("steps.mode.outputs.run", "").replace("steps.mode.outputs.full", "")
-    assert 'suites="tests/repo"' in steps["prsuites"]["run"]
+    for suite in ("tests/architecture", "tests/repo", "tests/settings", "tests/contract"):
+        assert suite in steps["prsuites"]["run"], suite      # the docs guards live in all four
+    assert '[ "$PYTHON_LANE" = "true" ] || only=(-m "not toolchain")' in steps["prsuites"]["run"]
 
 
 def test_every_toolchain_step_of_the_pr_tier_names_its_lane():
@@ -231,4 +233,17 @@ def test_a_fork_pull_request_runs_the_same_lanes_and_always_the_sweep_and_the_re
     for step, lane in lanes.items():
         assert steps[step]["if"] == f"steps.lanes.outputs.{lane} == 'true'", step
     assert "if" not in steps["identity"], "the sweep has no lane"
-    assert steps["repo"]["if"] == "steps.lanes.outputs.python != 'true'" and "tests/repo" in steps["repo"]["run"]
+    assert steps["repo"]["if"] == "steps.lanes.outputs.python != 'true'" and '-m "not toolchain"' in steps["repo"]["run"]
+    for suite in ("tests/architecture", "tests/repo", "tests/settings", "tests/contract"):
+        assert suite in steps["repo"]["run"], suite
+
+
+def test_a_pr_without_the_python_lane_still_runs_the_docs_guards_and_leaves_out_only_toolchain_tests():
+    done = subprocess.run([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--collect-only", "-m", "not toolchain",
+                           "tests/architecture/test_seam_graph.py", "tests/architecture/test_data_map.py",
+                           "tests/contract/test_frontend_bundle.py"], cwd=REPO, capture_output=True, text=True)
+    collected = done.stdout
+    assert "test_the_seam_graph_is_what_the_generator_writes_today" in collected
+    assert "test_every_compose_volume_is_on_the_map" in collected
+    assert "test_the_built_bundle_matches_the_source_it_claims" not in collected      # needs npm
+    assert "test_every_source_file_the_bundle_hash_digests_is_tracked_by_git" in collected

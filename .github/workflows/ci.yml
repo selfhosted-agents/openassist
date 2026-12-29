@@ -66,7 +66,7 @@ jobs:
       # The `nightly` job reads it: a green night closes the ci-nightly issue only when the suites ran.
       full: ${{ steps.mode.outputs.full }}
     # The toolchain lanes a PR runs (tools/check_scope.py --lanes, sets in tools/repo_sets.py): a docs-only PR runs the
-    # identity sweep and tests/repo and nothing else. Every other event runs every lane.
+    # identity sweep and the PR tier's four test directories (no npm or go). Every other event runs every lane.
     env:
       LANE_ALL: ${{ github.event_name != 'pull_request' }}
     steps:
@@ -221,11 +221,12 @@ jobs:
         env:
           PYTEST_ADDOPTS: "-rs"
           PYTHON_LANE: ${{ steps.mode.outputs.python }}
-        # Four workers: a hosted runner has four vCPUs. tests/repo always (the docs rules are there); the rest with Python.
+        # Four workers: a hosted runner has four vCPUs. The four directories always run (the docs guards are in them); a PR
+        # without the Python lane has no npm or go, so it leaves out the tests that need one (the `toolchain` marker).
         run: |
-          suites="tests/repo"
-          [ "$PYTHON_LANE" = "true" ] && suites="tests/architecture tests/repo tests/settings tests/contract"
-          uv run pytest -q -n 4 --dist loadgroup $suites
+          only=()
+          [ "$PYTHON_LANE" = "true" ] || only=(-m "not toolchain")
+          uv run pytest -q -n 4 --dist loadgroup "${only[@]}" tests/architecture tests/repo tests/settings tests/contract
 
       - id: python
         name: the python suite
@@ -297,7 +298,8 @@ jobs:
           fetch-depth: 0   # as `check`: some tests resolve an older commit or take a merge base
           persist-credentials: false
 
-      # The same lanes as `check` (tools/check_scope.py --lanes): a docs-only fork PR runs the sweep and tests/repo.
+      # The same lanes as `check` (tools/check_scope.py --lanes): a docs-only fork PR runs the sweep and the PR tier's
+      # four directories without the tests that need npm or go.
       - id: lanes
         run: python3 tools/check_scope.py --lanes >> "$GITHUB_OUTPUT"
 
@@ -379,12 +381,12 @@ jobs:
           VITEST_MAX_WORKERS: "4"
         run: npm --prefix frontend test --silent
       - id: repo
-        name: the repository tests
+        name: the architecture, repository, settings and contract tests
         if: steps.lanes.outputs.python != 'true'
         timeout-minutes: 10
         env:
           PYTEST_ADDOPTS: "-rs"
-        run: uv run pytest -q -n 4 --dist loadgroup tests/repo
+        run: uv run pytest -q -n 4 --dist loadgroup -m "not toolchain" tests/architecture tests/repo tests/settings tests/contract
       - id: python
         name: the python suite
         if: steps.lanes.outputs.python == 'true'
