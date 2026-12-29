@@ -47,7 +47,7 @@ BAKED_LINE = 'RELEASE_VERSION=""'
 #: What an install runs from, besides `docker-compose.yml` (generated) and `install.sh` (baked): every path is named for what reads it.
 #:  deploy/mint-secrets.sh, keep-logs.sh   called by install.sh on every install and update
 #:  deploy/doctor.py                       `install.sh doctor`; loads the two core/inference modules by path, and reads hostd.acl.yaml
-#:  deploy/backup.sh, restore.sh           the only way to back up or restore a stack without `make`
+#:  deploy/backup.sh, reset.sh, restore.sh the only way to back up, reset or restore a stack without `make`
 #:  deploy/archive_members.py             restore.sh's check of every archive member; loads core/db/backup/archive.py by path
 #:  deploy/uids.table, volume-init.py      mounted as `configs:` into the services that apply the volumes' owners
 #:  config/smokescreen/*.yaml              mounted as `configs:` into the four egress proxies
@@ -67,6 +67,7 @@ RUNTIME_FILES = (
     "deploy/doctor.py",
     "deploy/keep-logs.sh",
     "deploy/mint-secrets.sh",
+    "deploy/reset.sh",
     "deploy/restore.sh",
     "deploy/uids.table",
     "deploy/volume-init.py",
