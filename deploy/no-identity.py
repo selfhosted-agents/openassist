@@ -45,6 +45,7 @@ Exit 0 and print nothing on a clean tree. Every hit prints its file, line and wh
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import gzip
 import io
@@ -499,11 +500,14 @@ def main() -> int:
     if sys.argv[1:] not in ([], ["--message"]):
         print(USAGE, file=sys.stderr)
         return 2
-    named = _denylist_path()
-    if os.environ.get(DENYLIST_ENV) and not (_denied(named) or _hosts(named) or _subnets(named)):
+    named, parsing = _denylist_path(), io.StringIO()
+    with contextlib.redirect_stderr(parsing):  # a refusal is one line; the parser's notes print only when the sweep runs
+        usable = bool(_denied(named) or _hosts(named) or _subnets(named))
+    if os.environ.get(DENYLIST_ENV) and not usable:
         print(f"no-identity: {DENYLIST_ENV} names a file that is missing, not UTF-8 or holds no terms; nothing was swept",
               file=sys.stderr)
         return 2
+    sys.stderr.write(parsing.getvalue())
     if sys.argv[1:] == ["--message"]:
         hits = message_hits(sys.stdin.read())
         if hits:

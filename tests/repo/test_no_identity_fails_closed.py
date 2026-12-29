@@ -31,7 +31,7 @@ def test_a_named_list_that_gives_no_terms_fails_the_sweep(tmp_path: Path, conten
         listing.write_bytes(content)
     done = _sweep("--message", listing=listing, text="an ordinary sentence\n")
     assert done.returncode == 2
-    assert "OPENASSIST_SCRUB_DENYLIST" in done.stderr
+    assert "OPENASSIST_SCRUB_DENYLIST" in done.stderr and len(done.stderr.splitlines()) == 1, done.stderr
 
 
 def test_a_named_list_with_a_term_applies_it(tmp_path: Path) -> None:
