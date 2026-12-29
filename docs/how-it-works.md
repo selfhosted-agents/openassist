@@ -11,11 +11,11 @@ plugin is installed with that folder, its reads at Allow.
 - **Tools run in view.** While it works, a line reads "Using tools · 2 so far · read_file"; when done, "Used 3 tools ·
   2.4s". Tap it and each call is a row: the tool, what it was asked for, and "✓ Ran · 0.4s". The answer streams in
   below, with the page it took the hours from.
-- **The search needed no card.** A web search or an allowed page runs once the private-data check has read what
-  would leave; a line of your private notes in the query would have raised a card instead.
 - **The chat remembers what it read.** A chip by the message box now says "Private · writes and sends ask first in
   this chat", with **Start clean** beside it. Ask it to add the hours to the note, and a card shows the exact file and
   text, with **Allow once** and **Deny**.
+- **A search asks about words you did not type.** The museum's name is the note's, not yours, so searching for it
+  raises a card with the query. **Allow for this task** lets this chat's searches run until Start clean.
 - **What a tap covers.** **Allow once** is that exact call and nothing is kept; **Allow for this task** lets the same
   call repeat until the task ends; and a card your chat's permission mode controls may offer **Allow workspace edits
   in this chat** (edits in the shell's scratch folder), which lasts until Start clean.

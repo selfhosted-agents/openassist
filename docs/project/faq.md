@@ -31,8 +31,9 @@ Ollama runs on the host and the containers reach it.
 
 ## What does it cost to run?
 
-The software is free (MIT). You pay your model provider on your own key, and a **daily ceiling** (5 USD as shipped)
-refuses spend past it, so a month cannot pass about 150 USD unless you raise it. A typical month has not been
+The software is free (MIT). You pay your model provider on your own key. The **daily ceiling** (5 USD as shipped) is
+a nominal budget of about 150 USD over 30 days, not a hard cap: the agent reports its own usage
+([rt-37](../security.md#the-boundaries)). A typical month has not been
 measured: it depends on your model and how much you ask. Every answer shows its cost, and
 [the numbers](../manual/the-numbers.md) add them up. A model on your own machine costs nothing but electricity.
 

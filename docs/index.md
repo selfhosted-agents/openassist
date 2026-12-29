@@ -11,8 +11,8 @@ hide:
 **A self-hosted personal assistant built for the day the model gets fooled.**
 
 It chats, reads folders you grant, searches the web, remembers what you tell it and runs community plugins, on your
-own machine, with the model you choose. Any text it reads can try to steer the model, so it is built so that a fooled
-model still cannot reach your keys or the internet, and anything risky waits for your tap.
+own machine, with the model you choose. Any text it reads can try to steer the model, so the agent process has no
+direct internet route and no provider keys, and every tool call goes through the sentinel, a separate process.
 
 [Install in 10 minutes](get-started/install.md){ .md-button .md-button--primary }
 [Is it safe?](security.md){ .md-button }
