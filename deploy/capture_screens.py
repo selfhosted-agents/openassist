@@ -94,16 +94,26 @@ def say(line: str) -> None:
 def tear_down(home: Path) -> None:
     """Every room this stack's own broker started, then this project and its volumes. The `-p` is on the line that destroys, so
     `tests/deploy/test_compose.py` can read it there. Only the run that holds the lock (made the notes folder) tears down:
-    a second capture that was refused at its start must not take the first one's stack with it."""
+    a second capture that was refused at its start must not take the first one's stack with it. The lock goes last, after
+    `down -v`, and only once it finished: a capture started while this one is still deleting its project, or after a
+    teardown that failed, would bring the same project up."""
     if not seed.owns_the_notes_folder(home):
         say(f"left the stack alone: this home did not start the running capture (or {seed.NOTES_FOLDER.parent} was removed by hand; "
             f"then: docker compose -p {PROJECT} down -v)")
         return
     seed.remove_the_rooms(say)
-    seed.remove_the_notes_folder(home)
     teardown = ["docker", "compose", "-p", PROJECT, "-f", str(REPO / "docker-compose.yml"),
                 "-f", str(REPO / "deploy" / "journey.override.yml"), "-f", str(OVERLAY), "down", "-v", "--remove-orphans"]
-    subprocess.run(teardown, cwd=REPO, check=False, timeout=TEARDOWN_SECS, capture_output=True, text=True, env=_env())
+    try:
+        finished = subprocess.run(teardown, cwd=REPO, check=False, timeout=TEARDOWN_SECS, capture_output=True, text=True,
+                                  env=_env()).returncode == 0
+    except subprocess.TimeoutExpired:
+        finished = False
+    if finished:
+        seed.remove_the_notes_folder(home)
+    else:
+        say(f"kept the lock ({seed.NOTES_FOLDER.parent}): `down -v` did not finish. Run docker compose -p {PROJECT} down -v, "
+            "then remove that folder")
 
 
 # ------------------------------------------------------------------------------------------ the stack --

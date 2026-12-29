@@ -38,7 +38,7 @@ Directory names differ from product names; the glossary maps them.
 
 ## Setup
 
-Python 3.11+ with uv, Go 1.26+ and Node 22:
+Python 3.11+ with uv, Go 1.26+ and Node 24:
 
 ```sh
 uv sync && npm --prefix frontend ci && uv run openassist migrate

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import struct
+import subprocess
 import zlib
 from pathlib import Path
 
@@ -127,7 +128,7 @@ def test_shoot_empties_only_a_new_empty_or_earlier_shoots_folder(tmp_path: Path,
 def test_a_capture_refused_at_its_start_leaves_the_running_ones_stack_alone(tmp_path: Path, monkeypatch):
     screens = _screens(monkeypatch, tmp_path)
     calls: list[object] = []
-    monkeypatch.setattr(screens.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    monkeypatch.setattr(screens.subprocess, "run", lambda cmd, **kw: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0))
     monkeypatch.setattr(screens.seed, "remove_the_rooms", lambda say: calls.append("rooms"))
     monkeypatch.setattr(screens, "mint", lambda home: (_ for _ in ()).throw(AssertionError("minted before taking the lock")))
     first, second = tmp_path / "first", tmp_path / "second"
@@ -139,3 +140,31 @@ def test_a_capture_refused_at_its_start_leaves_the_running_ones_stack_alone(tmp_
     assert screens.seed.owns_the_notes_folder(first)
     screens.tear_down(first)
     assert calls[0] == "rooms" and "down" in calls[1], "the owner still tears down"
+
+
+def test_the_lock_outlives_the_teardown_so_no_second_capture_starts_on_a_project_being_deleted(tmp_path: Path, monkeypatch):
+    screens = _screens(monkeypatch, tmp_path)
+    held: list[bool] = []
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setattr(screens.seed, "remove_the_rooms", lambda say: None)
+
+    def down(code):  # noqa: ANN001, ANN202
+        def run(cmd, **kw):  # noqa: ANN001, ANN003, ANN202
+            held.append(screens.seed.owns_the_notes_folder(home))
+            if code is None:
+                raise subprocess.TimeoutExpired(cmd, 1)
+            return subprocess.CompletedProcess(cmd, code)
+        return run
+
+    for code in (1, None):                   # `down -v` failed, or ran out of time: the project may still be there
+        screens.seed.make_the_notes_folder(home)
+        monkeypatch.setattr(screens.subprocess, "run", down(code))
+        screens.tear_down(home)
+        assert screens.seed.owns_the_notes_folder(home), "the lock stays while the project may still exist"
+        screens.seed.remove_the_notes_folder(home)
+    screens.seed.make_the_notes_folder(home)
+    monkeypatch.setattr(screens.subprocess, "run", down(0))
+    screens.tear_down(home)
+    assert held == [True, True, True], "`down -v` always runs while this capture holds the lock"
+    assert not screens.seed.owns_the_notes_folder(home), "and the lock goes once the project has"
