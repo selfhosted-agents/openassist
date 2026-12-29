@@ -242,6 +242,12 @@ def test_whether_a_merge_needs_the_journey_is_read_from_masters_paths_on_the_prs
     assert premerge._needs_journey("m" * 40, HEAD) is False
 
 
+def test_a_skipped_journey_lands_and_a_failed_or_running_one_does_not():
+    assert premerge.check_gaps([*GREEN, _run_of("journey", "skipped")], fork=False) == []
+    assert premerge.check_gaps([*GREEN, _run_of("journey", "failure")], fork=False) == ["journey is failure"]
+    assert premerge.check_gaps([*GREEN, _run_of("journey", None, "in_progress")], fork=False) == ["journey is in_progress"]
+
+
 def test_a_forks_head_needs_check_fork_and_may_fail_only_pr_text():
     fork = [_run_of("check", "skipped"), _run_of("check-fork"), _run_of("pr-text", "failure"), _run_of("nightly", "skipped"),
             _run_of("gitleaks")]
