@@ -81,7 +81,8 @@ all three images for both platforms and assembles the bundle, and pushes, attest
    A candidate is marked a pre-release, so `releases/latest` never serves it.
 
 **When the scan stops a release**, nothing was pushed. Bump the base image or the pin that carries the package; accept a
-finding in `deploy/trivyignore.yaml` only when no release has the fix, with the reason and a date at most four months out,
+finding in `deploy/trivyignore.yaml` only when no release has the fix, or the fix needs a larger move tracked in an issue
+the entry links, with the reason and a date at most four months out,
 and cut the next patch from the fixed commit.
 
 If a job fails, re-run the failed jobs: the images are rebuilt from the same commit and the bundle pins the digests that
