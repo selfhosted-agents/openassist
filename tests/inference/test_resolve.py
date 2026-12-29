@@ -284,9 +284,9 @@ def test_the_console_copies_the_vaults_answer_where_the_agent_reads_it(two_volum
     assert (two_volumes / "policy" / chosen_mod.MIRROR).exists() and not (two_volumes / "state" / chosen_mod.MIRROR).exists()
 
 
-def test_a_default_install_upgraded_keeps_background_and_utility_on_its_local_model(two_volumes, monkeypatch):
-    """The shipped routing names no model, so on upgrade the chosen list holds only the embedder. Until the owner chooses a
-    model on this machine, auto keeps what it did: never a silent move from this machine to the cloud, nor utility left with nothing."""
+def test_a_default_install_upgraded_with_refusing_off_keeps_background_and_utility_on_its_local_model(two_volumes, monkeypatch):
+    """The shipped routing names no model, so on upgrade the chosen list holds only the embedder. Until the owner chooses a model on
+    this machine, an install that kept refusing off keeps auto where it was: never a silent move from this machine to the cloud."""
     from core.inference import capability
     from core.types import Capabilities
 
@@ -294,11 +294,44 @@ def test_a_default_install_upgraded_keeps_background_and_utility_on_its_local_mo
 
     monkeypatch.setattr(capability, "detect", lambda *a, **k: Capabilities(ram_gb=64.0))
     _local(monkeypatch, "qwen2.5:7b-instruct", "nomic-embed-text", chosen=False)
-    chosen_mod.mirror([{"slug": "ollama-local", "model": "nomic-embed-text", "sources": {"settings": 1}}])
+    chosen_mod.mirror([{"slug": "ollama-local", "model": "nomic-embed-text", "sources": {"settings": 1}}], enforce=False)
 
     assert resolve_mod.resolve("background", dial=_dial()).members == (("ollama-local", "qwen2.5:7b-instruct"),)
     assert resolve_mod.resolve("utility", dial=_dial()).members == (("ollama-local", "qwen2.5:7b-instruct"),)
     assert autos.offers() == ["qwen2.5:7b-instruct"], "the Models page still offers it to choose"
 
-    chosen_mod.mirror([{"slug": "ollama-local", "model": "nomic-embed-text"}, {"slug": "ollama-local", "model": "llama3.2:3b"}])
+    chosen_mod.mirror([{"slug": "ollama-local", "model": "nomic-embed-text"}, {"slug": "ollama-local", "model": "llama3.2:3b"}], enforce=False)
     assert autos.local_model() is None, "once the owner chose a model here, auto takes only what was chosen"
+
+
+@pytest.mark.parametrize("told", [None, True, "a copy written before it said whether the vault refuses"])
+def test_a_new_install_whose_vault_refuses_picks_no_model_nobody_chose_and_offers_them(two_volumes, monkeypatch, told):
+    """A fresh install refuses a model nobody chose (rt-75), so auto never takes one the host's Ollama lists: the reader and utility
+    roles say nothing is chosen, background rides the chat chain, and the Models page offers the listed models to choose."""
+    import json
+
+    from core.inference import chosen as chosen_mod
+
+    _local(monkeypatch, "qwen2.5:14b-instruct", "llama3.2:3b", "nomic-embed-text", chosen=False)
+    if told is True:
+        chosen_mod.mirror([{"slug": "ollama-local", "model": "nomic-embed-text"}], enforce=True)
+    elif told:
+        (two_volumes / "policy").mkdir()
+        (two_volumes / "policy" / chosen_mod.MIRROR).write_text(json.dumps({"pairs": [["ollama-local", "nomic-embed-text"]]}), encoding="utf-8")
+
+    assert chosen_mod.refusing() is True and autos.local_model() is None
+    reader = resolve_mod.resolve("reader", dial=_dial(chain=()))
+    assert reader.members == () and reader.why == resolve_mod.NO_READER_MODEL
+    utility = resolve_mod.resolve("utility", dial=_dial())
+    assert utility.members == () and utility.why == resolve_mod.NO_LOCAL_MODEL
+    assert resolve_mod.resolve("background", dial=_dial()).members == tuple(CHAT)
+    assert autos.offers() == ["llama3.2:3b", "qwen2.5:14b-instruct"]
+
+
+def test_turning_refusing_on_or_off_is_what_the_agents_copy_says(two_volumes):
+    from core.inference import chosen as chosen_mod
+
+    chosen_mod.mirror([], enforce=False)
+    assert chosen_mod.refusing() is False
+    chosen_mod.mirror([], enforce=True)
+    assert chosen_mod.refusing() is True

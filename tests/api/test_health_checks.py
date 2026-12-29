@@ -42,9 +42,12 @@ def test_a_model_nobody_asked_is_unknown_never_ok():
 
 
 def test_the_roles_no_model_is_chosen_for_are_one_row_and_a_chosen_role_keeps_its_own():
-    """A fresh install has chosen no model for most roles: one step to take, so one row, not one fail per role."""
-    rows = ops.model_rows([("chat", "Chat", []), ("reader", "Page reader", [_member(last_ok_ms=5)]), ("reviewer", "Safety check", []),
-                           ("summariser", "Summariser", [])])
+    """A fresh install has chosen no model for any job: the owner's next step, one warn row. Once a job has one, a job that resolves to
+    nothing lost a model it had (a local model removed from Ollama): a fail."""
+    empty = [("chat", "Chat", []), ("reviewer", "Safety check", []), ("summariser", "Summariser", [])]
+    first = ops.model_rows(empty)
+    assert [(r["id"], r["state"], r["fix"]) for r in first] == [("model:unchosen", "warn", "Settings › Models: choose one")]
+    rows = ops.model_rows([empty[0], ("reader", "Page reader", [_member(last_ok_ms=5)]), *empty[1:]])
     assert [r["id"] for r in rows] == ["model:unchosen", "model:reader"]
     assert (rows[0]["name"], rows[0]["state"], rows[0]["fix"]) == ("Models", "fail", "Settings › Models: choose one")
     assert rows[0]["sentence"] == "no model is chosen for chat, safety check and summariser"
@@ -114,9 +117,30 @@ def test_the_route_answers_every_row_and_a_source_it_cannot_ask_is_unknown(tmp_p
     rows = {row["id"]: row for row in client.get("/api/v1/health/checks").json()["rows"]}
     assert rows["service:vault"]["state"] == "fail" and rows["scheduler"]["state"] in ("fail", "ok")
     assert rows["channels"]["state"] == "unknown" and "docker compose restart channels" in rows["channels"]["sentence"]
-    assert rows["model:unchosen"]["state"] == "fail" and "chat" in rows["model:unchosen"]["sentence"], "a fresh database has chosen no chat model"
+    assert rows["model:unchosen"]["state"] == "warn" and "chat" in rows["model:unchosen"]["sentence"], "a fresh database has chosen no chat model"
     assert rows["model:refusing"]["state"] == "unknown", "a vault that cannot be asked is never a silent OK"
     assert all(row["state"] in ("ok", "warn", "fail", "unknown") for row in rows.values())
+
+
+def test_a_fresh_install_beside_an_ollama_with_models_pulled_has_no_failing_model_row(tmp_path, monkeypatch):
+    """First run: the host's Ollama lists models nobody chose and the vault refuses any model not chosen (rt-75). No job may answer
+    from a listed model the vault would refuse, so the rows say only that choosing is the next step."""
+    from core.clients import hostd as hostd_client
+    from core.clients import hostd_api as api
+    from core.inference import modelcache
+
+    fresh_db(tmp_path / "h.db").close()
+    monkeypatch.setenv("OPENASSIST_API_TOKEN", "test-token-abc")
+    monkeypatch.setenv("OPENASSIST_POLICY_DIR", str(tmp_path / "policy"))
+    pulled = ("llama3.2:3b", "qwen2.5:14b-instruct", "nomic-embed-text:latest")
+    monkeypatch.setattr(modelcache, "models_for", lambda slug, *a, **k: pulled if slug == "ollama-local" else ())
+    monkeypatch.setattr(hostd_client, "models_chosen", lambda **_kw: api.ModelsChosen(
+        pairs=[{"slug": "ollama-local", "model": "nomic-embed-text"}], enforce=True))
+    client = TestClient(create_app(tmp_path / "h.db"))
+    client.headers.update({"Authorization": "Bearer test-token-abc"})
+    rows = [row for row in client.get("/api/v1/health/checks").json()["rows"] if row["id"].startswith("model:")]
+    assert [(r["id"], r["state"], r.get("fix")) for r in rows] == [("model:unchosen", "warn", "Settings › Models: choose one")]
+    assert {"page reader", "utility"} <= set(rows[0]["sentence"].removeprefix("no model is chosen for ").replace(" and ", ", ").split(", "))
 
 
 def test_a_plugins_last_good_and_last_failed_call_are_read_by_plugin(tmp_path):
