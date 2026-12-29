@@ -377,13 +377,15 @@ def test_the_check_command_refuses_a_bad_version_and_a_version_without_a_changel
 
 
 def test_the_bundle_command_builds_into_a_directory_from_digest_files(tmp_path):
+    """From the newest released section, which a release never empties: `[Unreleased]` is empty right after one."""
+    released = re.search(r"^## \[(\d+\.\d+\.\d+)\] - ", (REPO / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)[1]
     digests = tmp_path / "digests"
     digests.mkdir()
     for name, digest in DIGESTS.items():
         (digests / f"digest-{name}.txt").write_text(digest + "\n", encoding="utf-8")
-    done = _run("bundle", "--version", "0.3.0-rc.1", "--digests", str(digests), "--out", str(tmp_path / "out"), "--unreleased")
+    done = _run("bundle", "--version", released, "--digests", str(digests), "--out", str(tmp_path / "out"))
     assert done.returncode == 0, done.stderr
-    assert done.stdout.split() == ["RELEASE_NOTES.md", "SHA256SUMS", "install.sh", "openassist-0.3.0-rc.1.tar.gz"]
+    assert done.stdout.split() == ["RELEASE_NOTES.md", "SHA256SUMS", "install.sh", f"openassist-{released}.tar.gz"]
     (digests / "digest-openassist.txt").write_text("sha256:short\n", encoding="utf-8")
-    bad = _run("bundle", "--version", "0.3.0-rc.1", "--digests", str(digests), "--out", str(tmp_path / "again"), "--unreleased")
+    bad = _run("bundle", "--version", released, "--digests", str(digests), "--out", str(tmp_path / "again"))
     assert bad.returncode == 1 and "not sha256" in bad.stderr

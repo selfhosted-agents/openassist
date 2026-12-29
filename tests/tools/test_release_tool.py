@@ -517,3 +517,26 @@ def test_main_prints_the_next_steps_and_refusals_exit_nonzero(world, monkeypatch
     assert rt.main(["release", "0.3.0"]) == 1  # the changelog on master is not dated yet
     assert "refused" in capsys.readouterr().err
     assert rt.main(["release"]) == 2 and rt.main(["tag", "0.3.0"]) == 2
+
+
+def test_the_servers_guard_reads_only_the_required_checks_so_the_releases_own_jobs_do_not_stop_it(monkeypatch):
+    """`green <sha>` runs inside the release workflow, whose own jobs are still running on the tag's commit."""
+    own = [check_run(name="verify", conclusion=None, status="in_progress", id=9), check_run(name="scan", conclusion="failure", id=8)]
+    monkeypatch.setattr(rt, "_check_runs", lambda repo, sha: [check_run(id=1), *own])
+    rt.required_green(REPO, "abc123")
+    for runs in ([], own, [check_run(conclusion="failure"), *own], [check_run(status="in_progress", conclusion=None)]):
+        monkeypatch.setattr(rt, "_check_runs", lambda repo, sha, runs=runs: runs)
+        with pytest.raises(rt.Refused, match="has not passed the check"):
+            rt.required_green(REPO, "abc123")
+
+
+def test_green_is_a_command_with_a_commit(monkeypatch, capsys):
+    monkeypatch.setattr(rt, "_check_runs", lambda repo, sha: [])
+    assert rt.main(["green", "abc123"]) == 1 and "has not passed the check" in capsys.readouterr().err
+    assert rt.main(["green"]) == 2
+
+
+def test_a_skipped_check_newer_than_a_green_one_is_no_release():
+    """An idle nightly skips `check` on a commit an earlier run passed or failed: the newest run says nothing was tested."""
+    assert rt.ci_problem([check_run(id=1), check_run(conclusion="skipped", id=2)]).startswith("none of check or check-full ran green")
+    assert rt.ci_problem([check_run(conclusion="failure", id=1), check_run(conclusion="skipped", id=2)]).startswith("none of")

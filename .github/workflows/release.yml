@@ -45,6 +45,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      checks: read    # the tag's commit passed `check` or `check-full` (tools/release.py green)
+      actions: read   # a check-full run's title names the commit it checked
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
@@ -61,6 +63,8 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = push ]; then
@@ -73,6 +77,8 @@ jobs:
             commit="$(git rev-parse "refs/tags/$tag^{commit}")"
             git merge-base --is-ancestor "$commit" origin/master \
               || { echo "::error::$tag points at $commit, which is not on master"; exit 1; }
+            # On the server, not only in `make release`: a tag pushed by hand on an untested commit publishes nothing.
+            python3 -I tools/release.py green "$commit"
             checked="$(python3 deploy/release_bundle.py check "$version")"
           else
             version="$INPUT_VERSION"

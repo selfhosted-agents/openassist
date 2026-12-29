@@ -1,5 +1,6 @@
-"""`make merge` lands by bypass, so it holds the review the ruleset would: a Copilot review of the PR, every
-thread resolved, and every thread someone else opened answered before it was resolved (tools/premerge.py)."""
+"""`make merge` lands by bypass, so it holds the review the ruleset would: a Copilot review of the head, no change a
+person still requests, every thread resolved, and every thread someone else opened answered before it was resolved; and
+the checks of that same head (tools/premerge.py)."""
 
 from __future__ import annotations
 
@@ -23,7 +24,9 @@ def _author(who):
 
 
 def _pull(reviews, threads=()):
-    return {"reviews": {"nodes": [{"author": _author(who), "commit": {"oid": sha}} for who, sha in reviews]},
+    """`reviews`: (who, sha) or (who, sha, state); a review's state is COMMENTED unless given."""
+    return {"reviews": {"nodes": [{"author": _author(r[0]), "commit": {"oid": r[1]}, "state": r[2] if len(r) > 2 else "COMMENTED"}
+                                  for r in reviews]},
             "reviewThreads": {"nodes": [{"isResolved": done, "path": "core/x.py", "line": 3,
                                          "comments": {"nodes": [{"author": {"login": a}} for a in authors]}}
                                         for done, authors in threads]}}
@@ -36,8 +39,18 @@ def test_a_copilot_review_of_the_head_with_every_thread_answered_and_resolved_la
 def test_no_copilot_review_or_one_of_an_older_commit_stops_the_merge():
     assert premerge.review_gaps(_pull([]), HEAD, ME) == ["no Copilot review of this PR"]
     assert premerge.review_gaps(_pull([("someone", HEAD)]), HEAD, ME) == ["no Copilot review of this PR"]
-    # Copilot reviews once, when the PR opens: the fixes pushed after that review are not reviewed again (round cap).
-    assert premerge.review_gaps(_pull([(COPILOT, "b" * 40)]), HEAD, ME) == []
+    assert premerge.review_gaps(_pull([(COPILOT, HEAD, "DISMISSED")]), HEAD, ME) == ["no Copilot review of this PR"]
+    # A head pushed after the review (a rewrite as much as a fix) was not reviewed: it lands only with a stated waiver.
+    assert premerge.review_gaps(_pull([(COPILOT, "b" * 40)]), HEAD, ME) == [
+        f"no Copilot review of the head {HEAD[:12]}: it reviewed {'b' * 12}"]
+
+
+def test_a_change_a_person_still_requests_stops_the_merge_until_they_approve_or_it_is_dismissed():
+    asked = [(COPILOT, HEAD), ("reviewer", "b" * 40, "CHANGES_REQUESTED")]
+    assert premerge.review_gaps(_pull(asked), HEAD, ME) == ["reviewer requested changes"]
+    for after in ("APPROVED", "DISMISSED"):
+        assert premerge.review_gaps(_pull([*asked, ("reviewer", HEAD, after)]), HEAD, ME) == []
+    assert premerge.review_gaps(_pull([*asked, ("reviewer", HEAD, "COMMENTED")]), HEAD, ME) == ["reviewer requested changes"]
 
 
 def test_an_open_thread_or_one_resolved_with_no_answer_stops_the_merge():
@@ -85,7 +98,7 @@ class _Calls:
     def __init__(self, monkeypatch, pull, clean=True):
         self.ran: list[tuple[str, ...]] = []
         monkeypatch.setattr(premerge, "_identity", lambda: (ME, f"1+{ME}{premerge.NOREPLY}"))
-        monkeypatch.setattr(premerge, "_checks_pass", lambda pr, fork: None)
+        monkeypatch.setattr(premerge, "_checks_pass", lambda head, fork: None)
         monkeypatch.setattr(premerge, "_reviews", lambda pr: pull)
         monkeypatch.setattr(premerge, "_sweep", lambda text, what, env: clean)
         monkeypatch.setattr(premerge, "_run", lambda *args: self.ran.append(args) or "")
@@ -133,3 +146,65 @@ def test_the_squash_keeps_each_no_reply_co_author_and_never_a_mailbox(monkeypatc
     monkeypatch.setattr(premerge, "_run", lambda *argv: premerge.json.dumps([commits]))
     assert premerge._co_authors("1", ME) == [f"Co-authored-by: Claude Opus 5.5 <{agent}>",
                                               f"Co-authored-by: helper <7+helper{premerge.NOREPLY}>"]
+
+
+def test_a_review_of_an_older_commit_is_not_asked_again_and_the_waiver_names_the_commit_it_did_review(monkeypatch):
+    calls = _Calls(monkeypatch, _pull([(COPILOT, "b" * 40)]))
+    with pytest.raises(premerge.Refused, match="WITHOUT_COPILOT='<what changed since>'"):
+        calls.merge()
+    assert not any(c[:3] == ("gh", "pr", "edit") for c in calls.ran), "Copilot reviews once: no second request"
+    calls = _Calls(monkeypatch, _pull([(COPILOT, "b" * 40)]))
+    monkeypatch.setattr(premerge, "_co_authors", lambda pr, name: [])
+    monkeypatch.setattr(premerge.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("squashed")))
+    with pytest.raises(AssertionError, match="squashed"):          # past the review: the waiver is posted first
+        calls.merge(without="the two threads' fixes")
+    assert calls.posted()[0][-1] == (f"Landing {HEAD[:12]} without a Copilot review of it (Copilot reviewed {'b' * 12}): "
+                                     "the two threads' fixes")
+
+
+def _run_of(name, conclusion="success", status="completed", id=1):
+    return {"id": id, "name": name, "status": status, "conclusion": conclusion}
+
+
+GREEN = [_run_of("check"), _run_of("check-fork", "skipped"), _run_of("nightly", "skipped"), _run_of("pr-text"),
+         _run_of("gitleaks"), _run_of("deploy", "skipped")]
+
+
+def test_the_checks_of_the_head_land_only_with_the_gate_passed_and_nothing_else_failed_or_skipped_unexpectedly():
+    assert premerge.check_gaps(GREEN, fork=False) == []
+    assert premerge.check_gaps([r for r in GREEN if r["name"] != "check"], fork=False) == ["`check` has not passed on the head"]
+    skipped = [_run_of("check", "skipped") if r["name"] == "check" else r for r in GREEN]
+    assert premerge.check_gaps(skipped, fork=False) == ["`check` has not passed on the head"]
+    assert premerge.check_gaps([*GREEN, _run_of("gitleaks", "skipped", id=2)], fork=False) == ["gitleaks is skipped"]
+    assert premerge.check_gaps([*GREEN, _run_of("codeql", None, "in_progress")], fork=False) == ["codeql is in_progress"]
+    assert premerge.check_gaps([*GREEN, _run_of("check", "failure", id=2)], fork=False) == ["`check` has not passed on the head"]
+    for required in premerge.REQUIRED:                     # the ruleset's other checks: absent is no pass
+        assert premerge.check_gaps([r for r in GREEN if r["name"] != required], fork=False) == [f"`{required}` did not run on the head"]
+
+
+def test_a_forks_head_needs_check_fork_and_may_fail_only_pr_text():
+    fork = [_run_of("check", "skipped"), _run_of("check-fork"), _run_of("pr-text", "failure"), _run_of("nightly", "skipped"),
+            _run_of("gitleaks")]
+    assert premerge.check_gaps(fork, fork=True) == []
+    assert premerge.check_gaps(fork, fork=False) == ["`check` has not passed on the head", "pr-text is failure"]
+    assert premerge.check_gaps([r for r in fork if r["name"] != "check-fork"], fork=True) == ["`check-fork` has not passed on the head"]
+
+
+def test_the_checks_read_are_the_swept_heads_not_the_prs_current_ones(monkeypatch):
+    asked = []
+    monkeypatch.setattr(premerge, "_run", lambda *argv: asked.append(argv) or "\n".join(map(premerge.json.dumps, GREEN)))
+    premerge._checks_pass(HEAD, fork=False)
+    assert f"repos/{{owner}}/{{repo}}/commits/{HEAD}/check-runs?per_page=100" in asked[0]
+
+
+def test_untracked_python_beside_the_tools_refuses_before_the_sweep_runs(monkeypatch):
+    answers = {("rev-parse", "--abbrev-ref", "HEAD"): "master", ("rev-parse", "HEAD"): HEAD, ("rev-parse", "origin/master"): HEAD,
+               ("status", "--porcelain", "--untracked-files=no"): ""}
+    for listed, refused in (("", False), ("tools/__pycache__/x.cpython-313.pyc", False), ("tools/json.py", True),
+                            ("deploy/notes.txt\0deploy/re.py", True)):
+        monkeypatch.setattr(premerge, "_git", lambda *a, listed=listed: listed if a[0] == "ls-files" else answers.get(a, ""))
+        if refused:
+            with pytest.raises(premerge.Refused, match="untracked Python beside the tools"):
+                premerge._clean_master()
+        else:
+            assert premerge._clean_master() == HEAD

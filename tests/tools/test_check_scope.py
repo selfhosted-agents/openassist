@@ -195,11 +195,54 @@ def test_a_pull_request_runs_only_the_toolchain_lanes_its_paths_need(changed, la
     assert repo_sets.ci_lanes(changed) == lanes
 
 
-def test_lanes_prints_one_github_output_line_a_lane(moved_tree):
-    done = subprocess.run([sys.executable, str(REPO / "tools" / "check_scope.py"), "--lanes"], cwd=moved_tree,
+def test_lanes_prints_one_github_output_line_a_lane_then_the_pr_tiers_tests(moved_tree):
+    done = subprocess.run([sys.executable, "-I", str(REPO / "tools" / "check_scope.py"), "--lanes"], cwd=moved_tree,
                           capture_output=True, text=True, check=True)
-    assert [line.split("=")[0] for line in done.stdout.splitlines()] == list(repo_sets.CI_LANES)
-    assert all(line.split("=")[1] in ("true", "false") for line in done.stdout.splitlines())
+    lines = dict(line.split("=", 1) for line in done.stdout.splitlines())
+    assert list(lines) == [*repo_sets.CI_LANES, "tests", "marks", "gosuite"]
+    assert all(lines[lane] in ("true", "false") for lane in (*repo_sets.CI_LANES, "gosuite"))
+    assert set(repo_sets.PR_TESTS) <= set(lines["tests"].split()) and lines["marks"].startswith("not real_engine")
+
+
+@pytest.mark.parametrize("changed, tests", [
+    (["docs/guide.md", "README.md"], repo_sets.PR_TESTS),
+    (["frontend/src/app.tsx", "gateway/policy/policy.go", ".github/workflows/ci.yml"], repo_sets.PR_TESTS),
+    (["core/security/approvals.py"], (*repo_sets.PR_TESTS, "tests/security")),
+    (["core/memory/store.py", "hostd/chosen.py", "tests/api/test_health_checks.py"],
+     (*repo_sets.PR_TESTS, "tests/api", "tests/hostd", "tests/memory")),
+    (["install.sh", "deploy/no-identity.py", "tools/premerge.py"], (*repo_sets.PR_TESTS, "tests/deploy", "tests/tools")),
+    (["core/runtime.py"], ("tests",)),                     # no area of its own: the whole suite
+    (["core/ui/static/app.css"], ("tests",)),              # an area with no test folder: the whole suite
+    (["tests/fixtures/mail/one.eml"], ("tests",)),         # shared fixtures
+    (["tests/doubles.py"], ("tests",)),
+    (["tests/a b/test_x.py"], ("tests",)),               # a folder name that is no safe word: the whole suite, never split
+    (["tests/a\nmarks=x/test_x.py"], ("tests",)),       # nor a line of the step's output
+    (["Makefile"], ("tests",)),
+    (None, ("tests",)),
+])
+def test_a_pull_request_runs_its_changed_areas_tests_or_the_whole_suite(changed, tests):
+    assert repo_sets.pr_tests(changed, REPO) == tuple(sorted(tests))
+
+
+def test_every_area_folder_exists_so_a_renamed_one_is_noticed():
+    folders = {f for tests in repo_sets.AREA_TESTS.values() for f in (tests or ())} | set(repo_sets.PR_TESTS)
+    assert all((REPO / f).is_dir() for f in folders), sorted(f for f in folders if not (REPO / f).is_dir())
+
+
+@pytest.mark.parametrize("changed, marks, go", [
+    (["gateway/policy/policy.go"], "not real_engine and not tooling and not bench and not needs_npm", True),
+    (["docs/guide.md"], "not real_engine and not tooling and not bench and not needs_npm and not needs_go", False),
+    (["frontend/src/app.tsx"], "not real_engine and not tooling and not bench and not needs_go", False),
+    (["core/memory/store.py"], "not real_engine and not tooling", False),
+    (["Makefile"], "not real_engine", True),
+    (["config/policy.json"], "not real_engine and not tooling and not bench", True),     # the Go suite reads the shipped policy
+    (["contracts/policy.schema.json"], "not real_engine and not tooling and not bench", True),
+    (["deploy/uids.table"], "not real_engine and not tooling and not bench", True),
+    (None, "not real_engine", True),
+])
+def test_the_pr_tier_leaves_out_only_the_tests_whose_toolchain_or_set_is_off(changed, marks, go):
+    """A gateway-only PR keeps the tests that need the gateway binary: the Python-gateway broker test among them."""
+    assert repo_sets.pr_marks(changed) == marks and repo_sets.pr_go_suite(changed) is go
 
 
 def _check_steps(job: str = "check") -> list[dict]:
@@ -211,9 +254,33 @@ def test_the_identity_sweep_and_the_repository_tests_run_on_every_pull_request_w
     steps = {step.get("id"): step for step in _check_steps()}
     assert "outputs." not in steps["identity"]["if"].replace("steps.mode.outputs.run", ""), "the sweep has no lane"
     assert "outputs." not in steps["prsuites"]["if"].replace("steps.mode.outputs.run", "").replace("steps.mode.outputs.full", "")
-    for suite in ("tests/architecture", "tests/repo", "tests/settings", "tests/contract"):
-        assert suite in steps["prsuites"]["run"], suite      # the docs guards live in all four
-    assert '[ "$PYTHON_LANE" = "true" ] || only=(-m "not toolchain")' in steps["prsuites"]["run"]
+    assert steps["prsuites"]["env"]["TESTS"] == "${{ steps.mode.outputs.tests }}"      # PR_TESTS always among them
+    assert steps["prsuites"]["env"]["MARKS"] == "${{ steps.mode.outputs.marks }}"
+    assert '-m "${MARKS:-not real_engine}" ${TESTS:-tests}' in steps["prsuites"]["run"], "no output: the whole suite"
+    assert "steps.mode.outputs.gosuite == 'true'" in steps["prgo"]["if"] and steps["prgo"]["run"] == "make test-go"
+
+
+@pytest.mark.parametrize("job, step", [("check", "mode"), ("check-fork", "lanes")])
+def test_the_lanes_are_the_base_branchs_rule_never_the_prs_own(job, step):
+    run = {s.get("id"): s for s in _check_steps(job)}[step]
+    assert run["env"]["BASE_SHA"] == "${{ github.event.pull_request.base.sha }}"
+    assert 'git archive "$BASE_SHA" tools/check_scope.py tools/repo_sets.py | tar -x -C "$base"' in run["run"]
+    assert 'python3 -I "$base/tools/check_scope.py" --lanes' in run["run"]
+    assert "python3 tools/check_scope.py" not in run["run"]
+
+
+def test_an_idle_nightly_skips_check_rather_than_passing_it_with_no_test_run():
+    jobs = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))["jobs"]
+    assert jobs["kick"]["if"] == "github.event_name == 'schedule'"
+    assert "--since='25 hours ago'" in jobs["kick"]["steps"][-1]["run"] and "start=false" in jobs["kick"]["steps"][-1]["run"]
+    assert jobs["check"]["needs"] == "kick"
+    assert jobs["check"]["if"].startswith("!cancelled() && needs.kick.outputs.start != 'false' && ")
+    assert "25 hours" not in str(jobs["check"]["steps"]), "the check job itself never decides to run nothing"
+
+
+def test_a_dependabot_pull_request_runs_the_check_job():
+    workflow = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    assert "dependabot" not in workflow["jobs"]["check"]["if"]
 
 
 def test_every_toolchain_step_of_the_pr_tier_names_its_lane():
@@ -233,13 +300,14 @@ def test_a_fork_pull_request_runs_the_same_lanes_and_always_the_sweep_and_the_re
     for step, lane in lanes.items():
         assert steps[step]["if"] == f"steps.lanes.outputs.{lane} == 'true'", step
     assert "if" not in steps["identity"], "the sweep has no lane"
-    assert steps["repo"]["if"] == "steps.lanes.outputs.python != 'true'" and '-m "not toolchain"' in steps["repo"]["run"]
+    assert steps["repo"]["if"] == "steps.lanes.outputs.python != 'true'" and '-m "${MARKS:-' in steps["repo"]["run"]
     for suite in ("tests/architecture", "tests/repo", "tests/settings", "tests/contract"):
         assert suite in steps["repo"]["run"], suite
 
 
 def test_a_pr_without_the_python_lane_still_runs_the_docs_guards_and_leaves_out_only_toolchain_tests():
-    done = subprocess.run([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--collect-only", "-m", "not toolchain",
+    done = subprocess.run([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--collect-only", "-m",
+                           repo_sets.pr_marks(["docs/guide.md"]),
                            "tests/architecture/test_seam_graph.py", "tests/architecture/test_data_map.py",
                            "tests/contract/test_frontend_bundle.py"], cwd=REPO, capture_output=True, text=True)
     collected = done.stdout

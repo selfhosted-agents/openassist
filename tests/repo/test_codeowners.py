@@ -13,8 +13,10 @@ sys.path.insert(0, str(ROOT / "tools"))
 import repo_sets  # noqa: E402  (a script directory, not a package)
 
 TEAM = "@selfhosted-agents/maintainers"
-#: Security paths beyond the critical set: the workload broker, the attack catalogue, the workflows and the API contract.
-EXTRA = ("/core/workload/", "/security/", "/.github/", "/contracts/")
+#: Security paths beyond the critical set: the workload broker, the attack catalogue, the workflows, the API contract, and
+#: what judges or lands a PR or installs a release.
+EXTRA = ("/core/workload/", "/security/", "/.github/", "/contracts/",
+         "/tools/", "/Makefile", "/install.sh", "/deploy/no-identity.py")
 
 
 def _rules(text: str) -> dict[str, list[str]]:

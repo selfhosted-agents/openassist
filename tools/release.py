@@ -17,6 +17,10 @@ Refusals, each saying what to do, and none leaves a tag behind:
   (report-only CodeQL aside), and no `ci-nightly` issue is open, since that means master is red;
 - git's identity is not one word and an `@users.noreply.github.com` address;
 - the tag message does not pass the identity sweep.
+
+`green <sha>` is the release workflow's own guard, on the server: it refuses a tag whose commit has no green `check` or
+`check-full` (newest run of each), so a tag pushed by hand cannot publish untested code. It reads only those two names,
+since the release's own jobs are still running on the commit.
 """
 
 from __future__ import annotations
@@ -175,13 +179,25 @@ def ci_problem(runs: list[dict], sha: str = "") -> str | None:
     return None
 
 
-def _checks_green(repo: Path, sha: str) -> None:
+def _check_runs(repo: Path, sha: str) -> list[dict]:
     listed = _run(["gh", "api", "--paginate", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs?per_page=100",
                    "--jq", ".check_runs[] | {id, name, status, conclusion, url: .details_url}"], repo)
     runs = [json.loads(line) for line in listed.splitlines() if line.strip()]
     for run in runs:
         if run["name"] == FULL_CHECK and (found := re.search(r"/actions/runs/(\d+)", run.get("url") or "")):
             run["title"] = _run(["gh", "api", f"repos/{{owner}}/{{repo}}/actions/runs/{found[1]}", "--jq", ".display_title"], repo).strip()
+    return runs
+
+
+def required_green(repo: Path, sha: str) -> None:
+    """`green`: the required checks alone passed on `sha`, the tag's commit."""
+    problem = ci_problem([run for run in _check_runs(repo, sha) if run["name"] in REQUIRED_CHECKS], sha)
+    if problem:
+        raise Refused(f"{sha[:12]} has not passed the check: {problem}")
+
+
+def _checks_green(repo: Path, sha: str) -> None:
+    runs = _check_runs(repo, sha)
     problem = ci_problem(runs, sha)
     if problem:
         raise Refused(f"the checks are not green: {problem}. Master's full check on HEAD: "
@@ -252,12 +268,15 @@ def release(repo: Path, version: str) -> str:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2 or argv[0] not in ("prep", "release"):
+    if len(argv) != 2 or argv[0] not in ("prep", "release", "green"):
         print("usage: make release-prep VERSION=X.Y.Z   |   make release VERSION=X.Y.Z", file=sys.stderr)
         return 2
     command, version = argv
     try:
-        if command == "prep":
+        if command == "green":
+            required_green(REPO, version)
+            print(f"release: {version[:12]} passed {' or '.join(REQUIRED_CHECKS)}")
+        elif command == "prep":
             branch = prep(REPO, version)
             print(f"release-prep: {branch} holds the changelog moved under {version}. Next:\n"
                   f"  git push -u origin {branch}   then open its PR and land it (make merge PR=<n>)\n"

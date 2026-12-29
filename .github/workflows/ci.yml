@@ -2,19 +2,22 @@
 # in the nightly on master, on a dispatch, or from a contributor's own `make check` (docs/maintainers/README.md,
 # "Where checks run"). No trigger here starts on a push to master.
 #
-#   pull_request       the PR tier, about 6 minutes at most: ruff, eslint, the import-layering
-#                      contract, the identity sweep, `go vet`, the API contract and its lockstep
-#                      tests, the frontend build (which type-checks first: `tsc -b --noEmit`), the
-#                      whole vitest suite, and the architecture, repository, settings and contract
-#                      tests. Not the Go suite or the rest of the Python suite. From every branch of this repository, a `chore/` one included.
+#   pull_request       the PR tier: ruff, eslint, the import-layering contract, the identity sweep,
+#                      `go vet`, the API contract and its lockstep tests, the frontend build (which
+#                      type-checks first: `tsc -b --noEmit`), the whole vitest suite, the architecture,
+#                      repository, settings and contract tests, each changed area's Python tests (the
+#                      whole suite for a change with no area), and the Go suite for a gateway change
+#                      (tools/repo_sets.py `pr_tests`, `pr_go_suite`). The BASE branch's copy of the
+#                      scope script chooses all of it, so a PR cannot switch its own tests off.
+#                      From every branch of this repository, Dependabot's included.
 #                      A newer push cancels the older run (`concurrency` below). Each step has
 #                      its own `timeout-minutes`.
-#                      Dependabot's PRs get none of it: see the `if` on the job.
 #                      A FORK's PR is skipped by `check`; `check-fork` runs the same quick tier plus the Go,
 #                      frontend and Python unit suites, read-only token, no secret
 #                      (docs/maintainers/README.md, "Where checks run"). tests/repo/test_workflow_hygiene.py holds the rule.
-#   schedule           the whole of `make check` on master — skipped when nothing landed in
-#                      the last 25 h; a failure files or updates one `ci-nightly` issue, a
+#   schedule           the whole of `make check` on master — `check` is SKIPPED, not green, when
+#                      nothing landed in the last 25 h (the `kick` job), so an idle night is never a
+#                      release's evidence; a failure files or updates one `ci-nightly` issue, a
 #                      pass closes it.
 #   workflow_dispatch  the whole of `make check` on the ref it is dispatched on. Runs on
 #                      master share one concurrency group, so a newer dispatch replaces an older one
@@ -48,13 +51,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The nightly's first question, in its own job: did anything land on master in 25 h? An idle night skips `check`
+  # outright, because a `check` that ran no test and reported success would count as master passing
+  # (tools/release.py `ci_problem` reads the newest run of each name).
+  kick:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      start: ${{ steps.landed.outputs.start }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: landed
+        run: |
+          if [ -n "$(git log --since='25 hours ago' --format=%h -1)" ]; then
+            echo "start=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "nothing landed on master in 25 h: the nightly runs nothing"
+            echo "start=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # ONE JOB, NAMED `check`, because branch protection requires a job by name.
   check:
     name: check
+    needs: kick
     # A pull request runs here only from a branch of this repository: a fork's PR runs `check-fork`, which holds no
-    # secret. Dependabot's PRs get no run here; a person reads the bump and runs `make check` before it merges.
-    # Pull requests only: a scheduled run's actor can be whoever last edited this file, and the nightly must never skip on that.
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    # secret. `make merge` needs this job passed on the head, so a Dependabot bump runs it too.
+    # `!cancelled()` so a skipped `kick` (every event but the schedule) does not skip this.
+    if: "!cancelled() && needs.kick.outputs.start != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
     # uv, Python and Node are pinned below as series (uv 0.12.x, Python 3.13, Node 22); Go exactly
     # through gateway/go.mod, and a hosted runner has none of them until these steps install them.
     runs-on: ubuntu-latest
@@ -65,8 +94,8 @@ jobs:
     outputs:
       # The `nightly` job reads it: a green night closes the ci-nightly issue only when the suites ran.
       full: ${{ steps.mode.outputs.full }}
-    # The toolchain lanes a PR runs (tools/check_scope.py --lanes, sets in tools/repo_sets.py): a docs-only PR runs the
-    # identity sweep and the PR tier's four test directories (no npm or go). Every other event runs every lane.
+    # The toolchain lanes and tests a PR runs (tools/check_scope.py --lanes, sets in tools/repo_sets.py): a docs-only PR
+    # runs the identity sweep and the PR tier's four test directories (no npm or go). Every other event runs every lane.
     env:
       LANE_ALL: ${{ github.event_name != 'pull_request' }}
     steps:
@@ -74,26 +103,24 @@ jobs:
         with:
           persist-credentials: false
           # Tests that resolve a commit via `git rev-parse` or take a merge base cannot run on a
-          # depth-1 clone for any commit older than the tip. The nightly's 25 h test reads it too.
+          # depth-1 clone for any commit older than the tip.
           fetch-depth: 0
 
       # `full` decides whether the suites run. A PR never runs them here, whatever its branch is
-      # called: its gate is the quick tier. The schedule and workflow_dispatch run them. A nightly with nothing new on master runs
-      # nothing past this step.
+      # called: its gate is the PR tier. The schedule (past `kick`) and workflow_dispatch run them.
+      # The lanes and tests are chosen by the BASE branch's tools/check_scope.py and tools/repo_sets.py, read out of git
+      # and run isolated (`-I`) against the PR's checkout: a PR that edits them is judged by the rule it replaces.
       - id: mode
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           case "$GITHUB_EVENT_NAME" in
             pull_request)
               echo "full=false" >> "$GITHUB_OUTPUT"
               echo "run=true" >> "$GITHUB_OUTPUT"
-              python3 tools/check_scope.py --lanes >> "$GITHUB_OUTPUT" ;;
-            schedule)
-              if [ -n "$(git log --since='25 hours ago' --format=%h -1)" ]; then
-                echo "full=true" >> "$GITHUB_OUTPUT"; echo "run=true" >> "$GITHUB_OUTPUT"
-              else
-                echo "nothing landed on master in 25 h — skipping"
-                echo "full=false" >> "$GITHUB_OUTPUT"; echo "run=false" >> "$GITHUB_OUTPUT"
-              fi ;;
+              base="$RUNNER_TEMP/base" && mkdir -p "$base"
+              git archive "$BASE_SHA" tools/check_scope.py tools/repo_sets.py | tar -x -C "$base"
+              python3 -I "$base/tools/check_scope.py" --lanes >> "$GITHUB_OUTPUT" ;;
             *) echo "full=true" >> "$GITHUB_OUTPUT"; echo "run=true" >> "$GITHUB_OUTPUT" ;;
           esac
 
@@ -215,18 +242,24 @@ jobs:
         run: npm --prefix frontend test --silent
 
       - id: prsuites
-        name: the architecture, repository, settings and contract tests
+        name: the repository's tests and the changed areas' tests
         if: steps.mode.outputs.run == 'true' && steps.mode.outputs.full == 'false'
-        timeout-minutes: 10
+        timeout-minutes: 20
         env:
           PYTEST_ADDOPTS: "-rs"
-          PYTHON_LANE: ${{ steps.mode.outputs.python }}
-        # Four workers: a hosted runner has four vCPUs. The four directories always run (the docs guards are in them); a PR
-        # without the Python lane has no npm or go, so it leaves out the tests that need one (the `toolchain` marker).
-        run: |
-          only=()
-          [ "$PYTHON_LANE" = "true" ] || only=(-m "not toolchain")
-          uv run pytest -q -n 4 --dist loadgroup "${only[@]}" tests/architecture tests/repo tests/settings tests/contract
+          TESTS: ${{ steps.mode.outputs.tests }}
+          MARKS: ${{ steps.mode.outputs.marks }}
+        # Four workers: a hosted runner has four vCPUs. The paths always hold the four directories (the docs guards are in
+        # them) and each changed area's folder; the markers leave out the tests whose toolchain the lanes skip. A base
+        # branch whose scope script prints neither runs the whole suite.
+        run: uv run pytest -q -n 4 --dist loadgroup -m "${MARKS:-not real_engine}" ${TESTS:-tests}
+
+      - id: prgo
+        name: the gateway's go suite, for a change to the gateway
+        # A base whose scope script prints no `gosuite` falls back to the Go lane.
+        if: steps.mode.outputs.run == 'true' && steps.mode.outputs.full == 'false' && (steps.mode.outputs.gosuite == 'true' || (steps.mode.outputs.gosuite == '' && steps.mode.outputs.go == 'true'))
+        timeout-minutes: 15
+        run: make test-go
 
       - id: python
         name: the python suite
@@ -298,10 +331,15 @@ jobs:
           fetch-depth: 0   # as `check`: some tests resolve an older commit or take a merge base
           persist-credentials: false
 
-      # The same lanes as `check` (tools/check_scope.py --lanes): a docs-only fork PR runs the sweep and the PR tier's
-      # four directories without the tests that need npm or go.
+      # The same lanes as `check`, chosen the same way, by the base branch's copy of the scope script: a docs-only fork
+      # PR runs the sweep and the PR tier's four directories without the tests that need npm or go.
       - id: lanes
-        run: python3 tools/check_scope.py --lanes >> "$GITHUB_OUTPUT"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="$RUNNER_TEMP/base" && mkdir -p "$base"
+          git archive "$BASE_SHA" tools/check_scope.py tools/repo_sets.py | tar -x -C "$base"
+          python3 -I "$base/tools/check_scope.py" --lanes >> "$GITHUB_OUTPUT"
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -386,7 +424,8 @@ jobs:
         timeout-minutes: 10
         env:
           PYTEST_ADDOPTS: "-rs"
-        run: uv run pytest -q -n 4 --dist loadgroup -m "not toolchain" tests/architecture tests/repo tests/settings tests/contract
+          MARKS: ${{ steps.lanes.outputs.marks }}
+        run: uv run pytest -q -n 4 --dist loadgroup -m "${MARKS:-not real_engine and not needs_npm and not needs_go}" tests/architecture tests/repo tests/settings tests/contract
       - id: python
         name: the python suite
         if: steps.lanes.outputs.python == 'true'
