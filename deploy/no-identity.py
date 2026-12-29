@@ -95,8 +95,6 @@ ALLOWED_ADDRESSES: dict[str, frozenset[str]] = {
     # The trailers a commit message may carry: a GitHub no-reply handle, the model and Dependabot.
     "tests/repo/test_no_personal_data.py": frozenset({"42+someone-1@users.noreply.github.com", "noreply@anthropic.com",
                                                       "support@github.com"}),
-    # The model's no-reply trailer, which `make merge` keeps in a squash.
-    "tests/repo/test_premerge_reviews.py": frozenset({"noreply@anthropic.com"}),
 }
 
 

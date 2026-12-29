@@ -608,13 +608,17 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture
 def refusing_off(monkeypatch):
-    """A vault whose owner turned refusing unchosen models off (`hostd/chosen.py`, rt-75): for tests of forwarding, not of choosing."""
+    """A vault whose owner turned refusing unchosen models off (`hostd/chosen.py`, rt-75): for tests of forwarding, not of choosing.
+    Answers the shipped switch it replaced, for `new_install`."""
     from hostd import chosen
+    shipped = chosen.NEW_RECORD
     monkeypatch.setattr(chosen, "NEW_RECORD", {})
+    return shipped
 
 
 @pytest.fixture
 def new_install(refusing_off, monkeypatch):
-    """A new install's vault, as shipped: refusing unchosen models on (rt-75), whatever a module's `refusing_off` set first."""
+    """A new install's vault with the switch as shipped (rt-75), whatever a module's `refusing_off` set first: a shipped default that
+    stopped refusing fails the tests that use it."""
     from hostd import chosen
-    monkeypatch.setattr(chosen, "NEW_RECORD", {"enforce": True})
+    monkeypatch.setattr(chosen, "NEW_RECORD", refusing_off)

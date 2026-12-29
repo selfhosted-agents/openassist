@@ -19,6 +19,7 @@
 "and the call is on the run's record as allowed and ok"
 "and the console's own copy of the anchor carries a real head after the turn"
 "both of the endpoint's models are rows a person can pick"
+"the owner chooses the endpoint's models for the default chain"
 "both of the entry's hosts are let through by the smokescreen"
 "control 6c: the run's own words say what stopped it"
 "docker inspect of the room, its smokescreen, its network and its volumes holds no secret value, and the gate's variable is not in the container's configuration"

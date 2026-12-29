@@ -55,6 +55,10 @@ def assert_the_tap_grants_the_endpoint_and_fills_the_picker(bearer: str, approva
     J.say("and the picker is filled by the tap itself", "lists 2 models" in output, output[:220])
     rows = sorted(r for r in J._picker_rows(bearer) if r.startswith("custom/"))
     J.say("both of the endpoint's models are rows a person can pick", rows == ["custom/stub-large", "custom/stub-small"], str(rows))
+    # A new install refuses a model the owner did not choose (rt-75): the owner chooses the endpoint's models on the Models page.
+    code, said, _ = J.call(J._door("/settings"), method="PUT", bearer=bearer, body={"values": {"models.chain": J.CHAIN}})
+    J.say("the owner chooses the endpoint's models for the default chain",
+          code == 200 and (J.last_json(said) or {}).get("saved", {}).get("models.chain") == J.CHAIN, f"HTTP {code}: {said[:160]}")
 
 
 def _free(row: dict) -> bool:

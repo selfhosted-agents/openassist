@@ -178,7 +178,8 @@ def _reviewed(pr: str, head: str, without_copilot: str | None, me: str, env: dic
 
 
 #: A `Co-authored-by` trailer in a PR's commit is kept only with a no-reply address, so a squash never publishes a mailbox.
-_TRAILER = re.compile(r"^co-authored-by:\s*([^<\n]+?)\s*<([^>\s]+@(?:users\.noreply\.github\.com|anthropic\.com))>\s*$", re.I | re.M)
+NOREPLY_DOMAINS = ("users.noreply.github.com", "anthropic.com")
+_TRAILER = re.compile(r"^co-authored-by:\s*([^<\n]+?)\s*<([^>\s]+@(?:" + "|".join(map(re.escape, NOREPLY_DOMAINS)) + r"))>\s*$", re.I | re.M)
 
 
 def _co_authors(pr: str, name: str) -> list[str]:

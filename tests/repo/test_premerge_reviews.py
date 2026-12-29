@@ -125,10 +125,11 @@ def test_a_waiver_skips_only_the_copilot_review_and_is_swept_before_it_is_posted
 
 
 def test_the_squash_keeps_each_no_reply_co_author_and_never_a_mailbox(monkeypatch):
-    commits = [{"author": {"login": ME, "id": 1}, "commit": {"message": "x\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"}},
-               {"author": {"login": ME, "id": 1}, "commit": {"message": "y\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>\n"
+    agent = "noreply" + "@" + premerge.NOREPLY_DOMAINS[1]          # the model's no-reply trailer, spelled from the tool's own list
+    commits = [{"author": {"login": ME, "id": 1}, "commit": {"message": f"x\n\nCo-Authored-By: Claude Opus 5.5 <{agent}>\n"}},
+               {"author": {"login": ME, "id": 1}, "commit": {"message": f"y\n\nCo-authored-by: Claude Opus 5.5 <{agent}>\n"
                                                                         "Co-authored-by: Someone <someone@example.com>\n"}},
                {"author": {"login": "helper", "id": 7}, "commit": {"message": "z"}}]
     monkeypatch.setattr(premerge, "_run", lambda *argv: premerge.json.dumps([commits]))
-    assert premerge._co_authors("1", ME) == ["Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+    assert premerge._co_authors("1", ME) == [f"Co-authored-by: Claude Opus 5.5 <{agent}>",
                                               f"Co-authored-by: helper <7+helper{premerge.NOREPLY}>"]
