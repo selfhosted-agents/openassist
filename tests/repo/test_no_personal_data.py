@@ -158,16 +158,14 @@ def test_the_local_denylist_refuses_its_terms_and_never_prints_any_part_of_a_lin
     assert script._life_hits("core/x.py", "Harrowgate alone, and Labs alone") == [], "a prefix not in the labels is part of the term"  # noqa: SLF001
 
 
-def test_no_denylist_means_only_the_rules_in_the_tree_and_a_named_one_that_cannot_be_read_says_so(tmp_path, monkeypatch, capsys):
+def test_no_denylist_means_only_the_rules_in_the_tree(tmp_path, monkeypatch, capsys):
+    """A named list that gives no terms refuses the whole sweep: test_no_identity_fails_closed.py."""
     monkeypatch.delenv("OPENASSIST_SCRUB_DENYLIST", raising=False)
     script = _script()
     script.REPO = tmp_path
     assert script._life_hits("core/x.py", "Brackenmoor") == []  # noqa: SLF001
     assert script._life_hits("core/x.py", f"mail {MAILBOX}")  # noqa: SLF001
     assert capsys.readouterr().err == "", "no denylist at the default place is an ordinary checkout"
-    monkeypatch.setenv("OPENASSIST_SCRUB_DENYLIST", str(tmp_path / "absent.txt"))
-    assert script._life_hits("core/x.py", "Brackenmoor") == []  # noqa: SLF001
-    assert "cannot be read" in capsys.readouterr().err, "a path named by hand that is not there is a typo, said out loud"
 
 
 def test_a_tracked_denylist_is_itself_a_hit(tmp_path, monkeypatch):
