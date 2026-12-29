@@ -8,6 +8,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md). Ea
 
 ## [Unreleased]
 
+### Fixed
+- `make backup` of a running stack no longer fails when the vault's spend database checkpoints during the copy
+  (`File removed before we read it`): each SQLite database goes into the file as SQLite's own copy. A restore drops a
+  leftover journal beside a database it puts back, which SQLite would otherwise replay onto the restored copy.
+
 ## [0.1.1] - 2026-12-29
 
 ### Fixed

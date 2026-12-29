@@ -130,6 +130,16 @@ openssl enc -d -aes-256-cbc -pbkdf2 -in "$ARCHIVE" -pass fd:3 \
     --anchored --exclude=policy/client-tokens.json --exclude=policy/job-ledger.json \
     -C /v
 
+# A DATABASE PUT BACK STARTS WITHOUT AN OLD JOURNAL. Still with the stack down: a `-wal` left beside a database the
+# archive replaced (its writer was killed, not stopped) belongs to the old file, and SQLite would replay it onto the
+# restored pages. `core.db.backup.snapshot --settle` removes only those; a database the archive did not hold keeps its own.
+printf '%s\n' "$LISTING" | docker run --rm -i --user 0:0 --network none \
+  -v "${PROJECT}_secrets:/v/secrets" \
+  -v "${PROJECT}_memory:/v/memory" \
+  -v "${PROJECT}_memwrite:/v/memwrite" \
+  -v "${PROJECT}_policy:/v/policy" \
+  --entrypoint python openassist:local -I -m core.db.backup.snapshot --settle /v
+
 # NO PARK COMES BACK. Still with the stack down, after the extraction (a restore that failed to extract changes nothing): the
 # directory stays, with its owner and mode, and what is in it goes, the `<id>.spent` markers with the `<id>.json` files. The
 # `audit` volume is mounted here for this and for nothing else.

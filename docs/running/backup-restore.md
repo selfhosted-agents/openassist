@@ -53,7 +53,7 @@ OPENASSIST_PROJECT=openassist make backup < passphrase.txt
 - `OPENASSIST_PROJECT` is the Compose project, `openassist` unless you changed it (`docker compose ls`). The command
   refuses to run without it, so it cannot hit the wrong stack.
 - No `make`? Run `OPENASSIST_PROJECT=openassist bash deploy/backup.sh < passphrase.txt`.
-- The stack keeps running: the backup reads the volumes read-only.
+- The stack keeps running: the backup reads the volumes read-only, and copies each database through SQLite, so writes can go on.
 
 **From the browser**, Settings > Data makes the same file without the vault, because the console never mounts it. It
 needs a folder you mount into the console service and name with `OPENASSIST_BACKUP_DIR`. The browser can check that a
