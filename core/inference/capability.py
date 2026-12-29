@@ -146,16 +146,15 @@ def save_cache(caps: Capabilities) -> None:
     """Best effort: a cache that cannot be written is a slower next call, not a failure (the dashboard
     container mounts ./data read-only by design).
 
-    Only a service writes it, through `atomic_write_bytes`, which gives the file its folder's shape. A process in a
-    container that claimed no role (a `docker compose exec`, which runs as the service's uid but without its umask)
-    probes and keeps the answer to itself: its file, `0644` under a uid the volume's table does not name, is what the
-    volume initializer then rewrote (`deploy/journey/uids.py`, "a second run of the volume initializer changes no
-    owner or mode")."""
-    if runtime.in_container() and runtime.service_role() is None:
-        return
+    Only the uid that owns the data folder writes it, through `atomic_write_bytes` (the folder's shape): the volume
+    initializer gives every file on `state` to that owner (`deploy/uids.table`), so a file another uid made, the
+    agent's or a `docker compose exec`'s, is one it would rewrite (`deploy/journey/uids.py`, "a second run of the
+    volume initializer changes no owner or mode"). Any other process probes and keeps the answer to itself."""
     try:
         path = _resolve_cache_path()
         shape.ensure_folder(path.parent)
+        if path.parent.stat().st_uid != os.getuid():
+            return
         payload = caps.to_dict()
         payload["_env"] = _environment_fingerprint()
         atomic.atomic_write_bytes(path, json.dumps(payload, indent=2).encode("utf-8"))
