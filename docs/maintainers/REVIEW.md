@@ -117,8 +117,10 @@ Copilot reviews every PR once, when it opens; it does not review again on push. 
 merge (`make merge` checks it), but it never counts as the approval. Its findings get the same two rounds as any review:
 the author fixes the first round and may request one more review (`gh pr edit <n> --add-reviewer @copilot`); after
 that, a bug the change introduces (a security hole, a leak, data loss or a broken behaviour) is still fixed, and any
-other finding becomes an issue linked in the reply; the thread is resolved either way. When Copilot cannot review, the maintainer lands with
-`make merge PR=<n> WITHOUT_COPILOT='<reason>'`, which posts the reason on the pull request.
+other finding becomes an issue linked in the reply; the thread is resolved either way. `make merge` counts the review of
+the head commit only, so a head pushed after it (or a PR Copilot cannot review) lands with
+`make merge PR=<n> WITHOUT_COPILOT='<what changed since>'`, which posts the reason, and the commit Copilot did review, on
+the pull request.
 
 A PR merges once CI passes, Copilot has reviewed it, every thread is resolved and no review requests
 changes. The maintainer
