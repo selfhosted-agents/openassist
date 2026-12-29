@@ -3,15 +3,16 @@
     uv run python tools/gen_security_coverage.py           # rewrite the page
     uv run python tools/gen_security_coverage.py --check   # exit 1 when the page is not what the catalogue makes
 
-Reads `security/attacks/catalogue.json` (the rows), `security/attacks/owasp.json` (the 20 OWASP ids) and
-`security/attacks/public.json` (one public sentence per open row). The page is short on purpose: one table with a
-line per row (id, attack class, severity, status, and the proving test's file), two OWASP summary tables of ids
-only, and the public sentences of the open rows. It prints no issue number: the tracker behind a row is not public.
+Reads `security/attacks/catalogue.json` (the rows), `security/attacks/owasp.json` (the 20 OWASP ids),
+`security/attacks/public.json` (one public sentence per open row) and `security/attacks/boundaries.json` (each boundary
+`docs/security.md` states, with the tests that hold it). The page is short on purpose: one table with a line per row
+(id, attack class, severity, status, and the proving test's file), two OWASP summary tables of ids only, the public
+sentences of the open rows, and the tests behind each boundary. It prints no issue number: the tracker behind a row is not public.
 A row's control and residual stay in the catalogue, which the page links to. An open row (`hole`) never shows its
 internal note, file lines or a payload; an open row with no public sentence fails the run, and a sentence for a row
 that is no longer open is warned about. A `not_applicable` row describes a design this product does not have (the
 microVM box lane): it stays on the page, so the old design's attacks stay on record, but it is not counted as unbuilt.
-`status_table` is the summary table that `docs/security.md` carries. Stdlib only, deterministic: the page is a function of the three
+`status_table` is the summary table that `docs/security.md` carries, in the page's own status words. Stdlib only, deterministic: the page is a function of the three
 files, held by `tests/repo/test_security_coverage_page.py`.
 """
 
@@ -36,6 +37,17 @@ SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 NOTED = "†"
 #: An attack class is the row's title up to its first clause break, at most this many words.
 CLASS_WORDS = 12
+
+
+def boundaries() -> list[dict]:
+    return json.loads((ATTACKS / "boundaries.json").read_text(encoding="utf-8"))["boundaries"]
+
+
+def wall(ref: str) -> str:
+    """One test of a boundary as the page prints it: a live-stack check names the journey it runs in."""
+    if ref.startswith("journey:"):
+        return f"`{ref.removeprefix('journey:')}` (live stack, `deploy/journey.py`)"
+    return f"`{ref}`"
 
 
 def load() -> tuple[list[dict], dict, dict]:
@@ -89,7 +101,7 @@ def are(count: int, one: str, many: str) -> str:
 
 
 def headline(rows: list[dict]) -> str:
-    """The counts sentence, also stated in SECURITY.md (held by `tests/repo/test_security_coverage_page.py`)."""
+    """The counts sentence at the top of the page."""
     n = {s: sum(r["status"] == s for r in rows) for s in STATUS_WORDS}
     unmitigated = [r for r in rows if r["status"] == "planned"]
     sev = {s: sum(r["severity"] == s for r in unmitigated) for s in ("critical", "high")}
@@ -108,14 +120,14 @@ def table(header: list[str], lines: list[list[str]]) -> list[str]:
 
 #: The summary table's statuses in its order, each with what it means: `docs/security.md` carries it, held by the test beside this tool.
 SUMMARY_MEANINGS = {"closed": "a test holds the control", "interim": "a test holds a control; a known residual remains",
-                    "hole": "a known way through, nothing enforced", "planned": "not built: nothing mitigates it",
+                    "hole": "a known way through, nothing enforced", "planned": "nothing mitigates it yet",
                     "accepted": "a stated limit, by decision",
                     "not_applicable": "a microVM design this Docker product does not have"}
 
 
 def status_table(rows: list[dict]) -> str:
     """The rows per status and how many of them are critical, as the table `docs/security.md` shows under "Where it stands"."""
-    lines = [[status.replace("_", " "), meaning, str(sum(r["status"] == status for r in rows)),
+    lines = [[STATUS_WORDS[status], meaning, str(sum(r["status"] == status for r in rows)),
               str(sum(r["status"] == status and r["severity"] == "critical" for r in rows))]
              for status, meaning in SUMMARY_MEANINGS.items()]
     return "\n".join(table(["Status", "Meaning", "Rows", "Critical"], lines))
@@ -143,8 +155,9 @@ def render() -> str:
         "",
         f"Every row is a line of [`security/attacks/catalogue.json`]({CATALOGUE_LINK}), which holds its control, what"
         " remains and its walls by name; its rules are in [`security/attacks/README.md`](../../security/attacks/README.md)."
-        " [`SECURITY.md`](../../SECURITY.md) says which controls are boundaries and which are heuristics, and how to report"
-        " a vulnerability. Open rows show what an attacker gains and what bounds it today, not how to do it.",
+        " [The security model](../security.md) says which controls are boundaries and which are heuristics;"
+        " [`SECURITY.md`](../../SECURITY.md) says how to report a vulnerability. Open rows show what an attacker gains and"
+        " what bounds it today, not how to do it.",
         "",
         "## Every attack",
         "",
@@ -173,6 +186,12 @@ def render() -> str:
     for r in ordered:
         if r["status"] == "hole":
             out += [f"**{r['id']}** ({r['severity']}). {cell(public[r['id']]['sentence'])}", ""]
+    out += ["## The tests behind each boundary", "",
+            "Each boundary and heuristic [the security model](../security.md) states, and the tests that hold it, from"
+            " [`security/attacks/boundaries.json`](../../security/attacks/boundaries.json). A live-stack check runs against"
+            " a running install (`make journey`); the rest run on every merge.", ""]
+    for b in boundaries():
+        out += [f"**{b['name']}.** " + ", ".join(wall(w) for w in b["walls"]) + ".", ""]
     return "\n".join(out).rstrip("\n") + "\n"
 
 
