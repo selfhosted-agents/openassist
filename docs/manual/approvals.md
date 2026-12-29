@@ -51,8 +51,7 @@ Each chat has a **Mode** control in the composer; **Settings > Assistant** sets 
 | **Plan** | a plan card first, then Accept edits inside it |
 | **Auto** | also runs the sandbox's deletes and fetched code |
 
-In all four, sending your data out asks; a search, or a fetch from an allowed site, runs once the private-data check
-has read it.
+In all four, sending data out asks, as does a search with words you never typed in a private chat.
 
 ## Allow, Ask or Off for each plugin tool
 

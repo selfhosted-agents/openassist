@@ -204,8 +204,8 @@ Ask or Off.
 
 What a chat has read changes the rules too. Once a chat has read outside text (a page, a plugin's answer, a mail),
 it is marked **tainted**. From then on a send or a write asks first; a permission mode can lift that only inside
-the runner's scratch workspace, and a note saved to memory is labelled as outside text instead of asked. A search or
-URL whose words match your private notes also becomes a card. This bounds what an injected page can do; it does not stop a model being misled
+the runner's scratch workspace, and a note saved to memory is labelled as outside text instead of asked. A search with
+words you did not type, or a URL whose words match your private notes, also becomes a card. This bounds what an injected page can do; it does not stop a model being misled
 inside the chat. The rules, and what each one cannot stop, are in the [security model](security.md).
 
 ## Memory
