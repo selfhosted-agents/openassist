@@ -50,6 +50,7 @@ from core.skills import learned as learned_drafts
 from core.security import admission, rails
 from core.security import approvals as approvals_mod
 from core.security import audit as audit_mod
+from core.security import cardwake
 from core.security import account as _account
 from core.views.surfaces.chrome import Chrome, read as chrome_read
 from core.security import account as account_mod
@@ -318,7 +319,7 @@ def saved_chrome(request: Request) -> Chrome:
 
 
 #: The longest the door goes between two sweeps of the approvals nobody will decide (`approvals.expire_stale`); it wakes sooner for the next card's
-#: deadline (`approvals.next_expiry`), but never sooner than `APPROVAL_SWEEP_MIN_S`: a tap past a deadline is refused at the tap anyway (`expire_due`).
+#: deadline (`approvals.next_expiry`) and for a card filed meanwhile (`cardwake`), but never sooner than `APPROVAL_SWEEP_MIN_S` after its last: a tap past a deadline is refused at the tap anyway (`expire_due`).
 APPROVAL_SWEEP_S = 3600.0
 APPROVAL_SWEEP_MIN_S = 5.0
 
@@ -346,8 +347,8 @@ def create_app(db: Path | str | None = None, *,
     # still generated in-process, so `app.openapi()` and the route inventory are unaffected.
     async def _expire_approvals(_app: FastAPI) -> None:
         """Close the cards nobody will decide (`approvals.expire_stale`), at boot and then at the next card's deadline, an hour at most (`sweep_wait`),
-        so a card closes when it says it does. The clock is each card's own `requested_at`, so a restart moves no deadline. The door's job, never a
-        tool's: the process that owns the queue writes expiry."""
+        or when a card is filed (`cardwake`), so a card closes when it says it does. The clock is each card's own `requested_at`, so a restart moves no
+        deadline. The door's job, never a tool's: the process that owns the queue writes expiry."""
         from core.api.v1 import sweep_staged                             # lazy, as `apiv1` below: v1 reaches back into this module
 
         def sweep(db) -> tuple[list[int], int | None]:
@@ -359,18 +360,32 @@ def create_app(db: Path | str | None = None, *,
             finally:
                 conn.close()
 
-        while True:
-            due = None
-            try:
-                closed, due = await asyncio.to_thread(sweep, _app.state.openassist_db)
-                if closed:
-                    print(f"approvals: {len(closed)} card(s) expired", flush=True)
-                # The skills of a package whose card expired or was withdrawn are no install's any more.
-                await asyncio.to_thread(sweep_staged, _app.state.plugin_installs, _app.state.openassist_db)
-            except Exception as exc:                                        # noqa: BLE001
-                print(f"approvals: expiry sweep failed: {type(exc).__name__}: {exc}",
-                      flush=True)
-            await asyncio.sleep(sweep_wait(due, now_ms()))
+        loop, filed = asyncio.get_running_loop(), asyncio.Event()
+
+        def wake() -> None:
+            loop.call_soon_threadsafe(filed.set)                              # from the filer's thread: only hand the news on
+
+        cardwake.listen(wake)
+        try:
+            while True:
+                filed.clear()
+                due = None
+                try:
+                    closed, due = await asyncio.to_thread(sweep, _app.state.openassist_db)
+                    if closed:
+                        print(f"approvals: {len(closed)} card(s) expired", flush=True)
+                    # The skills of a package whose card expired or was withdrawn are no install's any more.
+                    await asyncio.to_thread(sweep_staged, _app.state.plugin_installs, _app.state.openassist_db)
+                except Exception as exc:                                        # noqa: BLE001
+                    print(f"approvals: expiry sweep failed: {type(exc).__name__}: {exc}",
+                          flush=True)
+                try:
+                    await asyncio.wait_for(filed.wait(), sweep_wait(due, now_ms()))
+                    await asyncio.sleep(APPROVAL_SWEEP_MIN_S)                   # a burst of cards is one sweep, not one each
+                except TimeoutError:
+                    pass
+        finally:
+            cardwake.forget(wake)
 
     async def _prepare_images(_app: FastAPI) -> None:
         """An installed plugin whose image is gone is made ready again (`core/plugins/app/prepare.py`): at boot, then every `PREPARE_EVERY_S`, so an image
