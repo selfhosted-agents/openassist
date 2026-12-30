@@ -350,6 +350,24 @@ def test_the_api_test_sends_the_one_shared_probe_and_budget(client, fake_hostd):
     assert resp.json()["wire"] == "openai-compat"
 
 
+def test_the_api_tool_test_answers_whether_the_model_called_the_one_tool_it_was_offered(client, fake_hostd):
+    """The wizard's second question: a model that only chats is told so before the first task. Nothing runs and no card is filed."""
+    import json
+
+    from core.inference import probe
+    from tests.provider_replies import openai_completion
+
+    path = "/v1/openai/ollama-local/chat/completions"
+    fake_hostd.on(path, openai_completion("", calls=[("c1", "make_file", {"path": "hello.txt", "content": "hello"})]), openai_completion("Let me proceed with that."))
+    asked = {"model": "qwen3.8", "tools": True}
+    can = client.post("/api/v1/providers/ollama-local/test", json=asked, headers=_auth())
+    cannot = client.post("/api/v1/providers/ollama-local/test", json=asked, headers=_auth())
+    assert (can.status_code, can.json()["tools"], cannot.json()["tools"]) == (200, True, False)
+    assert [json.loads(sent.content)["tools"] for sent in fake_hostd.sent(path)] == [[probe.NOOP_TOOL]] * 2
+    assert client.get("/api/v1/approvals", headers=_auth()).json() == []
+    assert client.post("/api/v1/providers/ollama-local/test", json={"tools": True}, headers=_auth()).status_code == 400
+
+
 def test_the_api_says_when_the_router_substituted_a_model(client, fake_hostd):
     """The router's `auto` row can answer with a model other than the one asked for."""
     from tests.provider_replies import openai_completion
