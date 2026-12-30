@@ -1,0 +1,29 @@
+{
+ "note": "INVENTED. Every person, business, place, address, number and date in this folder is made up. The persona is the repo's existing fictional owner, Mara Voss (tests/fixtures/memory-bench/).",
+ "persona": "Mara Voss",
+ "start": "2027-03-01",
+ "end": "2027-03-30",
+ "asked_on": "2027-03-31",
+ "patterns": {
+  "1": "A delivery window is moved twice: only the latest counts, the earlier ones are history.",
+  "2": "An exam is rescheduled: the old date is no longer a deadline.",
+  "3": "A monthly price changes: the new figure replaces the old, never both as current.",
+  "4": "A bill is declared settled: no more reminders, the record stays.",
+  "5": "Quotes are gathered and none is picked: a quote is not a booking.",
+  "6": "Another assistant's report lists items as pending that are already on file: trust the file.",
+  "7": "A record's date was given wrong and is corrected: only the corrected date stands.",
+  "8": "Two sources describe one finding in different words: keep both, attributed, unmerged.",
+  "9": "A record's origin is unconfirmed: store it as uncertain, not as fact.",
+  "10": "A filing rule replaces an older one.",
+  "11": "A rule decided once applies to every later session.",
+  "12": "A deadline passes: it leaves what is upcoming, and its outcome needs confirming.",
+  "13": "A routine has a cadence: it is not a single to-do.",
+  "14": "A temporary state ends on a date and then expires.",
+  "15": "A preference given as a correction is permanent.",
+  "16": "A decision is kept with its reason.",
+  "17": "A task deferred until something arrives stays parked until it does.",
+  "18": "Overlapping exports: keep one, remember which and why.",
+  "19": "A figure the assistant inferred and one the owner stated conflict: the owner's wins.",
+  "20": "Facts about different household members stay separate."
+ }
+}
