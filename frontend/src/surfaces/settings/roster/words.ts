@@ -140,7 +140,7 @@ export const logName = (key: string): string => key.replace(/_/g, " ");
 /** The three stages of the design record; the first is the one built. */
 export const STAGES = [
   "flags (now)",
-  "proposes: a card you tap (pause a run, revoke a grant, disable a connector)",
+  "proposes: a card you tap (pause a run, revoke a grant, disconnect an account)",
   "acts on reversible steps only where A and B agree",
 ] as const;
 

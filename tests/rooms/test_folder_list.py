@@ -214,7 +214,7 @@ def test_on_docker_desktop_the_picker_starts_at_the_owners_home_and_offers_neith
     found = broker.folders()
     assert (found.path, found.root) == ("/Users/me", "/Users/me")
     assert (found.pickable, found.home) == (False, True), "the home is the start: walked, never given"
-    assert found.folders == ("code", "Desktop", "Documents"), "`~/Library` holds the engine's disk, and a plugin is not given it"
+    assert found.folders == ("code", "Desktop", "Documents"), "`~/Library` holds the engine's disk, and a connector is not given it"
     (box,) = listed(fake_docker)
     assert [m["Source"] for m in box.kwargs["mounts"]] == ["/Users/me"]
 
@@ -248,7 +248,7 @@ def test_a_folder_the_look_cannot_enter_says_who_looks_and_the_narrow_fix(broker
     with pytest.raises(Refused) as caught:
         broker.folders()
     said = str(caught.value)
-    assert caught.value.code == "mount_unreadable" and "On Linux: plugins look as user 65520" in said
+    assert caught.value.code == "mount_unreadable" and "On Linux: connectors look as user 65520" in said
     assert "sudo setfacl -m u:65520:rx /home" in said and "sudo apt install acl" in said and "(mode 0700) stay closed" in said
     assert "every account" in said and len(said) <= 600, "ApiError cuts a message at SAID_MAX (600) characters"
 

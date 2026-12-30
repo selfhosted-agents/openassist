@@ -137,7 +137,7 @@ def _the_path(name: str, files: list[dict[str, Any]]) -> str:
         raise _Refused(f"{name} takes no folder: it declares no path in its room.")
     if len(files) > 1:
         raise _Refused(f"{name} takes {len(files)} folders ({', '.join(str(f['path']) for f in files)}); the seed gives one, "
-                       f"so pick them on the plugin's page.")
+                       f"so pick them on the connector's page.")
     return str(files[0]["path"])
 
 
@@ -202,7 +202,7 @@ def _give_folder(name: str, path: str, folder: str, mode: str | None, bearer: st
     for given in saved.get("files", ()):
         if given.get("host_dir") == folder and (given.get("slot") == path if slot else given.get("path") == path):
             _say(f"{given.get('path')} is {given.get('host_dir')} ({'read-only' if given.get('mode') == 'ro' else 'read and write'}).")
-    _say("The room mounts it at the plugin's next start; the broker refuses a folder it must not mount, and says so then.")
+    _say("The room mounts it at the connector's next start; the broker refuses a folder it must not mount, and says so then.")
 
 
 def _install(name: str, args: argparse.Namespace, bearer: str, source: str = "") -> tuple[str, str] | None:
@@ -291,10 +291,10 @@ def _install_any(args: argparse.Namespace) -> int:
     if not source.startswith(("registry:", "package:")):
         return _refuse(INSTALL_USAGE)
     if args.yes:
-        return _refuse("--yes answers only a checked plugin's card. A package or a registry server nobody reviewed is answered by you: read its "
+        return _refuse("--yes answers only a checked connector's card. A package or a registry server nobody reviewed is answered by you: read its "
                        "card and type y.")
     if not sys.stdin.isatty():
-        return _refuse("this needs you at a terminal to read the card and type y; without one, add the source on the console's Plugins page "
+        return _refuse("this needs you at a terminal to read the card and type y; without one, add the source on the console's Connectors page "
                        "and approve its card on the Approvals page.")
     if args.mode and not args.folder:
         return _refuse(f"--mode is the folder's mode, so it needs --folder. {INSTALL_USAGE}")

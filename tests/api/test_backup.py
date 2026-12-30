@@ -50,7 +50,7 @@ def test_the_state_says_the_folder_is_ready_what_a_backup_holds_and_leaves_out_a
     assert got["folder"] == {"ready": True, "says": None} and got["files"] == []
     assert got["holds"] == ["memory", "memwrite", "policy"]
     assert any("vault" in line.lower() for line in got["left_out"])
-    assert got["left_out"][1] == "Plugin skills: they come back when the plugin is installed again (after a restore, remove it and add it).", "the screen draws the first two lines: the plugin skills a backup does not carry are said, not assumed"
+    assert got["left_out"][1] == "Connector skills: they come back when the connector is installed again (after a restore, remove it and add it).", "the screen draws the first two lines: the connector skills a backup does not carry are said, not assumed"
     assert any("file index" in line.lower() and "rebuilt" in line for line in got["left_out"])
     assert any("client tokens" in line.lower() and "revoked" in line for line in got["left_out"]), "what a restore will not bring back is said, not assumed"
 

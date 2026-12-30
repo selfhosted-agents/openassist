@@ -42,7 +42,7 @@ SOURCE_MAX = byname.SOURCE_MAX
 #: The steps an install reports, in order.
 STEPS = ("resolving", "pulling", "checking", "card")
 _SOURCE = re.compile(r"checked:([a-z0-9][a-z0-9-]{0,63})")
-_NO_SOURCE = ("A plugin is added from the checked list, by a registry name, from a package or by a pasted line: its source is checked:<name>, "
+_NO_SOURCE = ("A connector is added from the checked list, by a registry name, from a package or by a pasted line: its source is checked:<name>, "
               "registry:<name>, package:<https url>#sha256=<hex> or line:<text>.")
 
 
@@ -195,7 +195,7 @@ def _stage(staging: Staging, found: Listed) -> None:
     try:
         staging.stage(found.entry.name, found.raw)
     except (OSError, ValueError):
-        raise InstallError("The install room could not be prepared: the plugin's source could not be written.") from None
+        raise InstallError("The install room could not be prepared: the connector's source could not be written.") from None
 
 
 def _only(found: Listed) -> Server:
@@ -208,7 +208,7 @@ def _sought(name: str, registry: Registry | None, known: Callable[[], infer.Know
             taken: Collection[str]) -> tuple[Resolved, infer.Inference]:
     """The registry's record of `name` and what inference gives its room: `InstallError` for a record that installs nothing."""
     if registry is None or known is None:
-        raise InstallError("A plugin cannot be added by its registry name here.")
+        raise InstallError("A connector cannot be added by its registry name here.")
     try:
         return byname.read(name, registry, known(), taken)
     except (ResolveError, Unavailable) as exc:

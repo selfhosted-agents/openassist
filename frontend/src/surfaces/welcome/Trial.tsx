@@ -124,7 +124,7 @@ export function sizeOf(id: string): string {
 /** What the tool test found when it came back with no call: the model chats and nothing more, so it cannot make a file, run a command or use a plugin. */
 export function noToolsLine(p: Pick<Provider, "on_machine" | "group">): string {
   const local = p.on_machine || p.group === "local";
-  return `This model chats, but cannot use tools, so it cannot create files, run commands or use plugins. Choose another model${local ? ` (for Ollama: ${PULL_TOOL_MODEL})` : ""}, or keep this one for chat only.`;
+  return `This model chats, but cannot use tools, so it cannot create files, run commands or use connectors. Choose another model${local ? ` (for Ollama: ${PULL_TOOL_MODEL})` : ""}, or keep this one for chat only.`;
 }
 
 /** What to do when the test message failed, in one sentence that fits the kind of provider. */

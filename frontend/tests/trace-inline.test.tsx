@@ -138,18 +138,18 @@ describe("a spawn row (chat.child)", () => {
   const spawn = (tasks: ReturnType<typeof task>[]) => [ASKED, tool(1, "c1", 0, 400, "spawn",
     "read weather.gov", { subagents: tasks } as Partial<Extract<TraceStep, { kind: "tool_call" }>>)];
 
-  it("says child task, and read web or plugin text when the child read some", async () => {
+  it("says child task, and read web or connector text when the child read some", async () => {
     const trace = await unfolded(spawn([task({ outside: true })]));
     const row = within(trace).getAllByTestId("trace-row")[0]!;
     expect(row.textContent).toContain("child task");
-    expect(row.textContent).toContain("read web or plugin text");
+    expect(row.textContent).toContain("read web or connector text");
   });
 
   it("says child task alone for a child that read nothing outside", async () => {
     const trace = await unfolded(spawn([task({ outside: false })]));
     const row = within(trace).getAllByTestId("trace-row")[0]!;
     expect(row.textContent).toContain("child task");
-    expect(row.textContent).not.toContain("read web or plugin text");
+    expect(row.textContent).not.toContain("read web or connector text");
   });
 
   it("names the scope a narrowed child got, and the parent's for one that kept it", async () => {
@@ -171,8 +171,8 @@ describe("a spawn row (chat.child)", () => {
     expect(kids.map((k) => k.textContent)).toEqual([
       expect.stringContaining("reader: weather.gov"), expect.stringContaining("writer")]);
     expect(kids[0]!.textContent).toContain("child · T3′");
-    expect(kids[0]!.textContent).toContain("read web or plugin text");
-    expect(kids[1]!.textContent).not.toContain("read web or plugin text");
+    expect(kids[0]!.textContent).toContain("read web or connector text");
+    expect(kids[1]!.textContent).not.toContain("read web or connector text");
     expect(kids[0]!.hasAttribute("data-ended")).toBe(true);
     expect(kids[1]!.hasAttribute("data-ended")).toBe(false);
     expect(kids[0]!.querySelector("a")!.getAttribute("href")).toBe("/chat/run/k1");
@@ -564,12 +564,12 @@ describe("the row derivation", () => {
   });
 });
 
-describe("the sandbox a plugin call ran in", () => {
+describe("the sandbox a connector call ran in", () => {
   const MAIL = tool(3, "c9", 700, 300, "mcp__google-workspace__search_gmail_messages", "unread",
     { hosts: ["gmail.googleapis.com", "www.googleapis.com"] });
   const OWN = tool(4, "c10", 900, 100, "memory_search", "notes");
 
-  it("is named on a plugin call's row, and on no call the loop owns", async () => {
+  it("is named on a connector call's row, and on no call the loop owns", async () => {
     const trace = await unfolded([ASKED, call(1, "m1", 0, 500, [10, 5]), MAIL, OWN]);
     const rooms = within(trace).getAllByTestId("row-room");
     expect(rooms.map((r) => r.textContent)).toEqual(["sandbox google-workspace"]);
@@ -631,10 +631,10 @@ describe("the blocks under the trace", () => {
     expect(within(blocks).getByText("Tokens and cost").parentElement!.textContent).toContain("local");
   });
 
-  it("does not say no call is recorded as leaving when a connector call or a plugin call with no recorded hosts ran: it says what is not known", async () => {
+  it("does not say no call is recorded as leaving when a connector call or a connector call with no recorded hosts ran: it says what is not known", async () => {
     for (const [name, rows, words] of [
       ["a connector call", [tool(1, "c1", 0, 100, "connector_api", "your mail")], /Where 1 call went is not recorded\./],
-      ["a plugin call with no hosts recorded", [tool(1, "c1", 0, 100, "mcp__gmail-mcp__search_messages", "unread")], /Where 1 call went is not recorded\./],
+      ["a connector call with no hosts recorded", [tool(1, "c1", 0, 100, "mcp__gmail-mcp__search_messages", "unread")], /Where 1 call went is not recorded\./],
       ["two of them", [tool(1, "c1", 0, 100, "connector_api", "your mail"), tool(2, "c2", 200, 100, "mcp__gmail-mcp__read_message", "one")], /Where 2 calls went is not recorded\./],
     ] as const) {
       const trace = await unfolded([ASKED, call(1, "m1", 0, 90, [10, 5]), ...rows]);

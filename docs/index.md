@@ -10,7 +10,7 @@ hide:
 
 **A self-hosted personal assistant built for the day the model gets fooled.**
 
-It chats, reads folders you grant, searches the web, remembers what you tell it and runs community plugins, on your
+It chats, reads folders you grant, searches the web, remembers what you tell it and runs community connectors, on your
 own machine, with the model you choose. Any text it reads can try to steer the model, so the agent process has no
 direct internet route and no provider keys, and every tool call goes through the sentinel, a separate process.
 
@@ -36,7 +36,7 @@ Pre-release. One maintainer. MIT licence. [GitHub](https://github.com/selfhosted
     ---
 
     [Chat](manual/chat.md), [approvals](manual/approvals.md), [memory](manual/memory.md),
-    [plugins](manual/plugins.md), [Discord and Telegram](manual/discord.md).
+    [connectors](manual/plugins.md), [Discord and Telegram](manual/discord.md).
 
 -   :material-server-outline:{ .lg .middle } **[Running it](running/README.md)**
 
@@ -96,7 +96,7 @@ OpenAssist assumes the model can be fooled and takes away what a fooled model wo
 
     ---
 
-    Model calls, plugins and page fetches leave through a proxy that reaches only listed hosts; the console's notification and vulnerability-feed calls are the one exception (rt-36).
+    Model calls, connectors and page fetches leave through a proxy that reaches only listed hosts; the console's notification and vulnerability-feed calls are the one exception (rt-36).
 
 -   :material-gavel:{ .lg .middle } **A separate decider**
 
@@ -114,7 +114,7 @@ OpenAssist assumes the model can be fooled and takes away what a fooled model wo
 
     ---
 
-    Shell commands run with no network and no keys; each plugin in its own container.
+    Shell commands run with no network and no keys; each connector in its own container.
 
 </div>
 

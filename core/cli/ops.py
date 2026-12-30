@@ -107,7 +107,7 @@ def _host_checks(status: int) -> list[dict]:
                             "./install.sh doctor")]
     rc, out = _run(["docker", "version", "--format", "{{.Server.Version}}"])
     if rc == 127:
-        return [*rows, _row("docker", "Docker", "warn", "not installed on this machine: plugin rooms need it", "install Docker Desktop, OrbStack or Docker Engine")]
+        return [*rows, _row("docker", "Docker", "warn", "not installed on this machine: connector rooms need it", "install Docker Desktop, OrbStack or Docker Engine")]
     if rc != 0:
         return [*rows, _row("docker", "Docker", "fail", "the engine does not answer", "start Docker, then run this again")]
     rows.append(_row("docker", "Docker", "ok", f"engine {out.strip().splitlines()[-1] if out.strip() else '?'} answers"))

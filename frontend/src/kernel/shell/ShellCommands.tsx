@@ -21,6 +21,9 @@ import { useCommandSource, type Command } from "./commands";
 import { SLOT_LABEL } from "../../contract";
 import { saveTheme } from "./ThemeToggle";
 
+/** The words a renamed page used to carry, so the palette still finds it by them: Connectors were Plugins and Activity was History. Keyed by view id. */
+const OLD_NAMES: Readonly<Record<string, string>> = { plugins: "plugin plugins extensions", runs: "history" };
+
 /* The themes the appearance page offers, capitalised for the palette (the page spells them
    lowercase). Duplicated from that page rather than imported: reaching from the shell into
    a lazy surface would drag its chunk into first paint to read three strings, the trade
@@ -46,7 +49,7 @@ export const SETTINGS_PLACES: readonly (readonly [string, string, string])[] = [
   ["Privacy and asking", "/settings/privacy", "ask levers safety more settings"],
   ["When should it ask me?", "/settings/privacy#levers", "ask levers approvals"],
   ["Things you've allowed", "/settings/privacy#grants", "standing permissions grants revoke"],
-  ["Plugin risk level and isolation", "/settings/privacy#advanced", "tiers sandbox runtime gvisor kata advanced"],
+  ["Connector risk level and isolation", "/settings/privacy#advanced", "tiers sandbox runtime gvisor kata advanced plugin"],
   ["Data", "/settings/data", "your data"],
   ["Export", "/settings/data#export", "download archive data"],
   ["Backup", "/settings/data#backup", "back up save copy passphrase"],
@@ -85,6 +88,7 @@ export function ShellCommands({ spaces = null }: { spaces?: SpaceRow[] | null })
          retired concept survives in the one surface everybody uses. */
       group: view.slot || view.lights ? SLOT_LABEL[(view.slot ?? view.lights)!] : "elsewhere",
       hint: view.blurb,
+      keywords: OLD_NAMES[view.id],
       run: go(view.path),
     }));
 
@@ -147,7 +151,7 @@ export function ShellCommands({ spaces = null }: { spaces?: SpaceRow[] | null })
       },
       {
         id: "verb:add-plugin",
-        title: "Add a plugin",
+        title: "Add a connector",
         group: "do",
         hint: "by name, URL or repo, into its own sandbox",
         keywords: "install community mcp server agent plugin",

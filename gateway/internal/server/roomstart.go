@@ -51,7 +51,7 @@ func parseRoomStart(in map[string]any) (roomStart, string) {
 	tools, okTools := stringList(in["tools"], roomToolRE.MatchString, maxRoomTools)
 	switch {
 	case !mcpname.RE.MatchString(plugin):
-		return roomStart{}, "a room start names the plugin as an MCP closure name"
+		return roomStart{}, "a room start names the connector as an MCP closure name"
 	case !specDigestRE.MatchString(digest):
 		return roomStart{}, "a room start names its spec by the 64 hex digits of its digest"
 	case !okNames:
@@ -100,7 +100,7 @@ func (s *gatewayServer) decideRoomStart(w http.ResponseWriter, call policy.ToolC
 	}
 	req, why := parseRoomStart(call.ToolInput)
 	if why == "" && !s.rooms.register(call.TraceID, req.plugin, req.tools) {
-		why = fmt.Sprintf("this run has started %d plugins already", maxRoomPlugins)
+		why = fmt.Sprintf("this run has started %d connectors already", maxRoomPlugins)
 	}
 	if why != "" {
 		s.refuse(w, http.StatusBadRequest, call, policy.RuleMalformedRequest, why, start, key)
@@ -114,7 +114,7 @@ func (s *gatewayServer) decideRoomStart(w http.ResponseWriter, call policy.ToolC
 		return
 	}
 	d := policy.Decision{Decision: policy.DecisionAllow, Rule: policy.RuleAllowed,
-		Reason: fmt.Sprintf("plugin %s may start a room from spec %s with %d secrets and %d tools",
+		Reason: fmt.Sprintf("connector %s may start a room from spec %s with %d secrets and %d tools",
 			req.plugin, req.digest, len(req.names), len(req.tools))}
 	if err := s.auditor.RecordTicketedFor(key, call, d, time.Since(start).Microseconds(), true); err != nil {
 		log.Printf("openassist-gateway: audit write failed, refusing the room start: %v", err)
@@ -182,9 +182,9 @@ func (r *roomTools) refusal(trace, tool string) string {
 	names, started := r.byTrace[trace][plugin]
 	switch {
 	case !started:
-		return fmt.Sprintf("no room was started for plugin %q in this run, so none of its tools is offered", plugin)
+		return fmt.Sprintf("no room was started for connector %q in this run, so none of its tools is offered", plugin)
 	case !names[bare]:
-		return fmt.Sprintf("plugin %q's spec does not name the tool %q; a room offers only the tools its spec names", plugin, bare)
+		return fmt.Sprintf("connector %q's spec does not name the tool %q; a room offers only the tools its spec names", plugin, bare)
 	}
 	return ""
 }

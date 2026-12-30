@@ -40,7 +40,7 @@ def log(tmp_path):
 
 def test_the_wire_name_has_one_inverse_and_a_name_that_only_starts_alike_is_another_plugin():
     assert plugin_of(wire_name("widgets", "get_me")) == "widgets"
-    assert plugin_of(wire_name("widgets", "a__b")) == "widgets", "a tool's own double underscore does not move the plugin"
+    assert plugin_of(wire_name("widgets", "a__b")) == "widgets", "a tool's own double underscore does not move the connector"
     assert plugin_of(wire_name("widgets-extra", "get_me")) == "widgets-extra"
     assert [plugin_of(t) for t in ("Bash", "mcp__widgets", "mcp____x", "", "xmcp__widgets__t")] == [None] * 5
 

@@ -50,7 +50,7 @@ CARDS: dict[str, dict] = {
         "produces": "notes"},
     "analyst": {
         "writes": "Findings only, nightly and on your tap: what looked out of place in the last day's "
-                  "logs (a broken chain, an unknown principal, a host no list names, a connector gone "
+                  "logs (a broken chain, an unknown principal, a host no list names, an account gone "
                   "silent), each with the rows it read and a suggested step, as critical, warning or "
                   "note. A critical sends a ntfy page, a few a night at most. It changes no policy, "
                   "grant, schedule, memory or run. No model is asked.",

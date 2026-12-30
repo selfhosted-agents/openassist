@@ -34,7 +34,7 @@ const both = () => hosted({ tier: "low", files: [{ path: "/data", mode: "ro", ho
 
 beforeEach(() => { mocks.api.mockReset(); vi.restoreAllMocks(); });
 
-describe("a plugin the safety check keeps off for a host", () => {
+describe("a connector the safety check keeps off for a host", () => {
   const OFF = "start: this machine does not admit api.gadgets.example, so it installs and stays off until it does";
   const keptOff = () => card({ files: [], hosts: ["api.gadgets.example"], unadmitted: ["api.gadgets.example"], cant: [OFF, "reach any other host"] });
 
@@ -47,7 +47,7 @@ describe("a plugin the safety check keeps off for a host", () => {
     expect(screen.queryByText("Its sandbox starts the first time a chat needs it.")).toBeNull();
   });
 
-  it("keeps the words of an install for a plugin whose hosts are all admitted", async () => {
+  it("keeps the words of an install for a connector whose hosts are all admitted", async () => {
     serve(mocks.api, { plugin: card({ files: [], unadmitted: [] }) });
     open();
     await screen.findByRole("heading", { name: "Folder Reader" });
@@ -56,7 +56,7 @@ describe("a plugin the safety check keeps off for a host", () => {
   });
 });
 
-describe("a plugin whose tools alone would fill the default local model's window", () => {
+describe("a connector whose tools alone would fill the default local model's window", () => {
   const FIT = { model: "qwen2.5:7b-instruct", window: 16_384, tools: 14_800 };
 
   it("says so in one line before the tap, and the tap is the same tap", async () => {
@@ -69,7 +69,7 @@ describe("a plugin whose tools alone would fill the default local model's window
     expect(install().disabled).toBe(false);
   });
 
-  it("says nothing for a plugin that fits, and nothing on a card read by its own id", async () => {
+  it("says nothing for a connector that fits, and nothing on a card read by its own id", async () => {
     serve(mocks.api, { plugin: card({ files: [] }) });
     open();
     await screen.findByRole("heading", { name: "Folder Reader" });
@@ -104,7 +104,7 @@ describe("an install card's deadline", () => {
   });
 });
 
-describe("a plugin that declares a folder slot", () => {
+describe("a connector that declares a folder slot", () => {
   const slotted = () => card({
     files: [{ path: "/mnt", mode: "rw", host_dir: null, many: true }],
     can: ["reach no host", "read and write every file in each folder you add, up to 8 folders (none until you add one), shown to it under /mnt", "run in its own sandbox"],
@@ -139,7 +139,7 @@ describe("a plugin that declares a folder slot", () => {
 });
 
 describe("the folder", () => {
-  it("will not install a folder-bound plugin with no folder, and says so", async () => {
+  it("will not install a folder-bound connector with no folder, and says so", async () => {
     serve(mocks.api);
     open();
     await screen.findByRole("heading", { name: "Folder Reader" });
@@ -166,7 +166,7 @@ describe("the folder", () => {
     const [, put] = mocks.api.mock.calls.find(([path]) => String(path).endsWith("/settings"))!;
     expect(put.body).toEqual({ files: [{ path: "/data", host_dir: FOLDER, mode: "ro" }] });
     expect(screen.getByText(`${FOLDER} → /data · read-only`)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open plugin" }).getAttribute("href")).toBe("/plugins/folder-reader");
+    expect(screen.getByRole("link", { name: "Open connector" }).getAttribute("href")).toBe("/plugins/folder-reader");
   });
 
   it("shows a 2 kB folder path whole once it is saved", async () => {
@@ -179,7 +179,7 @@ describe("the folder", () => {
     expect((await screen.findByText(`${long} → /data · read-only`, { normalizer: (s) => s })).textContent).toBe(`${long} → /data · read-only`);
   });
 
-  it("offers read-write only when the plugin declared it, and sends the mode picked", async () => {
+  it("offers read-write only when the connector declared it, and sends the mode picked", async () => {
     serve(mocks.api, { plugin: card({ files: [{ path: "/data", mode: "rw", host_dir: null }] }) });
     open();
     await screen.findByRole("heading", { name: "Folder Reader" });
@@ -194,7 +194,7 @@ describe("the folder", () => {
     expect(put.body).toEqual({ files: [{ path: "/data", host_dir: FOLDER, mode: "rw" }] });
   });
 
-  it("a high-tier plugin is given its folders read-only, whatever it declared", async () => {
+  it("a high-tier connector is given its folders read-only, whatever it declared", async () => {
     serve(mocks.api, { plugin: card({ tier: "high", files: [{ path: "/data", mode: "rw", host_dir: null }] }) });
     open();
     await screen.findByRole("heading", { name: "Folder Reader" });
@@ -208,7 +208,7 @@ describe("the folder", () => {
     expect(put.body).toEqual({ files: [{ path: "/data", host_dir: FOLDER, mode: "ro" }] });
   });
 
-  it("a read-only plugin offers no way to widen it", async () => {
+  it("a read-only connector offers no way to widen it", async () => {
     serve(mocks.api);
     open();
     await screen.findByRole("heading", { name: "Folder Reader" });
@@ -251,7 +251,7 @@ describe("the folder", () => {
     expect(await screen.findByRole("button", { name: "Sign in with Google" })).toBeTruthy();
   });
 
-  it("goes straight to the sign-in when the plugin declares no folder, with nothing saved", async () => {
+  it("goes straight to the sign-in when the connector declares no folder, with nothing saved", async () => {
     serve(mocks.api, { plugin: hosted({ tier: "low" }), decide: () => Promise.resolve(installed([GOOGLE_FLOW])) });
     open();
     await screen.findByRole("heading", { name: "Mail Bridge" });
@@ -285,12 +285,12 @@ describe("the folder", () => {
   });
 
   it("a tap the console refuses as stale says the sentence and offers nothing to retry", async () => {
-    serve(mocks.api, { decide: () => Promise.reject(new ApiError(409, "withdrawn: superseded by a later install of the same plugin", "expired")) });
+    serve(mocks.api, { decide: () => Promise.reject(new ApiError(409, "withdrawn: superseded by a later install of the same connector", "expired")) });
     open();
     await screen.findByRole("heading", { name: "Folder Reader" });
     type(FOLDER);
     await tap(install());
-    expect(await screen.findByText("withdrawn: superseded by a later install of the same plugin")).toBeTruthy();
+    expect(await screen.findByText("withdrawn: superseded by a later install of the same connector")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Install/ })).toBeNull();
     expect(writes()).toEqual([`POST /approvals/${CARD_ID}/decide`]);
   });
@@ -322,7 +322,7 @@ describe("the Google connect", () => {
     expect(open_).toHaveBeenCalledWith(consent, "_blank", "noopener");
   });
 
-  it("reads the plugin again when the owner comes back and says connected only when the vault says so", async () => {
+  it("reads the connector again when the owner comes back and says connected only when the vault says so", async () => {
     vi.spyOn(window, "open").mockReturnValue(null);
     let held = false;
     serve(mocks.api, { plugin: hosted({ tier: "low" }),
@@ -341,7 +341,7 @@ describe("the Google connect", () => {
     expect(calls(mocks.api).filter((c) => c === "GET /plugins/mail-bridge")).toHaveLength(2);
   });
 
-  it("a flow that could not start says why in one sentence, once, and points at the plugin's page, with no button to press", async () => {
+  it("a flow that could not start says why in one sentence, once, and points at the connector's page, with no button to press", async () => {
     /* The wire as the console answers it for a machine with no Google client: the flow carries the owner's sentence, and the output no longer repeats it. */
     const says = "Google sign-in is not set up on this machine yet. Set it up in Settings, under Account and connected accounts, and then sign in.";
     const output = "mail-bridge is installed, each tool at the position its card showed. The safety check has loaded it.";
@@ -351,9 +351,9 @@ describe("the Google connect", () => {
     await tap(install());
     expect(await screen.findAllByText(says)).toHaveLength(1);
     expect(screen.queryByRole("button", { name: /Sign in/ })).toBeNull();
-    expect(screen.getByRole("link", { name: "Open plugin" }).getAttribute("href")).toBe("/plugins/mail-bridge");
+    expect(screen.getByRole("link", { name: "Open connector" }).getAttribute("href")).toBe("/plugins/mail-bridge");
     const text = document.body.textContent ?? "";
-    for (const dev of ["could not start connecting", "Connect it from the plugin's page", "OPENASSIST_", "`", "Library"]) expect(text).not.toContain(dev);
+    for (const dev of ["could not start connecting", "Connect it from the connector's page", "OPENASSIST_", "`", "Library"]) expect(text).not.toContain(dev);
   });
 
   it("a flow that could not start and gave no reason says only that signing in could not start", async () => {
@@ -402,7 +402,7 @@ describe("the Google connect", () => {
     expect(open_).not.toHaveBeenCalled();
   });
 
-  it("draws the same level picker for a card that offers levels, starting at Read, and the sign-in asks the plugin's door for the level picked", async () => {
+  it("draws the same level picker for a card that offers levels, starting at Read, and the sign-in asks the connector's door for the level picked", async () => {
     const open_ = vi.spyOn(window, "open").mockReturnValue(null);
     const LEVELS = [{ id: "read", name: "Read", means: "Read your mail.", scopes: [GOOGLE_SCOPES[0]] }, { id: "send", name: "Read and send", means: "Also send.", scopes: GOOGLE_SCOPES }];
     serve(mocks.api, { plugin: hosted({ tier: "low" }), decide: () => Promise.resolve(installed([{ name: "google-oauth", service: "google", scopes: GOOGLE_SCOPES, levels: LEVELS }])) });
@@ -422,7 +422,7 @@ describe("the Google connect", () => {
     expect(open_).toHaveBeenCalledWith(consent, "_blank", "noopener");
   });
 
-  it("a plugin with nothing to connect shows no connect step", async () => {
+  it("a connector with nothing to connect shows no connect step", async () => {
     serve(mocks.api, { plugin: hosted({ tier: "low", secrets: [] }) });
     open();
     await screen.findByRole("heading", { name: "Mail Bridge" });
@@ -433,7 +433,7 @@ describe("the Google connect", () => {
 });
 
 describe("Cancel", () => {
-  it("records the no and writes nothing else: no folder, no connect, no read of the plugin", async () => {
+  it("records the no and writes nothing else: no folder, no connect, no read of the connector", async () => {
     serve(mocks.api);
     open();
     await screen.findByRole("heading", { name: "Folder Reader" });
@@ -444,7 +444,7 @@ describe("Cancel", () => {
     const [, decide] = mocks.api.mock.calls.find(([path]) => String(path).endsWith("/decide"))!;
     expect(decide.body).toMatchObject({ decision: "deny" });
     expect(screen.queryByRole("button", { name: /^Install/ })).toBeNull();
-    expect(screen.getByRole("link", { name: "Back to Plugins" }).getAttribute("href")).toBe("/plugins");
+    expect(screen.getByRole("link", { name: "Back to Connectors" }).getAttribute("href")).toBe("/plugins");
   });
 
   it("is available when the folder is not named, because a no needs nothing", async () => {
@@ -531,7 +531,7 @@ describe("card", () => {
       expect(screen.queryByRole("button", { name: /Details/ })).toBeNull();
     });
 
-    it("a plugin checked at a digest says so instead of printing a version", async () => {
+    it("a connector checked at a digest says so instead of printing a version", async () => {
       serve(mocks.api, { plugin: card({ version: "sha256:0f0f0f0f0f0f" }) });
       open();
       expect(await screen.findByText("mcp/folder-reader · checked at sha256:0f0f0f0f0f0f · checked list · pinned by digest")).toBeTruthy();
@@ -564,7 +564,7 @@ describe("card", () => {
       expect(screen.queryByText(/checked at/)).toBeNull();
     });
 
-    it("quotes the one line a registry or package plugin says it is for, below the Unchecked banner, and shows none for a card with none", async () => {
+    it("quotes the one line a registry or package connector says it is for, below the Unchecked banner, and shows none for a card with none", async () => {
       const ZWSP = String.fromCharCode(0x200b);
       serve(mocks.api, { plugin: card({ tier: "high", publisher: "other", source: "registry:ai.adeu/adeu", summary: `Automated DOCX${ZWSP} Redlining Engine` }) });
       const { unmount } = open();
@@ -669,7 +669,7 @@ describe("card", () => {
       expect(screen.getByText(/already connected/)).toBeTruthy();
     });
 
-    it("lists the skills a plugin brings: each loads, or has scripts that are listed and not loaded", async () => {
+    it("lists the skills a connector brings: each loads, or has scripts that are listed and not loaded", async () => {
       serve(mocks.api, { plugin: hosted({ skills: [{ name: "triage-inbox", loaded: true }, { name: "weekly-review", loaded: false }] }) });
       open();
       await screen.findByRole("heading", { name: "Mail Bridge" });
@@ -841,7 +841,7 @@ describe("lan", () => {
       expect(rows[0].textContent).toContain("10.123.0.10:8006");
       expect(rows[0].textContent).toContain("https");
       expect(screen.queryByRole("list", { name: "hosts" })).toBeNull();
-      expect(screen.getByText(/Only this plugin's sandbox reaches it, only at this address, and each start of its sandbox is recorded in the sandboxes log/)).toBeTruthy();
+      expect(screen.getByText(/Only this connector's sandbox reaches it, only at this address, and each start of its sandbox is recorded in the sandboxes log/)).toBeTruthy();
     });
 
     it("says what is checked of the certificate and when, not that the host showed it or that nothing else can be trusted: the fingerprint is checked at each start", async () => {
@@ -898,7 +898,7 @@ describe("lan", () => {
     });
   });
 
-  describe("the plugin's page", () => {
+  describe("the connector's page", () => {
     it("lists the host of the owner's network under Hosts and does not say it reaches no host", () => {
       const plugin = { name: "proxmox", hosts: [], lan: [PVE], tools: [] } as unknown as PluginDetail;
       render(<MemoryRouter><Access plugin={plugin} /></MemoryRouter>);
@@ -957,7 +957,7 @@ describe("page", () => {
       expect(screen.getByText("reach no host")).toBeTruthy();
       expect(screen.queryByRole("button", { name: /^Install/ })).toBeNull();
       expect(screen.queryByRole("button", { name: /^Cancel/ })).toBeNull();
-      expect(screen.getByRole("link", { name: "Open plugin" }).getAttribute("href")).toBe("/plugins/folder-reader");
+      expect(screen.getByRole("link", { name: "Open connector" }).getAttribute("href")).toBe("/plugins/folder-reader");
     });
 
     it("opened by the approval's id, a decided card claims only what the row says: approved", async () => {
@@ -971,7 +971,7 @@ describe("page", () => {
       serve(mocks.api, { row: () => Promise.resolve(decided(card(), { decision: "denied" })) });
       open();
       expect(await screen.findByText(/^Not installed/)).toBeTruthy();
-      expect(screen.queryByRole("link", { name: "Open plugin" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Open connector" })).toBeNull();
     });
 
     it("an install whose accept failed says why after a refresh, not that it is installed", async () => {
@@ -981,7 +981,7 @@ describe("page", () => {
       });
       open();
       expect(await screen.findByText("Not installed: The checked list changed since this card was filed.")).toBeTruthy();
-      expect(screen.queryByRole("link", { name: "Open plugin" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Open connector" })).toBeNull();
     });
 
     it("a card the console withdrew says it was withdrawn, with the reason when the row carries one", async () => {
@@ -991,7 +991,7 @@ describe("page", () => {
     });
 
     it("says the reason a card was withdrawn when the row carries it", async () => {
-      const reason = "withdrawn: superseded by a later install of the same plugin";
+      const reason = "withdrawn: superseded by a later install of the same connector";
       serve(mocks.api, { row: () => Promise.resolve(decided(card(), { decision: "expired", decided_reason: reason })) });
       open();
       expect(await screen.findByText(reason)).toBeTruthy();
@@ -1024,7 +1024,7 @@ describe("page", () => {
       expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Couldn't add Folder Reader");
       expect(screen.getByText("Pulling the image").getAttribute("aria-current")).toBe("step");
       expect(screen.getByRole("link", { name: "Try again" }).getAttribute("href")).toBe("/plugins/marketplace");
-      expect(screen.getByRole("link", { name: "Back to Plugins" }).getAttribute("href")).toBe("/plugins");
+      expect(screen.getByRole("link", { name: "Back to Connectors" }).getAttribute("href")).toBe("/plugins");
       expect(screen.queryByRole("button", { name: /^Install/ })).toBeNull();
     });
 
@@ -1075,7 +1075,7 @@ describe("page", () => {
     });
   });
 
-  describe("inside the Plugins door", () => {
+  describe("inside the Connectors door", () => {
     it("is where Add lands: Add posts the checked source, and the card it opens is this one", async () => {
       serve(mocks.api);
       const base = mocks.api.getMockImplementation()!;
@@ -1094,12 +1094,12 @@ describe("page", () => {
       expect(posted).toEqual({ source: "checked:folder-reader" });
     });
 
-    it("an address with no job under it lands on the list: neither a card nor a plugin's page for a name nobody holds", async () => {
+    it("an address with no job under it lands on the list: neither a card nor a connector's page for a name nobody holds", async () => {
       mocks.api.mockImplementation((path: string) => (path === "/plugins" ? Promise.resolve([]) : Promise.reject(new Error(`unexpected ${path}`))));
       render(<MemoryRouter initialEntries={["/plugins/install"]}><Routes><Route path="/plugins/*" element={<Plugins />} /></Routes></MemoryRouter>);
-      expect(await screen.findByRole("heading", { level: 1, name: "Plugins" })).toBeTruthy();
+      expect(await screen.findByRole("heading", { level: 1, name: "Connectors" })).toBeTruthy();
       expect(screen.queryByText("Install · waiting for you")).toBeNull();
-      expect(screen.queryByText("No plugin by that name.")).toBeNull();
+      expect(screen.queryByText("No connector by that name.")).toBeNull();
       expect(mocks.api).not.toHaveBeenCalledWith("/plugins/install");
     });
   });
@@ -1190,14 +1190,14 @@ describe("switches", () => {
   beforeEach(() => { mocks.api.mockReset(); });
 
   describe("the switch of a tool", () => {
-    it("is drawn for each tool at the position its card showed, with the words of the plugin page's switch", async () => {
+    it("is drawn for each tool at the position its card showed, with the words of the connector page's switch", async () => {
       serve(mocks.api, { plugin: lowCard() });
       open();
       await screen.findByRole("heading", { name: "Mail Bridge" });
       expect(pressed("search_mail")).toEqual(["Allow"]);
       expect(pressed("send_mail")).toEqual(["Ask"]);
       expect(screen.getByText(/Allow runs it · Ask asks you first · Off turns it off\./)).toBeTruthy();
-      expect(screen.queryByTitle("Where it starts. You change it on the plugin's page after you install.")).toBeNull();
+      expect(screen.queryByTitle("Where it starts. You change it on the connector's page after you install.")).toBeNull();
     });
 
     it("starts every tool of a high-tier card at Ask, reads included", async () => {
@@ -1213,7 +1213,7 @@ describe("switches", () => {
       const first = open();
       await screen.findByRole("heading", { name: "Mail Bridge" });
       expect(screen.queryByRole("radiogroup", { name: /what happens when it is called/ })).toBeNull();
-      expect(screen.getAllByTitle("Where it starts. You change it on the plugin's page after you install.").length).toBeGreaterThan(0);
+      expect(screen.getAllByTitle("Where it starts. You change it on the connector's page after you install.").length).toBeGreaterThan(0);
       first.unmount();
     });
   });
@@ -1262,9 +1262,9 @@ describe("switches", () => {
       return screen.findByRole("dialog", { name: "Allow send_mail without asking?" });
     };
 
-    it("waits for the warning, in the words of the plugin page's, with the reason the console would give, and the tool stays where it was", async () => {
+    it("waits for the warning, in the words of the connector page's, with the reason the console would give, and the tool stays where it was", async () => {
       const dialog = await warned();
-      expect(dialog.textContent).toContain("Runs without asking you. Your Send setting still applies, and what one plugin read is still checked before another plugin gets it.");
+      expect(dialog.textContent).toContain("Runs without asking you. Your Send setting still applies, and what one connector read is still checked before another connector gets it.");
       expect(dialog.textContent).toContain("Low: a send tool, from a checked publisher.");
       expect(pressed("send_mail")).toEqual(["Ask"]);
     });
@@ -1287,7 +1287,7 @@ describe("switches", () => {
       expect(decides()[0]!.postures).toEqual({ send_mail: { posture: "allow", confirm: true } });
     });
 
-    it("says where an unchecked plugin comes from in the reason", async () => {
+    it("says where an unchecked connector comes from in the reason", async () => {
       serve(mocks.api, { plugin: lowCard({ tier: "high", publisher: "other", source: "registry:io.github.owner/mail", tools: [tool("send_mail", { direction: "send", default_posture: "ask", source: "server: destructive" })] }) });
       open();
       await screen.findByRole("heading", { name: "Mail Bridge" });
@@ -1298,14 +1298,14 @@ describe("switches", () => {
   });
 
   describe("the page after the tap", () => {
-    it("says what was installed, how it starts, and offers the plugin's page and a chat to try it in", async () => {
+    it("says what was installed, how it starts, and offers the connector's page and a chat to try it in", async () => {
       serve(mocks.api, { plugin: card({ files: [] }) });
       open();
       await screen.findByRole("heading", { name: "Folder Reader" });
       await tap(install());
       expect(await screen.findByRole("heading", { name: "Folder Reader is installed" })).toBeTruthy();
       expect(screen.getByText("Its sandbox starts the first time a chat needs it.")).toBeTruthy();
-      expect(screen.getByRole("link", { name: "Open plugin" }).getAttribute("href")).toBe("/plugins/folder-reader");
+      expect(screen.getByRole("link", { name: "Open connector" }).getAttribute("href")).toBe("/plugins/folder-reader");
       expect(screen.getByRole("link", { name: "Try it in chat" }).getAttribute("href")).toBe("/chat");
       // The card is replaced by this page: no switch and no verb is left.
       expect(screen.queryByRole("button", { name: /^Install/ })).toBeNull();
@@ -1343,7 +1343,7 @@ describe("token", () => {
       const field = await screen.findByLabelText("github-token");
       expect(field.getAttribute("type")).toBe("password");
       expect(field.getAttribute("placeholder")).toBe("Paste token");
-      expect(screen.getByText("Goes straight to the Vault. The plugin reads it as a file; you never see it again.")).toBeTruthy();
+      expect(screen.getByText("Goes straight to the Vault. The connector reads it as a file; you never see it again.")).toBeTruthy();
       expect(screen.getByRole("button", { name: /^Secrets/ }).getAttribute("aria-expanded")).toBe("true");
       fireEvent.click(screen.getByRole("button", { name: /^Hosts/ }));
       fireEvent.click(screen.getByRole("button", { name: /^Tools/ }));
@@ -1374,19 +1374,19 @@ describe("token", () => {
       open();
       fireEvent.change(await screen.findByLabelText("github-token"), { target: { value: TOKEN } });
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-      expect(await screen.findByRole("link", { name: "Back to Plugins" })).toBeTruthy();
+      expect(await screen.findByRole("link", { name: "Back to Connectors" })).toBeTruthy();
       expect(calls(mocks.api).filter((c) => c.includes("/secrets"))).toEqual([]);
       expect(document.body.textContent).not.toContain(TOKEN);
     });
 
-    it("names a token the vault refused and says the plugin is installed and where to add it", async () => {
+    it("names a token the vault refused and says the connector is installed and where to add it", async () => {
       keep = () => Promise.reject(new ApiError(502, "the vault did not say it holds the secret", "vault_answer"));
       world(github({ tier: "low" }));
       open();
       fireEvent.change(await screen.findByLabelText("github-token"), { target: { value: TOKEN } });
       fireEvent.click(install());
       const alert = await screen.findByRole("alert");
-      expect(alert.textContent).toBe("github-token was not kept: the vault did not say it holds the secret. The plugin is installed; add it from the plugin's page.");
+      expect(alert.textContent).toBe("github-token was not kept: the vault did not say it holds the secret. The connector is installed; add it from the connector's page.");
       expect(screen.getByRole("heading", { name: /is installed|installed/i })).toBeTruthy();
       expect(document.body.textContent).not.toContain(TOKEN);
     });

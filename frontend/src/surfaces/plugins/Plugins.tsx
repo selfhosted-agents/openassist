@@ -45,9 +45,9 @@ function OldAdd() {
 /** The door's head: the title and the two tabs, Installed with its count and Marketplace (the one place a plugin is found; Add is a page of it). */
 export function PluginsHead({ count, tab = "installed", children }: { count?: number; tab?: "installed" | "marketplace"; children: ReactNode }) {
   return (
-    <Page title="Plugins" subtitle={SUBTITLE} tabs={false}>
+    <Page title="Connectors" subtitle={SUBTITLE} tabs={false}>
       <div className="flex flex-col gap-gap">
-        <SubNav label="Plugins views" items={[
+        <SubNav label="Connectors views" items={[
           { id: "installed", label: "Installed", to: "/plugins", badge: count, match: () => tab === "installed" },
           { id: "marketplace", label: "Marketplace", to: "/plugins/marketplace", match: () => tab === "marketplace" },
         ]} />
@@ -68,19 +68,19 @@ function PluginList() {
   const [told, setTold] = useState(false);
   return (
     <PluginsHead count={plugins.data?.length}>
-      <SetUpOnComputer to="/plugins/marketplace" what="Adding a plugin or a connector takes long forms and keys." />
+      <SetUpOnComputer to="/plugins/marketplace" what="Adding a connector takes long forms and keys." />
       {removed && !told ? <Toast message={`Removed ${removed}.`} testId="removed-toast" onGone={() => setTold(true)} /> : null}
-      <Loaded resource={plugins} read="your plugins" says="Reading your plugins…" skeleton={3} skeletonShape="row" firstRun
-        empty={{ title: "No plugins yet.", hint: "Look through the Marketplace, or add one by name, URL or repo.", action: <Button primary to="/plugins/marketplace">Open the Marketplace</Button> }}>
+      <Loaded resource={plugins} read="your connectors" says="Reading your connectors…" skeleton={3} skeletonShape="row" firstRun
+        empty={{ title: "No connectors yet.", hint: "Look through the Marketplace, or add one by name, URL or repo.", action: <Button primary to="/plugins/marketplace">Open the Marketplace</Button> }}>
         {(rows) => (<>
           <div className="card overflow-hidden">
-            <ul aria-label="plugins" className="m-0 list-none p-0">
+            <ul aria-label="connectors" className="m-0 list-none p-0">
               {rows.map((plugin) => (
                 <PluginRow key={`${plugin.name}:${plugin.job ?? ""}`} plugin={plugin} spaces={spaces.rows ?? []} room={roomState(rooms.by, plugin.name)} />
               ))}
             </ul>
           </div>
-          <p className="m-0 text-meta italic text-fg-dimmer">A plugin can serve several spaces. Its switches are the same everywhere.</p>
+          <p className="m-0 text-meta italic text-fg-dimmer">A connector can serve several spaces. Its switches are the same everywhere.</p>
         </>)}
       </Loaded>
     </PluginsHead>
@@ -99,7 +99,7 @@ export default function Plugins() {
       {RESERVED.map((word) => <Route key={word} path={word} element={<Navigate to="/plugins" replace />} />)}
       <Route path=":name" element={<PluginDetail />} />
       <Route path="*" element={
-        <Page title="Plugins" subtitle={SUBTITLE}>
+        <Page title="Connectors" subtitle={SUBTITLE}>
           <Empty title="Nothing at this address." />
         </Page>} />
     </Routes>

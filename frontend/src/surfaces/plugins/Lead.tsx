@@ -111,7 +111,7 @@ export function ImageLine({ name, image, reload }: { name: string; image: ImageS
       .finally(() => setBusy(false));
   };
   const body: ReactNode = image.state === "preparing"
-    ? <p className="m-0 text-ui text-fg">Preparing: getting this plugin ready on this computer again. It can be used once this is done.</p>
+    ? <p className="m-0 text-ui text-fg">Preparing: getting this connector ready on this computer again. It can be used once this is done.</p>
     : <p className="m-0 text-ui text-fg">{image.says ?? "It could not be made ready again."}</p>;
   return (
     <div role="status" data-testid="plugin-image" className="flex flex-wrap items-center gap-3 rounded-m bg-signal-soft px-4 py-3">

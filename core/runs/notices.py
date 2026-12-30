@@ -87,7 +87,7 @@ def granted_at(tool: str, text: str, roots: Callable[[], Collection[str]] = lamb
 
 def elsewhere_hint(root: str) -> str:
     """What the model is told after the plugin's words when the folder it named is given at `root` (`granted_at`). The platform's words."""
-    return (f"That folder is given to this plugin at {root}. Call again with a path under {root}; "
+    return (f"That folder is given to this connector at {root}. Call again with a path under {root}; "
             "do not ask the user to add the folder.")
 
 

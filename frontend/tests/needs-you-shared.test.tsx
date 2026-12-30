@@ -47,7 +47,7 @@ describe("the shell's one read of the number", () => {
     await waitFor(() => expect(screen.getByTestId("alone").textContent).toBe("3"));
   });
 
-  it("is the number the Approvals page says under its title, token-waiting plugins included, so the page and the badge agree", async () => {
+  it("is the number the Approvals page says under its title, token-waiting connectors included, so the page and the badge agree", async () => {
     render(<MemoryRouter initialEntries={["/approvals"]}><NeedsYouProvider><Says id="badge" /><Approvals /></NeedsYouProvider></MemoryRouter>);
     await waitFor(() => expect(screen.getByTestId("badge").textContent).toBe("3"));
     expect(await screen.findByText("3 waiting on you")).toBeTruthy();

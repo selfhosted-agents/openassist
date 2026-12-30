@@ -285,16 +285,16 @@ def test_a_broker_that_fails_the_call_is_a_failure_and_the_room_is_still_stopped
     broker.answers = [refused(504, "deadline", "the call took too long")]
     got = here(installed)
     assert got.data is None and "did not answer" in got.says and len(broker.stops()) >= 1
-    assert got.outcome == "timed_out", "the bridge's deadline is said as timed out, not as the plugin's failure"
+    assert got.outcome == "timed_out", "the bridge's deadline is said as timed out, not as the connector's failure"
 
 
 def test_a_read_that_raises_inside_is_a_failure_and_never_an_exception_and_the_room_is_stopped(installed, broker, sentinel):
     def boom(**_kwargs):
-        raise RuntimeError("the sentinel's client fell over with plugin words in it")
+        raise RuntimeError("the sentinel's client fell over with connector words in it")
 
     got = read_here("widgets", "get_me", {}, trace="t", store=installed.store, authorize=boom)
     assert got.data is None and got.says == "widgets: the read stopped on an error (RuntimeError)."
-    assert "plugin words" not in got.says and broker.stops() == [Broker.room(1)]
+    assert "connector words" not in got.says and broker.stops() == [Broker.room(1)]
 
 
 class Turns:
@@ -365,7 +365,7 @@ def test_a_watch_read_is_minted_as_the_space_watch_job_whose_scope_admits_plugin
     policy = json.loads((REPO / "config" / "policy.json").read_text())
     assert watchread.JOB == "space-watch" and policy["jobs"]["space-watch"] == {"scope": "space-watch", "ttl_secs_max": 600, "root_only": True}
     assert policy["scopes"]["space-watch"] == {"tools": ["room_start"], "plugin_reads": True}, \
-        "a room start and a plugin's declared reads, and no tool of the global allow list"
+        "a room start and a connector's declared reads, and no tool of the global allow list"
     assert not [name for name, job in policy["jobs"].items() if name != "space-watch" and job["scope"] == "space-watch"], "no other job shares it"
 
     # With no agent the console reads in place, and that road is minted the same way.
@@ -448,7 +448,7 @@ def test_an_answer_that_is_neither_data_nor_a_sentence_is_a_failure(installed, t
 
 def test_a_read_that_raises_in_the_console_is_a_failure_and_never_an_exception(installed, turns):
     def push(*_args, **_kwargs):
-        raise RuntimeError("something with plugin words in it")
+        raise RuntimeError("something with connector words in it")
 
     def begin(trace, **_kwargs):
         raise KeyError("no")

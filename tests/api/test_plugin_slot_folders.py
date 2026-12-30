@@ -284,9 +284,9 @@ def test_nothing_the_agent_holds_adds_or_takes_back_a_folder(api, world, holds):
 
 
 @pytest.mark.parametrize("host_dir,says", [
-    ("/etc", "/etc is at or under /etc, where the system keeps its own files, so no plugin is given it."),
-    ("/usr/local", "/usr/local is at or under /usr, where the system keeps its own files, so no plugin is given it."),
-    ("/", "That is the whole disk. Pick a folder inside it: a plugin is not given everything."),
+    ("/etc", "/etc is at or under /etc, where the system keeps its own files, so no connector is given it."),
+    ("/usr/local", "/usr/local is at or under /usr, where the system keeps its own files, so no connector is given it."),
+    ("/", "That is the whole disk. Pick a folder inside it: a connector is not given everything."),
     ("/home/alice", "/home/alice is a whole home folder, with private files in it. Pick a folder inside it, such as Documents."),
     ("docs/a", "docs/a is not a full path. Start it with /, as in /home/you/Documents.")])
 def test_a_system_folder_a_whole_home_or_a_relative_path_is_refused_in_plain_words_and_nothing_is_saved_or_asked_of_the_broker(api, world, host_dir, says):  # noqa: F811

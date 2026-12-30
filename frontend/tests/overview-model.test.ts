@@ -74,7 +74,7 @@ describe("a call and its mark", () => {
     expect(marksOf(callsOf([a, b]), decisions).map((m) => m.kind)).toEqual(["approved", "denied"]);
   });
 
-  it("is drawn on the door the call went out of: its plugin, the edge or the built-in tools", () => {
+  it("is drawn on the door the call went out of: its connector, the edge or the built-in tools", () => {
     resetIds();
     const marks = marksOf(callsOf([span({ origin: "gmail" }), span({ origin: "edge", tool: "web_search" }), span({ origin: "built-in", tool: "memory_search" })]), new Map());
     expect(marks.map((m) => m.room)).toEqual(["gmail", "edge", "built-in"]);

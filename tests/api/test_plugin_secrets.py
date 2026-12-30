@@ -78,7 +78,7 @@ def test_the_owner_types_the_token_the_plugins_spec_names_and_hostd_is_handed_it
     assert reply.status_code == 200, reply.text
     assert reply.json() == {"name": NAME, "held": True}
     assert sent.sent == [("secret", NAME, VALUE)], "hostd is handed the value, once, as a typed secret"
-    assert sent.plugins == [("widgets", "checked:widgets")], "and which plugin and source it was typed for: the only one whose room is lent it"
+    assert sent.plugins == [("widgets", "checked:widgets")], "and which connector and source it was typed for: the only one whose room is lent it"
     assert VALUE not in reply.text + caplog.text
     assert not any(VALUE.encode() in p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()), "the console wrote the value down"
 

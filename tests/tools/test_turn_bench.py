@@ -56,6 +56,6 @@ def test_a_lane_runs_every_scenario_and_scores_the_discovery_five(bench):
 
     assert [r["scenario"] for r in rows] == ["hi", "followup", "tool_read", "tool_write", "new_chat", *bench.ASKS, "long_history"]
     by = {r["scenario"]: r for r in rows}
-    assert by["finance"]["accuracy"] == 1.0 and by["cross_plugin"]["accuracy"] == 0.5, "the stub called one of the two plugins the question needs"
-    assert by["hi6"]["accuracy"] == 0.0 and by["unknown_capability"]["accuracy"] == 0.0, "a plugin tool called where none was wanted"
+    assert by["finance"]["accuracy"] == 1.0 and by["cross_plugin"]["accuracy"] == 0.5, "the stub called one of the two connectors the question needs"
+    assert by["hi6"]["accuracy"] == 0.0 and by["unknown_capability"]["accuracy"] == 0.0, "a connector tool called where none was wanted"
     assert by["finance"]["searches"] == 1 and by["finance"]["empty_searches"] == 0 and by["finance"]["off_seen"] == []

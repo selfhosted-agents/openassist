@@ -108,7 +108,7 @@ func (r *request) cardLead() []string {
 
 // leverWords say what it is about a tool that puts it under a lever.
 var leverWords = map[string]string{
-	AskSend:  "can carry content out through its plugin's host",
+	AskSend:  "can carry content out through its connector's host",
 	AskWrite: "changes something",
 }
 

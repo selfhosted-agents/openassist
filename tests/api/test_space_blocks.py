@@ -193,7 +193,7 @@ def test_a_result_that_cannot_be_read_is_a_503_and_not_a_block_with_nothing_in_i
 
 def test_a_rule_on_a_plugin_that_is_installed_leaves_no_plugin_missing_however_its_tool_stands(client, db):
     install(db)
-    assert "missing" not in blocks(client).json(), "the rules read the installed widgets plugin, one tool at Allow and one at Ask"
+    assert "missing" not in blocks(client).json(), "the rules read the installed widgets connector, one tool at Allow and one at Ask"
 
 
 def test_a_failing_rule_says_when_it_is_read_next_and_the_wait_doubles_with_each_failure(client, db):

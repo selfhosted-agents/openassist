@@ -117,17 +117,17 @@ def _source(plugin: str, grant: Grant, reserved: Iterable[Parts], within: Sequen
     written, resolved = _forms(src)
     _off_the_system(plugin, src, written)
     if not all(len(written) > len(_parts(home)) and _under(written, _parts(home)) for home in within):
-        raise Refused("mount_outside_home", f"{plugin}: on Docker Desktop a plugin can only be given a folder inside your home folder "
+        raise Refused("mount_outside_home", f"{plugin}: on Docker Desktop a connector can only be given a folder inside your home folder "
                                             f"({' and '.join(within)}); {src!r} is not")
     if any(_overlap(form, held) for form in (written, resolved) for held in reserved):
         raise Refused("mount_reserved", f"{plugin}: {src!r} is, holds or sits under a place the engine or OpenAssist keeps its own state")
     if any(_in_a_private_place(form, within) for form in (written, resolved)):
         raise Refused("mount_home_private", f"{plugin}: {src!r} is in a hidden folder of a home folder (one whose name starts with a dot, such as "
                                             "~/.ssh or ~/.docker, where programs keep their settings, keys and plugins) or in ~/Library; "
-                                            "a plugin is not given one")
+                                            "a connector is not given one")
     if not listing and any(_holds_a_private_place(form, within) for form in (written, resolved)):
         raise Refused("mount_home_private", f"{plugin}: {src!r} is a home folder, or holds one, and a home holds the places programs keep their own "
-                                            "state in (~/.ssh, ~/.config, ~/.docker); a plugin is given a folder inside it, not the home")
+                                            "state in (~/.ssh, ~/.config, ~/.docker); a connector is given a folder inside it, not the home")
     _off_the_system(plugin, src, resolved)
     if posixpath.normpath(src) != src:
         raise Refused("mount_root", f"{plugin}: {src!r} is not an absolute, normalised folder other than /")
@@ -155,7 +155,7 @@ def _slot_folders(plugin: str, grants: Sequence[Grant]) -> None:
     """`Refused` `mount_slot` for the first way the grants break a slot's rule, before any source is looked at."""
     for grant in grants:
         if not grant.ceiling:
-            raise Refused("mount_slot", f"{plugin}: {grant.path} is under no folder slot the plugin declared, and a folder is only given at a path it declared")
+            raise Refused("mount_slot", f"{plugin}: {grant.path} is under no folder slot the connector declared, and a folder is only given at a path it declared")
         if grant.slot and folder_name(grant.slot, grant.path) is None:
             raise Refused("mount_slot", f"{plugin}: {grant.path} is not one folder directly under {grant.slot}, which is a slot and never a folder itself "
                                         f"(each stands at {grant.slot}/<name>, a name of lower-case letters, digits, . _ and -)")

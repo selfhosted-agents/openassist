@@ -79,7 +79,7 @@ BINARY_LINE = "[This answer is {kind} (about {size}), not text, so it is not sho
 #: THE READER OF A DOCUMENT'S WORDS is the checked `documents` plugin (`config/plugins/checked/documents.json`), a read with no card. Never "not
 #: installed": whether it is depends on the owner, and a model told so says "binary data" with the reader one install away.
 _DOCUMENTS = ("Read its words with mcp__documents__convert_to_markdown (uri file:// plus its path, in a folder Documents was given; tool_search "
-              "finds it); with no such tool, tell the user to add Documents on the Plugins page and give it the folder.")
+              "finds it); with no such tool, tell the user to add Documents on the Connectors page and give it the folder.")
 _DOCUMENT_KINDS = frozenset(kind for magic, kind in _MAGIC if magic in ("%PDF-", "PK\x03\x04"))
 #: Characters a token, below which a text is dense (a CJK script, base64, bytes) and a cap counts its tokens; the caps assume 4.
 _DENSE_CHARS_PER_TOKEN, _CAP_CHARS_PER_TOKEN, _SAMPLE_CHARS = 2.5, 4.0, 8_000

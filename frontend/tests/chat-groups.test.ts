@@ -112,25 +112,25 @@ describe("plugins", () => {
     away: [{ name: "gatus", title: "Gatus", spaces: ["Homelab"] }],
   };
 
-  it("says which plugins a chat uses, and that another space's asks first", () => {
-    expect(pluginsLine(FINANCE)).toBe("Plugins here: Ledger. Another space's plugin asks you first.");
-    expect(pluginsLine({ ...FINANCE, away: [] })).toBe("Plugins here: Ledger.");
-    expect(pluginsLine({ ...FINANCE, here: [] })).toMatch(/^No plugins here\. /);
+  it("says which connectors a chat uses, and that another space's asks first", () => {
+    expect(pluginsLine(FINANCE)).toBe("Connectors here: Ledger. Another space's connector asks you first.");
+    expect(pluginsLine({ ...FINANCE, away: [] })).toBe("Connectors here: Ledger.");
+    expect(pluginsLine({ ...FINANCE, here: [] })).toMatch(/^No connectors here\. /);
     expect(pluginsLine({ ...FINANCE, here: [], away: [] })).toBeNull();
     expect(named(["A", "B", "C", "D", "E"])).toBe("A, B, C and 2 more");
   });
 
-  it("says plugins are off when the spaces cannot be read, never a blank", () => {
+  it("says connectors are off when the spaces cannot be read, never a blank", () => {
     expect(pluginsLine({ ...FINANCE, unread: "the Finance space's manifest does not parse" }))
-      .toBe("Plugins are off in every chat until this is fixed: the Finance space's manifest does not parse.");
+      .toBe("Connectors are off in every chat until this is fixed: the Finance space's manifest does not parse.");
   });
 
-  it("draws a card for another space's plugin with the space named in sight", () => {
+  it("draws a card for another space's connector with the space named in sight", () => {
     const row = { id: 7, rule: "SPACE:elsewhere", risk: "contained", tool: "mcp__ledger__get_recurring_transactions",
-      reason: "Ledger is a plugin of your Finance space, and this chat is in Personal. A yes lets this turn read it; a change or a send asks again." } as Approval;
+      reason: "Ledger is a connector of your Finance space, and this chat is in Personal. A yes lets this turn read it; a change or a send asks again." } as Approval;
     // THE REASON IS THE AGENT'S CONTAINER'S TO REWRITE: the face says whose plugin in the console's words, and the space is named in the card's lines.
-    expect(riskWords(row)).toBe("Another space's plugin");
-    expect(heldBy(row)).toBe("stays in the sandbox · another space's plugin");
+    expect(riskWords(row)).toBe("Another space's connector");
+    expect(heldBy(row)).toBe("stays in the sandbox · another space's connector");
   });
 });
 

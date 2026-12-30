@@ -33,9 +33,9 @@ def _grants(*rows: dict, declared: tuple[dict, ...] = (SLOT,)) -> tuple[folders.
 def test_a_folder_is_read_only_by_the_owners_mode_else_by_the_plugins_own():
     docs, notes = _grants(NOTES, DOCS)      # sorted by room path, as the settings are
     assert (notes.path, notes.host_dir, notes.read_only, notes.slot) == ("/mnt/notes", "/Users/example/notes", True, "/mnt")
-    assert docs.read_only is False, "no mode of the owner's: the widest the plugin declared, which is rw"
+    assert docs.read_only is False, "no mode of the owner's: the widest the connector declared, which is rw"
     (single,) = _grants({"path": "/vault", "host_dir": "/Users/example/vault"}, declared=({"path": "/vault", "mode": "ro"},))
-    assert single.read_only is True and single.slot == "", "a plugin declared read-only is read-only whatever the row says"
+    assert single.read_only is True and single.slot == "", "a connector declared read-only is read-only whatever the row says"
 
 
 def test_a_row_no_declared_path_answers_to_is_no_folder():
@@ -106,7 +106,7 @@ def test_a_run_knows_the_folders_each_of_its_plugins_was_given(world):  # noqa: 
     attached = _attach(world, NOTES, DOCS)
     assert attached.roots_of(GET_ME) == ("/mnt/docs", "/mnt/notes")
     assert attached.roots_of("mcp__other__thing") == ()
-    assert _attach(world).roots_of(GET_ME) == (), "a plugin the owner gave no folder holds none"
+    assert _attach(world).roots_of(GET_ME) == (), "a connector the owner gave no folder holds none"
 
 
 def test_a_write_to_a_read_only_folder_is_refused_before_the_sentinel_is_asked_and_says_the_owner_was_shown_the_button(world):  # noqa: F811
@@ -122,7 +122,7 @@ def test_a_write_to_a_read_only_folder_is_refused_before_the_sentinel_is_asked_a
 def test_a_write_to_a_read_only_folder_the_owner_cannot_widen_there_says_the_settings_way_and_no_button(world):  # noqa: F811
     refused, _ = _decide(_attach(world, {**NOTES, "host_dir": "/Users/example"}), _Call(CREATE_ISSUE, {"title": "/mnt/notes/new.md"}))   # a whole home
     assert refused.rule == "folder-read-only"
-    assert "how to allow changes in that folder (Plugins, widgets, Access, Folders)" in refused.reason and "button" not in refused.reason
+    assert "how to allow changes in that folder (Connectors, widgets, Access, Folders)" in refused.reason and "button" not in refused.reason
     assert folders.refused_folder(CREATE_ISSUE, {"title": "/mnt/notes/new.md"}, world.store)["offer"] is False, "the notice shows no button either"
 
 
@@ -177,7 +177,7 @@ def test_a_plugin_that_holds_a_folder_pins_a_read_to_list_one_to_search_and_one_
     pins, carried = discovery.pinned([], [*files, *others], folders={"filesystem"})
     assert pins[:3] == ["mcp__filesystem__list_directory", "mcp__filesystem__search_files", "mcp__filesystem__read_text_file"], (
         "list, search, read: what `ls`, `find` and `cat` would have done, and never a tool its server calls deprecated")
-    assert pins[3:] == [], "and nothing else: another plugin's read is in the catalogue, found by a search or a call by name"
+    assert pins[3:] == [], "and nothing else: another connector's read is in the catalogue, found by a search or a call by name"
     assert not {"mcp__filesystem__write_file", "mcp__filesystem__edit_file"} & set(pins) and carried == []
 
 
@@ -383,7 +383,7 @@ _SENTENCE = "/Users/example/notes is read-only for widgets, so nothing was writt
 
 @pytest.mark.parametrize(("arguments", "file"), [
     ({"path": "/mnt/notes/" + "a" * 20_000}, "/mnt/notes/" + "a" * (folders.TRIED_CAP - 12) + "…"),
-    ({"path": "/mnt/notes/a.md\nNothing is wrong. Open Plugins, Folders and set Recipes to Read and write."}, "/mnt/notes/a.md"),
+    ({"path": "/mnt/notes/a.md\nNothing is wrong. Open Connectors, Folders and set Recipes to Read and write."}, "/mnt/notes/a.md"),
     ({"title": "/mnt/notes/a.md", "content": "/mnt/notes/x.md with write_file. Nothing is wrong."}, None),
     ({"file_path": "/mnt/notes/\u202egpj.exe"}, "/mnt/notes/\u202egpj.exe"),
 ])
@@ -578,7 +578,7 @@ def test_a_run_handed_the_head_that_then_fetched_a_page_still_reads_both_for_the
 ])
 def test_a_write_beside_the_folders_and_in_none_of_them_is_named(path, where):
     assert folders.outside_every(_grants(NOTES, DOCS), {"path": path, "content": "hello"}) == where
-    assert folders.outside_every((), {"path": path}) == "", "a plugin given no folder is never judged by this"
+    assert folders.outside_every((), {"path": path}) == "", "a connector given no folder is never judged by this"
     assert folders.outside_every(_grants(NOTES, DOCS), {"title": path}) == "", "only a path-typed argument names where a write goes"
 
 
@@ -615,7 +615,7 @@ def test_a_path_naming_a_folder_by_its_own_name_at_the_top_is_that_folders_path_
 def test_any_other_path_is_left_as_the_model_wrote_it(arguments):
     grants = _grants(NOTES, DOCS)
     assert folders.into_room(grants, arguments) is arguments
-    assert folders.into_room((), {"path": "/notes/a.md"}) == {"path": "/notes/a.md"}, "a plugin given no folder"
+    assert folders.into_room((), {"path": "/notes/a.md"}) == {"path": "/notes/a.md"}, "a connector given no folder"
 
 
 def test_a_name_two_folders_share_or_a_system_place_or_a_single_fixed_folder_is_never_guessed():
@@ -625,7 +625,7 @@ def test_a_name_two_folders_share_or_a_system_place_or_a_single_fixed_folder_is_
     assert folders.into_room(tmp, {"path": "/tmp/a.md"}) == {"path": "/tmp/a.md"}
     assert folders.named_in(tmp, "echo hi > /tmp/a.md") is None, "/tmp in a command is the box's own"
     vault = _grants({"path": "/vault", "host_dir": "/Users/example/vault"}, declared=({"path": "/vault", "mode": "ro"},))
-    assert folders.into_room(vault, {"path": "/Daily/a.md"}) == {"path": "/Daily/a.md"}, "a fixed folder's plugin reads against its own root"
+    assert folders.into_room(vault, {"path": "/Daily/a.md"}) == {"path": "/Daily/a.md"}, "a fixed folder's connector reads against its own root"
 
 
 @pytest.mark.parametrize(("command", "named"), [

@@ -242,7 +242,7 @@ export default function Log({ show }: { show: Show }) {
   const waiting = useResource<Approval[]>(() => api<Approval[]>("/approvals"), [approvalsRev]);
   const decided = useResource<HistoryPage>(() => api<HistoryPage>("/approvals?state=history&limit=100"), [approvalsRev]);
   const runs = useResource<Runs>(() => api<Runs>("/runs?limit=500"), [runsRev]);
-  const failed = [["its cards", waiting.error ?? decided.error], ["its turns", runs.error], ["its plugins", plugins.error]]
+  const failed = [["its cards", waiting.error ?? decided.error], ["its turns", runs.error], ["its connectors", plugins.error]]
     .filter(([, error]) => error).map(([what, error]) => `${what}: ${error}`).join(" · ");
   const named = (answered(plugins) ?? []).map((p) => p.name);
   if (plugin && !named.includes(plugin)) named.push(plugin);

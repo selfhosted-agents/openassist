@@ -44,7 +44,7 @@ def test_the_relay_stores_through_hostd_and_the_value_appears_in_no_answer_or_lo
 
 def test_hostds_refusal_reaches_the_page_with_its_reason_and_an_unreachable_vault_is_a_503(client, credentials_process, monkeypatch):
     refused = _post(client, kind="oauth_token", name="gmail", secret=SECRET)
-    assert refused.status_code == 400 and "Connectors" in refused.text and SECRET not in refused.text
+    assert refused.status_code == 400 and "sign in" in refused.text and SECRET not in refused.text
     assert vault.LocalEncryptedStore().list("connectors") == ()
 
     def nobody_home(*_a, **_k):

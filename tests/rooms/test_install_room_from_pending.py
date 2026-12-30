@@ -55,7 +55,7 @@ def test_a_start_that_is_not_the_staged_sources_install_room_is_refused(stood, w
 
 
 @attack("rt-44")
-@pytest.mark.parametrize("damage", ["cleared", "torn", "off its hash", "another plugin's entry"])
+@pytest.mark.parametrize("damage", ["cleared", "torn", "off its hash", "another connector's entry"])
 def test_a_source_that_is_gone_or_not_whole_admits_no_install_room(stood, world, fake_docker, vault, journal, damage):  # noqa: F811
     install = stage()
     hold(fake_docker, OCI_KEY)

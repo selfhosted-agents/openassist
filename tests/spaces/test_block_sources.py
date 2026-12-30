@@ -273,7 +273,7 @@ def test_every_shipped_rule_names_a_plugin_of_the_checked_list_and_never_a_tool_
     for template_ in shipped.load().values():
         for rule in template_.space.watch:
             seen += 1
-            assert rule.plugin in plugins, f"{template_.id}/{rule.id}: {rule.plugin} is not a plugin of the checked list"
+            assert rule.plugin in plugins, f"{template_.id}/{rule.id}: {rule.plugin} is not a connector of the checked list"
             sealed = {t.name: t.direction for s in plugins[rule.plugin].entry.block.servers for t in s.tools}
             assert sealed.get(rule.tool, Direction.READ) is Direction.READ, f"{template_.id}/{rule.id}: {rule.tool} is sealed as a send or a write"
             assert rule.every_s >= 900, "a space is a glance, not a poll"

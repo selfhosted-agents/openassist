@@ -51,9 +51,9 @@ def test_the_same_spec_is_the_same_room_and_a_different_launch_is_another():
 
 
 @pytest.mark.parametrize("why, change, said", [
-    ("a spec with no launch", {"launch": None}, "not a plugin's"),
-    ("a spec with no image", {"image": None}, "not a plugin's"),
-    ("a spec with no pins", {"pins": None}, "not a plugin's"),
+    ("a spec with no launch", {"launch": None}, "not a connector's"),
+    ("a spec with no image", {"image": None}, "not a connector's"),
+    ("a spec with no pins", {"pins": None}, "not a connector's"),
     ("a spec that is not for a room", {"isolation": "runner"}, "not for a room"),
     ("a spec that declares the old lane's files", {"fs": [{"path": "/d", "mode": "ro"}]}, "no room is given"),
     ("a tool its server never advertised", {"tools": ["get_me", "nope"]}, "did not advertise"),

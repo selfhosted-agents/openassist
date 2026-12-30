@@ -67,7 +67,7 @@ def test_an_install_ends_in_a_card_the_approvals_queue_shows_whole(api, world):
     done = world.run()
     assert plugin == installcard.build(done.entry, done.origin, done.spec, done.tools, done.effects, done.assessment)
     assert card["preview"]["card_text"] == installcard.text(plugin) and card["rule"] == "PLUGIN:install"
-    assert card["preview"]["action"] == "Install plugin widgets 1.0" and card["risk"] == "leaves-box"
+    assert card["preview"]["action"] == "Install connector widgets 1.0" and card["risk"] == "leaves-box"
     detail = api.get(f"/api/v1/approvals/{got['card_id']}").json()
     assert detail["preview"]["plugin"] == plugin
 
@@ -221,7 +221,7 @@ def test_the_approvals_headline_for_an_entry_checked_at_a_digest_names_the_diges
     got = settled(api, add(api).json()["job"])
     detail = api.get(f"/api/v1/approvals/{got['card_id']}").json()
     short = "sha256:" + widgets.DIGEST.removeprefix("sha256:")[:12]
-    assert detail["preview"]["action"] == f"Install plugin widgets (checked at {short})"
+    assert detail["preview"]["action"] == f"Install connector widgets (checked at {short})"
     assert detail["preview"]["plugin"]["version"] == short and detail["preview"]["card_text"].startswith(f"Install widgets (checked at {short})?")
 
 

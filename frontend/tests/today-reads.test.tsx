@@ -23,7 +23,7 @@ const paused = () => mocks.api.mock.calls.filter(([p]) => p === READ.paused).len
 describe("useTodayReads", () => {
   beforeEach(() => { mocks.api.mockReset(); mocks.api.mockResolvedValue([]); mocks.rev = { approvals: "1", events: "1" }; });
 
-  it("reads the cards and the plugins again when the approvals revision moves, and not the tool calls", async () => {
+  it("reads the cards and the connectors again when the approvals revision moves, and not the tool calls", async () => {
     const { rerender } = renderHook(() => useTodayReads());
     await waitFor(() => expect(queue()).toBe(1));
     expect(paused()).toBe(1);
@@ -36,7 +36,7 @@ describe("useTodayReads", () => {
     expect(reads("/audit")).toBe(1);
   });
 
-  it("counts the day's tool calls again when an event lands, without reading the plugin list, which counts calls itself", async () => {
+  it("counts the day's tool calls again when an event lands, without reading the connector list, which counts calls itself", async () => {
     const { rerender } = renderHook(() => useTodayReads());
     await waitFor(() => expect(reads("/audit")).toBe(1));
     mocks.rev = { approvals: "1", events: "2" };

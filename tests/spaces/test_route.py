@@ -62,9 +62,9 @@ def test_the_cards_can_and_cant_are_a_template_over_the_manifests_fields(route):
     card = route.card("homelab")
     assert card["can"] == [
         "keep its notes in an area of memory of its own", "show 1 widget on its page",
-        "check 1 read of your installed plugins on a schedule; only tools marked as reads and set to Allow run",
-        "suggest 2 plugins; each asks you on its own card before it installs", "offer 1 quick question"]
-    assert card["cant"] == ["install or change a plugin", "call a plugin tool other than one marked as a read and set to Allow",
+        "check 1 read of your installed connectors on a schedule; only tools marked as reads and set to Allow run",
+        "suggest 2 connectors; each asks you on its own card before it installs", "offer 1 quick question"]
+    assert card["cant"] == ["install or change a connector", "call a connector tool other than one marked as a read and set to Allow",
                             "hold a password or key, or reach the internet on its own", "run code"]
     assert route.card("notes")["can"] == ["keep its notes in an area of memory of its own"]
 
@@ -125,7 +125,7 @@ def test_the_list_the_build_ships_names_no_reserved_space():
 def test_a_name_an_installed_plugin_holds_is_refused_even_when_it_came_after_the_card(route, store, plugins):
     shown = route.card("homelab")
     plugins.append("homelab")
-    with pytest.raises(SpaceRefused, match="name of an installed plugin"):
+    with pytest.raises(SpaceRefused, match="name of an installed connector"):
         route.keep("homelab", shown)
     assert store.installed() == ()
 

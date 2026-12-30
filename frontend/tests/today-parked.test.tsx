@@ -395,7 +395,7 @@ describe("one count for what waits on you", () => {
     serve(NIGHT([]), []);
     await open();
     const needs = screen.getByRole("region", { name: "Needs you" });
-    expect(needs.textContent).toContain("No card is waiting and no plugin is missing a token.");
+    expect(needs.textContent).toContain("No card is waiting and no connector is missing a token.");
     expect(within(needs).queryByTestId("needs-parked")).toBeNull();
   });
 });

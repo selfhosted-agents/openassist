@@ -94,14 +94,14 @@ describe("the edit pair", () => {
 describe("an install card", () => {
   const INSTALL = {
     id: 51, trace_id: "plugin-install:j7", span_id: "s", ns: "work", tool: "plugin", rule: "PLUGIN:install", reason: "r",
-    requested_at: Date.now(), input_digest: "{}", preview: { kind: "grant", tool: "plugin", action: "Install plugin notes 1.0.0" },
+    requested_at: Date.now(), input_digest: "{}", preview: { kind: "grant", tool: "plugin", action: "Install connector notes 1.0.0" },
     risk: "contained", actionable: true, decided_at: null, decision: null, content_sha256: "a".repeat(64), scopes: ["once"],
   } as never;
 
   it("is decided on its own page and nowhere else: a title, the way there, no verb, and no key", () => {
     mocks.api.mockReset();
     render(<MemoryRouter><ApprovalCard row={INSTALL} /></MemoryRouter>);
-    expect(screen.getByTestId("approval-install").textContent).toBe("Install plugin notes 1.0.0");
+    expect(screen.getByTestId("approval-install").textContent).toBe("Install connector notes 1.0.0");
     expect(screen.getByRole("link", { name: /^Open the install card/ }).getAttribute("href")).toBe("/plugins/install/51");
     expect(screen.queryAllByRole("button")).toEqual([]);
     for (const key of ["y", "n", "t"]) fireEvent.keyDown(screen.getByTestId("approval-card"), { key });
@@ -744,7 +744,7 @@ describe("the four lines and the buttons", () => {
   let next = 900;
   const read = (over: Record<string, unknown> = {}) => ({
     id: next++, trace_id: `t-lines-${next}`, span_id: "call-list", ns: "work", tool: "mcp__filesystem__list_directory", rule: "SPACE:elsewhere",
-    reason: FORGED, plain: "A chat asks before it uses another space's plugin.", requested_at: Date.now(), input_digest: "list_directory /mnt/downloads",
+    reason: FORGED, plain: "A chat asks before it uses another space's connector.", requested_at: Date.now(), input_digest: "list_directory /mnt/downloads",
     preview: { kind: "tool_call", tool: "mcp__filesystem__list_directory", action: "list_directory /mnt/downloads", arguments: JSON.stringify({ path: "/mnt/downloads" }) },
     risk: "contained", actionable: true, decided_at: null, decision: null, content_sha256: "e".repeat(64), preview_verified: true, session_id: "s-work",
     kind: "plugin_tool", plugin: "filesystem", effect: "read", scopes: ["once", "chat"], recommendation: { text: "low risk", source: "guard" },
@@ -802,7 +802,7 @@ describe("the four lines and the buttons", () => {
       expect(screen.getByTestId("approval-rule").previousElementSibling?.textContent).toBe("Technical");
     });
 
-    it("puts the rule in Details as a chip that opens History's tool calls filtered to it", () => {
+    it("puts the rule in Details as a chip that opens Activity's tool calls filtered to it", () => {
       render(<MemoryRouter><ApprovalCard row={read()} /></MemoryRouter>);
       expect(screen.getByTestId("approval-rule-chip").getAttribute("href")).toBe("/activity/audit?rule=SPACE%3Aelsewhere");
       expect(screen.getByTestId("approval-lines").textContent).not.toContain("SPACE:elsewhere");
@@ -1291,7 +1291,7 @@ describe("a card in the person's words", () => {
     });
   });
 
-  describe("a plugin write names its file", () => {
+  describe("a connector write names its file", () => {
     const FS = [{ name: "filesystem", title: "Filesystem" }];
     const write = (path: string, extra: Partial<Approval> = {}) =>
       card({ tool: "mcp__filesystem__write_file", args: { path, content: "hello" }, action: `${path}\ncontent: hello` }, { effect: "write", ...extra });
@@ -1651,7 +1651,7 @@ describe("lookalike characters", () => {
       expect(mixed.value).not.toContain(CYRILLIC_A);
     });
 
-    it("a plugin send whose server text carries the notice shows the warning line too, and a plain card does not", () => {
+    it("a connector send whose server text carries the notice shows the warning line too, and a plain card does not", () => {
       render(<MemoryRouter><ApprovalCard row={row("mcp__mail__send", { to: `s${CYRILLIC_A}m@example.com` }, `${LOOKALIKE_NOTICE}\nto s\\u0430m@example.com`)} /></MemoryRouter>);
       expect(screen.getByTestId("approval-lookalike")).toBeTruthy();
       cleanup();
@@ -1726,7 +1726,7 @@ describe("the words on a task's card, an unread call and the toast", () => {
   afterEach(() => { cleanup(); dropHolds(); setHoldMs(0); });
 
   describe("a task's switch-on card", () => {
-    it("says what turning it on does, and why it asked in the words of a task, with nothing of a plugin's write", () => {
+    it("says what turning it on does, and why it asked in the words of a task, with nothing of a connector's write", () => {
       render(<MemoryRouter><ApprovalCard row={TASK()} plugins={[]} /></MemoryRouter>);
       const text = screen.getByTestId("approval-card").textContent ?? "";
       expect(text).toContain("Allowing it turns the task on, to run as the card says. Nothing has run.");
@@ -1760,7 +1760,7 @@ describe("the words on a task's card, an unread call and the toast", () => {
       expect(whereLine(row({ tool: "bash" }))).toBe("Runs in the sandbox. Nothing has run yet.");
     });
 
-    it("a plugin's write card draws no builder words under the box: the sandbox and the reason it asks are said as an owner says them", () => {
+    it("a connector's write card draws no builder words under the box: the sandbox and the reason it asks are said as an owner says them", () => {
       const write = row({ tool: "mcp__filesystem__write_file", plugin: "filesystem", kind: "plugin_tool", risk: "irreversible", sentence: "Writes /mnt/docs/chat-a.txt — can't be undone.",
         preview: { kind: "tool_call", tool: "mcp__filesystem__write_file", action: "/mnt/docs/chat-a.txt\ncontent: chat a", cwd: "/data/scratch/s1" } });
       render(<MemoryRouter><ApprovalCard row={write} plugins={[]} /></MemoryRouter>);
@@ -1791,7 +1791,7 @@ describe("the words on a task's card, an unread call and the toast", () => {
       expect(heldBy(row({ tool: "bash", rule: "something-new", risk: "contained" }))).toBe("stays in the sandbox · it needs your yes");
     });
 
-    it("does not give a plugin's irreversible call the shell's words", () => {
+    it("does not give a connector's irreversible call the shell's words", () => {
       expect(heldBy(row({ tool: "mcp__filesystem__write_file", risk: "irreversible" }))).toBe("can't be undone · it needs your yes");
     });
   });

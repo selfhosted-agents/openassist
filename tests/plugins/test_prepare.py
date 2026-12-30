@@ -64,7 +64,7 @@ def test_a_pull_that_fails_says_plainly_what_to_do_and_try_again_works(world):
     assert "broker" not in said.says.split(":", 1)[0]
     ran: list = []
     prepare.kick("widgets", spawn=ran.append)
-    assert ran == [], "a failed plugin is not pulled again on every read of its page"
+    assert ran == [], "a failed connector is not pulled again on every read of its page"
     broker.pull_fails = False
     prepare.kick("widgets", force=True, spawn=lambda job: job())
     assert prepare.state("widgets") is None and KEY in broker.keys
@@ -120,7 +120,7 @@ def test_a_page_read_says_preparing_at_once_though_the_pull_runs_later(world):
     prepare.kick("widgets", spawn=later.append)
     assert prepare.state("widgets") == Preparing(PREPARING) and broker.pulled == [], "claimed before the thread ran"
     prepare.kick("widgets", force=True, spawn=later.append)
-    assert len(later) == 1, "one pull of a plugin at a time"
+    assert len(later) == 1, "one pull of a connector at a time"
     later[0]()
     assert prepare.state("widgets") is None and KEY in broker.keys
 
@@ -201,7 +201,7 @@ class Without:
         return type("NoImage", (), {"spec": type("Spec", (), {"image": None, "pins": found.spec.pins})()})()
 
 
-@pytest.mark.parametrize("removed", [True, False], ids=["the plugin went", "its spec names no image"])
+@pytest.mark.parametrize("removed", [True, False], ids=["the connector went", "its spec names no image"])
 def test_a_failure_that_no_longer_applies_is_cleared_at_the_next_check(world, removed):
     broker = Broker(set())
     broker.pull_fails = True
@@ -211,7 +211,7 @@ def test_a_failure_that_no_longer_applies_is_cleared_at_the_next_check(world, re
     assert prepare.state("widgets").state == FAILED                      # type: ignore[union-attr]
     now[0] = Without(world.store, removed=removed)
     prepare.check(["widgets"])
-    assert prepare.state("widgets") is None, "a failure for an image the plugin no longer has is not shown"
+    assert prepare.state("widgets") is None, "a failure for an image the connector no longer has is not shown"
 
 
 def test_a_restart_brings_a_plugin_left_failed_or_preparing_back_to_a_check_that_says_what_happened(world):

@@ -194,7 +194,7 @@ describe("the sheet on the install card's folder field", () => {
   });
 });
 
-describe("the sheet on a plugin's page", () => {
+describe("the sheet on a connector's page", () => {
   it("fills the editor's field and saves what was picked", async () => {
     const world = serve(mocks.api, { ...FILESYSTEM, files: [{ path: "/data", mode: "ro", ceiling: "rw", host_dir: null }] } as never);
     const base = mocks.api.getMockImplementation()!;

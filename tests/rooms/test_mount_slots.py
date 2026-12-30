@@ -154,7 +154,7 @@ def test_a_slot_folder_may_not_hold_or_sit_under_another_plugins_folder():
 def test_a_slot_folder_may_tighten_the_slots_mode_and_never_widen_it():
     ro = (("/mnt", "ro", True),)
     assert folders(row("docs", "/srv/docs", "ro"), declared=ro) == (Mount("/srv/docs", "/mnt/docs", "ro"),)
-    assert folders(row("docs", "/srv/docs"), declared=ro) == (Mount("/srv/docs", "/mnt/docs", "ro"),), "no mode set: the widest the plugin declared"
+    assert folders(row("docs", "/srv/docs"), declared=ro) == (Mount("/srv/docs", "/mnt/docs", "ro"),), "no mode set: the widest the connector declared"
     refused("mount_mode_wider", row("docs", "/srv/docs", "rw"), declared=ro)
 
 
@@ -226,7 +226,7 @@ def test_a_settings_file_the_console_did_not_write_is_refused_by_the_broker_with
            [{"path": f"/mnt/f{n}", "host_dir": f"/srv/f{n}"} for n in range(MANY_MAX + 1)]]
     for rows in bad:
         rewrite_settings(world, rows)
-        assert world.store.read("widgets") is not None, "a plugin does not go off for a row the broker refuses: the broker is given the chance"
+        assert world.store.read("widgets") is not None, "a connector does not go off for a row the broker refuses: the broker is given the chance"
         created = len(fake_docker.created)
         with pytest.raises(Refused) as caught:
             stood.start(request, TICKET, TRACE)

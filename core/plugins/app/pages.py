@@ -337,8 +337,8 @@ class Pages:
         if not missing or not oauth:
             return {}
         if not narrowed:
-            says = (f"{provider} did not grant permission to {_said(missing)}, and this version of the plugin needs all of it. "
-                    f"Update this plugin to use a limited {provider} grant, or sign in again with every permission ticked.")
+            says = (f"{provider} did not grant permission to {_said(missing)}, and this version of the connector needs all of it. "
+                    f"Update this connector to use a limited {provider} grant, or sign in again with every permission ticked.")
             return {"limited": {"says": says, "scopes": missing, "secret": oauth[0].name, "needs_update": True}}
         sends = scopewords.sending(missing)       # a tap that asks for what is granted and this one scope: `POST /plugins/{name}/connect` with `add`
         says = (f"{chosen['name']} only (your choice). The tools that need more are off." if chosen

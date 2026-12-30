@@ -51,7 +51,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("the facts", () => {
-  it("a turn that used Gmail and a local plugin names both hosts, and a built-in tool names none", () => {
+  it("a turn that used Gmail and a local connector names both hosts, and a built-in tool names none", () => {
     const facts = receiptOf(THE_TURN, "stub-large", null, false);
     expect(facts.calls).toBe(3);
     expect(facts.left).toEqual(["gmail.googleapis.com", "www.googleapis.com"]);
@@ -69,7 +69,7 @@ describe("the facts", () => {
       tool("c4", "web_search", { allowed: 0, status: "denied" })], "llama", null, false).left).toEqual([]);
   });
 
-  it("a plugin call that ran with no recorded hosts is counted unrecorded and never stayed", () => {
+  it("a connector call that ran with no recorded hosts is counted unrecorded and never stayed", () => {
     const local = model({ provider: "ollama", local: true, cost: 0 });
     const facts = receiptOf([local, tool("c1", GMAIL), tool("c2", "memory_search")], "llama", null, false);
     expect(facts).toMatchObject({ unrecorded: 1, left: [], stayed: [] });
@@ -169,7 +169,7 @@ describe("the facts", () => {
     expect(receiptOf(work, "stub-large", null, false)).toEqual(receiptOf(THE_TURN, "stub-large", null, false));
   });
 
-  it("finds the plugin of a wire name and only of a wire name", () => {
+  it("finds the connector of a wire name and only of a wire name", () => {
     expect(pluginOf(GMAIL)).toBe("google-workspace");
     expect(pluginOf("mcp__a__b__c")).toBe("a");
     expect(pluginOf("memory_search")).toBeNull();
@@ -205,7 +205,7 @@ describe("the speed line", () => {
 });
 
 describe("the receipt line", () => {
-  it("says Left with the plugin's hosts and the model's endpoint host, Stayed with the local plugin, and the cost", async () => {
+  it("says Left with the connector's hosts and the model's endpoint host, Stayed with the local connector, and the cost", async () => {
     render(<MemoryRouter><Timeline steps={THE_TURN} traceId="t1" onInspect={() => {}} /></MemoryRouter>);
     const left = screen.getByTestId("receipt-left");
     const stayed = screen.getByTestId("receipt-stayed");
@@ -232,11 +232,11 @@ describe("the receipt line", () => {
     expect(screen.getByTestId("receipt-left").textContent).toContain("Left this machine: gmail.googleapis.com");
   });
 
-  it("says hosts not recorded beside a local model for a plugin call stored before the field, and names a fetch as a web page", () => {
+  it("says hosts not recorded beside a local model for a connector call stored before the field, and names a fetch as a web page", () => {
     const stored = [model({ provider: "ollama", local: true, cost: 0 }), tool("c1", GMAIL), tool("c2", "web_fetch")];
     render(<MemoryRouter><Timeline steps={stored} traceId="t1" onInspect={() => {}} /></MemoryRouter>);
     expect(screen.getByTestId("receipt-left").textContent).toBe("Left this machine: a web page");
-    expect(screen.getByTestId("receipt-unrecorded").textContent).toBe("not recorded where a plugin call could reach");
+    expect(screen.getByTestId("receipt-unrecorded").textContent).toBe("not recorded where a connector call could reach");
     expect(screen.getByTestId("receipt-stayed").textContent).toBe("Stayed on this machine: ollama");
   });
 

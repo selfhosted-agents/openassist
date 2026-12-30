@@ -42,7 +42,7 @@ function CaLine({ pem }: { pem: string }) {
   return <>{"the host's certificate must be issued by the CA with this fingerprint: "}<Shown text={shown || "(working it out)"} /></>;
 }
 
-export const LAN_NOTE = "On your own network. Only this plugin's sandbox reaches it, only at this address, and each start of its sandbox is recorded in the sandboxes log.";
+export const LAN_NOTE = "On your own network. Only this connector's sandbox reaches it, only at this address, and each start of its sandbox is recorded in the sandboxes log.";
 export const CLEAR_WORDS = "unencrypted across your network";
 
 /** The certificate each host must present, host by host: the install card draws it under its host (an approval shows what it pins), a plugin's page one fold

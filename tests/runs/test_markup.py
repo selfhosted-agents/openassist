@@ -113,10 +113,10 @@ def test_a_tag_named_in_a_sentence_stays_and_only_a_block_that_opens_its_line_go
 
 def test_an_answer_a_bridge_wrote_twice_keeps_its_final_write_and_the_earlier_one_as_notes():
     """A bridge that runs its own loop joined an answer, an unasked tool call and the answer again into one reply."""
-    first = ("I couldn't create the file: /mnt/notes is read-only for the filesystem plugin. To allow writes, change it under Plugins → "
+    first = ("I couldn't create the file: /mnt/notes is read-only for the filesystem connector. To allow writes, change it under Connectors → "
              "filesystem → Access.\n\nNo other workaround gets around this.")
-    final = ("I couldn't create the file: /mnt/notes is read-only for the filesystem plugin, so the write was refused. Change it under "
-             "Plugins → filesystem → Access to allow writes there. Want me to try a writable folder instead?\n</StructuredOutput>")
+    final = ("I couldn't create the file: /mnt/notes is read-only for the filesystem connector, so the write was refused. Change it under "
+             "Connectors → filesystem → Access to allow writes there. Want me to try a writable folder instead?\n</StructuredOutput>")
     cleaned = markup.clean(f"{first}\n\n{final}")
     assert (cleaned.text, cleaned.restated) == (final.removesuffix("\n</StructuredOutput>"), first), "the wrapper's tag goes too"
     assert markup.clean(cleaned.text) == markup.Cleaned(cleaned.text) and markup.for_display(f"{first}\n\n{final}") == cleaned.text

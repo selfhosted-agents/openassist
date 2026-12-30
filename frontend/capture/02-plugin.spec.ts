@@ -7,9 +7,9 @@ import { DESK, open, shot, signedIn, withOwnersPassword } from "./kit";
 
 const FOLDER = process.env.SCREENS_FOLDER ?? "";
 
-test("plugins marketplace, install card, filesystem plugin", async ({ page }) => {
+test("connectors marketplace, install card, filesystem connector", async ({ page }) => {
   test.setTimeout(1_200_000);
-  expect(FOLDER, "capture_screens.py names the folder the plugin may read").not.toBe("");
+  expect(FOLDER, "capture_screens.py names the folder the connector may read").not.toBe("");
   await page.setViewportSize(DESK);
   await signedIn(page);
 

@@ -160,10 +160,10 @@ func chatReadSources(trace string) []string {
 		out = append(out, "your notes")
 	}
 	if flags.internet {
-		out = append(out, "a page, a search, a shell, a skill or a plugin's answer")
+		out = append(out, "a page, a search, a shell, a skill or a connector's answer")
 	}
 	for _, plugin := range flags.plugins {
-		out = append(out, "the "+plugin+" plugin")
+		out = append(out, "the "+plugin+" connector")
 	}
 	return out
 }
@@ -229,7 +229,7 @@ func privateSourcesLocked(flags sessionFlags) []string {
 		out = append(out, "a shell's output")
 	}
 	for _, plugin := range flags.plugins {
-		out = append(out, "the "+plugin+" plugin")
+		out = append(out, "the "+plugin+" connector")
 	}
 	if taintLedgerBroken {
 		out = append(out, "the taint ledger could not be trusted")

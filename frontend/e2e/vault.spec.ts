@@ -20,7 +20,7 @@ test("V1 a token is added, replaced and forgotten from the Vault, and no value i
   await expectLit(page, "Settings");
   const add = page.getByRole("button", { name: "Add secret" });
   await expectOnScreen(page, add, "Add secret");
-  // The access log and its Verify now are History's Keys tab (`Vault.tsx`); the Vault says every use is recorded and links there.
+  // The access log and its Verify now are Activity's Keys tab (`Vault.tsx`); the Vault says every use is recorded and links there.
   await expect(page.getByRole("link", { name: "See the key history" })).toHaveAttribute("href", /\/app\/activity\/keys$/);
   await expect(page.getByRole("button", { name: "Verify now" })).toHaveCount(0);
   for (const theme of ["light", "dark"]) {

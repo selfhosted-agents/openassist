@@ -35,7 +35,7 @@ export function sourceWords(label: string, plugins: readonly Named[] = []): stri
   const [tool, ...rest] = label.split(" ");
   const what = rest.join(" ");
   const names: Record<string, string> = { web_fetch: "Page", WebFetch: "Page", web_search: "Search", WebSearch: "Search",
-    memory_read: "Your notes", memory_search: "Your notes", connector_api: "Connector", bash: "Shell", Bash: "Shell", recall_output: "Earlier output" };
+    memory_read: "Your notes", memory_search: "Your notes", connector_api: "Account", bash: "Shell", Bash: "Shell", recall_output: "Earlier output" };
   const name = names[tool ?? ""];
   return name ? (what ? `${name} · ${what}` : name) : label;
 }

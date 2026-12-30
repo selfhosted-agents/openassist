@@ -42,7 +42,7 @@ export function verbsFor(row: Approval, plugins: readonly Named[] = []): VerbBut
   if (row.rule === "SPACE:elsewhere" && takes("chat")) {
     return [
       { verb: "once", label: "Allow once", approves: true, key: "Y" },
-      { verb: "chat", label: `Allow ${row.plugin ? pluginTitle(row.plugin, plugins) : "this plugin"} reads in this chat`, approves: true, key: "T" },
+      { verb: "chat", label: `Allow ${row.plugin ? pluginTitle(row.plugin, plugins) : "this connector"} reads in this chat`, approves: true, key: "T" },
       { verb: "deny", label: DENY_LABEL, approves: false, key: "N" },
     ];
   }

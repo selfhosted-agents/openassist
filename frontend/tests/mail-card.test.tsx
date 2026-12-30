@@ -522,7 +522,7 @@ describe("the Off-tool note", () => {
   const step = (over: object) => ({ kind: "tool_call", tool: "mcp__discord__send_message", allowed: 0, status: "denied",
     says: "Denied by policy [plugin-tool-off]: mcp__discord__send_message is off: you switched it off. A tool that is off is refused...", ...over }) as never;
 
-  it("names the tool and the switch, says nothing ran, and links the plugin", () => {
+  it("names the tool and the switch, says nothing ran, and links the connector", () => {
     render(<MemoryRouter><OffNote rows={[step({})]} /></MemoryRouter>);
     const note = screen.getByTestId("off-note");
     expect(note.getAttribute("role")).toBe("note");
@@ -549,7 +549,7 @@ describe("the Off-tool note", () => {
     expect(note.textContent).toContain("From OpenAssist, not the model.");
     expect(note.textContent).toContain("nothing ran: its commands run in a box that holds only its own workspace");
     expect(note.textContent, "the model's own words are never drawn").not.toContain("/notes");
-    expect(screen.getByRole("link", { name: "Your plugins and their folders" }).getAttribute("href")).toBe("/plugins");
+    expect(screen.getByRole("link", { name: "Your connectors and their folders" }).getAttribute("href")).toBe("/plugins");
     expect(screen.queryByTestId("off-note")).toBeNull();
     expect(shellMissedFolders([step({ tool: "bash", says: "Denied by policy [path-outside-namespace]: no" })])).toBe(false);
     expect(shellMissedFolders([{ ...shell as object, allowed: 1 } as never])).toBe(false);

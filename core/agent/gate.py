@@ -314,8 +314,8 @@ def _asked_in_its_room(rooms, tool: str, ask):
         except McpUnavailable as exc:
             if exc.transport:
                 # THE START MAY HAVE REACHED A ROOM: only the call is known not to have been sent, and it is not known whether the room took the start.
-                return _RoomDown(f"Refused: {exc}. The call was not sent to the plugin, but it is not known whether its room took the start.", transport=True)
-            return _RoomDown(f"Refused: {exc}. Nothing was asked of the plugin.")
+                return _RoomDown(f"Refused: {exc}. The call was not sent to the connector, but it is not known whether its room took the start.", transport=True)
+            return _RoomDown(f"Refused: {exc}. Nothing was asked of the connector.")
         verdict = ask({"runner_boot": boot})
         if getattr(verdict, "rule", "") != ROOM_UNNAMED_RULE or attempt == 2:
             return verdict
@@ -383,7 +383,7 @@ def _decide(call, *, conn, task: Task, ctx: Context, workdir: Path,
 
     # A PLUGIN WHOSE ROOM IS KNOWN DOWN THIS TURN (drift, a stop, a refused start) is refused before any card: a tap could allow nothing.
     if rooms is not None and rooms.handles(call.name) and (down := getattr(rooms, "down_of", lambda _: "")(call.name)):
-        return _RoomDown(f"Refused: {down}. Nothing was asked of the plugin.")
+        return _RoomDown(f"Refused: {down}. Nothing was asked of the connector.")
 
     # Another space's plugin asks first, naming the space; a tapped call resumes through the sentinel.
     elsewhere = spacehold.hold_for(conn, call, rooms=rooms, trace_id=ctx.trace_id, ns=task.ns, cwd=str(effective_cwd),

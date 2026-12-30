@@ -35,7 +35,7 @@ export default function Privacy() {
             <Section id="advanced" title="Advanced">
               <ReauthItem row={byKey.get("approvals.reauth")} save={save} />
               {/* The plugins are read only once this is open: the fold is closed until someone wants it, and a closed fold asks for nothing. */}
-              <Fold label="Plugin risk level and isolation" open={open} onOpenChange={setOpen} className="text-ui text-fg-dim">
+              <Fold label="Connector risk level and isolation" open={open} onOpenChange={setOpen} className="text-ui text-fg-dim">
                 <div className="mt-3">{open ? <PluginAdvanced /> : null}</div>
               </Fold>
             </Section>

@@ -27,7 +27,7 @@ function Levels({ flow, plugin, levels }: { flow: Flow; plugin: string; levels: 
   const [back, setBack] = useState<string | null>(null);
   const reread = () => api<{ secrets?: { name: string; held: boolean }[] }>(`/plugins/${encodeURIComponent(plugin)}`)
     .then((one) => setBack(one.secrets?.find((s) => s.name === flow.name)?.held ? "Connected." : "Not connected yet."))
-    .catch((e: unknown) => setBack(`Could not read the plugin: ${errorText(e)}`));
+    .catch((e: unknown) => setBack(`Could not read the connector: ${errorText(e)}`));
   const { busy, said, start } = useStart(plugin, flow.name, provider, () => { void reread(); });
   return (
     <li className="flex flex-col items-start gap-2">
@@ -45,7 +45,7 @@ function Step({ flow, plugin }: { flow: Flow; plugin: string }) {
   if (!flow.url) return <li><p className="m-0 text-meta text-fg-dim">{flow.says || NO_START}</p></li>;
   const back = () => api<{ secrets?: { name: string; held: boolean }[] }>(`/plugins/${encodeURIComponent(plugin)}`)
     .then((one) => setSaid(one.secrets?.find((s) => s.name === flow.name)?.held ? "Connected." : "Not connected yet."))
-    .catch((e: unknown) => setSaid(`Could not read the plugin: ${errorText(e)}`));
+    .catch((e: unknown) => setSaid(`Could not read the connector: ${errorText(e)}`));
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="font-mono text-meta text-fg-dim">{flow.name}</span>

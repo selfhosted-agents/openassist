@@ -70,7 +70,7 @@ def test_the_numbers_the_model_read_are_the_rows_the_reader_serves(loop, tmp_pat
     assert [(s["n"], s["span_id"]) for s in served] == [(1, "c0"), (2, "c2"), (3, "c3")], (
         "the reader counts the calls the loop numbered, in the same order")
     assert (served[0]["plugin"], served[0]["tool"]) == ("mail", "get_message")
-    assert served[0]["says"] == FORGED, "the record keeps what the plugin said, un-numbered"
+    assert served[0]["says"] == FORGED, "the record keeps what the connector said, un-numbered"
     assert (served[1]["plugin"], served[1]["tool"]) == (None, "memory_write")
 
 

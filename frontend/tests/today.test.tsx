@@ -167,19 +167,19 @@ const needs = () => screen.getByRole("region", { name: "Needs you" });
 describe("Today with nothing connected", () => {
   const NOTHING: Reads = { plugins: [], spaces: [] };
 
-  it("is the prototype's clean start: what works with no plugin, as chips, and the two ways to connect something", async () => {
+  it("is the prototype's clean start: what works with no connector, as chips, and the two ways to connect something", async () => {
     serve(NOTHING);
     await open();
     expect(screen.getByText("A clean start. Ask anything below.")).toBeTruthy();
     const card = screen.getByRole("region", { name: "Nothing is connected, and that's fine" });
-    expect(card.textContent).toContain("These work right now, with no plugins:");
+    expect(card.textContent).toContain("These work right now, with no connectors:");
     expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["Remember that I sign emails “Sam”", "Plan a weekend away",
       "Explain how compound interest works", "Search the web for the latest Python release notes"]);
     expect(within(card).getByRole("link", { name: /Make a space/ }).getAttribute("href")).toBe("/spaces/new");
-    expect(within(card).getByRole("link", { name: /Browse plugins/ }).getAttribute("href")).toBe("/plugins/marketplace");
+    expect(within(card).getByRole("link", { name: /Browse connectors/ }).getAttribute("href")).toBe("/plugins/marketplace");
     // nothing else of the page: no Needs you, no quiet line, no spaces
     expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "History" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Activity" })).toBeNull();
     expect(screen.queryByText("Nothing needs you.")).toBeNull();
   });
 
@@ -191,7 +191,7 @@ describe("Today with nothing connected", () => {
     expect((await screen.findByTestId("chat-screen")).textContent).toBe(JSON.stringify({ send: "Plan a weekend away" }));
   });
 
-  it("is the ordinary page once a plugin is installed", async () => {
+  it("is the ordinary page once a connector is installed", async () => {
     serve({ plugins: [FILES], spaces: [] });
     await open();
     expect(screen.queryByRole("region", { name: "Nothing is connected, and that's fine" })).toBeNull();
@@ -222,38 +222,38 @@ describe("Today with every read empty", () => {
     expect(screen.getByText("Thursday, November 5")).toBeTruthy();
     // the lede says it, and the section says what its two reads found
     expect(screen.getByText("Nothing needs you.")).toBeTruthy();
-    expect(within(needs()).getByText("No card is waiting and no plugin is missing a token.")).toBeTruthy();
+    expect(within(needs()).getByText("No card is waiting and no connector is missing a token.")).toBeTruthy();
     expect(within(needs()).queryByRole("list")).toBeNull();
     expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
     expect(screen.getByText("$0.00 spent")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/tool calls?\b/);
-    expect(screen.getByRole("link", { name: "History" }).getAttribute("href")).toBe("/activity");
+    expect(screen.getByRole("link", { name: "Activity" }).getAttribute("href")).toBe("/activity");
     expect(screen.getByRole("link", { name: "No memory changes" }).getAttribute("href")).toBe("/memory/changes");
   });
 
-  it("draws no quiet line when nothing is connected, and draws it once a plugin or a space is", async () => {
+  it("draws no quiet line when nothing is connected, and draws it once a connector or a space is", async () => {
     serve({ plugins: [], spaces: [] });
     const first = await open();
-    expect(screen.queryByRole("link", { name: "History" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Activity" })).toBeNull();
     expect(screen.queryByText(/spent/)).toBeNull();
     first.unmount();
     serve({ plugins: [], spaces: [SPACE("work", "Work")] });
     const second = await open();
-    expect(screen.getByRole("link", { name: "History" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Activity" })).toBeTruthy();
     second.unmount();
     serve({ plugins: [FILES], spaces: [] });
     await open();
-    expect(screen.getByRole("link", { name: "History" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Activity" })).toBeTruthy();
   });
 
-  it("does not take an unread plugin list or space list for an empty stack", async () => {
+  it("does not take an unread connector list or space list for an empty stack", async () => {
     serve({ plugins: [], spaces: [] }, ["spaces"]);
     const first = await open();
-    expect(screen.getByRole("link", { name: "History" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Activity" })).toBeTruthy();
     first.unmount();
     serve({ plugins: [], spaces: [] }, ["plugins"]);
     await open();
-    expect(screen.getByRole("link", { name: "History" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Activity" })).toBeTruthy();
   });
 
   it("draws nothing of the blocks the end state does not have", async () => {
@@ -266,7 +266,7 @@ describe("Today with every read empty", () => {
 });
 
 describe("Needs you", () => {
-  it("lists a waiting card and a plugin that needs its token, and counts both", async () => {
+  it("lists a waiting card and a connector that needs its token, and counts both", async () => {
     serve({
       approvals: [card(1), card(2, { rule: "PLUGIN:install", plugin: "github", sentence: "Install GitHub" })],
       plugins: [plugin("home-assistant", "needs_secret"), plugin("filesystem", "installed"),
@@ -313,7 +313,7 @@ describe("Needs you", () => {
 describe("a read that fails", () => {
   it.each([
     ["approvals", "Could not read what is waiting on you: approvals is down"],
-    ["plugins", "Could not read your plugins: plugins is down"],
+    ["plugins", "Could not read your connectors: plugins is down"],
     ["ran", "Could not read today's tool calls: ran is down"],
     ["ledger", "Could not read today's spend: ledger is down"],
     ["levers", "Could not read the day's cap: levers is down"],
@@ -333,7 +333,7 @@ describe("a read that fails", () => {
     serve({ approvals: [card(1)] }, ["plugins"]);
     await open();
     expect(within(needs()).getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getByText(/Could not read your plugins/)).toBeTruthy();
+    expect(screen.getByText(/Could not read your connectors/)).toBeTruthy();
   });
 });
 
@@ -511,8 +511,8 @@ describe("what the night left: a task's words", () => {
     expect(within(screen.getByRole("article", { name: "Later" })).getByText("Waiting for you").className).toContain("text-signal");
   });
 
-  it("says a refused task in its lead sentence and offers the plugin's tools, never the account with its settings", async () => {
-    const said = "GitHub's tools fill this model's window, so nothing was sent.\n\nqwen2.5:7b-instruct holds 16,384 tokens. Tools offered take about 17,367, and GitHub is the biggest.\n\nqwen2.5:7b-instruct's window here is 16,384 tokens, and the tools offered this turn (about 17,367) with the 2,048 kept back for its answer already fill it, so no message could fit. Nothing was sent. Turn some of a plugin's tools Off on its page, or raise `agent.local_window_tokens` (now 16,384) together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.";
+  it("says a refused task in its lead sentence and offers the connector's tools, never the account with its settings", async () => {
+    const said = "GitHub's tools fill this model's window, so nothing was sent.\n\nqwen2.5:7b-instruct holds 16,384 tokens. Tools offered take about 17,367, and GitHub is the biggest.\n\nqwen2.5:7b-instruct's window here is 16,384 tokens, and the tools offered this turn (about 17,367) with the 2,048 kept back for its answer already fill it, so no message could fit. Nothing was sent. Turn some of a connector's tools Off on its page, or raise `agent.local_window_tokens` (now 16,384) together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.";
     serveJobs([JOB("morning_brief")], { morning_brief: RUN("task-leg:a", { status: "refused", output: said,
       refusal: { reason: "tools_fill_window", plugin: "github", model: "qwen2.5:7b-instruct", window: 16384, tools: 17367 } }) });
     await open();
@@ -525,7 +525,7 @@ describe("what the night left: a task's words", () => {
     expect(within(card).queryByRole("link", { name: "Open" })).toBeNull();
   });
 
-  it("offers a refused task the chat's way out: the plugin's write and send tools Off and the task run again, in one tap", async () => {
+  it("offers a refused task the chat's way out: the connector's write and send tools Off and the task run again, in one tap", async () => {
     serveJobs([JOB("morning_brief")], { morning_brief: RUN("task-leg:a", { status: "refused", output: "GitHub's tools fill this model's window, so nothing was sent.",
       refusal: { reason: "tools_fill_window", plugin: "github", model: "qwen2.5:7b-instruct", window: 16384, tools: 17367 } }) });
     const base = mocks.api.getMockImplementation()!;
@@ -550,14 +550,14 @@ describe("what the night left: a task's words", () => {
     expect((await screen.findByTestId("task-ways-toast")).textContent).toMatch(/GitHub.s write and send tools are off.*Undo/);
   });
 
-  it("says an old refusal that wrote no facts as the lead the guard writes now, with the way to its page and no plugin link", async () => {
-    const old = "qwen2.5:7b-instruct's window here is 16,384 tokens, and the tools offered this turn (about 17,095) with the 2,048 kept back for its answer already fill it, so no message could fit. Nothing was sent. Turn some of a plugin's tools Off on its page, or raise `agent.local_window_tokens` (now 16,384) together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.";
+  it("says an old refusal that wrote no facts as the lead the guard writes now, with the way to its page and no connector link", async () => {
+    const old = "qwen2.5:7b-instruct's window here is 16,384 tokens, and the tools offered this turn (about 17,095) with the 2,048 kept back for its answer already fill it, so no message could fit. Nothing was sent. Turn some of a connector's tools Off on its page, or raise `agent.local_window_tokens` (now 16,384) together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.";
     serveJobs([JOB("morning_brief")], { morning_brief: RUN("task-leg:b", { status: "refused", output: old }) });
     await open();
     const card = brief()!;
     expect(card.textContent).toContain("The tools offered this turn fill this model's window, so nothing was sent.");
     expect(card.textContent).not.toMatch(/16,384|17,095|…/);
-    expect(card.textContent).not.toMatch(/Turn some of a plugin|agent\.local_window_tokens/);
+    expect(card.textContent).not.toMatch(/Turn some of a connector|agent\.local_window_tokens/);
     expect(within(card).queryByRole("link", { name: /tools$/ })).toBeNull();
     expect(within(card).getByRole("link", { name: "See why" })).toBeTruthy();
   });
@@ -643,9 +643,9 @@ describe("spaces", () => {
     const rows = within(section).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain("Homelab");
-    expect(rows[0]!.textContent).toContain("1 plugin · 3 chats");
-    expect(rows[0]!.textContent).not.toContain("2 plugins");
-    expect(rows[1]!.textContent).toContain("1 plugin · 1 chat");
+    expect(rows[0]!.textContent).toContain("1 connector · 3 chats");
+    expect(rows[0]!.textContent).not.toContain("2 connectors");
+    expect(rows[1]!.textContent).toContain("1 connector · 1 chat");
     expect(within(rows[0]!).getByRole("link").getAttribute("href")).toBe("/spaces/homelab");
     expect(within(section).getByRole("link", { name: "All spaces" }).getAttribute("href")).toBe("/spaces");
     expect(within(section).getByRole("link", { name: "All spaces" }).className).toMatch(/max-nav:min-h-11.*max-nav:-my-3/);
@@ -678,11 +678,11 @@ describe("spaces", () => {
     const [home, work, mac] = within(screen.getByRole("region", { name: "Spaces" })).getAllByRole("listitem");
     expect(home!.textContent).toContain("site-backup 94% full");
     expect(home!.textContent).not.toMatch(/3 chats/);
-    expect(work!.textContent).toContain("1 plugin · 1 chat");              // an answer in fields has no sentence to quote
-    expect(mac!.textContent).toContain("1 plugin · 2 chats");
+    expect(work!.textContent).toContain("1 connector · 1 chat");              // an answer in fields has no sentence to quote
+    expect(mac!.textContent).toContain("1 connector · 2 chats");
   });
 
-  it("draws no section on a stack with a plugin and no space, and says a failed read", async () => {
+  it("draws no section on a stack with a connector and no space, and says a failed read", async () => {
     serve();
     const first = await open();
     expect(screen.queryByRole("region", { name: "Spaces" })).toBeNull();
@@ -694,7 +694,7 @@ describe("spaces", () => {
 });
 
 describe("the quiet line", () => {
-  const line = () => screen.getByRole("link", { name: "History" }).parentElement as HTMLElement;
+  const line = () => screen.getByRole("link", { name: "Activity" }).parentElement as HTMLElement;
   const MIDNIGHT = midnight(NOON);
 
   it("reads the gateway's audit since the owner's midnight and says no total of calls: that count held the product's own background reads, and sat beside a chat's 'Stayed here'", async () => {
@@ -703,13 +703,13 @@ describe("the quiet line", () => {
     expect(screen.getByText("1 call went out today to api.github.com")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/1,234|tool calls?\b|your network/);
     expect(mocks.api).toHaveBeenCalledWith(`/audit?since=${MIDNIGHT}&decision=allow&limit=1000`);
-    expect(screen.getByRole("link", { name: "History" }).getAttribute("href")).toBe("/activity");
+    expect(screen.getByRole("link", { name: "Activity" }).getAttribute("href")).toBe("/activity");
   });
 
   it("says nothing of calls on a day that sent nothing off the machine, and the gateway's own note when it keeps no log", async () => {
     serve({ ran: { total: 526, lines: [{ host: "localhost" }] } });
     const first = await open();
-    expect(line().textContent).toMatch(/^\$0\.00 spentHistory/);
+    expect(line().textContent).toMatch(/^\$0\.00 spentActivity/);
     first.unmount();
     serve({ ran: { total: 0, note: "no gateway audit log on this instance" } });
     await open();
@@ -736,14 +736,14 @@ describe("the quiet line", () => {
     // none counted is not a claim that none left: the gateway records a host for a network tool only
     serve({ ran: { total: 9, lines: [{ host: "localhost" }, {}] } });
     await open();
-    expect(line().textContent).toMatch(/^\$0\.00 spentHistory/);
+    expect(line().textContent).toMatch(/^\$0\.00 spentActivity/);
     expect(screen.queryByText(/went out today/)).toBeNull();
   });
 
   it("reads as one sentence with no stray stop when a day with no calls has a spend", async () => {
     serve({ ran: { total: 0 }, ledger: { cost: 0.4 } });
     await open();
-    expect(line().textContent).toMatch(/^\$0\.40 spentHistory/);
+    expect(line().textContent).toMatch(/^\$0\.40 spentActivity/);
     expect(line().textContent).not.toMatch(/\.\s·/);
   });
 

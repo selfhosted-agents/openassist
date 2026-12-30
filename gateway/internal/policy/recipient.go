@@ -179,7 +179,7 @@ func whereSeen(trace, tool string, to digest.Recipient, sources []string) string
 	read, _ := pluginsRead(trace)
 	for _, plugin := range append([]string{pluginOf(tool)}, read...) {
 		if plugin != "" && pluginSaid(trace, plugin, to.Address) {
-			return "the " + plugin + " plugin's answer held it" + notTyped
+			return "the " + plugin + " connector's answer held it" + notTyped
 		}
 	}
 	if channel {

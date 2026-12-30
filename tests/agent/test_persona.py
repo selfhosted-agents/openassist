@@ -164,7 +164,7 @@ def test_a_plugin_the_user_asks_for_is_pointed_at_the_plugins_page():
     """A model asked to install an MCP plugin, the model ran npm in the shell, which has no network, for 72 s, then fetched a
     package that does not exist. A plugin is added on the Plugins page; the identity says so."""
     said = persona_mod.identity()
-    assert "Plugins page" in said and "never" in said.split("Plugins page")[1][:40], said
+    assert "Connectors page" in said and "never" in said.split("Connectors page")[1][:40], said
 
 
 def test_the_fixed_prompt_fits_its_budget_on_a_chat_turn(db, monkeypatch):

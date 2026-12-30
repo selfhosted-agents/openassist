@@ -37,7 +37,7 @@ def _space(name: str, manifest: object, title: object) -> tuple[str, str, list[s
     except (ValueError, AttributeError):
         raise StoreError(f"the space {name} does not read back") from None
     if not isinstance(plugins, list) or not all(isinstance(source, str) for source in plugins):
-        raise StoreError(f"the space {name} names its plugins in a shape no parse writes")
+        raise StoreError(f"the space {name} names its connectors in a shape no parse writes")
     said = title if isinstance(title, str) and title else held.get("title")
     return name, said if isinstance(said, str) else name, plugins
 
@@ -58,4 +58,4 @@ class SqliteEverywhere:
                 else:
                     conn.execute("DELETE FROM plugin_everywhere WHERE source = ?", (source,))
         except sqlite3.Error as exc:
-            raise StoreError(f"where the plugin works could not be written ({exc})") from None
+            raise StoreError(f"where the connector works could not be written ({exc})") from None

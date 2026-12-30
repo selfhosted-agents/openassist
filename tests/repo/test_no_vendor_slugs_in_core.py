@@ -38,7 +38,7 @@ def test_no_python_file_of_core_names_a_retired_vendor_slug_in_code():
         found = vendor_strings(path.read_text(encoding="utf-8"))
         if found:
             offenders[str(path.relative_to(ROOT))] = found
-    assert offenders == {}, f'core/ names a vendor in code: {offenders}. A vendor is a consent manifest or a plugin'
+    assert offenders == {}, f'core/ names a vendor in code: {offenders}. A vendor is a consent manifest or a connector'
 
 
 def test_the_check_fires_on_each_shape_of_branch_it_exists_for():

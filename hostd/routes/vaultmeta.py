@@ -161,7 +161,7 @@ def audit_rows(limit: int, name: str | None = None, kind: str | None = None) -> 
 
 
 #: The doors for the kinds with no reader of a free-form entry: a refusal names where each one is taken.
-_DOORS = {"oauth_token": "an OAuth token is taken on the Connectors door",
+_DOORS = {"oauth_token": "an OAuth token is taken when you sign in from a connector's page",
           "password": "the account password is changed in Settings, under account",
           "channel": "a channel is enrolled and removed on its own door (PUT and DELETE /v1/channels/{platform}), which connects and disconnects it"}
 
@@ -222,7 +222,7 @@ def store(kind: str, name: str, secret: str, plugin: str | None = None, origin: 
     if plugin is not None and kind != "secret":
         raise HTTPException(status_code=400, detail="only a token typed for a plugin is kept for one")
     if kind == "secret" and 0 < len(secret.strip()) < ROOM_SECRET_MIN:
-        raise HTTPException(status_code=400, detail=f"a plugin's secret is at least {ROOM_SECRET_MIN} characters: a shorter one could not be "
+        raise HTTPException(status_code=400, detail=f"a connector's secret is at least {ROOM_SECRET_MIN} characters: a shorter one could not be "
                                                     "taken out of what its room answers, so the model could read it. Use a longer password.")
     try:
         data: dict[str, Any] = {"key" if kind == "api_key" else "value": _value(secret)}

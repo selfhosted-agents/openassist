@@ -13,14 +13,14 @@ Paste `cat ~/openassist/VERSION` (a release install) or the commit you are on, a
 ## What an issue is for
 
 An issue is for something the product did that it should not have, or did not do that it should (the **Bug
-report** form), or a change you would like (the **Idea or change** form). A plugin or space idea usually belongs
+report** form), or a change you would like (the **Idea or change** form). A connector or space idea usually belongs
 in your own repository: [`docs/extending.md`](docs/extending.md) says how. A security finding never goes
 in an issue: see [`SECURITY.md`](SECURITY.md).
 
 ## What we cannot help with
 
 - Your model provider's account, keys, billing or limits.
-- A community MCP server or plugin someone else publishes: ask its author.
+- A community MCP server or connector someone else publishes: ask its author.
 - Your Docker, network, operating system or hardware setup beyond what the install steps need.
 - A host-lane install (`make serve`) made to run as a shared or public service: OpenAssist is for one user.
 - Deadlines. This is maintained by one person in their own time (`GOVERNANCE.md`).

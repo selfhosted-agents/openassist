@@ -113,7 +113,7 @@ function ByPlugin({ plugins }: { plugins: LedgerPlugin[] }) {
       {plugins.length === 0 ? <p className="m-0 text-body text-fg-dimmer">{USAGE.noPlugins}</p> : (
         <div className="card overflow-x-auto">
           <table className="w-full border-collapse text-body">
-            <thead><tr className="text-left text-meta text-fg-dimmer"><th className="px-4 py-2 font-medium">Plugin</th><th className="px-4 py-2 text-right font-medium">Calls</th><th className="px-4 py-2 text-right font-medium">Failed or refused</th><th className="px-4 py-2 text-right font-medium">Tokens back to the model</th></tr></thead>
+            <thead><tr className="text-left text-meta text-fg-dimmer"><th className="px-4 py-2 font-medium">Connector</th><th className="px-4 py-2 text-right font-medium">Calls</th><th className="px-4 py-2 text-right font-medium">Failed or refused</th><th className="px-4 py-2 text-right font-medium">Tokens back to the model</th></tr></thead>
             <tbody>
               {plugins.map((p) => (
                 <tr key={p.plugin} className="border-t border-line">

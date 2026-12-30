@@ -64,7 +64,7 @@ describe("the old add page", () => {
     serve();
     open(old);
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(now));
-    expect(within(await screen.findByRole("group", { name: "Where plugins come from" })).getAllByRole("button").map((b) => b.textContent))
+    expect(within(await screen.findByRole("group", { name: "Where connectors come from" })).getAllByRole("button").map((b) => b.textContent))
       .toEqual(["All", "Checked list", "MCP registry", "Server line", "Packages", "GitHub"]);
   });
 });
@@ -235,7 +235,7 @@ describe("add github", () => {
   describe("the source", () => {
     it("is the Marketplace's last source, after Packages", async () => {
       open("/plugins/marketplace");
-      const group = await screen.findByRole("group", { name: "Where plugins come from" });
+      const group = await screen.findByRole("group", { name: "Where connectors come from" });
       expect([...group.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["All", "Checked list", "MCP registry", "Server line", "Packages", "GitHub"]);
     });
 
@@ -357,7 +357,7 @@ describe("add folder", () => {
   beforeEach(() => { mocks.api.mockReset(); onAdded.mockReset(); onClose.mockReset(); });
 
   describe("the Add a folder sheet", () => {
-    it("says what the plugin sees, offers the tree, and adds nothing until a folder is chosen", async () => {
+    it("says what the connector sees, offers the tree, and adds nothing until a folder is chosen", async () => {
       serve();
       open();
       const s = await sheet();
@@ -507,12 +507,12 @@ describe("marketplace page", () => {
   beforeEach(() => { mocks.api.mockReset(); cleanup(); });
 
   describe("the Marketplace", () => {
-    it.each(["/plugins/marketplace", "/discover", "/marketplace", "/plugins/discover"])("opens at %s under the Plugins head, with its two tabs and Plugins lit", async (path) => {
+    it.each(["/plugins/marketplace", "/discover", "/marketplace", "/plugins/discover"])("opens at %s under the Connectors head, with its two tabs and Connectors lit", async (path) => {
       serve();
       visit(path);
-      expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Plugins");
+      expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Connectors");
       expect(await screen.findByText("Filesystem")).toBeTruthy();
-      expect(screen.getByRole("navigation", { name: "Plugins views" })).toBeTruthy();
+      expect(screen.getByRole("navigation", { name: "Connectors views" })).toBeTruthy();
       expect(screen.getByRole("link", { name: "Marketplace" }).getAttribute("aria-current")).toBe("page");
       expect(screen.queryByRole("heading", { level: 2, name: "Space templates" })).toBeNull();
     });
@@ -570,7 +570,7 @@ describe("marketplace", () => {
       serve();
       open();
       await screen.findByText("Filesystem");
-      const sources = within(screen.getByRole("group", { name: "Where plugins come from" }));
+      const sources = within(screen.getByRole("group", { name: "Where connectors come from" }));
       expect(sources.getAllByRole("button").map((b) => b.textContent)).toEqual(["All", "Checked list", "MCP registry", "Server line", "Packages", "GitHub"]);
       expect(sources.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
       expect(within(screen.getByRole("list", { name: "Marketplace steps" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Browse", "›Install", "›Scope", "›First use"]);
@@ -580,12 +580,12 @@ describe("marketplace", () => {
       expect(screen.queryByText(/Reviewed by us/)).toBeNull();
     });
 
-    it("is the Plugins door's second tab, Marketplace, with Installed's count, and the old Discover address lands on it", async () => {
+    it("is the Connectors door's second tab, Marketplace, with Installed's count, and the old Discover address lands on it", async () => {
       serve();
       const first = open("/plugins/discover");
       await screen.findByText("Filesystem");
       expect(screen.getByTestId("where").textContent).toBe("/plugins/marketplace");
-      const tabs = within(screen.getByRole("navigation", { name: "Plugins views" }));
+      const tabs = within(screen.getByRole("navigation", { name: "Connectors views" }));
       expect(tabs.getAllByRole("link").map((a) => a.textContent)).toEqual(["Installed1", "Marketplace"]);
       expect(tabs.getByRole("link", { name: "Marketplace" }).getAttribute("aria-current")).toBe("page");
       first.unmount();
@@ -613,7 +613,7 @@ describe("marketplace", () => {
       serve({ registry: () => Promise.resolve({ query: "", servers: [], more: false }) });
       open();
       await screen.findByText("Filesystem");
-      const box = screen.getByRole("searchbox", { name: "Search plugins" });
+      const box = screen.getByRole("searchbox", { name: "Search connectors" });
       fireEvent.change(box, { target: { value: "calendar" } });
       expect(screen.queryByText("Filesystem")).toBeNull();
       expect(screen.getByText("Google Workspace")).toBeTruthy();
@@ -627,7 +627,7 @@ describe("marketplace", () => {
       serve({ registry: (q) => Promise.resolve({ query: q, servers: [], more: false }) });
       window.history.replaceState(null, "", "/plugins/marketplace");
       render(<BrowserRouter><Routes><Route path="/plugins/*" element={<Plugins />} /></Routes></BrowserRouter>);
-      const box = await screen.findByRole("searchbox", { name: "Search plugins" }) as HTMLInputElement;
+      const box = await screen.findByRole("searchbox", { name: "Search connectors" }) as HTMLInputElement;
       const write = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
       /* One key, as a browser puts it: into what the box shows now, at its caret, and no render waited for before the next one. */
       const key = (letter: string) => {
@@ -649,8 +649,8 @@ describe("marketplace", () => {
       serve();
       open();
       await screen.findByText("Filesystem");
-      fireEvent.change(screen.getByRole("searchbox", { name: "Search plugins" }), { target: { value: "s" } });
-      fireEvent.change(screen.getByRole("searchbox", { name: "Search plugins" }), { target: { value: "slack" } });
+      fireEvent.change(screen.getByRole("searchbox", { name: "Search connectors" }), { target: { value: "s" } });
+      fireEvent.change(screen.getByRole("searchbox", { name: "Search connectors" }), { target: { value: "slack" } });
       const found = await screen.findByRole("region", { name: "From the MCP registry" });
       expect(await within(found).findByText("2 servers in the MCP registry match \u201cslack\u201d \u00b7 1 can run here.")).toBeTruthy();
       expect(searches()).toEqual(["/plugins/registry?q=slack"]);
@@ -673,7 +673,7 @@ describe("marketplace", () => {
       serve({ registry: () => (++tries === 1 ? Promise.reject(new ApiError(503, "The registry could not be asked: the edge is down.")) : Promise.resolve(SLACK)) });
       open("/plugins/marketplace?source=registry&q=slack");
       expect(await screen.findByText("Couldn't search the MCP registry: The registry could not be asked: the edge is down.")).toBeTruthy();
-      expect((screen.getByRole("searchbox", { name: "Search plugins" }) as HTMLInputElement).value).toBe("slack");
+      expect((screen.getByRole("searchbox", { name: "Search connectors" }) as HTMLInputElement).value).toBe("slack");
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       expect(await screen.findByText("Slack MCP")).toBeTruthy();
     });
@@ -682,7 +682,7 @@ describe("marketplace", () => {
       serve({ registry: (q) => Promise.resolve({ query: q, servers: [], more: false }) });
       open("/plugins/marketplace?source=registry&q=io.github.example-made-up%2Fweather-mcp");
       expect(await screen.findByText("Nothing in the MCP registry is named like \u201cio.github.example-made-up/weather-mcp\u201d.")).toBeTruthy();
-      expect((screen.getByRole("searchbox", { name: "Search plugins" }) as HTMLInputElement).value).toBe("io.github.example-made-up/weather-mcp");
+      expect((screen.getByRole("searchbox", { name: "Search connectors" }) as HTMLInputElement).value).toBe("io.github.example-made-up/weather-mcp");
       expect(posts()).toEqual([]);
     });
 
@@ -708,7 +708,7 @@ describe("marketplace", () => {
       expect(screen.getByTestId("where").textContent).toBe(`/plugins/marketplace?source=${source}`);
       expect(await screen.findByRole("textbox", { name: field })).toBeTruthy();
       expect(screen.queryByText("Filesystem")).toBeNull();
-      expect(screen.queryByRole("searchbox", { name: "Search plugins" })).toBeNull();
+      expect(screen.queryByRole("searchbox", { name: "Search connectors" })).toBeNull();
       expect(screen.getByRole("button", { name: title }).getAttribute("aria-pressed")).toBe("true");
     });
 
@@ -716,7 +716,7 @@ describe("marketplace", () => {
       serve();
       open();
       await screen.findByText("Filesystem");
-      fireEvent.change(screen.getByRole("searchbox", { name: "Search plugins" }), { target: { value: "https://github.com/owner/name" } });
+      fireEvent.change(screen.getByRole("searchbox", { name: "Search connectors" }), { target: { value: "https://github.com/owner/name" } });
       fireEvent.click(await screen.findByRole("button", { name: "Add from GitHub" }));
       expect(screen.getByTestId("where").textContent).toBe("/plugins/marketplace?source=github&repo=owner%2Fname");
       expect((await screen.findByRole("textbox", { name: "GitHub repository" }) as HTMLInputElement).value).toBe("owner/name");
@@ -737,7 +737,7 @@ describe("marketplace", () => {
       serve({ registry: (q) => Promise.resolve({ query: q, servers: [], more: false }) });
       open("/plugins/add?source=registry&name=io.github.owner%2Fserver");
       await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/plugins/marketplace?source=registry&q=io.github.owner%2Fserver"));
-      expect(await screen.findByRole("navigation", { name: "Plugins views" })).toBeTruthy();
+      expect(await screen.findByRole("navigation", { name: "Connectors views" })).toBeTruthy();
     });
   });
 
@@ -777,7 +777,7 @@ describe("a server's line", () => {
   it("pasted into the box opens its own form with the line, and the line never reaches the address", async () => {
     serve();
     open("/plugins/marketplace");
-    fireEvent.change(await screen.findByRole("searchbox", { name: "Search plugins" }), { target: { value: PASTED } });
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Search connectors" }), { target: { value: PASTED } });
     const box = await screen.findByRole("textbox", { name: "The server's line" }) as HTMLTextAreaElement;
     expect(box.value).toBe(PASTED);
     expect(screen.getByTestId("where").textContent).toBe("/plugins/marketplace?source=line");

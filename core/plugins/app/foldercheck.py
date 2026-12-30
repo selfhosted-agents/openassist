@@ -62,10 +62,10 @@ def spelling(raw: object) -> tuple[str, Verdict | None]:
         plain = "/" + plain.lstrip("/")
     parts = _parts(plain)
     if not parts:
-        return "", _no("whole_disk", "That is the whole disk. Pick a folder inside it: a plugin is not given everything.")
+        return "", _no("whole_disk", "That is the whole disk. Pick a folder inside it: a connector is not given everything.")
     for place in SYSTEM_TREES:
         if parts[:len(_parts(place))] == _parts(place):
-            return "", _no("system_folder", f"{plain} is at or under {place}, where the system keeps its own files, so no plugin is given it.")
+            return "", _no("system_folder", f"{plain} is at or under {place}, where the system keeps its own files, so no connector is given it.")
     if len(parts) <= 2 and parts[0] in {home.casefold().strip("/") for home in HOMES}:
         return "", _no("home_folder", f"{plain} is a whole home folder, with private files in it. Pick a folder inside it, such as Documents.")
     return plain, None
@@ -88,7 +88,7 @@ def check(raw: object, lister: Callable[[str], FolderList]) -> Verdict:
             return Verdict(False, f"{plain} is not a folder on this computer, or it cannot be read.", "not_found", True)
         return Verdict(False, str(exc), exc.code, True)
     except Unavailable:
-        return Verdict(True, "OpenAssist could not look at the folders on this computer just now, so this one was not checked. It is checked again when the plugin starts.", "unchecked")
+        return Verdict(True, "OpenAssist could not look at the folders on this computer just now, so this one was not checked. It is checked again when the connector starts.", "unchecked")
     if not found.pickable:
-        return Verdict(False, f"{plain} is a folder the picker only walks through, not one a plugin is given. Pick a folder inside it.", "walk_through", True)
+        return Verdict(False, f"{plain} is a folder the picker only walks through, not one a connector is given. Pick a folder inside it.", "walk_through", True)
     return Verdict(True, looked=True)

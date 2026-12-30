@@ -99,7 +99,7 @@ func (s *gatewayServer) refuseOutsidePerform(w http.ResponseWriter, r *http.Requ
 	case call.Tool == roomStartTool:
 		plugin, _ := call.ToolInput["plugin"].(string)
 		if server, _, isMCP := policy.SplitWireName(park.Tool); !isMCP || plugin != server {
-			why = "this capability starts the room of the plugin whose call it runs, and no other"
+			why = "this capability starts the room of the connector whose call it runs, and no other"
 		}
 	case call.Tool != park.Tool || policy.Fingerprint(call) != g.Only:
 		why = "this capability runs the one parked call it was minted for, with exactly its arguments, and nothing else"

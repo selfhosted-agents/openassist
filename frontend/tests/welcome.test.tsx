@@ -655,12 +655,12 @@ describe("the model", () => {
   });
 });
 
-describe("the plugins", () => {
+describe("the connectors", () => {
   const toPlugins = async () => { open(); await next(); await next(); await next(); await screen.findByRole("heading", { name: "Connect something, or nothing" }); };
 
-  it("lists the checked plugins that are not installed, with their tier, and starts with nothing connected", async () => {
+  it("lists the checked connectors that are not installed, with their tier, and starts with nothing connected", async () => {
     await toPlugins();
-    const group = within(screen.getByRole("group", { name: "Plugins to connect" }));
+    const group = within(screen.getByRole("group", { name: "Connectors to connect" }));
     expect(group.getAllByRole("checkbox").map((c) => c.textContent)).toEqual([
       expect.stringContaining("Filesystem"), expect.stringContaining("GitHub"), expect.stringContaining("Start with nothing connected")]);
     expect(group.queryByText("Google Workspace")).toBeNull();
@@ -674,27 +674,27 @@ describe("the plugins", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /Filesystem/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /GitHub/ }));
     expect(calls("POST", "/plugins/install").length).toBe(0);
-    await next("Set up 2 plugins");
+    await next("Set up 2 connectors");
     expect(await screen.findByRole("heading", { name: /ready, robin\./i })).toBeTruthy();
     expect(calls("POST", "/plugins/install").map(([, init]) => init.body)).toEqual([{ source: "checked:filesystem" }, { source: "checked:github" }]);
     /* the card is filed once the image is pulled and checked, which can be after this step is drawn, so it says what each will do, not that a card waits. */
-    expect(screen.getByText(/2 plugins will ask for your OK in Plugins before they are installed\./)).toBeTruthy();
+    expect(screen.getByText(/2 connectors will ask for your OK in Connectors before they are installed\./)).toBeTruthy();
   });
 
-  it("names a plugin that did not start and still starts the others", async () => {
+  it("names a connector that did not start and still starts the others", async () => {
     install = ({ source }) => (source === "checked:filesystem" ? Promise.reject(new ApiError(502, "could not pull it", "pull_failed")) : Promise.resolve({ job: "j2" }));
     await toPlugins();
     fireEvent.click(screen.getByRole("checkbox", { name: /Filesystem/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /GitHub/ }));
-    await next("Set up 2 plugins");
+    await next("Set up 2 connectors");
     expect((await screen.findByRole("alert")).textContent).toBe("Filesystem did not start: could not pull it");
-    expect(screen.getByText(/1 plugin will ask for your OK in Plugins before it is installed/)).toBeTruthy();
+    expect(screen.getByText(/1 connector will ask for your OK in Connectors before it is installed/)).toBeTruthy();
   });
 
   it("picking nothing again after a pick clears the picks", async () => {
     await toPlugins();
     fireEvent.click(screen.getByRole("checkbox", { name: /Filesystem/ }));
-    expect(screen.getByRole("button", { name: "Set up 1 plugin" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set up 1 connector" })).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: /Start with nothing/ }));
     expect(screen.getByRole("button", { name: "Continue with nothing" })).toBeTruthy();
   });
@@ -763,7 +763,7 @@ describe("leaving", () => {
   });
 });
 
-describe("a use case in the plugins step", () => {
+describe("a use case in the connectors step", () => {
   const through = async (id: RegExp) => {
     open();
     fireEvent.click(await screen.findByRole("radio", { name: id }));
@@ -771,26 +771,26 @@ describe("a use case in the plugins step", () => {
     await screen.findByRole("heading", { name: "Connect something, or nothing" });
   };
 
-  it("names the use case and ticks the plugins it suggests that the checked list holds and the owner does not", async () => {
+  it("names the use case and ticks the connectors it suggests that the checked list holds and the owner does not", async () => {
     await through(/^Work/);
     expect(screen.getByText(/^Work suggests these\. Chat, memory and web search work without any\./)).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: /GitHub/ }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("checkbox", { name: /Filesystem/ }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("checkbox", { name: /Start with nothing/ }).getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByRole("button", { name: "Set up 2 plugins" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set up 2 connectors" })).toBeTruthy();
   });
 
-  it("asks for the spaces not held, starts a card for each and for each plugin, and installs nothing itself", async () => {
+  it("asks for the spaces not held, starts a card for each and for each connector, and installs nothing itself", async () => {
     await through(/^Work/);
-    await next("Set up 2 plugins");
+    await next("Set up 2 connectors");
     expect(await screen.findByRole("heading", { name: /ready, robin\./i })).toBeTruthy();
     expect(calls("POST", "/spaces/presets/").map(([p]) => p)).toEqual(["/spaces/presets/work"]);
     /* The space is asked for first; My Mac is held already, so it is not started again. */
     expect(calls("POST", "/plugins/install").map(([, init]) => init.body)).toEqual([{ source: "checked:work" }, { source: "checked:github" }, { source: "checked:filesystem" }]);
-    expect(screen.getByText(/Work will be set up once you approve its card\. 2 plugins will ask for your OK in Plugins before they are installed\./)).toBeTruthy();
+    expect(screen.getByText(/Work will be set up once you approve its card\. 2 connectors will ask for your OK in Connectors before they are installed\./)).toBeTruthy();
   });
 
-  it("with the plugins unticked still starts the spaces, and the button says it is not nothing", async () => {
+  it("with the connectors unticked still starts the spaces, and the button says it is not nothing", async () => {
     await through(/^Personal/);
     expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
     await next();
@@ -803,7 +803,7 @@ describe("a use case in the plugins step", () => {
     open();
     await next(); await next(); await next();
     await next("Continue with nothing");
-    expect(await screen.findByText(/Google Workspace is connected\./), "a plugin the owner already has is not 'nothing connected'").toBeTruthy();
+    expect(await screen.findByText(/Google Workspace is connected\./), "a connector the owner already has is not 'nothing connected'").toBeTruthy();
     expect(screen.queryByText(/Nothing connected yet/)).toBeNull();
     expect(calls("POST", "/plugins/install").length).toBe(0);
   });
@@ -817,13 +817,13 @@ describe("a use case in the plugins step", () => {
     expect(await screen.findByText(/Nothing connected yet\./)).toBeTruthy();
   });
 
-  it("lists the use case's own plugin first when the owner already holds it, drawn as Connected and not tickable, and does not say it suggests what is missing", async () => {
+  it("lists the use case's own connector first when the owner already holds it, drawn as Connected and not tickable, and does not say it suggests what is missing", async () => {
     const was = mocks.api.getMockImplementation()!;
     mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/plugins/checked" ? Promise.resolve(CHECKED.map((e) => (e.name === "filesystem" ? { ...e, installed: true } : e))) : was(path, init)));
     open();
     fireEvent.click(await screen.findByRole("radio", { name: /^Documents/ }));
     await next(); await next(); await next();
-    const group = await screen.findByRole("group", { name: "Plugins to connect" });
+    const group = await screen.findByRole("group", { name: "Connectors to connect" });
     const rows = within(group).getAllByRole("checkbox");
     expect(rows[0]!.textContent).toContain("Filesystem");
     expect(rows[0]!.textContent).toContain("Connected");
@@ -832,13 +832,13 @@ describe("a use case in the plugins step", () => {
     expect(within(group).getByRole("checkbox", { name: /GitHub/ }).getAttribute("aria-checked"), "what the use case does not suggest is not ticked").toBe("false");
     expect(within(group).getByRole("checkbox", { name: /Add nothing else/ })).toBeTruthy();
     fireEvent.click(rows[0]!);
-    expect(rows[0]!.getAttribute("aria-checked"), "a held plugin is not toggled off").toBe("true");
+    expect(rows[0]!.getAttribute("aria-checked"), "a held connector is not toggled off").toBe("true");
   });
 
-  it("names a space that did not start and still starts the plugins", async () => {
+  it("names a space that did not start and still starts the connectors", async () => {
     choose = () => Promise.reject(new ApiError(503, "the spaces could not be read", "spaces_unreadable"));
     await through(/^Work/);
-    await next("Set up 2 plugins");
+    await next("Set up 2 connectors");
     expect((await screen.findByRole("alert")).textContent).toBe("Work did not start: the spaces could not be read");
     expect(calls("POST", "/plugins/install").map(([, init]) => init.body)).toEqual([{ source: "checked:github" }, { source: "checked:filesystem" }]);
   });
@@ -875,7 +875,7 @@ describe("the homelab pack", () => {
     expect(group.getAllByRole("radio").map((r) => r.querySelector("h3")?.textContent)).toContain("Homelab");
   });
 
-  it("never lists a pack plugin for a use case that does not name it, and never ticks one", async () => {
+  it("never lists a pack connector for a use case that does not name it, and never ticks one", async () => {
     open();
     fireEvent.click(within(await screen.findByRole("radiogroup", { name: "Use case" })).getByRole("radio", { name: /Personal/ }));
     await next();
@@ -883,7 +883,7 @@ describe("the homelab pack", () => {
     await next();
     await screen.findByRole("heading", { name: "Choose a model" });
     await next();
-    const group = within(await screen.findByRole("group", { name: "Plugins to connect" }, { timeout: 5000 }));
+    const group = within(await screen.findByRole("group", { name: "Connectors to connect" }, { timeout: 5000 }));
     expect(group.queryByText("Proxmox")).toBeNull();
     expect(group.getAllByRole("checkbox").filter((c) => c.getAttribute("aria-checked") === "true").map((c) => c.textContent)).toEqual([expect.stringContaining("Start with nothing")]);
   });

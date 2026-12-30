@@ -220,7 +220,7 @@ _LOST = re.compile(r"Background task '(?P<name>[^\n]*)' was lost when the assist
 _STOP = re.compile(r"(?:Stopped by the user, who pressed Stop before it finished\. No time limit, no join and no step of the assistant's stopped it; \"stopped by you\" in it means the user\."
                    r"|Stopped before it finished, by a stop request(?: \([^\n()]{1,60}\))?; no time limit and no join stopped it\.)(?:\n\n|\Z)")
 _STUCK = re.compile(r"stuck: [^\n]*\n\n")
-_READER = "Report of the reader that read a plugin for: "
+_READER = "Report of the reader that read a connector for: "
 #: What `fence.wrap` writes under a reader report's label: the banner, the datamarking note when on, and the opening of a fence for the reader.
 _READER_FENCE = re.compile(rf'{re.escape(fence.BANNER)}\n(?:Each space below[^\n]*\n)?<{fence.STEM}(?:-[0-9a-f]{{16}})? plugin="{re.escape(fence.READER[0])}" ')
 #: The status a stop line sits under (`core.runs.cancel.STATUS`), and the ones a stuck line may (`core.agent.subagents.escalate.STUCK_STATUSES`, pinned equal by test).

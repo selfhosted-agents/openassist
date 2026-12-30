@@ -107,8 +107,8 @@ REGISTRY: dict[str, Setting] = _reg(
     Setting(
         key="setup.preset",
         label="Use case",
-        help="What the owner said they will use it for in the first-run steps (`GET /spaces/presets`). It starts the install cards of that preset's spaces and suggests its plugins; "
-             "it installs nothing and removes nothing, and the spaces and plugins already there stay.",
+        help="What the owner said they will use it for in the first-run steps (`GET /spaces/presets`). It starts the install cards of that preset's spaces and suggests its connectors; "
+             "it installs nothing and removes nothing, and the spaces and connectors already there stay.",
         # EMPTY UNTIL CHOSEN, and the choices are the ids of `config/spaces/presets/*.json`, which `tests/spaces/test_space_presets.py` holds the same.
         default="", kind="enum", choices=("", "documents", "work", "personal", "custom"), group="general", scopes=(GLOBAL,),
     ),

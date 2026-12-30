@@ -45,7 +45,7 @@ def plugin_name(registry_name: str) -> str:
     named = _slug(server)
     name = (named if label in named.split("-") else f"{label}-{named}")[:64].strip("-")
     if not named or not re.fullmatch(NAME, name) or name in RESERVED:
-        raise _no("This server's name cannot be a plugin's name here.")
+        raise _no("This server's name cannot be a connector's name here.")
     return name
 
 

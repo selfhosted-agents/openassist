@@ -18,7 +18,7 @@ const spaces = [
   { name: "work", title: "Work", icon: "folder", plugins: ["checked:other"], asks: [], memory: { area: "work" }, source: "checked", installed_at: 1 },
 ];
 
-test("PS1 a plugin's page says where it came from and which spaces use it, each a link to the space", async ({ page }, info) => {
+test("PS1 a connector's page says where it came from and which spaces use it, each a link to the space", async ({ page }, info) => {
   await signedIn(page);
   await page.route(/\/api\/v1\/plugins\/demo-files$/, (route) => route.fulfill({ json: detail }));
   await page.route(/\/api\/v1\/spaces$/, (route) => route.fulfill({ json: spaces }));
@@ -33,7 +33,7 @@ test("PS1 a plugin's page says where it came from and which spaces use it, each 
   await expect(used.getByRole("link")).toHaveCount(1);
   // Used in is a side card under Source: on a 768px window it is reached by scrolling the page, as a reader would.
   await used.scrollIntoViewIfNeeded();
-  await expectOnScreen(page, used.getByRole("link", { name: "My Mac" }), "the space this plugin is used in");
+  await expectOnScreen(page, used.getByRole("link", { name: "My Mac" }), "the space this connector is used in");
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await shot(page, info, `1-source-${theme}`);

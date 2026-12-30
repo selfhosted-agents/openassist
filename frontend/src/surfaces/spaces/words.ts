@@ -13,11 +13,11 @@ export const ADDRESS = (name: string): string => `${PATH.spaces}/${encodeURIComp
 export const MISSING = { title: "No space by that name.", hint: "It may have been removed.", action: "Open Spaces" };
 export const NO_BLOCKS = {
   title: "This space has no widgets yet.",
-  hint: "A widget shows what this space holds (its chats, what it remembers, its tasks) or what a plugin reads. Add one and it appears here.",
+  hint: "A widget shows what this space holds (its chats, what it remembers, its tasks) or what a connector reads. Add one and it appears here.",
   action: "Add a widget",
 };
 export const ALL_OFF = { title: "Every widget is turned off.", hint: "Customize turns them back on." };
-export const NOTE = "Each widget comes from a plugin in this space, or from the space itself. Add a plugin, get its widgets.";
+export const NOTE = "Each widget comes from a connector in this space, or from the space itself. Add a connector, get its widgets.";
 
 /** The "Needs setup" widget of a plugin a space reads that is not installed (`needs.ts`, `NeedsSetup.tsx`). */
 export const SETUP = {
@@ -28,15 +28,15 @@ export const SETUP = {
 export type Tab = "dashboard" | "chats" | "sources" | "plugins" | "memory";
 /** The segments after `/spaces/<name>/` that are tabs (the dashboard is the space's own address). */
 export const TAB_PATHS: readonly string[] = ["chats", "sources", "plugins", "memory"];
-export const TABS = { label: "this space", dashboard: "Dashboard", chats: "Chats", sources: "Sources", plugins: "Plugins", memory: "Memory" };
+export const TABS = { label: "this space", dashboard: "Dashboard", chats: "Chats", sources: "Sources", plugins: "Connectors", memory: "Memory" };
 export const CHATS = {
   list: "chats", none: "No chats in this space yet.", newIn: (title: string) => `New chat in ${title}`,
   note: "Chats started here are filed under this space and listed here.",
   turns: (n: number) => `${n} turn${n === 1 ? "" : "s"}`, untitled: UNNAMED_CHAT,
 };
 export const SOURCES = {
-  list: "sources", none: "This space's plugins read no folders, hosts or accounts.", add: "Add a source",
-  note: "A source is something a plugin reads: a folder, an account, a host.",
+  list: "sources", none: "This space's connectors read no folders, hosts or accounts.", add: "Add a source",
+  note: "A source is something a connector reads: a folder, an account, a host.",
   connected: "Connected", needsToken: "Needs token", needsFolder: "Needs folder", needsSignIn: "Needs sign-in", pending: "Not installed yet",
   folder: (plugin: string, mode: string) => `${plugin} · ${mode === "rw" ? "read and write" : "read-only"}`,
   host: (plugin: string) => `${plugin} · host it talks to`,
@@ -94,7 +94,7 @@ export const CUSTOMIZE = {
   menu: (title: string) => `More for ${title}`, up: "Move up", down: "Move down", remove: "Remove from this space",
   add: "Add a widget", addNone: "Every widget there is for this space is on its page.", addOne: "Add", notAdded: (why: string) => `Not changed: ${why}`,
   needs: "not added yet",
-  morePlugins: (n: number) => `Add a plugin to get ${n} more widget${n === 1 ? "" : "s"}`, addPlugin: "Add plugin",
+  morePlugins: (n: number) => `Add a connector to get ${n} more widget${n === 1 ? "" : "s"}`, addPlugin: "Add connector",
   removeSpace: "Remove this space", removeAsk: (title: string) => `Remove ${title}?`, removeGoes: "The space and what it shows go. Its chats and the notes in its memory area stay.",
   removeYes: "Remove space", removeNo: "Keep it", removing: "Removing", notRemoved: (why: string) => `Not removed: ${why}`,
 };
@@ -127,17 +127,17 @@ export const FILL = {
   openVault: "Open Vault",
 };
 export const BIND = {
-  title: "Add a plugin", hint: "Pick a plugin this space uses. It is added to this space's Sources and Plugins. A plugin you have not installed opens its install card next; nothing installs until you accept it.",
-  none: "Every plugin on the checked list is already in this space.", installed: "Installed", notInstalled: "Not installed", use: "Use here", add: "Add", adding: "Adding",
+  title: "Add a connector", hint: "Pick a connector this space uses. It is added to this space's Sources and Connectors. A connector you have not installed opens its install card next; nothing installs until you accept it.",
+  none: "Every connector on the checked list is already in this space.", installed: "Installed", notInstalled: "Not installed", use: "Use here", add: "Add", adding: "Adding",
   notAdded: (why: string) => `Not added: ${why}`,
   namedNotStarted: (title: string, why: string) => `${title} is in this space now. Its install card could not be started: ${why}`,
 };
 export const PLUGINS = {
-  title: "Plugins",
-  list: "plugins",
-  none: "This space suggests no plugins.",
-  noneSet: "No plugin is set up in this space yet. Add one and its widgets appear on the dashboard.",
-  add: "Add a plugin",
+  title: "Connectors",
+  list: "connectors",
+  none: "This space suggests no connectors.",
+  noneSet: "No connector is set up in this space yet. Add one and its widgets appear on the dashboard.",
+  add: "Add a connector",
   addOne: "Add",
   checked: "Checked list",
   notInstalled: "Checked list · not installed",
@@ -145,7 +145,7 @@ export const PLUGINS = {
   registry: "Registry · not on the checked list yet",
   /** Which chats use the space's plugins (`kernel/lib/chatPlugins.ts`, the rule a chat's run is offered by). */
   rule: "Which chats use them",
-  ruleLine: (title: string, everywhere: string): string => `Chats in ${title} use this space's plugins${everywhere ? ` and ${everywhere}, which every chat uses` : ""}. `
+  ruleLine: (title: string, everywhere: string): string => `Chats in ${title} use this space's connectors${everywhere ? ` and ${everywhere}, which every chat uses` : ""}. `
     + "Any other chat asks you before it uses one of this space's, unless you set it for every chat.",
   where: (title: string): string => `Which chats use ${title}`,
   only: "This space", every: "Every chat",
@@ -165,14 +165,14 @@ export const INDEX = {
   yours: "Your spaces",
   empty: "No spaces yet. Chat works without one.",
   templates: "Templates",
-  note: "A template only pre-picks community plugins and widgets. You review each install card.",
+  note: "A template only pre-picks community connectors and widgets. You review each install card.",
 };
 export const NEW = {
-  title: "New space", subtitle: "Templates pre-pick community plugins. Nothing installs until you accept each card.",
+  title: "New space", subtitle: "Templates pre-pick community connectors. Nothing installs until you accept each card.",
   pick: "1 · Pick a template", picks: (name: string) => `2 · What ${name} pre-picks`, sources: "3 · Sources and memory", name: "Name",
   memory: "Memory", memoryNote: "Its own area. Pinned and About-you facts are shared.", own: "Own area", cancel: "Cancel", create: "Create space", creating: "Creating",
-  next: "Install card next", installed: "Installed", elsewhere: "Add it from Plugins", none: "Pick plugins from Plugins after you create it.", unlisted: "Not on the checked list yet", choose: "Choose folders",
-  foldersWhere: "You choose them with the Files plugin: on its install card, or on its page once it is installed.",
+  next: "Install card next", installed: "Installed", elsewhere: "Add it from Connectors", none: "Add connectors from the Connectors page after you create it.", unlisted: "Not on the checked list yet", choose: "Choose folders",
+  foldersWhere: "You choose them with the Files connector: on its install card, or on its page once it is installed.",
 };
 /** Where a pick comes from, as the prototype badges it. */
 export const BADGE: Record<string, string> = { checked: "Checked list", registry: "MCP Registry", package: "Agent Plugin", github: "GitHub · high" };

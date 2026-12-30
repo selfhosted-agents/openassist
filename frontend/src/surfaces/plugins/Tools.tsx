@@ -252,7 +252,7 @@ export function ToolsSection({ plugin, reload }: { plugin: PluginDetail; reload:
         </div>
       ) : (
         <p className="m-0 text-meta text-fg-dim">
-          {plugin.state === "off" ? "Nothing to switch while it is off." : "This plugin lists no tools."}
+          {plugin.state === "off" ? "Nothing to switch while it is off." : "This connector lists no tools."}
         </p>
       )}
     </section>

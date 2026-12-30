@@ -39,7 +39,7 @@ function words(plugins: readonly Plugin[], figures: readonly Figure[], waiting: 
     };
   }
   out.gate = { lit: busy.has("gate"), label: `Sentinel, ${sentinelWords(sentinel).toLowerCase()}${waiting ? `, ${waiting} waiting for you` : ""}` };
-  out.add = { lit: false, label: "Add a plugin" };
+  out.add = { lit: false, label: "Add a connector" };
   return out;
 }
 

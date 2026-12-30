@@ -13,8 +13,8 @@ The [manual index](README.md) lists a page per screen. If a screen and a page di
 
 ## The screens
 
-The left rail lists Today, Chat, Memory, Tasks, Spaces, Plugins and Settings, with Advanced pinned at its foot. On a phone the tab bar holds
-Today, Chat, History and Memory, and More holds the rest.
+The left rail lists Today, Chat, Memory, Tasks, Spaces, Connectors and Settings, with Advanced pinned at its foot. On a phone the tab bar holds
+Today, Chat, Activity and Memory, and More holds the rest.
 
 **Today** — your day: what is on, what is waiting for you, and what the night's tasks left for you
 to approve.
@@ -26,14 +26,14 @@ its steps. When a step needs you, its card shows the exact action with Allow onc
 
 **Tasks** — what runs without you: name, schedule, last and next run, and what it may do unattended.
 
-**Spaces** — a space arranges the plugins you already have for one part of your life (work, home): its blocks, a memory area, watch rules and quick asks.
+**Spaces** — a space arranges the connectors you already have for one part of your life (work, home): its blocks, a memory area, watch rules and quick asks.
 
-**Plugins** — the MCP servers you installed, each in a sealed room, and for each tool whether it is
+**Connectors** — the MCP servers you installed, each in a sealed room, and for each tool whether it is
 allowed, asks first, or is off.
 
 **Settings** — the model for each role, endpoints and keys, what asks first, memory, and your account.
 
-**Advanced** — History (every log), System view (what is running now), the Map and Trace.
+**Advanced** — Activity (every log), System view (what is running now), the Map and Trace.
 
 ## The ideas everything else hangs off
 
@@ -42,7 +42,7 @@ claim with where it came from and when.
 
 **It asks before it acts.** By default a send, a delete, or a write outside the assistant's own
 workspace and notes stops and waits for you. Spending is held by a daily ceiling, not asked per call.
-A plugin tool you set to Allow no longer asks. A task that hits a stop at night parks it as a card for
+A connector tool you set to Allow no longer asks. A task that hits a stop at night parks it as a card for
 the morning instead of deciding for itself.
 
 **Every call leaves a row**, with its cost; every total on every screen sums those rows.

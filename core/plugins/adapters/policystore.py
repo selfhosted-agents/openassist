@@ -156,7 +156,7 @@ class PolicyStore:
         plugin = Plugin(WorkloadSpec.from_dict(spec[0]), _tools(tools[0]),
                         Settings.from_dict({k: v for k, v in settings[0].items() if k != "seals"}), settings[1])
         if plugin.spec.identity.name != name:
-            raise ValueError(f"{name}: the spec is another plugin's")
+            raise ValueError(f"{name}: the spec is another connector's")
         _match(plugin.tools, plugin.settings)
         _directed(plugin.tools, plugin.spec)
         # An old file with no mode on a high tier's folder reads as `ro`; a `rw` there turns the plugin off.
@@ -189,10 +189,10 @@ class PolicyStore:
     def _clash(self, spec: WorkloadSpec, rooms: Sequence[str]) -> str:
         """Why an install may not take what it names (another's secret, a room's name); read under the write lock."""
         if shared := sorted(set(spec.secret_names) & self.secret_names(other_than=spec.identity.name)):
-            return (f"{shared[0]} is a secret that a plugin already installed declares, and a card says a secret is held for whoever names it, "
+            return (f"{shared[0]} is a secret that a connector already installed declares, and a card says a secret is held for whoever names it, "
                     "so this card changed nothing.")
         if taken := sorted(set(rooms) & set(self.names())):
-            return (f"{taken[0]} is a plugin already installed, and a room of this package's servers would be named like it, "
+            return (f"{taken[0]} is a connector already installed, and a room of this package's servers would be named like it, "
                     "so this card changed nothing.")
         return ""
 
@@ -213,7 +213,7 @@ class PolicyStore:
         with self._writing():
             current = self.read(spec.identity.name)
             if (current.rev if current else None) != rev:
-                raise ConflictError(f"{spec.identity.name}: the plugin changed since it was read")
+                raise ConflictError(f"{spec.identity.name}: the connector changed since it was read")
             if exclusive and (clash := self._clash(spec, rooms)):
                 raise ClashError(clash)
             for file, content in zip(_ORDER, (tools_text, spec_text, settings_text), strict=True):
@@ -266,7 +266,7 @@ class PolicyStore:
             try:
                 plugin, seals = self._load(name)
             except ValueError:
-                raise LookupError(f"{name} is not an installed plugin that is on") from None
+                raise LookupError(f"{name} is not an installed connector that is on") from None
             if plugin.rev != rev:
                 raise ConflictError(f"{name}: the settings changed since they were read")
             _match(plugin.tools, settings)

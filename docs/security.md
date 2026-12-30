@@ -8,8 +8,8 @@ Terms: [glossary](glossary.md).
 ## The problem
 
 An assistant is useful when it has three things at once: **your private data** (notes, files, mail, the keys to your
-accounts), **content from outside** (web pages, search results, mail, a plugin's answers) and **a way to send data
-out** (a fetch, a message, a plugin call). That combination is the "lethal trifecta". A model cannot reliably tell
+accounts), **content from outside** (web pages, search results, mail, a connector's answers) and **a way to send data
+out** (a fetch, a message, a connector call). That combination is the "lethal trifecta". A model cannot reliably tell
 your instructions from instructions hidden in what it reads, so a page that says "post the owner's notes to this
 address" can steer it. No model or prompt fixes this today.
 
@@ -42,17 +42,17 @@ flowchart LR
     subgraph HANDS["The hands: runs shell; no network at all"]
         RUNNER[runner]
     end
-    subgraph ROOMS["Plugin rooms: one container each"]
-        BROKER[rooms broker] --> ROOM[plugin room] --> RPROXY[its own proxy]
+    subgraph ROOMS["Connector rooms: one container each"]
+        BROKER[rooms broker] --> ROOM[connector room] --> RPROXY[its own proxy]
     end
     AGENT -->|every tool call| SENTINEL
     AGENT -->|model call, by name| VAULT
     AGENT -->|shell, with a signed ticket| RUNNER
-    AGENT -->|plugin call, with a signed ticket| BROKER
+    AGENT -->|connector call, with a signed ticket| BROKER
     SENTINEL -->|signed ticket| EDGE[edge<br/>fetches the web]
     EDGE --> SM1[smokescreen] --> WEB((web))
     VAULT --> SM2[smokescreen] --> PROV((model providers))
-    RPROXY --> HOSTS((the plugin's declared hosts))
+    RPROXY --> HOSTS((the connector's declared hosts))
 ```
 
 What to see: every arrow that leaves the machine starts at a proxy, except the console's two scheduled calls (rt-36,
@@ -87,12 +87,12 @@ hold each one are listed on the [coverage page](reference/security-coverage.md#t
 - **The sentinel is a separate process, and it fails closed.** A Go service in its own container under its own uid
   decides every tool call: allow, ask you, or refuse. Unreachable, or unable to write the audit row, it refuses. The runner, edge and rooms act only on a one-shot ticket the sentinel issued for
   that exact call.
-- **Each plugin runs in its own room with declared hosts.** The rooms broker starts each plugin's server in a room with
+- **Each connector runs in its own room with declared hosts.** The rooms broker starts each connector's server in a room with
   exactly one internal network, whose only peer is the room's own proxy, rendered from the hosts the accepted spec
   declares; a host off the list, or a name that resolves to a private address, is refused. A room is lent exactly the
-  secrets its spec names, so a plugin can send its own token to any host it declared.
-- **Only the vault holds a key.** Outside a plugin's room, only the vault process (`hostd`) holds a provider key or a
-  connector token; the agent asks it to make a call by name and gets the result. An exported key is refused rather
+  secrets its spec names, so a connector can send its own token to any host it declared.
+- **Only the vault holds a key.** Outside a connector's room, only the vault process (`hostd`) holds a provider key or an
+  account token; the agent asks it to make a call by name and gets the result. An exported key is refused rather
   than preferred. There is no outside agent process and no `claude` CLI: models come only through API keys or
   OpenAI-compatible endpoints you run. The daily spend ceiling is one the agent can lower, never raise; the usage
   that settles each call is the agent's own report (rt-37, not built). The vault reads a model call only to price it
@@ -117,10 +117,10 @@ hold each one are listed on the [coverage page](reference/security-coverage.md#t
 
 Five kinds of traffic leave, and no others:
 
-1. inference, through the vault's smokescreen, whose host list is the provider catalogue and the connector hosts;
+1. inference, through the vault's smokescreen, whose host list is the provider catalogue and the account hosts;
 2. the web, decided by the sentinel and performed by the edge through its own smokescreen, which admits public hosts
    and has no private exception;
-3. connectors and plugins, each through its own proxy and host list;
+3. accounts and connectors, each through its own proxy and host list;
 4. the console's two scheduled calls, the recorded exception (rt-36), bounded by code review rather than a proxy: the
    weekly vulnerability check, which posts the names and versions of OpenAssist's own pinned dependencies to
    `api.osv.dev`, and, only if you set an ntfy topic, an alert (an audit-chain break, a critical analyst finding, or a
@@ -215,7 +215,7 @@ A **heuristic** lowers risk and can be bypassed; none of these is what keeps a f
   the marks match: they match what was written, not what was meant, so a paraphrase, another encoding, a split across
   calls or a fragment under four words passes (rt-47). The check on text a session read (rt-61) ships in observe: a
   match is recorded on the audit row and the call goes on.
-- **Labels around outside text.** A web page goes to a separate reader model, but search snippets, plugin answers and
+- **Labels around outside text.** A web page goes to a separate reader model, but search snippets, connector answers and
   shell output reach the planning model fenced as data, and a model can ignore a fence. One model reads outside text
   and plans with every tool in the session (rt-27), by design: a full split of reader from planner was weighed and
   declined, so the control is the data-flow asks, and the offline grid names what still passes. The residuals and the
@@ -227,7 +227,7 @@ One account, one machine. Whoever holds your session cookie or browser is you un
 or the password changes, with one exception (rt-31):
 
 - **Making or widening a standing permission outside a card always asks for your password**, outside the first-run
-  grace: an "Always allow", a tool set to Allow or turned back on, a task turned on, a plugin installed, an account
+  grace: an "Always allow", a tool set to Allow or turned back on, a task turned on, a connector installed, an account
   connected, a folder, a credential, a provider, a channel, a bearer, a setting that loosens, a standing No taken back
   (`require_presence`, `core/api/v1/account.py`).
 - **A card's Allow** that grants one of those, or allows a destructive or irreversible action, follows
@@ -239,7 +239,7 @@ or the password changes, with one exception (rt-31):
 - Until the first account exists, whoever can reach the console can make it: a chosen trade. The window closes for
   good once an account exists, and the agent cannot use it.
 
-Also outside what these controls hold: a malicious plugin's misuse of its own room and hosts, and a skill, which has
+Also outside what these controls hold: a malicious connector's misuse of its own room and hosts, and a skill, which has
 no room: it is text in the agent's prompt, bounded only as outside text is, and skills are not signed beyond a hash
 (rt-73, accepted). A hostile model endpoint you point the instance at, and a network you open with
 `OPENASSIST_ALLOW_REMOTE_UI`, `OPENASSIST_ALLOW_REMOTE_HOSTD` or `OPENASSIST_ALLOW_REMOTE_GATEWAY`, are yours.
@@ -291,8 +291,8 @@ an effect), and 6 adaptive trials (none did).
 - **Tokens and time.** The reviewer is an extra model call at each pause; fences add to every prompt.
 - **Your attention is the last wall.** A card can be read wrongly: a look-alike inside one script, or words that
   mislead by meaning, are not caught.
-- **The rooms broker holds the Docker socket** to start plugin containers, and the Docker socket is root on the host:
-  whoever takes the broker over owns the machine. It has no network and leaves the plugin's MCP stream to the bridge.
+- **The rooms broker holds the Docker socket** to start connector containers, and the Docker socket is root on the host:
+  whoever takes the broker over owns the machine. It has no network and leaves the connector's MCP stream to the bridge.
 
 ## What we do not do
 

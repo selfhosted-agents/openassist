@@ -75,7 +75,7 @@ function Editor({ plugin, title, folder, high, onSaved, onClose }: {
             options={[{ key: "ro", label: MODE_WORD.ro }, { key: "rw", label: MODE_WORD.rw, disabled: high, hint: high ? HIGH_FOLDERS : undefined }]} />
           {high ? <p className="m-0 text-meta text-fg-dim">{HIGH_FOLDERS}</p> : null}
         </div>
-      ) : <p className="m-0 text-meta text-fg-dim">{MODE_WORD.ro}: the plugin declared it so</p>}
+      ) : <p className="m-0 text-meta text-fg-dim">{MODE_WORD.ro}: the connector declared it so</p>}
       <div className="flex gap-2">
         <Button size="xs" primary type="submit" busy={busy} busyLabel="Saving…">Save</Button>
         <Button size="xs" ghost onClick={onClose}>Cancel</Button>

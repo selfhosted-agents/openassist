@@ -92,7 +92,7 @@ describe("the way back from a space", () => {
   });
 
   it("is still the door's for a page two levels down in a door that is not a list of rows", () => {
-    expect(parentOf("/plugins/filesystem", VIEWS)).toEqual({ to: "/plugins", label: "Plugins" });
+    expect(parentOf("/plugins/filesystem", VIEWS)).toEqual({ to: "/plugins", label: "Connectors" });
     /* An install's page draws its own way back (to the Marketplace for an add, the plugin for an update): the shell draws none over it. */
     expect(parentOf("/plugins/install/abc", VIEWS)).toBeNull();
   });

@@ -51,7 +51,7 @@ describe("a loose bulleted list", () => {
 });
 
 describe("a nested list", () => {
-  it("nests items indented under an item, as a model groups tools by plugin, and never draws the marker as text", () => {
+  it("nests items indented under an item, as a model groups tools by connector, and never draws the marker as text", () => {
     const view = render(<Markdown source={[
       "- **Files** (14 tools) — read and write",
       "  - Available: list_directory, search_files",
@@ -147,7 +147,7 @@ describe("snake case", () => {
 
   describe("underscores inside a name", () => {
     it.each([
-      "Output of read_text_file from the filesystem plugin.",
+      "Output of read_text_file from the filesystem connector.",
       "It called mcp__filesystem__read_text_file with a path.",
       "Set MAX_RETRY_COUNT_PER_HOST to 3, or snake_case_name_here.",
       "my_var_ and _my_var and my_var_x_",

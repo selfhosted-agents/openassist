@@ -143,7 +143,7 @@ describe("account", () => {
   });
 });
 
-describe("advanced plugins", () => {
+describe("advanced connectors", () => {
   type Detail = typeof HIGH;
   type Init = { method?: string; body?: Record<string, unknown> };
   const NOT_INSTALLED = { name: "gmail", title: "Gmail", state: "needs_accept", job: "j-1" };
@@ -179,7 +179,7 @@ describe("advanced plugins", () => {
   }
 
   /* The risk levels sit behind the "Advanced" fold of Privacy and asking, closed until a tap opens them. */
-  const FOLD = "Plugin risk level and isolation";
+  const FOLD = "Connector risk level and isolation";
   const open = () => {
     render(<MemoryRouter initialEntries={["/settings/privacy"]}><Settings /></MemoryRouter>);
     void screen.findByRole("button", { name: FOLD }).then((fold) => fireEvent.click(fold));
@@ -193,8 +193,8 @@ describe("advanced plugins", () => {
 
   beforeEach(() => { mocks.api.mockReset(); });
 
-  describe("Settings › Safety, a plugin's tier", () => {
-    it("draws each installed plugin with the tier it was computed at and the tier it is held to, and skips one still on its way", async () => {
+  describe("Settings › Safety, a connector's tier", () => {
+    it("draws each installed connector with the tier it was computed at and the tier it is held to, and skips one still on its way", async () => {
       serve(HIGH);
       open();
       const scraper = await card("Scraper");
@@ -227,7 +227,7 @@ describe("advanced plugins", () => {
     });
 
     it("says why a save was refused, in the server's words, and leaves the tier where it was", async () => {
-      serve(HIGH, { put: () => Promise.reject(new Error("The plugin's settings kept changing while this was saved, so nothing was saved. Try again.")) });
+      serve(HIGH, { put: () => Promise.reject(new Error("The connector's settings kept changing while this was saved, so nothing was saved. Try again.")) });
       open();
       const scraper = await card("Scraper");
       fireEvent.click(scraper.getByRole("button", { name: "low" }));
@@ -236,7 +236,7 @@ describe("advanced plugins", () => {
     });
   });
 
-  describe("Settings › Safety, a plugin's runtime", () => {
+  describe("Settings › Safety, a connector's runtime", () => {
     it("offers the three runtimes a sandbox may ask for, with the one it asks for pressed, and writes the pick", async () => {
       serve(FILESYSTEM as never, { listed: ["runc", "runsc"] });
       open();
@@ -275,7 +275,7 @@ describe("advanced plugins", () => {
       expect(files.queryByRole("alert")).toBeNull();
     });
 
-    it("keeps a runtime the plugin already asks for on show and says it will not start, in words and not the engine's names", async () => {
+    it("keeps a runtime the connector already asks for on show and says it will not start, in words and not the engine's names", async () => {
       const now = serve(FILESYSTEM as never);
       now.runtime = { wanted: "kata", effective: null, listed: ["runc"] } as never;
       open();
@@ -551,7 +551,7 @@ describe("approvals", () => {
 describe("backup", () => {
   const NAME = "demo-20261106T123005Z.tar.enc";
   const PASS = "a long enough passphrase";
-  const STATE = { folder: { ready: true, says: null }, holds: ["memory", "memwrite", "policy"], left_out: ["The vault: its credentials never leave it. Backing up from the machine (bash deploy/backup.sh) includes them.", "Plugin skills: they come back when the plugin is installed again (after a restore, remove it and add it).", "Conversations, approvals and spend: a reset is meant to drop those."], files: [{ name: NAME, bytes: 3_200_000, at_ms: Date.now() - 3_600_000 }] };
+  const STATE = { folder: { ready: true, says: null }, holds: ["memory", "memwrite", "policy"], left_out: ["The vault: its credentials never leave it. Backing up from the machine (bash deploy/backup.sh) includes them.", "Connector skills: they come back when the connector is installed again (after a restore, remove it and add it).", "Conversations, approvals and spend: a reset is meant to drop those."], files: [{ name: NAME, bytes: 3_200_000, at_ms: Date.now() - 3_600_000 }] };
   const STAGED = { staged: { name: NAME, at_ms: 1, volumes: { memory: { files: 128, bytes: 1 }, memwrite: { files: 12, bytes: 1 }, policy: { files: 3, bytes: 1 } } }, restarted: false, compared: { checked: 128, matched: 0, missing: 0, differ: 128, already: 0 } };
 
   let state: unknown;
@@ -594,7 +594,7 @@ describe("backup", () => {
       const d = await data();
       expect(await d.findByText(/last demo-20261106T123005Z\.tar\.enc · 3\.1 MB/)).toBeTruthy();
       expect(d.getByText(/The vault: its credentials never leave it/)).toBeTruthy();
-      expect(d.getByText(/Plugin skills: they come back when the plugin is installed again/)).toBeTruthy();
+      expect(d.getByText(/Connector skills: they come back when the connector is installed again/)).toBeTruthy();
       expect(d.queryByText(/Conversations, approvals and spend/)).toBeNull();
       expect((d.getByRole("button", { name: "Back up now" }) as HTMLButtonElement).disabled).toBe(false);
     });
@@ -954,7 +954,7 @@ describe("connected", () => {
     it("says why the list is missing when the status cannot be read, and draws nothing when nothing is offered", async () => {
       mocks.api.mockImplementation((path: string) => path === "/connect/status" ? Promise.reject(new Error("down")) : Promise.resolve(quiet(path)));
       const { unmount } = open();
-      expect((await screen.findByText("the connectors did not load: down"))).toBeTruthy();
+      expect((await screen.findByText("the accounts did not load: down"))).toBeTruthy();
       unmount();
       mocks.api.mockImplementation((path: string) => Promise.resolve(quiet(path)));
       open();
@@ -974,7 +974,7 @@ describe("connected", () => {
       fireEvent.click(within(within(list).getAllByRole("listitem")[0]!).getByRole("button", { name: "Disconnect" }));
       status = () => Promise.reject(new Error("timed out"));
       fireEvent.click(await within(list).findByRole("button", { name: "Disconnect" }, { timeout: 2000 }));
-      expect(await screen.findByText("the connectors did not load: timed out")).toBeTruthy();
+      expect(await screen.findByText("the accounts did not load: timed out")).toBeTruthy();
       expect(screen.queryByText(/connected · sam@example.com/)).toBeNull();
       expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
       status = () => Promise.resolve({ items: ITEMS, hostd_reachable: true });
@@ -1239,25 +1239,25 @@ describe("pages", () => {
       expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["When should it ask me?", "Things you've allowedAll permissions", "Advanced"]);
       expect(screen.getByRole("link", { name: "All permissions" }).getAttribute("href")).toBe("/activity/permissions");
       const text = document.body.textContent ?? "";
-      for (const old of ["Ask levers", "Standing grants", "Standing permissions", "Other classes", "Park as card", "Unattended writes", "Plugin tiers", "Irreversible", "Start clean"]) expect(text).not.toContain(old);
+      for (const old of ["Ask levers", "Standing grants", "Standing permissions", "Other classes", "Park as card", "Unattended writes", "Connector tiers", "Irreversible", "Start clean"]) expect(text).not.toContain(old);
       expect(text).toContain("Changes while I'm away");
     });
 
-    it("keeps the plugin risk levels and the sandbox choices behind Advanced, closed, and asks for no plugin until it is opened", async () => {
+    it("keeps the connector risk levels and the sandbox choices behind Advanced, closed, and asks for no connector until it is opened", async () => {
       at("/settings/privacy");
-      const fold = await screen.findByRole("button", { name: "Plugin risk level and isolation" });
+      const fold = await screen.findByRole("button", { name: "Connector risk level and isolation" });
       expect(fold.getAttribute("aria-expanded")).toBe("false");
-      expect(screen.queryByRole("heading", { level: 3, name: "Plugin risk level" })).toBeNull();
+      expect(screen.queryByRole("heading", { level: 3, name: "Connector risk level" })).toBeNull();
       expect(mocks.api.mock.calls.some(([path]) => path === "/plugins")).toBe(false);
       fireEvent.click(fold);
-      expect(await screen.findByRole("heading", { level: 3, name: "Plugin risk level" })).toBeTruthy();
+      expect(await screen.findByRole("heading", { level: 3, name: "Connector risk level" })).toBeTruthy();
       expect(fold.getAttribute("aria-expanded")).toBe("true");
       await waitFor(() => expect(mocks.api.mock.calls.some(([path]) => path === "/plugins")).toBe(true));
     });
 
     it("opens Advanced when the address names it", async () => {
       at("/settings/privacy#advanced");
-      const fold = await screen.findByRole("button", { name: "Plugin risk level and isolation" });
+      const fold = await screen.findByRole("button", { name: "Connector risk level and isolation" });
       expect(fold.getAttribute("aria-expanded")).toBe("true");
       await waitFor(() => expect(scrolled).toContain("set-advanced"));
     });
@@ -1294,7 +1294,7 @@ describe("pages", () => {
       await screen.findByRole("button", { name: "Export" });
       const rows = within(screen.getByRole("list", { name: "data" }));
       await rows.findByText("Your notes and settings, locked with a passphrase, into the folder you mounted. None yet.");
-      expect(rows.getByText("Keep the full text of each run in History")).toBeTruthy();
+      expect(rows.getByText("Keep the full text of each run in Activity")).toBeTruthy();
       expect(document.body.textContent).not.toMatch(/write trail|approved rules|sealed with a passphrase|Keep prompt and response/);
       for (const id of ["set-export", "set-backup", "set-restore", "set-log-retention", "set-keep-text"]) expect(document.getElementById(id), id).toBeTruthy();
     });
@@ -1452,7 +1452,7 @@ describe("password", () => {
 describe("retention", () => {
   function row(over: Partial<Setting> = {}): Setting {
     return {
-      key: "retention.days", label: "Keep the full text of each run in History",
+      key: "retention.days", label: "Keep the full text of each run in Activity",
       help: "Off: the trace keeps sizes and token counts, not the words.",
       kind: "int", unit: " days", choices: ["7", "30"], minimum: 0, maximum: null, value: 0,
       source: "default", ...over,
@@ -1466,7 +1466,7 @@ describe("retention", () => {
       render(<RetentionRow row={row()} save={vi.fn()} />);
       expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["off", "7 days", "30 days"]);
       expect(pressed()).toEqual(["off"]);
-      expect(screen.getByRole("group", { name: "Keep the full text of each run in History" })).toBeTruthy();
+      expect(screen.getByRole("group", { name: "Keep the full text of each run in Activity" })).toBeTruthy();
     });
 
     it("presses the stored choice and saves the day count it is turned to", async () => {
@@ -1574,7 +1574,7 @@ describe("retention", () => {
         ? Promise.resolve({ settings: [logs(), row()] }) : Promise.resolve(quiet(path)));
       render(<MemoryRouter initialEntries={["/settings/data"]}><Settings /></MemoryRouter>);
       const log = await screen.findByRole("combobox", { name: "Log retention" });
-      const text = screen.getByRole("group", { name: "Keep the full text of each run in History" });
+      const text = screen.getByRole("group", { name: "Keep the full text of each run in Activity" });
       expect(log.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
   });
@@ -1986,14 +1986,14 @@ describe("setup", () => {
   const confirm = async () => fireEvent.click(await screen.findByRole("button", { name: "Switch" }));
 
   describe("Switch starter setup", () => {
-    it("remembers the choice, starts a card for each space not held and each plugin not installed, and says how many wait", async () => {
+    it("remembers the choice, starts a card for each space not held and each connector not installed, and says how many wait", async () => {
       open();
       const s = await setup();
       fireEvent.click(await s.findByRole("button", { name: "Homelab" }));
       await confirm();
       await waitFor(() => expect(calls("POST", "/spaces/presets/").map(([p]) => p)).toEqual(["/spaces/presets/homelab"]));
       await waitFor(() => expect(calls("POST", "/plugins/install").map(([, init]) => init.body)).toEqual([{ source: "checked:homelab" }, { source: "checked:filesystem" }]));
-      expect(await s.findByText("2 cards wait for your OK in Plugins.")).toBeTruthy();
+      expect(await s.findByText("2 cards wait for your OK in Connectors.")).toBeTruthy();
       /* The choice is the route's to write: this page writes no setting of its own for it. */
       expect(calls("PUT", "/settings").length).toBe(0);
     });
@@ -2004,7 +2004,7 @@ describe("setup", () => {
       const s = await setup();
       fireEvent.click(await s.findByRole("button", { name: "Homelab" }));
       const ask = await screen.findByRole("dialog", { name: "Switch to Homelab?" });
-      expect(within(ask).getByText("This will ask to install 1 space and 1 plugin. Nothing is installed until you approve each.")).toBeTruthy();
+      expect(within(ask).getByText("This will ask to install 1 space and 1 connector. Nothing is installed until you approve each.")).toBeTruthy();
       expect(within(ask).getAllByRole("button").map((b) => b.textContent)).toEqual(expect.arrayContaining(["Cancel", "Switch"]));
       expect(calls("POST", "/spaces/presets/").length).toBe(0);
       expect(calls("POST", "/plugins/install").length).toBe(0);
@@ -2046,7 +2046,7 @@ describe("setup", () => {
       const s = await setup();
       fireEvent.click(await s.findByRole("button", { name: "Homelab" }));
       await confirm();
-      expect((await s.findByText(/Not started: Homelab \(could not pull it\)/)).textContent).toContain("1 card waits for your OK in Plugins.");
+      expect((await s.findByText(/Not started: Homelab \(could not pull it\)/)).textContent).toContain("1 card waits for your OK in Connectors.");
     });
 
     it("says why when the choice could not be made, and starts nothing", async () => {

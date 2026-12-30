@@ -92,27 +92,27 @@ describe("loading and failing", () => {
     serve({ plugins: () => new Promise(() => {}) });
     open();
     await waitFor(() => expect(document.querySelectorAll(".skeleton").length).toBe(3));
-    expect(screen.queryByText(/No plugins yet/)).toBeNull();
+    expect(screen.queryByText(/No connectors yet/)).toBeNull();
     // A read of 2–5 s was a blank page, since a pale block is not a word.
-    expect(screen.getByText("Reading your plugins…")).toBeTruthy();
+    expect(screen.getByText("Reading your connectors…")).toBeTruthy();
   });
 
   it("says why the list could not be read, and Retry reads it again", async () => {
-    let answer: () => Promise<unknown> = () => Promise.reject(new ApiError(503, "the plugin store is not readable"));
+    let answer: () => Promise<unknown> = () => Promise.reject(new ApiError(503, "the connector store is not readable"));
     serve({ plugins: () => answer() });
     open();
-    expect(await screen.findByText("Could not read your plugins: the plugin store is not readable")).toBeTruthy();
+    expect(await screen.findByText("Could not read your connectors: the connector store is not readable")).toBeTruthy();
     // A failed read is not an empty list.
-    expect(screen.queryByText(/No plugins yet/)).toBeNull();
+    expect(screen.queryByText(/No connectors yet/)).toBeNull();
     answer = () => Promise.resolve([FILESYSTEM]);
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("link", { name: "Filesystem" })).toBeTruthy();
-    expect(screen.queryByText(/Could not read your plugins/)).toBeNull();
+    expect(screen.queryByText(/Could not read your connectors/)).toBeNull();
   });
 });
 
 describe("an address that is a word of the console's API", () => {
-  it.each(["checked", "install", "resolve"])("/plugins/%s lands on the list and is never read as a plugin's name", async (word) => {
+  it.each(["checked", "install", "resolve"])("/plugins/%s lands on the list and is never read as a connector's name", async (word) => {
     serve();
     open(`/plugins/${word}`);
     expect(await screen.findByRole("link", { name: "Filesystem" })).toBeTruthy();
@@ -125,9 +125,9 @@ describe("the empty page", () => {
   it("says what fills it, and its one way in is the Marketplace", async () => {
     serve({ plugins: () => Promise.resolve([]) });
     open();
-    expect(await screen.findByText("No plugins yet.")).toBeTruthy();
+    expect(await screen.findByText("No connectors yet.")).toBeTruthy();
     expect(screen.getByText("Look through the Marketplace, or add one by name, URL or repo.")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Add plugin" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Add connector" })).toBeNull();
     fireEvent.click(screen.getByRole("link", { name: "Open the Marketplace" }));
     expect(await screen.findByRole("list", { name: "Marketplace steps" })).toBeTruthy();
     expect(screen.getByTestId("where").textContent).toBe("/plugins/marketplace");
@@ -146,13 +146,13 @@ describe("the list", () => {
   it("heads the page with the large title and v2's sentence, and wears no band", async () => {
     serve();
     open();
-    const title = await screen.findByRole("heading", { level: 1, name: "Plugins" });
+    const title = await screen.findByRole("heading", { level: 1, name: "Connectors" });
     expect(title.className).toContain("text-greeting");
     expect(screen.getByText("Tools from community MCP servers, packages and skills. Each runs in its own sandbox.")).toBeTruthy();
     expect(screen.queryByText(/each runs sealed in its own sandbox/)).toBeNull();
   });
 
-  it("says a plugin that waits on its token as Needs token, the word Today says, in the one amber, and a fine one by its sandbox", async () => {
+  it("says a connector that waits on its token as Needs token, the word Today says, in the one amber, and a fine one by its sandbox", async () => {
     serve({ plugins: () => Promise.resolve([FILESYSTEM, { ...GOOGLE, state: "needs_secret" }]),
       rooms: () => Promise.resolve([{ plugin: "filesystem", room: "r1", up_s: 960, busy: false, runtime: "runc" }]) });
     open();
@@ -162,7 +162,7 @@ describe("the list", () => {
     expect(screen.queryByText(/needs secret/i)).toBeNull();
   });
 
-  it("says Running while a plugin's sandbox is up, Idle while it is not, and only Installed when the sandboxes could not be read", async () => {
+  it("says Running while a connector's sandbox is up, Idle while it is not, and only Installed when the sandboxes could not be read", async () => {
     serve({ plugins: () => Promise.resolve([FILESYSTEM, { ...GOOGLE, state: "installed" }]),
       rooms: () => Promise.resolve([{ plugin: "filesystem", room: "r1", up_s: 5, busy: true, runtime: "runc" }]) });
     const first = open();
@@ -177,7 +177,7 @@ describe("the list", () => {
     expect(within(row).queryByText("Idle")).toBeNull();
   });
 
-  it("draws a row for each plugin as the prototype does: its blurb, the spaces that use it, its tier and its state", async () => {
+  it("draws a row for each connector as the prototype does: its blurb, the spaces that use it, its tier and its state", async () => {
     serve({ plugins: () => Promise.resolve([{ ...FILESYSTEM, blurb: "Folders you pick on this Mac." }, GOOGLE]),
       spaces: () => Promise.resolve([{ name: "mac", title: "My Mac", icon: "folder", plugins: ["filesystem"], asks: [], memory: { area: "mac" }, source: "checked", installed_at: 1 }]) });
     open();
@@ -193,10 +193,10 @@ describe("the list", () => {
     expect(within(files).getByText("1 waiting")).toBeTruthy();
     // What a plugin's tools stand at, its version and its calls are on its page and not on the row.
     for (const gone of [/allow ·/, /calls today/, /^v1\.0\.2$/]) expect(within(files).queryByText(gone)).toBeNull();
-    expect(screen.getByText("A plugin can serve several spaces. Its switches are the same everywhere.")).toBeTruthy();
+    expect(screen.getByText("A connector can serve several spaces. Its switches are the same everywhere.")).toBeTruthy();
   });
 
-  it("tells an installed plugin's example asks, at most two, and none while it needs a folder or cannot answer", async () => {
+  it("tells an installed connector's example asks, at most two, and none while it needs a folder or cannot answer", async () => {
     const asks = ["List the files in my Projects folder.", "Create todo.txt with three things for Monday.", "A third ask the card never shows."];
     serve({ plugins: () => Promise.resolve([
       { ...FILESYSTEM, examples: asks },
@@ -218,14 +218,14 @@ describe("the list", () => {
     serve();
     open();
     await screen.findByRole("link", { name: "Filesystem" });
-    const tabs = within(screen.getByRole("navigation", { name: "Plugins views" }));
+    const tabs = within(screen.getByRole("navigation", { name: "Connectors views" }));
     expect(tabs.getByRole("link", { name: /^Installed/ }).textContent).toContain("2");
     expect(tabs.getByRole("link", { name: "Marketplace" }).getAttribute("href")).toBe("/plugins/marketplace");
     expect(tabs.getByRole("link", { name: /^Installed/ }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("link", { name: "Vault" })).toBeNull();
   });
 
-  it("says a plugin that needs its sign-in again as Needs reconnect", async () => {
+  it("says a connector that needs its sign-in again as Needs reconnect", async () => {
     serve();
     open();
     const google = (await screen.findByRole("link", { name: "Google Workspace" })).closest("li")!;
@@ -233,7 +233,7 @@ describe("the list", () => {
     expect(within(google).queryByText(/waiting/)).toBeNull();
   });
 
-  it("says why a plugin is off, in the sentence for its code", async () => {
+  it("says why a connector is off, in the sentence for its code", async () => {
     serve({ plugins: () => Promise.resolve([
       off("files_not_whole", "a"), off("spec_refused", "b"), off("settings_refused", "c"),
       off("host_not_admitted", "d"), off("reload_pending", "e")]) });
@@ -247,7 +247,7 @@ describe("the list", () => {
     ]) expect(await screen.findByText(said)).toBeTruthy();
   });
 
-  it("draws the sentence of a plugin that is off or drifted under its name on a phone, and a one-word state beside it", async () => {
+  it("draws the sentence of a connector that is off or drifted under its name on a phone, and a one-word state beside it", async () => {
     serve({ plugins: () => Promise.resolve([off("spec_refused", "b"), { ...off("spec_refused", "drifted"), state: "drift" }, FILESYSTEM]) });
     open();
     const UNDER = ["max-sm:col-span-3", "max-sm:col-start-2", "max-sm:row-start-2"];
@@ -259,7 +259,7 @@ describe("the list", () => {
     for (const placed of UNDER) expect(within(files).getByTestId("plugin-state").className).not.toContain(placed);
   });
 
-  it("names the hosts a plugin is off for when the console could, and says nothing more than it knows", async () => {
+  it("names the hosts a connector is off for when the console could, and says nothing more than it knows", async () => {
     const named = { ...off("host_not_admitted", "d"), unadmitted: ["api.gadgets.example", "cdn.gadgets.example"] };
     serve({ plugins: () => Promise.resolve([named]) });
     open();

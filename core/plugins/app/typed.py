@@ -25,7 +25,7 @@ def typed_row(store: PolicyStore, plugin: str, name: str) -> tuple[Secret, str]:
     held = store.read(plugin)
     if held is None:
         if plugin not in store.names():
-            raise Refusal("missing", "no_such_plugin", "No plugin by that name.")
+            raise Refusal("missing", "no_such_plugin", "No connector by that name.")
         raise Refusal("state", "plugin_off", f"{plugin} is off: its files are missing, torn or not from one install, and a secret does not "
                                               "bring it back. Add it again.")
     spec = held.spec
@@ -34,7 +34,7 @@ def typed_row(store: PolicyStore, plugin: str, name: str) -> tuple[Secret, str]:
         if row.name != name:
             continue
         if row.kind is not SecretKind.TOKEN:
-            raise Refusal("state", "not_a_typed_secret", f"{name} is a sign-in the plugin asks for, not a value you type: connect it from the "
-                                                          "plugin's page.")
+            raise Refusal("state", "not_a_typed_secret", f"{name} is a sign-in the connector asks for, not a value you type: connect it from the "
+                                                          "connector's page.")
         return row, recorded(spec.origin, plugin).text
     raise Refusal("missing", "no_such_secret", f"{plugin} does not declare a secret named {name[:64]}.")

@@ -100,7 +100,7 @@ class World:
     def start(self, spec, ticket, trace) -> Started:
         self.events.append(("start", spec, ticket, trace))
         if self.refuse == "start":
-            raise Unavailable("image_not_held: the broker holds no image for this plugin")
+            raise Unavailable("image_not_held: the broker holds no image for this connector")
         pin = self.pin if self.pin is not None else toolspin.pin_of_list(self.tools)
         return Started(ROOM, self.closure, tuple(self.tools), pin, self.said)
 

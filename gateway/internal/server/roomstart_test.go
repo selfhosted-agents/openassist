@@ -58,7 +58,7 @@ func TestARoomStartMintsATicketForExactlyTheFormHostdRedeems(t *testing.T) {
 
 	rows := 0
 	for _, row := range auditRows(t, dir) {
-		if row["tool"] == "room_start" && row["decision"] == "allow" && strings.Contains(row["reason"].(string), "plugin time") &&
+		if row["tool"] == "room_start" && row["decision"] == "allow" && strings.Contains(row["reason"].(string), "connector time") &&
 			strings.Contains(row["reason"].(string), roomDigest) {
 			rows++
 		}

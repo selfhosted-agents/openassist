@@ -18,7 +18,7 @@ __all__ = ["KIND", "collect", "interrupted", "read", "read_many", "words"]
 KIND = "stopped"
 
 #: What a cutter's name says it took, in the owner's words, singular and plural.
-_CUT = {"commands": ("killed a running command", "killed {n} running commands"), "rooms": ("stopped a plugin's room", "stopped {n} plugin rooms"),
+_CUT = {"commands": ("killed a running command", "killed {n} running commands"), "rooms": ("stopped a connector's room", "stopped {n} connector rooms"),
         "model": ("ended the call to the model while it was still working", "ended {n} calls to the model while they were still working")}
 
 

@@ -61,7 +61,7 @@ TITLE_CHARS = 40
 
 _NAME_OK = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 _HOW = ("Find tools and add them to your tool list. Give up to 3 short searches, each as service + action + object, such as \"gmail search inbox\". "
-        "The plugins and their tools are listed below. A search that matches a plugin and no tool adds nothing: search again by a tool's exact name.")
+        "The connectors and their tools are listed below. A search that matches a connector and no tool adds nothing: search again by a tool's exact name.")
 _STATE = {"loaded": "loaded", "already": "already in your tool list", "full": f"not added: {FOUND_CAP} found tools are in your list this run; call it by this name"}
 
 
@@ -140,7 +140,7 @@ def catalogue(plugins: Mapping[str, tuple[Sequence[str], str]], budget: int, mar
     rows, dropped = lines(), 0
 
     def whole() -> str:
-        return "\n".join([*rows, *([f"+{dropped} more plugins"] if dropped else [])])
+        return "\n".join([*rows, *([f"+{dropped} more connectors"] if dropped else [])])
 
     while len(rows) > 1 and _tokens(whole()) > budget:
         rows.pop()
@@ -269,7 +269,7 @@ class Shelf:
                 named = ", ".join(f"{plugin} ({self._marks[plugin]})" if plugin in self._marks else plugin for plugin in plugins)
                 out.append(f"{head} matched {named} and no tool. Nothing was loaded. Search by a tool's exact name to load it:\n" + "\n".join(rows))
             else:
-                out.append(f"{head} matched nothing. The plugins are: {self._plugins()}. Try the service and the action, such as \"gmail search inbox\".")
+                out.append(f"{head} matched nothing. The connectors are: {self._plugins()}. Try the service and the action, such as \"gmail search inbox\".")
         return "\n\n".join(out)
 
 

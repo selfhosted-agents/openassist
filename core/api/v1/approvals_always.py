@@ -39,7 +39,7 @@ def allowing(request: Request, rule: str | None, wire: str | None, *, confirm: b
     rewrite on a row of any rule; any other card is a 400 and decides nothing."""
     plugin = plugin_of(wire or "")
     if approval_kind.kind_of(rule, wire) != approval_kind.PLUGIN_TOOL or plugin is None or wire is None:
-        raise HTTPException(400, {"error": "bad_scope", "detail": "always sets a plugin tool's position, and this card is not a plugin tool's call"})
+        raise HTTPException(400, {"error": "bad_scope", "detail": "always sets a connector tool's position, and this card is not a connector tool's call"})
     tool = wire.removeprefix(wire_name(plugin, ""))
     wired = plugins_pages.collaborators(request.app.state.openassist_db)
 

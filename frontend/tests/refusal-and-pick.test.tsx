@@ -44,7 +44,7 @@ describe("a refusal for the tools is a failed turn that says what to do", () => 
     expect(["ok", "needs_approval", "needs_spec", null, undefined].map(failedStatus)).toEqual([false, false, false, false, false]);
   });
 
-  it("names the plugin in the sentence, gives the numbers under it, and keeps the account behind Why", () => {
+  it("names the connector in the sentence, gives the numbers under it, and keeps the account behind Why", () => {
     card();
     expect(screen.getByRole("alert").textContent).toBe("GitHub's tools fill this model's window, so nothing was sent.");
     expect(screen.getByTestId("failed-numbers").textContent).toContain("holds 8,192 tokens. Tools offered take about 10,000, and GitHub is the biggest.");
@@ -60,7 +60,7 @@ describe("a refusal for the tools is a failed turn that says what to do", () => 
     expect(screen.getByTestId("failed-turn").className).toContain("border-stop");
   });
 
-  it("opens that plugin's page, asks for the picker, and retries, each a button that does its thing", () => {
+  it("opens that connector's page, asks for the picker, and retries, each a button that does its thing", () => {
     const pick = vi.fn();
     const retry = vi.fn();
     card({ onRetry: retry }, pick);
@@ -74,7 +74,7 @@ describe("a refusal for the tools is a failed turn that says what to do", () => 
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it("draws no Pick another model where there is no picker to open, and no link where no plugin is named", () => {
+  it("draws no Pick another model where there is no picker to open, and no link where no connector is named", () => {
     card({ refusal: { ...REFUSAL, plugin: null } }, null);
     expect(screen.queryByRole("button", { name: "Pick another model" })).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
@@ -127,7 +127,7 @@ function plugin(tools = TOOLS) {
 const puts = () => mocks.api.mock.calls.filter(([, init]) => init?.method === "PUT").map(([path, init]) => [path, init.body]);
 
 describe("a refusal for the tools offers two ways out that stay on this machine", () => {
-  it("sends the question again without that plugin's tools, from a brand-blue primary button, and changes no setting", async () => {
+  it("sends the question again without that connector's tools, from a brand-blue primary button, and changes no setting", async () => {
     plugin();
     const without = vi.fn();
     card({ onSendWithout: without });
@@ -140,7 +140,7 @@ describe("a refusal for the tools offers two ways out that stay on this machine"
     expect(puts()).toEqual([]);
   });
 
-  it("draws neither where no plugin is named", () => {
+  it("draws neither where no connector is named", () => {
     plugin();
     card({ refusal: { ...REFUSAL, plugin: null }, onSendWithout: vi.fn() });
     expect(screen.queryByRole("button", { name: /Send without/ })).toBeNull();
@@ -213,7 +213,7 @@ describe("a refusal for the tools offers two ways out that stay on this machine"
   it("says what went wrong and asks nothing again when the switch is refused", async () => {
     plugin();
     mocks.api.mockImplementation(async (_path: string, init?: { method?: string }) => {
-      if (init?.method === "PUT") throw new Error("the plugin store is locked");
+      if (init?.method === "PUT") throw new Error("the connector store is locked");
       return { name: "github", tools: TOOLS };
     });
     const retry = vi.fn();
@@ -221,7 +221,7 @@ describe("a refusal for the tools offers two ways out that stay on this machine"
 
     fireEvent.click(await screen.findByRole("button", { name: /Turn off GitHub.s write and send tools/ }));
 
-    expect((await screen.findByText(/Not turned off: the plugin store is locked/)).getAttribute("role")).toBe("alert");
+    expect((await screen.findByText(/Not turned off: the connector store is locked/)).getAttribute("role")).toBe("alert");
     expect(retry).not.toHaveBeenCalled();
   });
 });

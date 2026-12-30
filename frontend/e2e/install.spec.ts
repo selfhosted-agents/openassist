@@ -19,12 +19,12 @@ async function removed(page: Page): Promise<void> {
   expect([200, 404], `removing ${NAME} answered HTTP ${gone.status()}`).toContain(gone.status());
 }
 
-test("I1 the filesystem plugin installs from the checked list on the real stack: its tools are listed by the install room, the card asks, and the Plugins page lists it", async ({ page }, info) => {
+test("I1 the filesystem connector installs from the checked list on the real stack: its tools are listed by the install room, the card asks, and the Connectors page lists it", async ({ page }, info) => {
   test.setTimeout(600_000);
   await signedIn(page);
   await removed(page);
   await page.goto("/app/plugins");
-  await expect(page.getByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Connectors" })).toBeVisible();
   await toMarketplace(page);
   await page.getByRole("button", { name: `Add ${NAME}` }).click();
 
@@ -53,7 +53,7 @@ test("I1 the filesystem plugin installs from the checked list on the real stack:
 
   // The Plugins page lists it, as the stack reads it.
   await page.goto("/app/plugins");
-  const row = page.getByRole("list", { name: "plugins" }).getByRole("listitem").filter({ hasText: "Filesystem" });
+  const row = page.getByRole("list", { name: "connectors" }).getByRole("listitem").filter({ hasText: "Filesystem" });
   await expect(row).toHaveCount(1);
   await expectOnScreen(page, row.getByRole("link", { name: "Filesystem" }), "the Filesystem row");
   await shot(page, info, "3-listed");

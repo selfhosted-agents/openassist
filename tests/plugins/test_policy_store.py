@@ -138,7 +138,7 @@ def test_a_torn_or_off_hash_file_is_a_plugin_that_is_off_and_only_that_plugin(st
     target.write_text(MANGLES[how](target.read_text()), encoding="utf-8")
     assert store.read("widgets") is None
     assert store.read("gadgets") is not None
-    assert store.names() == ("gadgets", "widgets"), "an off plugin is still listed, so a page can say it is off"
+    assert store.names() == ("gadgets", "widgets"), "an off connector is still listed, so a page can say it is off"
 
 
 @pytest.mark.parametrize("file", FILES)
@@ -166,7 +166,7 @@ BAD_BODIES = {
     ("spec", "a direction that is none of the three"): lambda b: {**b, "directions": {**b["directions"], "get_me": "sideways"}},
     ("spec", "directions as a list"): lambda b: {**b, "directions": ["read", "send", "read"]},
     ("spec", "a spec with a tier that is unknown"): lambda b: {**b, "tier": "critical"},
-    ("spec", "a spec for another plugin"): lambda b: {**b, "identity": {**b["identity"], "name": "gadgets"}},
+    ("spec", "a spec for another connector"): lambda b: {**b, "identity": {**b["identity"], "name": "gadgets"}},
     ("tools", "tools that are an object"): lambda b: {"tools": b},
     ("tools", "a tool with no name"): lambda b: [*b, {"description": "x"}],
     ("tools", "a tool listed twice"): lambda b: [*b, dict(b[0])],
@@ -297,7 +297,7 @@ def test_a_crash_between_two_renames_never_leaves_a_plugin_that_is_on_with_mixed
     plugin = store.read("widgets")
     assert (plugin is not None) is survives
     if plugin is not None:
-        assert plugin.spec.identity.version == "1.0", "when nothing was renamed the plugin is exactly as it was"
+        assert plugin.spec.identity.version == "1.0", "when nothing was renamed the connector is exactly as it was"
     install(store, version="2.0")
     assert store.read("widgets").spec.identity.version == "2.0"
 
@@ -509,7 +509,7 @@ def test_the_settings_go_first_so_the_sentinel_refuses_the_plugin_before_its_oth
 
     monkeypatch.setattr(policystore.shutil, "rmtree", watched)
     store.remove("widgets")
-    assert seen == [False], "the directory was removed while the plugin still read as on"
+    assert seen == [False], "the directory was removed while the connector still read as on"
 
 
 def test_a_plugin_that_is_off_is_removed_too_and_one_that_is_not_there_is_a_lookup_error(store):

@@ -24,7 +24,7 @@ BANNED = ("span", "posture", "ns", "namespace", "taint", "tainted", "sentinel", 
 #: Another space's plugin's card (`core.agent.spacehold.RULE`), named here so this table imports nothing of the agent.
 SPACE_RULE = "SPACE:elsewhere"
 #: The long sentence of that card, for Details: it has no `PLAIN_RULES` entry, since no gateway rule has its name.
-SPACE_SAYS = "A chat asks before it uses another space's plugin."
+SPACE_SAYS = "A chat asks before it uses another space's connector."
 
 #: "Allow {words} in this chat": the words for each case the sentinel may name a chat grant on (`gateway/internal/policy/modes.go` caseWords).
 CHAT_WORDS = {"workspace-write": "workspace edits", "unread-code": "the workspace's own programs", "workspace-destroy": "deletes inside the workspace",
@@ -108,10 +108,10 @@ def _plugin_risk(f: Facts) -> str:
 
 def _elsewhere(f: Facts) -> Lines:
     homes = " and ".join(f.spaces) or "another"
-    who = f.plugin or "This plugin"
+    who = f.plugin or "This connector"
     # Space titles are the owner's and can be long: the line shortens rather than pass the limit.
     why = _fit(f"{who} belongs to your {homes} space; this chat is in {f.here or 'no space'}",
-               f"{who} belongs to your {homes} space, not this chat's", "This plugin belongs to another space, not this chat's")
+               f"{who} belongs to your {homes} space, not this chat's", "This connector belongs to another space, not this chat's")
     if f.effect == "read":
         return Lines(_what(f), why, "This chat will see what it reads", "Fine to allow if you want it read here")
     return Lines(_what(f), why, "It changes something in another space", "Check the exact call first")
@@ -119,7 +119,7 @@ def _elsewhere(f: Facts) -> Lines:
 
 def _irreversible(f: Facts) -> Lines:
     if f.plugin:
-        return Lines(_what(f), "You set this tool to Ask in Plugins", _plugin_risk(f), "Allow if you asked for this")
+        return Lines(_what(f), "You set this tool to Ask in Connectors", _plugin_risk(f), "Allow if you asked for this")
     if f.risk == "unread":
         return _unread(f)
     return Lines(_what(f), "This deletes or overwrites, and can't be undone", "What it removes is gone for good",

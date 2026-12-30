@@ -102,7 +102,7 @@ function PluginPage({ name }: { name: string }) {
           <div className="grid grid-cols-1 items-start gap-gap min-[64rem]:grid-cols-[minmax(0,1fr)_18.75rem]">
             <div className="flex min-w-0 flex-col gap-gap">
               {/* WHAT IT NEEDS FROM YOU LEADS: its folders or its account, then one line of where its tools stand, the list folded behind Change. Each card below is its own read. */}
-              <Loaded resource={found} read="this plugin" skeleton={2} skeletonShape="card">
+              <Loaded resource={found} read="this connector" skeleton={2} skeletonShape="card">
                 {(one) => (
                   <div className="flex flex-col gap-gap">
                     <Lead plugin={one} pick={pick} />

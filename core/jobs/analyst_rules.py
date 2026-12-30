@@ -195,11 +195,11 @@ def _silent_connector(day: Day) -> list[Finding]:
             continue
         if not seen:    # no job_runs row ever: the job is the evidence, and only one the scheduler would run
             if job["live"]:
-                    out.append(Finding("connector-silent", f"The {_safe(job['connector'])} connector has never synced.",
+                    out.append(Finding("connector-silent", f"The {_safe(job['connector'])} account has never synced.",
                                    [f"schedule:{_safe(name)}"], "warning", "Press sync; if it fails, reconnect."))
         elif (seen["last_ok"] or seen["first"]) < cutoff:
             out.append(Finding(
-                "connector-silent", f"The {_safe(job['connector'])} connector has synced nothing for "
+                "connector-silent", f"The {_safe(job['connector'])} account has synced nothing for "
                 f"{day.knobs.silent_days} days or more.", [f"job_runs:{seen['id']}"], "warning",
                 "Press sync; if it fails, reconnect."))
     return out

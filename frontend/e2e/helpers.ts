@@ -192,7 +192,7 @@ export function details(page: Page): Locator {
 
 /** The Plugins door's Marketplace tab, the one way to add a plugin (`surfaces/plugins/Plugins.tsx` `PluginsHead`). */
 export function marketplaceTab(page: Page): Locator {
-  return page.getByRole("navigation", { name: "Plugins views" }).getByRole("link", { name: "Marketplace", exact: true });
+  return page.getByRole("navigation", { name: "Connectors views" }).getByRole("link", { name: "Marketplace", exact: true });
 }
 
 /** From the Plugins door to the Marketplace, where each plugin of the checked list has its Add. */

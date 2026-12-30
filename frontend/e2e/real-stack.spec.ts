@@ -77,7 +77,7 @@ async function toItsCard(page: Page, card: Locator, what: string, begin: () => P
 async function installFilesystem(page: Page, access: "read-only" | "read-write"): Promise<string> {
   await toItsCard(page, page.getByRole("heading", { level: 2, name: "Filesystem" }), "the install", async () => {
     await page.goto("/app/plugins");
-    await expect(page.getByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Connectors" })).toBeVisible();
     await toMarketplace(page);
     await page.getByRole("button", { name: "Add filesystem" }).click();
   });
@@ -94,7 +94,7 @@ async function asked(page: Page, text: string): Promise<void> {
   await expect(ANSWER(page)).toBeVisible({ timeout: 180_000 });
 }
 
-/** History's rows for one tool, by the name a row is headed with: the sentinel's own `room_start` is a row too, and its line carries the
+/** Activity's rows for one tool, by the name a row is headed with: the sentinel's own `room_start` is a row too, and its line carries the
  *  turn's words, so a match on the text would count it with the call it started. */
 const callsOf = (page: Page, tool: string) => page.getByTestId("call").filter({ has: page.locator("p > span.font-mono", { hasText: new RegExp(`^${tool}$`) }) });
 
@@ -114,7 +114,7 @@ async function openEverySection(page: Page): Promise<void> {
   await expect(closed).toHaveCount(0);
 }
 
-test("RS1 an installed plugin is used for the first time: the turn calls a read tool, the room starts through the vault, the answer carries the file, the receipt names where it stayed and History lists the call", async ({ page }, info) => {
+test("RS1 an installed connector is used for the first time: the turn calls a read tool, the room starts through the vault, the answer carries the file, the receipt names where it stayed and History lists the call", async ({ page }, info) => {
   test.setTimeout(900_000);
   expect(FOLDER && MARKER, "the guest made no folder").toBeTruthy();
   await signedIn(page);
@@ -125,7 +125,7 @@ test("RS1 an installed plugin is used for the first time: the turn calls a read 
 
     await page.goto("/app/activity");
     const rows = callsOf(page, "read_text_file");
-    await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
     // Counted once the read is in: the list of calls, or the page that says there are none (`activity/Log.tsx`).
     await expect(page.getByRole("list", { name: "calls" }).or(page.getByText("No calls yet."))).toBeVisible();
     const before = await rows.count();
@@ -149,7 +149,7 @@ test("RS1 an installed plugin is used for the first time: the turn calls a read 
     await expectOnScreen(page, receipt(page), "the receipt");
     await shot(page, info, "3-receipt");
 
-    // History: one more row for the call, allowed, under the plugin's name.
+    // Activity: one more row for the call, allowed, under the plugin's name.
     await page.goto("/app/activity");
     await expect(rows).toHaveCount(before + 1);
     await expect(rows.first()).toContainText("Filesystem");
@@ -194,7 +194,7 @@ test("RS2 a write tool asks on a card: Approve writes the file into the folder, 
     await verbs.getByRole("button", { name: "Allow once Y", exact: true }).click();
     await expect(ANSWER(page)).toBeVisible({ timeout: 180_000 });
     await expect(page.getByTestId("approval-card")).toHaveCount(0);
-    expect(passwordsTyped(page), "a labelled plugin write at Ask is one tap: no password field").toBe(beforeWrite);
+    expect(passwordsTyped(page), "a labelled connector write at Ask is one tap: no password field").toBe(beforeWrite);
 
     // Deny: a second question, a second card, and the tap that refuses it.
     await newChat(page);
@@ -214,7 +214,7 @@ test("RS2 a write tool asks on a card: Approve writes the file into the folder, 
     await expect(ANSWER(page)).not.toContainText(no);
     await shot(page, info, "3-readback");
 
-    // History keeps both cards: the one the owner allowed and the one the owner denied.
+    // Activity keeps both cards: the one the owner allowed and the one the owner denied.
     await page.goto("/app/activity/asked");
     const writes = callsOf(page, "write_file");
     // Each row's tag is the verdict and its chip the owner's tap (`activity/words.ts` `tagOf`, `ruleWords`).
@@ -265,7 +265,7 @@ async function installFromRegistry(page: Page, info: TestInfo, version: string, 
   if (paste) await expect(page.getByText("Its token is in the Vault.")).toBeVisible();
 }
 
-test("RS3 a plugin installs by its registry name: the record is read through the edge, the package is built and its tools listed, the card is tapped and the plugin is listed", async ({ page }, info) => {
+test("RS3 a connector installs by its registry name: the record is read through the edge, the package is built and its tools listed, the card is tapped and the connector is listed", async ({ page }, info) => {
   test.setTimeout(1_800_000);
   await signedIn(page);
   try {
@@ -276,7 +276,7 @@ test("RS3 a plugin installs by its registry name: the record is read through the
     expect(listed.status()).toBe(200);
     expect(await listed.json()).toMatchObject({ name: MEMORY, state: "installed", version: FIRST, source: `registry:${REGISTRY_NAME}`, tier: { computed: "high", in_force: "high" } });
     await page.goto("/app/plugins");
-    const row = page.getByRole("list", { name: "plugins" }).getByRole("listitem").filter({ hasText: "Journey Memory" });
+    const row = page.getByRole("list", { name: "connectors" }).getByRole("listitem").filter({ hasText: "Journey Memory" });
     await expect(row).toHaveCount(1);
     await expectOnScreen(page, row.getByRole("link", { name: "Journey Memory" }), "the Journey Memory row");
     await shot(page, info, "3-listed");
@@ -285,7 +285,7 @@ test("RS3 a plugin installs by its registry name: the record is read through the
   }
 });
 
-test("RS4 an installed plugin is updated to a new pin: the registry names the next version, the update is read, built and listed again, and the plugin is at the new version", async ({ page }, info) => {
+test("RS4 an installed connector is updated to a new pin: the registry names the next version, the update is read, built and listed again, and the connector is at the new version", async ({ page }, info) => {
   test.setTimeout(2_400_000);
   await signedIn(page);
   try {
@@ -320,7 +320,7 @@ test("RS4 an installed plugin is updated to a new pin: the registry names the ne
   }
 });
 
-test("RS5 a plugin that holds a secret is used for the first time: the token is pasted on its card into the vault, the call asks, the room starts with the secret handed over on the live ticket and the answer comes back without it", async ({ page }, info) => {
+test("RS5 a connector that holds a secret is used for the first time: the token is pasted on its card into the vault, the call asks, the room starts with the secret handed over on the live ticket and the answer comes back without it", async ({ page }, info) => {
   test.setTimeout(1_800_000);
   await signedIn(page);
   const token = `journey-secret-${info.project.name}-${Date.now()}-never-drawn`;

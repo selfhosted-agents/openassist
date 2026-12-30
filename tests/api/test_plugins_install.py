@@ -197,7 +197,7 @@ def test_the_sentinel_reads_the_store_before_the_install_is_announced_as_install
 
     monkeypatch.setattr(sentinel, "reload", watched)
     assert tap(api, card_of(api)).json()["status"] == "installed"
-    assert seen == [["accepting"]], "the plugin was announced as installed before the sentinel read the store"
+    assert seen == [["accepting"]], "the connector was announced as installed before the sentinel read the store"
 
 
 def test_accepting_writes_what_the_card_showed_and_nothing_else(api, world, sentinel):
@@ -244,7 +244,7 @@ def test_a_registry_name_is_accepted_like_a_checked_one_and_writes_the_high_tier
     held = mcptools.attach(store=policystore.files())
     held.defer()
     (line,) = held.specs[0]["function"]["description"].splitlines()[1:]
-    assert line.startswith("adeu (") and line.endswith("— Automated DOCX Redlining Engine"), "and the tool catalogue says it beside the plugin's tools"
+    assert line.startswith("adeu (") and line.endswith("— Automated DOCX Redlining Engine"), "and the tool catalogue says it beside the connector's tools"
 
 
 def test_a_registry_card_whose_secret_a_plugin_took_while_it_waited_refuses_the_tap(api, world, sentinel):
@@ -263,7 +263,7 @@ def test_a_registry_card_whose_secret_the_vault_came_to_keep_for_another_plugin_
     world.records, world.bins = {WITH_SECRET: recorded(WITH_SECRET)}, {"2kw-mcp-server": "dist/index.js"}
     card_id = card_of(api, "registry:ai.2kw/mcp-server")
     vault.elsewhere = frozenset({"ai-2kw-api-key"})
-    refused(tap(api, card_id), "ai-2kw-api-key", "vault keeps for another plugin or for none")
+    refused(tap(api, card_id), "ai-2kw-api-key", "vault keeps for another connector or for none")
     nothing_was_done(sentinel)
 
 
@@ -391,7 +391,7 @@ def test_a_card_edited_to_show_a_lower_tier_or_other_reasons_writes_nothing(api,
     """The approvals row is the agent's side to write."""
     edits = {
         "a lower tier": lambda plugin: plugin.update(tier="low"),
-        "another reason": lambda plugin: plugin.update(tier_reason="a plugin of ours"),
+        "another reason": lambda plugin: plugin.update(tier_reason="a connector of ours"),
         "another row": lambda plugin: plugin.update(tier_rule="ours"),
         "a field marked inferred": lambda plugin: plugin.update(inferred=["hosts"]),
     }
@@ -440,7 +440,7 @@ def test_a_checked_list_that_cannot_be_read_at_the_tap_writes_nothing_and_ends_t
 def test_a_console_that_forgot_the_install_writes_nothing(api, sentinel):
     card_id = card_of(api)
     api.app.state.plugin_installs = Installs()
-    refused(tap(api, card_id), "remember", "Add the plugin again")
+    refused(tap(api, card_id), "remember", "Add the connector again")
     nothing_was_done(sentinel)
 
 
@@ -742,7 +742,7 @@ def test_a_consent_that_cannot_start_leaves_the_plugin_installed_and_says_which(
     body = tap(api, card_of(api)).json()
     assert body["status"] == "installed" and policystore.files().read("widgets") is not None
     assert body["connect"] == [{"name": "widgets", "service": "widgets", "scopes": ["read"], "says": "Google is not set up on this machine yet"}]
-    assert "could not start connecting" not in body["output"] and "plugin's page" not in body["output"], "the card draws the flow's sentence once, from `connect`"
+    assert "could not start connecting" not in body["output"] and "connector's page" not in body["output"], "the card draws the flow's sentence once, from `connect`"
 
 
 LEVELS = [{"id": "read", "name": "Read", "means": "Reads.", "scopes": ["read"]}, {"id": "send", "name": "Read and send", "means": "Also sends.", "scopes": ["read", "send"]}]
@@ -804,7 +804,7 @@ def test_a_card_of_a_retired_kind_an_older_console_left_can_only_be_denied_and_i
             ids.append(conn.execute(
                 "INSERT INTO approvals (trace_id, span_id, ns, tool, rule, reason, requested_at, input_digest, principal) "
                 "VALUES (?, 's', 'maintenance', 'x', ?, 'r', ?, ?, 'job:old')",
-                (trace, rule, int(time.time() * 1000), f"Plugin time 1.0: [{'a' * 64}]")).lastrowid)
+                (trace, rule, int(time.time() * 1000), f"Connector time 1.0: [{'a' * 64}]")).lastrowid)
         conn.commit()
         from core.security import approvals as approvals_store
         assert [approvals_store.card_view(conn, card)["verified"] for card in ids] == [False, False]

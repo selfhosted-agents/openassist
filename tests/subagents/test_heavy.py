@@ -128,7 +128,7 @@ def test_heavy_never_wider_a_helper_rides_the_parents_pick_reach_and_narrowing(d
         assert not request.memory, "a helper is handed no head of MEMORY.md"
     helper = said["helpers"][0]["subagent"]
     assert subagents.offered(db_conn, helper) == frozenset({"web_search", "web_fetch", "memory_search", "memory_read"})  # and `recall_output`, which rides every call
-    assert spawn_mod.plugins_withheld(db_conn, helper), "a helper is offered no plugin"
+    assert spawn_mod.plugins_withheld(db_conn, helper), "a helper is offered no connector"
 
 
 def test_heavy_brief_one_check_the_group_is_one_statement_under_the_one_call(db_conn, started):

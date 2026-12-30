@@ -37,7 +37,7 @@ def test_the_walk_bites_on_every_way_in_and_lets_the_two_ports_through():
     assert [name for _, name in past_the_ports(bad, "core.spaces.app.x")] == [
         "core.plugins.domain.fields", "core.plugins.adapters", "core.plugins.adapters.checked", "core.memory.door",
         "core.memory.app", "core.memory.app.areas", "core.api.v1._base"]
-    assert not past_the_ports("from core.plugins.ports import Plugins\nfrom core.memory import ports\nfrom core.memory.ports import X\n",
+    assert not past_the_ports("from core.plugins.ports import Connectors\nfrom core.memory import ports\nfrom core.memory.ports import X\n",
                               "core.spaces.app.x")
 
 

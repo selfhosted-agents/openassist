@@ -16,7 +16,7 @@ SET = {
     "area": ({"memory": {"area": "workbench"}}, "workbench"),
     "files": ({"files": "filesystem"}, "filesystem"),
     "watch": ({"watch": [{"id": "nodes", "plugin": "proxmox", "tool": "list_nodes", "args": {}, "every": "15m"}]}, "check 1 read"),
-    "plugins": ({"plugins": ["checked:proxmox"]}, "suggest 1 plugin"),
+    "plugins": ({"plugins": ["checked:proxmox"]}, "suggest 1 connector"),
     "blocks": ({"blocks": [{"id": "door", "app": {"name": "Router", "open": "https://router.example.org/", "says": "the router's page"}}]},
                "https://router.example.org/"),
     "asks": ({"asks": ["What changed today?"]}, "quick question"),
@@ -43,4 +43,4 @@ def test_each_grant_puts_a_line_on_the_card_and_in_the_review_text_the_cli_print
 def test_a_space_that_indexes_a_plugins_folders_says_so_and_which_plugin():
     """A grant that was once missing: `files` turns on the indexing of a plugin's folders (`core.jobs.fileindex.plugins_of`)."""
     (line,) = [line for line in route.can(parse({**BASE, "files": "filesystem"})) if "index" in line]
-    assert line == "index the files in the folders you give the plugin filesystem, so its page and chats can search them"
+    assert line == "index the files in the folders you give the connector filesystem, so its page and chats can search them"

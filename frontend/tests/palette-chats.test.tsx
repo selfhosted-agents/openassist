@@ -107,7 +107,7 @@ describe("the pages the prototype's palette lists", () => {
   }
 
   it.each([
-    ["add a plugin", "/plugins/marketplace"], ["under the hood", "/advanced"], ["more settings", "/settings/privacy"], ["new space", "/spaces/new"], ["marketplace", "/plugins/marketplace"],
+    ["add a connector", "/plugins/marketplace"], ["under the hood", "/advanced"], ["more settings", "/settings/privacy"], ["new space", "/spaces/new"], ["marketplace", "/plugins/marketplace"],
     ["usage", "/activity/usage"], ["analyst", "/activity/analyst"], ["audit", "/activity/audit"], ["agents", "/advanced/agents"], ["vault audit", "/activity/keys"], ["how it works", "/security"],
   ])("%s opens %s", async (query, to) => {
     await shellRows(query);

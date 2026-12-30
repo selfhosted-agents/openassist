@@ -1,6 +1,6 @@
 {
   "done": {
-    "output": "GitHub's tools fill this model's window, so nothing was sent.\n\nqwen2.5:7b-instruct holds 8,192 tokens. Tools offered take about 10,000, and GitHub is the biggest.\n\nqwen2.5:7b-instruct's window here is 8,192 tokens, and the tools offered this turn (about 10,000) with the 2,048 kept back for its answer already fill it, so no message could fit. Nothing was sent. Turn some of a plugin's tools Off on its page, or raise `agent.local_window_tokens` (now 8,192) together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.",
+    "output": "GitHub's tools fill this model's window, so nothing was sent.\n\nqwen2.5:7b-instruct holds 8,192 tokens. Tools offered take about 10,000, and GitHub is the biggest.\n\nqwen2.5:7b-instruct's window here is 8,192 tokens, and the tools offered this turn (about 10,000) with the 2,048 kept back for its answer already fill it, so no message could fit. Nothing was sent. Turn some of a connector's tools Off on its page, or raise `agent.local_window_tokens` (now 8,192) together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.",
     "reason": "tools_fill_window",
     "refusal": {
       "model": "qwen2.5:7b-instruct",
@@ -12,7 +12,7 @@
     "status": "refused"
   },
   "message": {
-    "content": "GitHub's tools fill this model's window, so nothing was sent.\n\nqwen2.5:7b-instruct holds 8,192 tokens. Tools offered take about 10,000, and GitHub is the biggest.\n\nqwen2.5:7b-instruct's window here is 8,192 tokens, and the tools offered this turn (about 10,000) with the 2,048 kept back for its answer already fill it, so no message could fit. Nothing was sent. Turn some of a plugin's tools Off on its page, or raise `agent.local_window_tokens` (now 8,192) together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.",
+    "content": "GitHub's tools fill this model's window, so nothing was sent.\n\nqwen2.5:7b-instruct holds 8,192 tokens. Tools offered take about 10,000, and GitHub is the biggest.\n\nqwen2.5:7b-instruct's window here is 8,192 tokens, and the tools offered this turn (about 10,000) with the 2,048 kept back for its answer already fill it, so no message could fit. Nothing was sent. Turn some of a connector's tools Off on its page, or raise `agent.local_window_tokens` (now 8,192) together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.",
     "refusal": {
       "model": "qwen2.5:7b-instruct",
       "plugin": "github",

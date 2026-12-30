@@ -11,12 +11,12 @@ const card = (id: number, over: Record<string, unknown> = {}) => ({ id, ...over 
 const NIGHT = { readable: true, cards: [{ approval_id: 9 }, { approval_id: 10 }] } as unknown as ParkedRead;
 
 describe("the one number", () => {
-  it("is the cards waiting, the night's parked cards (once, not as queue rows too), the denied-but-paused runs and the plugins waiting on a token", () => {
+  it("is the cards waiting, the night's parked cards (once, not as queue rows too), the denied-but-paused runs and the connectors waiting on a token", () => {
     expect(needsYou({ approvals: [card(1), card(2), card(9, { parked: true })], paused: [card(3)], parked: NIGHT, parkedFailed: false,
                       plugins: [{ state: "installed" }, { state: "needs_secret" }] })).toBe(2 + 2 + 1 + 1);
   });
 
-  it("counts a plugin that needs a folder, once, so Today's lede and its list agree; one that also needs a token is counted for the token alone", () => {
+  it("counts a connector that needs a folder, once, so Today's lede and its list agree; one that also needs a token is counted for the token alone", () => {
     const plugins = [{ state: "installed", needs_folder: true }, { state: "needs_secret", needs_folder: true }, { state: "installed", needs_folder: false }, { state: "installed" }];
     expect(needsYou({ approvals: [], paused: [], parked: NIGHT, parkedFailed: false, plugins })).toBe(2 + 2);
     expect(needsYou({ approvals: [], paused: [], parked: NIGHT, parkedFailed: false, plugins })).toBe(2 + needsFolder(plugins as Plugin[]).length + needsToken(plugins as Plugin[]).length);
@@ -35,7 +35,7 @@ describe("the one number", () => {
     expect(needsYou({ approvals: [], paused: [], parked: null, parkedFailed: false, plugins: [] })).toBeNull();
   });
 
-  it("counts no plugin when the plugins read failed, so the number is still read and the tray never falls back to a count of its own", () => {
+  it("counts no connector when the connectors read failed, so the number is still read and the tray never falls back to a count of its own", () => {
     expect(needsYou({ approvals: [card(1)], paused: [], plans: [{ kind: "plan" }], parked: NIGHT, parkedFailed: false, plugins: null, pluginsFailed: true })).toBe(1 + 1 + 2);
   });
 
@@ -49,7 +49,7 @@ describe("held", () => {
   const read = (held?: Set<number>) => needsYou({ approvals: [{ id: 1 }, { id: 2 }, { id: 3 }] as never, paused: [], parked, parkedFailed: false, plugins: [{ state: "needs_secret" }], held });
 
   describe("the one number", () => {
-    it("counts every card waiting and every plugin that waits on a token", () => {
+    it("counts every card waiting and every connector that waits on a token", () => {
       expect(read()).toBe(4);
     });
 

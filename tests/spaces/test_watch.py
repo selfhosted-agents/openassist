@@ -153,7 +153,7 @@ def test_a_read_that_failed_keeps_its_sentence_and_is_tried_again_after_twice_it
     assert run(spaces, results, reads, clock) == [watch.Ran("files", "listing", sentence)]
     assert results.of("files")["listing"] == Result("listing", None, sentence, clock.at, None, 1)
     clock.pass_(5)
-    assert run(spaces, results, reads, clock) == [] and len(reads.asked) == 1, "a plugin that is down is not asked again on its own clock"
+    assert run(spaces, results, reads, clock) == [] and len(reads.asked) == 1, "a connector that is down is not asked again on its own clock"
     clock.pass_(10)
     assert run(spaces, results, reads, clock) == [] and len(reads.asked) == 1, "fifteen minutes on a fifteen minute rule that failed: its wait is thirty"
     clock.pass_(15)
@@ -236,13 +236,13 @@ def test_a_read_that_raises_despite_its_contract_is_kept_as_a_failure_and_does_n
 
     def read(plugin, tool, args, *, on_behalf):
         if tool == "t0":
-            raise RuntimeError("plugin words that do not belong in a table")
+            raise RuntimeError("connector words that do not belong in a table")
         return real(plugin, tool, args, on_behalf=on_behalf)
 
     reads.read = read                                                                             # type: ignore[method-assign]
     assert [r.rule for r in run(spaces, results, reads, clock)] == ["r0", "r1"]
     kept = results.of("notes")
-    assert kept["r0"].error == "t0: the read stopped on an error (RuntimeError)." and "plugin words" not in kept["r0"].error
+    assert kept["r0"].error == "t0: the read stopped on an error (RuntimeError)." and "connector words" not in kept["r0"].error
     clock.pass_(1)
     assert [r.rule for r in run(spaces, results, reads, clock)] == ["r2"], "r0 is tried again after its interval, not at every tick ahead of the rest"
 
@@ -409,7 +409,7 @@ def test_every_failing_rule_of_a_plugin_is_rearmed_in_every_space_and_no_other(s
                        "blocks": [{**FILES["blocks"][0], "from": "again"}]}), "checked:more")
     reads.answer = Read(None, "the call took too long")
     run(spaces, results, reads, clock, limit=9)
-    assert watch.rearm_plugin(spaces, results, "filesystem") == 2, "the two rules that failed; the one on another plugin is not asked"
+    assert watch.rearm_plugin(spaces, results, "filesystem") == 2, "the two rules that failed; the one on another connector is not asked"
     assert [(s, r) for s in ("files", "more") for r, k in results.of(s).items() if k.at_ms == 0] == [("files", "listing"), ("more", "again")]
     assert results.of("files")["other"].at_ms != 0
 

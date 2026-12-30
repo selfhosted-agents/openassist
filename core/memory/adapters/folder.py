@@ -363,7 +363,7 @@ def plain_note_refusal(path: str) -> str | None:
     if path.casefold() in {f.casefold() for f in (MEMORY_FILE, INDEX_FILE, PERSONA_FILE, PENDING_FILE)}:
         return f"{path} is a head file; it is edited a line at a time, never removed or moved"
     if lineage_mod.is_source_path(path):
-        return f"{path} is a connector's synced note; only its connector changes it"
+        return f"{path} is a synced note from an account; only that account changes it"
     if any(part.startswith(".") for part in path.split("/")) or not path.lower().endswith(".md"):
         return f"{path} is not a note (hidden, or not a .md file)"
     return None

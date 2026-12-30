@@ -59,7 +59,7 @@ def refused(code, *grants: Grant, **more):
 
 
 def test_a_declared_path_with_a_folder_is_a_mount_of_that_folder_at_that_path_in_the_mode_the_owner_set_under_the_ceiling():
-    assert folders(OPEN) == (Mount("/srv/docs", "/data", "rw"),), "no mode set: the widest the plugin declared"
+    assert folders(OPEN) == (Mount("/srv/docs", "/data", "rw"),), "no mode set: the widest the connector declared"
     assert folders(Grant("/data", "rw", "/srv/docs", "ro")) == (Mount("/srv/docs", "/data", "ro"),)
     assert folders(Grant("/data", "ro", "/srv/docs", "ro"), Grant("/in", "ro", "/srv/in")) == (
         Mount("/srv/docs", "/data", "ro"), Mount("/srv/in", "/in", "ro")), "sorted by the path in the room"

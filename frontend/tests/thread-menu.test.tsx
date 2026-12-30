@@ -131,7 +131,7 @@ describe("the thread menu", () => {
   it("adds a chat to a space, says what a space changes, moves it, and takes it out of one", async () => {
     head();
     fireEvent.click(within(await open()).getByRole("button", { name: "Add to a space" }));
-    expect(await screen.findByText(/uses its space's plugins without asking; another space's plugin asks first/)).toBeTruthy();
+    expect(await screen.findByText(/uses its space's connectors without asking; another space's connector asks first/)).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Homelab" }));
     await waitFor(() => expect(mocks.api).toHaveBeenCalledWith("/sessions/s1", { method: "PATCH", body: { space: "homelab" } }));
     cleanup();

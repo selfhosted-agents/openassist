@@ -316,7 +316,7 @@ describe("a child task's row (chat.child)", () => {
   const child = (view: { container: HTMLElement }) =>
     Array.from(document.querySelectorAll('[data-spec="chat.child"]')) as HTMLElement[];
 
-  it("is marked as the page's child region, says it read web or plugin text only when it read some", async () => {
+  it("is marked as the page's child region, says it read web or connector text only when it read some", async () => {
     world.running = [{ trace_id: "t2", raw_prompt: "draft the reply" }];
     world.children = { t2: [{ ...node("k1", "running", "reader: weather.gov"), outside: true },
                             node("k2", "running", "writer")] };
@@ -325,8 +325,8 @@ describe("a child task's row (chat.child)", () => {
     await open(view);
     const rows = child(view);
     expect(rows.map((r) => r.querySelector("b")?.textContent)).toEqual(["reader: weather.gov", "writer"]);
-    expect(rows[0]!.textContent).toContain("read web or plugin text");
-    expect(rows[1]!.textContent).not.toContain("read web or plugin text");
+    expect(rows[0]!.textContent).toContain("read web or connector text");
+    expect(rows[1]!.textContent).not.toContain("read web or connector text");
     expect(rows.every((r) => r.textContent!.includes("child task"))).toBe(true);
     expect(rows.every((r) => !r.hasAttribute("data-ended"))).toBe(true);
   });
@@ -345,7 +345,7 @@ describe("a child task's row (chat.child)", () => {
     await open(view);
     await waitFor(() => expect(child(view).length).toBe(1));
     expect(child(view)[0]!.hasAttribute("data-ended")).toBe(true);
-    expect(child(view)[0]!.textContent).toContain("read web or plugin text");
+    expect(child(view)[0]!.textContent).toContain("read web or connector text");
   });
 });
 

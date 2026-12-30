@@ -206,7 +206,7 @@ def test_a_row_the_agent_deleted_never_makes_a_plugins_removal_delete_the_owners
     conn.execute("DELETE FROM skills WHERE bundle_sha256 = ?", (skill.bundle_sha256,))
     conn.commit()
     assert PluginSkills(lambda: migrations.connect(tmp_path / "s.db")).forget("unrelated")
-    assert (folder / "SKILL.md").is_file(), "the owner's own skill was deleted by removing a plugin it never belonged to"
+    assert (folder / "SKILL.md").is_file(), "the owner's own skill was deleted by removing a connector it never belonged to"
     assert grants.pin("notes", skill.bundle_sha256) not in rails.accepted_skills()
 
 
@@ -223,7 +223,7 @@ def test_a_row_the_agent_replants_under_a_plugin_never_makes_its_removal_delete_
     conn.commit()
     _run(tmp_path)
     assert PluginSkills(lambda: migrations.connect(tmp_path / "s.db")).forget("unrelated")
-    assert (folder / "SKILL.md").is_file(), "the owner's own skill was deleted by removing a plugin it never belonged to"
+    assert (folder / "SKILL.md").is_file(), "the owner's own skill was deleted by removing a connector it never belonged to"
     assert grants.pin("notes", skill.bundle_sha256) not in rails.accepted_skills()
 
 

@@ -175,7 +175,7 @@ def test_the_setup_makes_a_folder_and_keeps_the_space_that_watches_it_and_seeds_
     assert folder.parent == tmp_path and (folder / seeded["watch_marker"]).is_file() and oct(folder.stat().st_mode & 0o777) == "0o777"
     ((args, stdin),) = asked
     assert args[:4] == ("exec", "-T", "console", "python")
-    assert "SqliteSpaces" in args[5] and "journey:watch" in args[5] and "policystore" not in args[5], "a space, and no plugin written to the store"
+    assert "SqliteSpaces" in args[5] and "journey:watch" in args[5] and "policystore" not in args[5], "a space, and no connector written to the store"
     assert parse(json.loads(stdin)).watch[0].tool == "list_directory", "the manifest the console is handed parses as the product parses a space"
     assert ("the space that watches the folder is kept", True) in J.said
 

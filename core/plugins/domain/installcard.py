@@ -57,7 +57,7 @@ def can(spec: WorkloadSpec, directions: Mapping[str, Direction]) -> list[str]:
 
 def _tap(spec: WorkloadSpec) -> str:
     """A package's hosts line: the tap admits them for its room alone, not for other plugins or the agent's fetches."""
-    return f" (this tap lets only this plugin's room reach {'it' if len(spec.egress) == 1 else 'them'})" if recorded(spec.origin, spec.identity.name).package else ""
+    return f" (this tap lets only this connector's room reach {'it' if len(spec.egress) == 1 else 'them'})" if recorded(spec.origin, spec.identity.name).package else ""
 
 
 def _lan_line(row: Lan) -> str:
@@ -120,7 +120,7 @@ def build(entry: CheckedEntry, origin: Origin, spec: WorkloadSpec, tools: Sequen
     `unadmitted` the hosts that keep it off; `update` an update's base version and growth. A spec that seals no
     direction makes no card."""
     if spec.image is None or spec.capabilities is None or spec.tier is None or spec.directions is None:
-        raise ValueError("the spec is not a plugin's: it names no image, capabilities, tier or directions")
+        raise ValueError("the spec is not a connector's: it names no image, capabilities, tier or directions")
     directions = dict(spec.directions)
     starts = {e.name: e for e in shown}
     descriptions = {str(t["name"]): first_line(t) for t in tools}
@@ -172,8 +172,8 @@ def _quoted(value: str) -> str:
 
 
 def noun(plugin: Mapping[str, Any]) -> str:
-    """What the card installs: a plugin, or a space (`docs/specs/spaces.md`), whose card carries the manifest beside the plugin card's fields."""
-    return "space" if "space" in plugin else "plugin"
+    """What the card installs: a connector, or a space (`docs/specs/spaces.md`), whose card carries the manifest beside the plugin card's fields."""
+    return "space" if "space" in plugin else "connector"
 
 
 def _block_line(b: Mapping[str, Any]) -> str:
@@ -208,7 +208,7 @@ def text(plugin: Mapping[str, Any]) -> str:
     if update:
         out.append("Wider than before: " + "; ".join(update["grown"]) + ".")
     if plugin["inferred"]:
-        out.append(f"Not declared by the plugin, guessed: {', '.join(plugin['inferred'])}.")
+        out.append(f"Not declared by the connector, guessed: {', '.join(plugin['inferred'])}.")
     if plugin.get("summary"):
         out.append(f"What it says it is for (the server's own words, quoted): {_quoted(plugin['summary'])}")
     out += ["It can:", *(f"  {line}" for line in plugin["can"]), "It cannot:", *(f"  {line}" for line in plugin["cant"])]
@@ -220,7 +220,7 @@ def text(plugin: Mapping[str, Any]) -> str:
     out += [f"Skill {s['name']}: the safety scan {'flags it: ' + s['findings'] if s.get('verdict') == 'concern' else 'found ' + s.get('findings', '')}."
             for s in plugin.get("skills", ()) if s.get("verdict")]
     if plugin.get("lan"):
-        out.append("On your own network (only this plugin's room reaches it, only at this address):")
+        out.append("On your own network (only this connector's room reaches it, only at this address):")
         out += [f"  {row.proxy_address} as {row.host} over {row.scheme}" + (", unencrypted across your network" if row.scheme == "http" else "")
                 + (f", checked at each start, the host's certificate must have this fingerprint: {colon(row.pin)}" if row.pin else
                    f", the host's certificate must be issued by the CA with this fingerprint: {colon(row.ca_pin)}" if row.ca else "") for row in map(Lan.from_dict, plugin["lan"])]

@@ -10,7 +10,7 @@ Short answers to what people ask first, each linked to its detail.
 ## What is it, and how is it different from a plain chat UI?
 
 A plain chat UI sends your messages to a model and shows the reply. OpenAssist also acts: it reads folders you grant,
-searches the web, keeps memory as Markdown notes, runs plugins and runs tasks on a schedule. It reads text
+searches the web, keeps memory as Markdown notes, runs connectors and runs tasks on a schedule. It reads text
 strangers wrote, which will sometimes steer the model, so it takes away what a fooled model would need ([the approach](../how-it-works.md#the-approach)). The price is a heavier
 install and more approval cards.
 
@@ -42,21 +42,21 @@ measured: it depends on your model and how much you ask. Every answer shows its 
 On your machine, in Docker volumes: your notes as plain Markdown, their undo history, the rules you approved, chats
 and the vault. The services' credentials, backups and logs are under `~/.openassist`. **There is no telemetry and no
 account with us.** Unasked, it sends only a weekly check of its own dependency versions to `api.osv.dev` and, if you
-set an ntfy topic, alerts to `ntfy.sh`. Your model provider and your plugins' hosts pass a host list; web search
+set an ntfy topic, alerts to `ntfy.sh`. Your model provider and your connectors' hosts pass a host list; web search
 (DuckDuckGo) and pages you ask for pass any public address ([what leaves](../security.md#what-leaves-the-machine)). [Backup and restore](../running/backup-restore.md),
 [Data map](../reference/data-map.md).
 
 ## Can it reach my home network?
 
-Not by default. The proxies refuse private addresses. A plugin may reach a service on your own network only if its
+Not by default. The proxies refuse private addresses. A connector may reach a service on your own network only if its
 entry declares that host pinned to one address, as an opt-in; this build ships none. Ollama on the same machine is the
-exception, reached through the vault's proxy. [Plugins](../manual/plugins.md).
+exception, reached through the vault's proxy. [Connectors](../manual/plugins.md).
 
 ## Does it read my mail?
 
-It can, through the Google Workspace plugin: Gmail search, read and drafts, and Calendar. Draft and send start at Ask. It is
+It can, through the Google Workspace connector: Gmail search, read and drafts, and Calendar. Draft and send start at Ask. It is
 tested but **not yet used live**, and this build ships no Google client, so you register your own once
-([Connectors](../manual/connectors.md)). Nothing is read until you connect.
+([Accounts](../manual/connectors.md)). Nothing is read until you connect.
 
 ## Can I use it from my phone?
 

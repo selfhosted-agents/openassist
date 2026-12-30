@@ -211,7 +211,7 @@ def _image(package: Mapping[str, Any]) -> Image:
     if not (isinstance(identifier, str) and identifier and isinstance(version, str)):     # an f-string would spell a number into a ref
         raise _no("This server's package has no name or version the install can read.")
     if _PRERELEASE.search(version):
-        raise _no("This server's latest version is a prerelease, which an install by name does not take: a plugin's version is numbers.")
+        raise _no("This server's latest version is a prerelease, which an install by name does not take: a connector's version is numbers.")
     try:
         return Image.from_dict({"kind": ImageKind.NPM.value, "ref": f"{identifier}@{version}"})
     except ValueError:

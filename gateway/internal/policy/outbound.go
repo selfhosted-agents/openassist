@@ -310,9 +310,9 @@ func foreignOutbound(r *request) (foreign, because string, waivable bool) {
 	others := slices.DeleteFunc(slices.Clone(read), func(plugin string) bool { return plugin == pluginOf(c.Tool) })
 	switch {
 	case len(others) > 0:
-		because = "this session read another plugin (" + strings.Join(others, ", ") + ")"
+		because = "this session read another connector (" + strings.Join(others, ", ") + ")"
 	case broken:
-		because = "this gateway cannot trust its record of which plugins this session read"
+		because = "this gateway cannot trust its record of which connectors this session read"
 	default:
 		return "", "", false
 	}

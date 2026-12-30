@@ -45,7 +45,7 @@ def test_a_document_is_pointed_at_the_shipped_reader_and_never_called_unreadable
     zipped = (b"PK\x03\x04" + bytes(range(256)) * 50).decode("utf-8", errors="replace")
     for text, tool_name in ((fence.plugin_data(TOOL, _pdf_as_text()), TOOL), (zipped, "bash")):
         said = inline.shown(text, ref=REF, allowed=30_000, failed=False, tool=tool_name)
-        assert f"mcp__{entry['name']}__{tool}" in said and "Plugins page" in said and "not installed" not in said, said
+        assert f"mcp__{entry['name']}__{tool}" in said and "Connectors page" in said and "not installed" not in said, said
     image = (b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 50).decode("utf-8", errors="replace")
     assert "documents" not in inline.shown(image, ref=REF, allowed=30_000, failed=False, tool="bash"), "an image is no document"
 

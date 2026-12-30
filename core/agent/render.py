@@ -82,7 +82,7 @@ plugin_data = fence.plugin_data
 
 
 #: `tool_listing`'s first words: a search that worked and is no source, so never `citations.NOT_A_SOURCE` (`core.agent.messages`).
-LISTING = "Plugin tools found by tool_search; their descriptions are each plugin's own words."
+LISTING = "Connector tools found by tool_search; their descriptions are each connector's own words."
 
 
 def tool_listing(text: str) -> str:
@@ -92,7 +92,7 @@ def tool_listing(text: str) -> str:
 
 def reader_data(title: str, text: str) -> str:
     """A reader fork's report about a plugin, fenced as data (it may carry the plugin's words); never datamarked."""
-    return fence.wrap(f"Report of the reader that read a plugin for: {' '.join(title.split())[:120]}",
+    return fence.wrap(f"Report of the reader that read a connector for: {' '.join(title.split())[:120]}",
                    *fence.READER, text)
 
 

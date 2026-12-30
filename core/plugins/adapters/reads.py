@@ -25,7 +25,7 @@ def _how(direction: Direction | None) -> str:
     if direction is Direction.WRITE:
         return "changes something"
     if direction is Direction.SEND:
-        return "can carry content out through its plugin's host"
+        return "can carry content out through its connector's host"
     return "it is not labelled a read"
 
 

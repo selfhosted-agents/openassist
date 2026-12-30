@@ -56,7 +56,7 @@ def test_a_search_says_who_published_each_server_and_whether_it_installs_here_th
     adeu = hits["ai.adeu/adeu"]
     assert (adeu["installable"], adeu["plugin"], adeu["installed"], adeu["publisher"], adeu["source"]) == (True, "adeu", True, "adeu.ai", "registry:ai.adeu/adeu")
     assert (hits["ai.2kw/mcp-server"]["installable"], hits["ai.2kw/mcp-server"]["why"]) == (
-        False, "2kw-mcp-server is the name of a plugin or a space on the checked list, so this server is not installed under it.")
+        False, "2kw-mcp-server is the name of a connector or a space on the checked list, so this server is not installed under it.")
     github = hits["io.github.github/github-mcp-server"]
     assert (github["installable"], github["publisher"]) == (False, "github on GitHub")
     assert github["why"] == "This server is published as oci, and only an npm server installs by its name so far."

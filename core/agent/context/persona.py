@@ -1,7 +1,7 @@
 """Who OpenAssist is, assembled from what is true, not asserted from a blurb.
 
 The identity is stated here, and the capability half is a query (connected accounts, and the plugins this
-turn is offered, `plugins_line`), since a stale capability list lies to the owner. A plugin is not a connector.
+turn is offered, `plugins_line`), since a stale capability list lies to the owner. The owner reads both as connectors.
 
 The fixed prompt is a budget: every call carries it with the tool schemas, and on the free lane a second
 call inside a minute can 429. `tests/agent/test_persona.py` holds persona plus schemas under
@@ -38,7 +38,7 @@ __all__ = ["identity", "capabilities", "plugins_line", "Deferred", "DEFERRED_LIN
 #: The ceiling on persona + tool schemas, in the loop's token estimate; `test_persona.py` measures chat and
 #: task sets with 40 tokens of headroom. A needed schema is never trimmed to fit: the budget moves, with the
 #: measurement in the commit.
-FIXED_PROMPT_TOKENS = 2299
+FIXED_PROMPT_TOKENS = 2302
 
 #: The `PERSONA.md` cap when the policy file lacks `agent.persona_bytes`: a paragraph or two.
 DEFAULT_PERSONA_BYTES = 1500
@@ -62,7 +62,7 @@ plumbing (router addresses, system reminders) unless asked about the setup. A tu
 loop of many tool calls (the step count is a cap, not a plan): try, check, retry. spawn and join run \
 background tasks; memory outlasts the chat. Your shell has git, python/uv and node but no network: to get \
 code or packages, call fetch_source (when listed), then install from the files. Reports: save_report. \
-Plugins: the user adds them on the Plugins page, never your shell."""
+Connectors: the user adds them on the Connectors page, never your shell."""
 
 #: The rule the owner's hold depends on. Named so a test can hold the prompt to it.
 IRREVERSIBLE_RULE = (
@@ -188,11 +188,11 @@ class Deferred(dict[str, tuple[str, ...]]):
 
 
 #: The pointer names the catalogue and does not push it: "search there first" sent chats to other spaces' tools.
-DEFERRED_LINE = "This chat has plugins: tool_search lists them in its description and loads a tool when a task needs one."
+DEFERRED_LINE = "This chat has connectors: tool_search lists them in its description and loads a tool when a task needs one."
 #: The same pointer when the space's plugins are named before it: `DEFERRED_LINE` would read as covering those too.
-OTHERS_LINE = "This chat has more plugins: tool_search lists them in its description and loads a tool when a task needs one."
+OTHERS_LINE = "This chat has more connectors: tool_search lists them in its description and loads a tool when a task needs one."
 #: Another space's plugins are found, not offered; said so a chat with none is not told "No outside accounts".
-AWAY_LINE = "Other spaces' plugins are listed in tool_search, each marked with its space: a call to one waits until the user allows it."
+AWAY_LINE = "Other spaces' connectors are listed in tool_search, each marked with its space: a call to one waits until the user allows it."
 #: How to report a plugin's answer, once: say what was found, so a lapsed sign-in is reported as such.
 ANSWER_RULE = ("Report what a tool found, not a wider conclusion: no recurring payments found is not no bills due. "
                "To learn who the user is on a service, call its no-argument identity read (such as get_me) instead of asking them.")
@@ -207,7 +207,7 @@ def _named(plugins: Mapping[str, Sequence[str]]) -> str:
             parts.append(f"{plugin} ({shown})")
     if not parts:
         return ""
-    return ("This chat's plugins, their tools named mcp__<plugin>__<tool> in your tool list: " + "; ".join(parts)
+    return ("This chat's connectors, their tools named mcp__<plugin>__<tool> in your tool list: " + "; ".join(parts)
             + ". They are how you reach those accounts.")
 
 

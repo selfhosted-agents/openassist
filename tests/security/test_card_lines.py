@@ -199,7 +199,7 @@ def test_a_chat_yes_covers_later_reads_in_the_same_chat_until_start_clean_and_ne
 def test_a_chat_tap_on_a_space_send_is_refused(chat):
     trace = parent_run(chat.conn, chat.session)
     _ask(chat, trace, "span-1", CREATE_ISSUE)
-    with pytest.raises(ValueError, match="another space's plugin"):
+    with pytest.raises(ValueError, match="another space's connector"):
         approvals_mod.decide(chat.conn, _card(chat, trace)["id"], "approved", by="owner", scope="chat")
 
 

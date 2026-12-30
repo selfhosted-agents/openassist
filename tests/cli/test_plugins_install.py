@@ -66,7 +66,7 @@ def test_a_package_source_goes_through_the_card_and_the_owners_typed_yes(console
 def test_yes_never_answers_a_card_nobody_reviewed(source, console, at_terminal, monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda _: pytest.fail("asked"))
     assert run(source, yes=True) == cli.REFUSED and console.calls == []
-    assert "--yes answers only a checked plugin's card" in capsys.readouterr().err
+    assert "--yes answers only a checked connector's card" in capsys.readouterr().err
 
 
 def test_without_a_terminal_nothing_is_started_and_the_approvals_page_is_named(console, monkeypatch, capsys):

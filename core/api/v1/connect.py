@@ -193,14 +193,14 @@ def connect_callback(request: Request, code: str | None = None, state: str | Non
     except hostd_client.HostdUnanswered:
         # NOT "nothing was stored": hostd may be on its token exchange or its store right now.
         return _notice(504, "hostd did not answer in time",
-                       "It may still be finishing: the connector's card shows whether it connected.")
+                       "It may still be finishing: the account's card shows whether it connected.")
     except hostd_client.HostdUnavailable:
         return _notice(503, "hostd did not answer",
                        "The credential boundary is not running, so nothing was stored. Start the "
-                       "vault service (hostd), then connect again from the connector's page.")
+                       "vault service (hostd), then connect again from the account's page.")
     if page is None:
         return _notice(502, "hostd refused the callback",
-                       "The connector's card shows whether it connected; if not, start again from "
+                       "The account's card shows whether it connected; if not, start again from "
                        "its page.")
     if status < 400:
         # SIGNED IN AGAIN: a plugin's "Sign-in rejected" was the old grant's, and goes now rather than at its next call that answers.

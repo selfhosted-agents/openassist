@@ -102,16 +102,16 @@ def order(space: Space, ids: Iterable[object]) -> Space:
 def bind(space: Space, source: str) -> Space:
     """`space` naming one more plugin it uses, by the source it installs from. `ValueError` when it is not a source, is there, or the space is full."""
     if not re.fullmatch(SOURCE, source):
-        raise ValueError("a plugin is named by its source, checked:<name> or registry:<name>")
+        raise ValueError("a connector is named by its source, checked:<name> or registry:<name>")
     if source in space.plugins:
-        raise ValueError("this space already uses that plugin")
+        raise ValueError("this space already uses that connector")
     if len(space.plugins) >= MAX_PLUGINS:
-        raise ValueError(f"a space names at most {MAX_PLUGINS} plugins")
+        raise ValueError(f"a space names at most {MAX_PLUGINS} connectors")
     return _made(space, plugins=(*space.plugins, source))
 
 
 def unbind(space: Space, source: str) -> Space:
     """`space` without that plugin among those it names. The plugin itself is not touched: it was never the space's to install. `ValueError` when it is not named."""
     if source not in space.plugins:
-        raise ValueError("this space does not name that plugin")
+        raise ValueError("this space does not name that connector")
     return _made(space, plugins=tuple(p for p in space.plugins if p != source))

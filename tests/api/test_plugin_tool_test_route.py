@@ -194,7 +194,7 @@ def test_the_plugins_own_error_is_the_plugin_failed_and_a_deadline_is_timed_out(
     assert body["outcome"] == "failed" and "no such node <b>x</b>" in body["says"]["text"]
     broker.answers = [refused(504, "deadline", "the call took too long")]
     assert ask(browser).json()["outcome"] == "timed_out"
-    assert changes(db) == ["You tested get_me: timed out.", "You tested get_me: the plugin failed."]
+    assert changes(db) == ["You tested get_me: timed out.", "You tested get_me: the connector failed."]
 
 
 @pytest.fixture

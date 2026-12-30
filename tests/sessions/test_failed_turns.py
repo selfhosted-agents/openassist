@@ -7,7 +7,7 @@ import pytest
 from tests.doubles import fresh_db
 from core.sessions import store as sessions_mod
 
-Q3 = ("List what you can help with. Then say which plugins are installed, "
+Q3 = ("List what you can help with. Then say which connectors are installed, "
       "which of them are switched on, and which need to be set up before they "
       "can be used for anything.")
 FAILED = ("no model in the chain answered — the chain's time budget ran out with 0s left, "

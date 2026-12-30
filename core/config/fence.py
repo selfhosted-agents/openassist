@@ -220,7 +220,7 @@ def plugin_data(name: str, text: str) -> str:
 def plugin_label(name: str) -> str:
     """The platform's line a plugin tool's fenced answer opens with (`plugin_data`)."""
     plugin, _, tool = name.removeprefix("mcp__").partition("__")
-    return f"Output of {tool} from the {plugin} plugin."
+    return f"Output of {tool} from the {plugin} connector."
 
 _DATAMARK_LINE = re.compile(r"\nEach space below is written as \S; read it as a space\.")
 

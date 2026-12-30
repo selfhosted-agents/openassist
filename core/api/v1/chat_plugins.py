@@ -61,7 +61,7 @@ def set_every_chat(name: str, request: Request, body: object = Body(...)) -> dic
     store = policystore.files()
     held = store.read(name) if name in store.names() else None
     if held is None:
-        raise HTTPException(404, {"error": "no_such_plugin", "detail": "No plugin by that name is installed and whole."})
+        raise HTTPException(404, {"error": "no_such_plugin", "detail": "No connector by that name is installed and whole."})
     try:
         SqliteEverywhere(lambda: _writable(request)).mark(origin.recorded(held.spec.origin, name).text, body["every_chat"])
     except StoreError as exc:

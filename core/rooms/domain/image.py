@@ -114,7 +114,7 @@ def _bundled(ref: str, digest: str, extra: object) -> ImageRequest:
     if digest or not pins or len(pins) > MAX_EXTRA or not all(isinstance(p, str) and _PIN.fullmatch(p) for p in pins):
         raise ImageError(f"image: a bundled image has no digest and one to {MAX_EXTRA} pins of what it depends on, each name==version")
     if not _BUNDLED.fullmatch(ref):
-        raise ImageError("image.ref: not the name of a directory of the product's plugins")
+        raise ImageError("image.ref: not the name of a directory of the product's connectors")
     return ImageRequest("bundled", ref, "", tuple(pins))
 
 

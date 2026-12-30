@@ -50,7 +50,7 @@ class Refused:
 
 def _whose(plugin: str, spaces: tuple[str, ...], here: str) -> str:
     where = f"in {here}" if here else "in no space"
-    return f"{plugin_title(plugin)} is a plugin of your {' and '.join(spaces)} space{'s' if len(spaces) > 1 else ''}, and this chat is {where}."
+    return f"{plugin_title(plugin)} is a connector of your {' and '.join(spaces)} space{'s' if len(spaces) > 1 else ''}, and this chat is {where}."
 
 
 def _granted(conn: sqlite3.Connection, trace_id: str, plugin: str) -> bool:
@@ -85,7 +85,7 @@ def hold_for(conn: sqlite3.Connection | None, call: Any, *, rooms: Any, trace_id
         return None                                   # a chat in no space crosses no line the owner drew between spaces by reading
     said = _whose(plugin, spaces, reach.title_of(reach.space) if reach is not None else "")
     if conn is None or unattended:
-        return Refused(f"{said} A chat asks before it uses another space's plugin, and nobody is here to ask, so it did not run.")
+        return Refused(f"{said} A chat asks before it uses another space's connector, and nobody is here to ask, so it did not run.")
     try:
         if read and _granted(conn, trace_id, plugin):
             return None

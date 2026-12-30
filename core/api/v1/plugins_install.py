@@ -114,7 +114,7 @@ def install_plugin(request: Request, body: dict = Body(default={})) -> dict:
         except InstallError as exc:
             raise HTTPException(400, str(exc)) from None
     if not isinstance(source, str) or not source.strip() or len(source) > SOURCE_MAX:
-        raise HTTPException(400, "source is the plugin to add, as checked:<name>, registry:<name>, package:<https url>#sha256=<hex> or line:<pasted line>")
+        raise HTTPException(400, "source is the connector to add, as checked:<name>, registry:<name>, package:<https url>#sha256=<hex> or line:<pasted line>")
     wiring = collaborators(request.app.state.openassist_db)
     installs = request.app.state.plugin_installs
     pending, waiting = wiring.pop("pending"), card_waiting(request.app.state.openassist_db)
