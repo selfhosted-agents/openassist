@@ -25,7 +25,7 @@ from core.plugins.domain.workload_spec import Direction, FsMode, Tier, WorkloadS
 from core.rooms.domain.ticket import plugin_of
 from core.runs import notices
 
-__all__ = ["PATH_KEYS", "TRIED_CAP", "WIDENED", "Grant", "described", "grants_of", "into_room", "named_in", "noticed", "outside_every", "read_only_hit", "recursive_pattern",
+__all__ = ["PATH_KEYS", "TRIED_CAP", "WIDENED", "Grant", "described", "grants_of", "into_room", "named_in", "noticed", "only_bare", "outside_every", "read_only_hit", "recursive_pattern",
            "refused_folder", "searches_disk", "under"]
 
 
@@ -194,6 +194,19 @@ def _moved_in(grants: Sequence[Grant], text: Any) -> Any:
     top, _, rest = text.lstrip("/").partition("/")
     grant = _by_own_name(grants, top)
     return text if grant is None else grant.path.rstrip("/") + (f"/{rest}" if rest else "")
+
+
+def only_bare(arguments: Any) -> bool:
+    """Whether a call names its paths with no folder in front: at least one path-typed argument (`PATH_KEYS`) is a name like `todo.txt` or `Projects/todo.txt`, and none starts
+    with `/`, `~` or `$HOME`. The room reads such a name against its own working folder, which is none of the owner's, so a refusal of it is the model's spelling and not a
+    folder the owner left out (`core.runs.notices.bare_hint`)."""
+    if not isinstance(arguments, Mapping):
+        return False
+    named = []
+    for key in PATH_KEYS:
+        value = arguments.get(key)
+        named += [text.splitlines()[0].strip() for text in (value if isinstance(value, list) else [value]) if isinstance(text, str) and text.strip()]
+    return bool(named) and not any(text.startswith("/") or _TILDE.match(text) for text in named)
 
 
 def into_room(grants: Sequence[Grant], arguments: Any) -> Any:

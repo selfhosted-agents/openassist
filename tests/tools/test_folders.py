@@ -693,3 +693,12 @@ def test_the_folders_a_plugin_was_given_are_named_for_the_model_with_where_they_
     said = folders.described(_grants(DOWNLOADS, NOTES))
     assert "/mnt/downloads (~/Downloads on the user's machine)" in said and "/mnt/notes (~/notes on the user's machine)" in said
     assert folders.described(()) == ""
+
+
+def test_a_call_with_only_bare_names_to_a_connector_that_holds_folders_is_the_models_spelling(world):  # noqa: F811
+    held = _attach(world, DOCS)
+    assert held.spelled_bare(CREATE_ISSUE, {"path": "todo.txt", "content": "x"}) is True
+    assert held.spelled_bare(CREATE_ISSUE, {"path": "/Users/example/elsewhere/todo.txt"}) is False, "an absolute path outside every folder is the owner's"
+    assert held.spelled_bare("mcp__other__write_file", {"path": "todo.txt"}) is False, "a tool this run does not hold names no folders"
+    none = _attach(world)
+    assert none.spelled_bare(CREATE_ISSUE, {"path": "todo.txt"}) is False, "with no folder given there is none to name, and the owner's Choose folders is right"

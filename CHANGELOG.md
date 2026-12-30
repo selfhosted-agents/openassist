@@ -12,6 +12,13 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - Plugins are now called Connectors, and History is now Activity, everywhere you read them. What was called a connector
   (the sign-in to an account such as Google) is now an Account. Paths, API routes and config folders are unchanged.
 
+### Fixed
+- The chat says only what ran. A connector given a read-write folder offers its model `write_file` at once, so "Create todo.txt
+  in my Projects folder" can reach its approval card even with Browser, Documents and Filesystem installed. A quiet line says
+  so under an answer that claims a write after only reads, or a web search when none ran. "Also remember ..." and
+  "<fact>. Please remember that." are kept at once, and "Nothing was saved to memory in this turn." shows without a reload.
+  A file name with no folder in front is told to the model, not shown to you as "Choose folders".
+
 ## [0.2.0] - 2026-12-30
 
 ### Added

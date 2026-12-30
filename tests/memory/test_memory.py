@@ -924,6 +924,16 @@ def test_remember_this_is_kept_before_the_turn_and_the_turn_is_told(mem):
     assert "memory/" not in said and "line " not in said, "the turn was handed a path to cite"
 
 
+def test_the_two_phrasings_a_tester_used_are_kept_before_the_turn_and_a_question_keeps_nothing(mem):
+    """#115: "Also remember ..." and "... Please remember that." were left to a model, which said "I've noted that" and kept nothing."""
+    from core import chat as chat_mod
+
+    for said, trace in (("Also remember my sister Elena Voss has her birthday on March 14.", "t1"), ("I am allergic to penicillin. Please remember that.", "t2")):
+        assert chat_mod.SAY_ONCE in chat_mod._do_what_was_asked(mem, said, trace_id=trace), said
+    assert chat_mod._do_what_was_asked(mem, "What is my allergy? Please remember that.", trace_id="t3") == ""
+    assert [c.text for c in folder.claims(f"memory/{folder.today()}.md")] == ["My sister Elena Voss has her birthday on March 14.", "I am allergic to penicillin."]
+
+
 def test_remember_this_names_the_conversation_it_was_said_in(mem):
     from core import chat as chat_mod
 
