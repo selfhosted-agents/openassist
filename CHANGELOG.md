@@ -8,6 +8,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-30
+
 ### Added
 - The phone's tab bar is Today, Chat, History and Memory, with Tasks, Spaces and Plugins in More. A screen that needs a
   computer shows one "Set up on a computer" row with the console's address. The home-screen app's manifest has an `id`
@@ -105,7 +107,8 @@ The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.
 - Each release scans its images before pushing them: a fixable HIGH or CRITICAL CVE stops the release unless
   `deploy/trivyignore.yaml` accepts it, with a reason and an expiry date.
 
-[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/selfhosted-agents/openassist/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/selfhosted-agents/openassist/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/selfhosted-agents/openassist/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/selfhosted-agents/openassist/releases/tag/v0.1.0
