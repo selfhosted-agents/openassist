@@ -70,9 +70,10 @@ list your machine's name in a public log; rename the machine first if the name s
    ```
 
 3. On the phone, open `https://box.tail1234.ts.net` and sign in.
+4. Optional: Safari's Share › Add to Home Screen, or Chrome's menu › Add to Home screen. It opens full screen; sign
+   in once inside it.
 
-Turn it off with the same command and `off` at the end (`tailscale serve --https=443 localhost:8080 off`).
-Tailscale's serve keeps the original `Host`, so nothing else is needed.
+Turn it off: `tailscale serve --https=443 localhost:8080 off`.
 
 ## SSH tunnel
 

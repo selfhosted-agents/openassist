@@ -60,8 +60,8 @@ tested but **not yet used live**, and this build ships no Google client, so you 
 
 ## Can I use it from my phone?
 
-Yes, over Tailscale, an SSH tunnel or a TLS proxy you run. The console never listens beyond the machine by itself.
-[Remote access](../running/remote-access.md).
+Yes: over Tailscale, an SSH tunnel or a TLS proxy you run ([Remote access](../running/remote-access.md)), added to
+your home screen. Push and passkeys are on the [roadmap](roadmap.md).
 
 ## Which systems does it run on?
 

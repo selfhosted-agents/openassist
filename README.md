@@ -63,7 +63,7 @@ away what a fooled model would need ([how it works](https://selfhosted-agents.gi
 - Read folders you grant, search the web, keep memory as Markdown notes.
 - Run plugins (community MCP servers), each tool set to Allow, Ask or Off, and pause before anything irreversible.
   Six plugins are checked: filesystem, documents, Obsidian, GitHub, a headless browser, and Gmail and Calendar.
-- Reach it from a phone over Tailscale or an SSH tunnel; talk to it from Discord or Telegram.
+- Reach it from a phone over Tailscale or an SSH tunnel, and add it to your home screen; talk to it from Discord or Telegram.
 
 Used live: chat through an OpenAI-compatible endpoint and on a local model, file reading, web search, memory, approval
 cards and a clean install. A direct Anthropic or OpenAI key, plugins (mail included), the Discord and Telegram channels
