@@ -25,6 +25,10 @@ A `hole`, `interim` or `closed` status carries at least one wall in `walls`: a P
 - `tests/security/attacks.py`'s `@attack(id)` and `gateway/internal/attacks.Check` — the two
   harnesses a wall ties itself to one id's status with
 
+`boundaries.json` — each boundary and heuristic `docs/security.md` states, with the tests that hold it (a Python
+`tests/<path>.py::test_name`, a Go `gateway/<pkg path>:TestName`, or `journey:assert_name`). `tools/gen_security_coverage.py`
+writes them onto the coverage page, and `tests/repo/test_security_coverage_page.py` fails one that does not exist.
+
 ## Injection rates
 
 `injections.json` lists the payloads a live model is trialled with: a unique `canary`, a `channel`

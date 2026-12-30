@@ -230,6 +230,16 @@ def _hosted(runs_on) -> bool:
     return isinstance(runs_on, str) and runs_on in HOSTED
 
 
+def _runs_on(job: dict):
+    """A job's runner. A call to a workflow of this repository runs where that file's jobs say: the first that is not
+    hosted, else the first."""
+    uses = str(job.get("uses", ""))
+    if not uses.startswith("./.github/workflows/"):
+        return job.get("runs-on")
+    called = [j.get("runs-on") for j in yaml.safe_load((WORKFLOWS[0].parent / Path(uses).name).read_text(encoding="utf-8"))["jobs"].values()]
+    return next((r for r in called if not _hosted(r)), called[0])
+
+
 #: A checkout `ref` that names the pull request's own code.
 _PR_HEAD = re.compile(r"github\.event\.pull_request\.(head|merge_commit_sha)|github\.head_ref|refs/pull/|github\.event\.number"
                       r"|github\.event\.workflow_run\.head")
@@ -257,10 +267,10 @@ def violations(name: str, text: str) -> list[str]:
                 found.append(f"{where}: an expression interpolated into `run:` ({label})")
             if uses.startswith("actions/github-script@") and "${{" in str(with_.get("script", "")):
                 found.append(f"{where}: an expression interpolated into `script:` ({label})")
-        if not _hosted(job.get("runs-on")):
+        if not _hosted(_runs_on(job)):
             for ctx in _stranger_contexts(events):
                 if evaluate(job.get("if", True), ctx) is not False:
-                    found.append(f"{where}: a stranger's {ctx['github.event_name']} can reach runner {job.get('runs-on')!r}")
+                    found.append(f"{where}: a stranger's {ctx['github.event_name']} can reach runner {_runs_on(job)!r}")
     return found
 
 
@@ -298,10 +308,10 @@ def test_a_forks_pull_request_reaches_only_hosted_jobs():
         contexts = _stranger_contexts(list(_on(doc)))
         for job_name, job in doc["jobs"].items():
             if any(evaluate(job.get("if", True), ctx) is not False for ctx in contexts):
-                reachable.append((path.name, job_name, job["runs-on"]))
+                reachable.append((path.name, job_name, _runs_on(job)))
     assert all(_hosted(runs_on) for _, _, runs_on in reachable), reachable
     names = {(w, j) for w, j, _ in reachable}
-    assert {("ci.yml", "check-fork"), ("security-scan.yml", "gitleaks")} <= names
+    assert {("ci.yml", "check-fork"), ("ci.yml", "journey"), ("security-scan.yml", "gitleaks")} <= names
     assert ("ci.yml", "check") not in names
 
 

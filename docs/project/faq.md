@@ -1,18 +1,17 @@
 ---
 title: FAQ
-description: Short answers about models, GPUs, cost, your data, your network and how OpenAssist differs from a plain chat UI.
+description: Short answers about models, cost, telemetry, your data, verifying a release and how OpenAssist differs from a plain chat UI.
 ---
 
 # FAQ
 
-Short answers to what people ask first. Each links to the page that holds the detail.
+Short answers to what people ask first, each linked to its detail.
 
 ## What is it, and how is it different from a plain chat UI?
 
 A plain chat UI sends your messages to a model and shows the reply. OpenAssist also acts: it reads folders you grant,
-searches the web, keeps memory as Markdown notes, runs plugins and runs tasks on a schedule. Because that means
-reading text written by strangers, it is built on the assumption that the model will sometimes be steered by it, and
-takes away what a fooled model would need ([the approach](../how-it-works.md#the-approach)). The price is a heavier
+searches the web, keeps memory as Markdown notes, runs plugins and runs tasks on a schedule. It reads text
+strangers wrote, which will sometimes steer the model, so it takes away what a fooled model would need ([the approach](../how-it-works.md#the-approach)). The price is a heavier
 install and more approval cards.
 
 ## Which models can I use?
@@ -22,25 +21,29 @@ on the same machine, and any OpenAI-compatible endpoint you run or rent (a gatew
 subscription bridge you run yourself works as one of those, at your own risk under the provider's terms. Pick and
 test one in [First run](../get-started/first-run.md#3-add-a-model).
 
+**Which to start with:** a capable hosted model on a key you already have. A small model on your own machine works,
+but was too slow for daily use.
+
 ## Does it need a GPU?
 
-No. OpenAssist itself needs none; only a model you run yourself does. A model on this machine works, but was too
-slow for daily use. On a Mac, Docker cannot use the Apple GPU, so Ollama runs on the host and the
-containers reach it.
+No. OpenAssist itself needs none; only a model you run yourself does. On a Mac, Docker cannot use the Apple GPU, so
+Ollama runs on the host and the containers reach it.
 
 ## What does it cost to run?
 
-The software is free (MIT). You pay your model provider on your own key, and a **daily ceiling** (5 USD as shipped)
-refuses spend past it. A model on your own machine costs nothing but electricity. The host needs 4 GiB of Docker memory
-(6 is comfortable) and 4 GiB of disk. [The numbers](../manual/the-numbers.md) explains the cost figures.
+The software is free (MIT). You pay your model provider on your own key. The **daily ceiling** (5 USD as shipped) is
+a nominal budget of about 150 USD over 30 days, not a hard cap: the agent reports its own usage
+([rt-37](../security.md#the-boundaries)). A typical month has not been
+measured: it depends on your model and how much you ask. Every answer shows its cost, and
+[the numbers](../manual/the-numbers.md) add them up. A model on your own machine costs nothing but electricity.
 
 ## Where is my data, and what leaves the machine?
 
 On your machine, in Docker volumes: your notes as plain Markdown, their undo history, the rules you approved, chats
-and the vault. The services' credentials, backups and logs are under `~/.openassist`. What leaves goes through a proxy,
-bar the console's two scheduled calls (a notification and a vulnerability feed; rt-36). Your model provider and the
-hosts of plugins you install pass a host list; web search (DuckDuckGo's HTML page) and the pages you ask it to fetch
-pass any public address. There is no account with us. [Backup and restore](../running/backup-restore.md),
+and the vault. The services' credentials, backups and logs are under `~/.openassist`. **There is no telemetry and no
+account with us.** Unasked, it sends only a weekly check of its own dependency versions to `api.osv.dev` and, if you
+set an ntfy topic, alerts to `ntfy.sh`. Your model provider and your plugins' hosts pass a host list; web search
+(DuckDuckGo) and pages you ask for pass any public address ([what leaves](../security.md#what-leaves-the-machine)). [Backup and restore](../running/backup-restore.md),
 [Data map](../reference/data-map.md).
 
 ## Can it reach my home network?
@@ -62,12 +65,16 @@ Yes, over Tailscale, an SSH tunnel or a TLS proxy you run. The console never lis
 
 ## Which systems does it run on?
 
-Docker with Compose 2.20 or later. It was installed from source on a clean Linux VM and from a release on macOS (Apple
-silicon, Docker Desktop); Windows is not tried. On a Mac the containers run in Docker Desktop's VM.
+Linux and macOS, with Docker; Windows is not tried ([Install](../get-started/install.md)).
+
+## How do I check a release is genuine?
+
+`install.sh` refuses a download that does not match `SHA256SUMS`; `gh attestation verify` proves GitHub built it
+from the tagged commit: [Verify a release](../get-started/install.md#verify-a-release).
 
 ## Can several people share one?
 
-No. It is for one owner on one machine. There is one account, and passkeys are not built.
+No: one owner, one account, one machine. Passkeys are not built.
 
 ## Is it safe to trust with real accounts?
 

@@ -35,9 +35,9 @@ RULE_ROLE_CHAIN = "role-chain"
 RULE_AUTO = "auto"
 RULE_REFUSE = "refuse-no-model"
 
-NO_LOCAL_MODEL = "no local model is installed for utility work"
-NO_LOCAL_BACKGROUND = "your background jobs are set to stay on this machine and no local model is installed"
-NO_READER_MODEL = "no chat model is set and no local model is installed to read pages with"
+NO_LOCAL_MODEL = "no model on this machine is chosen for utility work"
+NO_LOCAL_BACKGROUND = "your background jobs are set to stay on this machine and no model on it is chosen"
+NO_READER_MODEL = "no chat model is set and no model on this machine is chosen to read pages with"
 
 Members = autos.Members
 

@@ -27,7 +27,8 @@ that makes them; a release moves that section to `## [X.Y.Z] - <date>`. Those wo
 
 - `Unreleased` holds a change an owner can see, and master is green: `check` (or `check-full`) passed on HEAD and no
   `ci-nightly` issue is open.
-- A security fix: immediately.
+- A security fix: immediately. So is a landed change to a shipped image (a base-image or dependency bump): a patch.
+  Such a PR passed the full-stack journey before it landed (`journey` in ci.yml, required by `make merge`).
 - There is no cadence. A release with nothing user-visible in it is not made.
 - Before 1.0 there is one line: fixes ship in the next version from master, with no backport branches (`make release`
   refuses a version that is not above every tag). A change that is risky to migrate goes out as `-rc.N` first.
@@ -99,13 +100,7 @@ run pushed. A tag is never moved, so a release that cannot be built is skipped a
 
 ## Verifying a release
 
-```sh
-sha256sum -c SHA256SUMS        # macOS: shasum -a 256 -c SHA256SUMS
-gh attestation verify openassist-0.3.0.tar.gz --repo selfhosted-agents/openassist
-gh attestation verify oci://ghcr.io/selfhosted-agents/openassist:0.3.0 --repo selfhosted-agents/openassist
-```
-
-`install.sh` runs the first itself and refuses a bundle that does not match.
+The owner's steps are on the install page, [Verify a release](../get-started/install.md#verify-a-release).
 
 ## Before the first release (once, in the GitHub UI)
 

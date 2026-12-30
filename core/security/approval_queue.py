@@ -41,7 +41,7 @@ from core.types import now_ms
 from core.util.redact import own_bearers, redact, scrubber, walked
 from core.security import supersede as supersede_mod
 from core.security import cardlines
-from core.plugins.domain import origin as origin_mod
+from core.plugins.domain import installcard, origin as origin_mod
 from core.sessions import rail as rail_mod
 from core.spaces.adapters import reach as reach_mod
 from core.workload import spec as workload_spec
@@ -377,9 +377,9 @@ def card_ttl_ms() -> int:
 #: How long a card with no run row waits before it counts as orphaned: a card filed while its run
 #: is being written must not be expired by a sweep in between.
 ORPHAN_GRACE_MS = 10 * 60 * 1000
-#: Sentinel traces of cards that belong to no run BY CONSTRUCTION (a task's run, a standing
-#: offer): never orphans, so only the day closes them.
-NO_RUN_TRACES = ("task-run:", "task-create:", "offer:")
+#: Sentinel traces of cards that belong to no run BY CONSTRUCTION (a task's run, a standing offer, a plugin's install or update, a model's address):
+#: never orphans, so only the card's own clock (`card_ttl_ms`) closes them.
+NO_RUN_TRACES = ("task-run:", "task-create:", "offer:", installcard.TRACE_PREFIX, "provider-endpoint:")
 
 
 def expire_stale(conn: sqlite3.Connection, *, now: int | None = None) -> list[int]:
@@ -419,7 +419,7 @@ def _undecided(conn: sqlite3.Connection, approval_id: int | None = None) -> list
 
 def _deadline(row, moot: bool, run: object, ttl_ms: int) -> tuple[int | None, str]:
     """When a pending card closes unanswered, and the sentence it closes with. `run` is its run's trace, None when no run row is there: the joined
-    read's `run`, or a listed card's `run_status` standing in for it. A card belonging to no run by construction (`NO_RUN_TRACES`) has only the day.
+    read's `run`, or a listed card's `run_status` standing in for it. A card belonging to no run by construction (`NO_RUN_TRACES`) has only its ttl, and a sentence that names no run.
     `ttl_ms` is `card_ttl_ms()`, read once by the caller for all its rows: it reads the policy file."""
     requested = int(row["requested_at"] or 0)
     if run is None and not str(row["trace_id"] or "").startswith(NO_RUN_TRACES):
@@ -431,6 +431,8 @@ def _deadline(row, moot: bool, run: object, ttl_ms: int) -> tuple[int | None, st
                                          "call running; approving or denying now cannot "
                                          "change what happened")
     due, kept = requested + ttl_ms, requested + int(workload_spec.IDLE_S * 1000)
+    if run is None:                                                  # a card of no run by construction: the orphans went above
+        return due, "expired — nobody answered this card in time, so it is closed and nothing was approved"
     # A STEP IN A ROOM KEPT FOR THE CHAT runs there or not at all, and that room's last call came before the card: the card closes when the room would.
     if kept < due and row["session_id"] and (plugin := kept_room(row["tool"])):
         return kept, f"expired — the {plugin} session this step was for closed after {round(workload_spec.IDLE_S / 60)} minutes idle, so nothing ran"
@@ -469,12 +471,12 @@ def expire_due(conn: sqlite3.Connection, approval_id: int, *, now: int | None = 
     return None
 
 
-def next_expiry(conn: sqlite3.Connection) -> int | None:
-    """The soonest moment a pending card closes unanswered: a morning card's park's end, else `_deadline`. The door's sweep sleeps until then (an hour
-    at most), so a card closes when it says it will and the thread says so then, not up to an hour after."""
+def next_expiry(conn: sqlite3.Connection, approval_id: int | None = None) -> int | None:
+    """The soonest moment a pending card closes unanswered (one card's, when `approval_id` names it): a morning card's park's end, else `_deadline`. The
+    door's sweep sleeps until then (an hour at most, woken by a card filed meanwhile: `cardwake`), so a card closes when it says it will and the thread says so then."""
     open_now, ttl = parks_mod.open_parks(), card_ttl_ms()
     dues = [park.expires_ms if (park := parks_mod.for_row(row, open_now)) is not None else _deadline(row, bool(row["moot"]), row["run"], ttl)[0]
-            for row in _undecided(conn)]
+            for row in _undecided(conn, approval_id)]
     return min((due for due in dues if due is not None), default=None)
 
 

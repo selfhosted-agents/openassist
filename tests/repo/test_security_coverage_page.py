@@ -24,14 +24,15 @@ def test_the_coverage_page_is_what_the_catalogue_makes():
     assert tool.PAGE.read_text(encoding="utf-8") == tool.render(), "stale: run `uv run python tools/gen_security_coverage.py`"
 
 
-def test_the_headline_counts_are_the_catalogues_on_the_page_and_in_security_md():
+def test_the_headline_counts_are_the_catalogues_and_only_the_page_states_them():
     tool = _tool()
     rows, _, _ = tool.load()
     line = tool.headline(rows)
     assert f"{len(rows)} listed attacks" in line
     assert line in tool.PAGE.read_text(encoding="utf-8")
-    security = " ".join((ROOT / "SECURITY.md").read_text(encoding="utf-8").split())
-    assert line in security, "SECURITY.md states the coverage page's counts: copy tool.headline() into it"
+    policy = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+    assert "docs/reference/security-coverage.md" in policy, "SECURITY.md links the coverage page"
+    assert f"{len(rows)} listed attacks" not in policy, "SECURITY.md is the reporting policy: counts live on the page and docs/security.md"
 
 
 def test_docs_security_carries_the_catalogues_counts_table():
@@ -61,9 +62,10 @@ def _cited(text: str) -> dict[str, set[str]]:
     }
 
 
-@pytest.mark.parametrize("name", ["SECURITY.md", "docs/security.md"])
+@pytest.mark.parametrize("name", ["SECURITY.md", "docs/security.md", "docs/reference/security-coverage.md"])
 def test_every_row_test_and_path_security_md_cites_exists(name):
-    """SECURITY.md and docs/security.md name rows, tests and files by hand; each one must resolve."""
+    """The policy, the model and the coverage page (its boundary tests come from `security/attacks/boundaries.json`)
+    name rows, tests and files; each one must resolve."""
     cited = _cited((ROOT / name).read_text(encoding="utf-8"))
     rows = {r["id"] for r in json.loads((ROOT / "security/attacks/catalogue.json").read_text(encoding="utf-8"))["attacks"]}
     python = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "tests").rglob("*.py"))
@@ -75,9 +77,18 @@ def test_every_row_test_and_path_security_md_cites_exists(name):
                + sorted(n for n in cited["go"] if f"func {n}(" not in go)
                + sorted(n for n in cited["journey"] if f"def {n}(" not in journey))
     assert not missing, f"{name} cites what does not exist: {missing}"
-    assert cited["ids"], "the scan found nothing: the pattern broke"
-    if name == "SECURITY.md":
+    if name != "SECURITY.md":
+        assert cited["ids"], "the scan found nothing: the pattern broke"
+    if name == "docs/reference/security-coverage.md":
         assert cited["python"] and cited["go"] and cited["journey"], "the scan found nothing: the patterns broke"
+
+
+def test_every_boundary_names_at_least_one_test_and_the_model_points_at_them():
+    tool = _tool()
+    named = tool.boundaries()
+    assert named and all(b["walls"] for b in named), "a boundary with no test is a claim, not a boundary"
+    model = (ROOT / "docs" / "security.md").read_text(encoding="utf-8")
+    assert "security-coverage.md#the-tests-behind-each-boundary" in model, "docs/security.md points at the tests"
 
 
 def test_negative_control_a_cite_that_names_nothing_is_found():

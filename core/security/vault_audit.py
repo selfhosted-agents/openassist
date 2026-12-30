@@ -95,7 +95,7 @@ _CHAIN_LOCK = threading.Lock()
 #: The trails (by path) this process has seen non-empty, added under `_CHAIN_LOCK`, never removed. `audit()`
 #: creates only a trail not in it and writes only into one with bytes: a trail deleted or emptied under a running
 #: process would otherwise restart from genesis and hide the cut. A fresh process starts a new chain on purpose
-#: (`docs/operating.md`, "A cut custody trail").
+#: (`docs/running/README.md`, "A cut custody trail").
 _SEEN_NON_EMPTY: set[str] = set()
 
 
@@ -161,7 +161,7 @@ def _cut(target: Path, why: str) -> VaultAuditUnavailable:
     return VaultAuditUnavailable(
         f"the custody log at {target} {why}, and this process has seen it with rows in it. Refusing to start a new "
         f"chain over a cut one. Put the trail back, or restart this process to begin a new chain on purpose "
-        f"(docs/operating.md, \"A cut custody trail\").")
+        f"(docs/running/README.md, \"A cut custody trail\").")
 
 
 def _seen(fd: int, target: Path) -> None:
