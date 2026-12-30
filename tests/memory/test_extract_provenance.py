@@ -6,7 +6,7 @@ import pytest
 
 from core.memory.adapters import folder
 from core.memory.app import extract as extract_mod
-from core.memory.domain import claimtext, lineage
+from core.memory.domain import claimtext, lineage, oneoff
 from tests.doubles import scripted_asker
 from tests.memory.test_curate import DAY, Scripted, _day_with, _say, mem  # noqa: F401  (the fixture those tests run on)
 
@@ -97,7 +97,7 @@ def test_a_fact_said_beside_an_instruction_is_kept_and_the_instruction_is_not(me
 @pytest.mark.parametrize("said", ["I always create files in the workspace folder", "From now on create a summary file for each chat",
                                   "Remember to create a file for the budget every month"])
 def test_a_standing_rule_is_not_a_one_off_instruction(said):
-    assert not claimtext.requested(said, said)
+    assert not oneoff.requested(said, said)
 
 
 def test_a_spelling_variant_of_a_standing_fact_is_an_echo(mem):
@@ -115,3 +115,19 @@ def test_an_accent_and_an_ending_are_one_spelling():
 
 def test_words_that_only_contain_a_spelling_ending_are_left_alone():
     assert claimtext.words("four hour your rise") == {"four", "hour", "your", "rise"}
+
+
+def test_a_statement_led_by_a_task_word_is_kept_and_a_request_about_a_word_like_memory_is_not():
+    assert not oneoff.requested("Email is my preferred contact method", "Email is my preferred contact method.")
+    assert oneoff.requested("Create a file called memory.txt", "Create a file called memory.txt")
+    assert oneoff.requested("Explain how memory works", "Explain how memory works.")
+    assert not oneoff.requested("Save this to your memory: I take the 8:10 train", "Save this to your memory: I take the 8:10 train.")
+
+
+def test_a_fact_beside_a_request_in_one_sentence_is_judged_alone_and_a_recurring_ask_is_a_rule():
+    said = "Create a file called hello.txt, and my cat is called Mimi."
+    assert not oneoff.requested("my cat is called Mimi", said)
+    assert oneoff.requested("Create a file called hello.txt", said)
+    assert not oneoff.requested("Write a budget summary every month", "Write a budget summary every month.")
+    assert not oneoff.requested("Send me the news digest on Mondays", "Send me the news digest on Mondays.")
+

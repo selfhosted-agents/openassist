@@ -217,8 +217,16 @@ def test_nothing_matched_follows_what_was_sent_and_a_run_with_no_row_says_nothin
 def test_a_memory_search_the_model_made_that_found_nothing_says_so_on_its_own_line(db):
     _seed_memory_run(db, "t-tool", [])
     _a_search(db, "t-tool")
-    _seen_by_the_door(db, "t-tool", "search", size=40)
+    _seen_by_the_door(db, "t-tool", "search", size=40, namespace="no-match")
     assert presenter.did_lines(db, "t-tool") == ["searched your memory, nothing matched"]
+
+
+def test_a_search_of_past_conversations_that_found_some_is_never_nothing_matched(db):
+    """Conversation hits come back as `<note source="conversations">`, with no path: only the door's own mark says a search found nothing."""
+    _seed_memory_run(db, "t-conv", [])
+    _a_search(db, "t-conv")
+    _seen_by_the_door(db, "t-conv", "search", size=400)
+    assert not any("nothing matched" in line for line in presenter.did_lines(db, "t-conv"))
 
 
 @pytest.mark.parametrize("why, rows, used", [

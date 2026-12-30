@@ -219,8 +219,9 @@ class MemoryDoorAdapter:
         answer = self._memory.handle_tool(
             "memory_search", {"query": query, "limit": limit, "scope": scope, "since": since, "until": until, "history": history}, trace_id=turn.run,
             readable=readable)
+        # The search's own outcome, so a receipt never reads an answer of past conversations (`<note source=…>`, no path) as "nothing matched".
         self._record(turn, "search", posture, answer, _size(answer),
-                     paths=_paths(_FENCE.findall(answer)))
+                     paths=_paths(_FENCE.findall(answer)), namespace=NO_MATCH_ROW if answer.strip() and "<note " not in answer else "")
         return answer
 
     def memory_write(self, text: Any, person: Any = None, *, turn: Turn,

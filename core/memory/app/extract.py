@@ -32,7 +32,7 @@ from core.memory.app import curate as curate_mod
 from core.memory.adapters import folder
 from core.memory.domain import lineage as lineage_mod
 from core.memory.app import proposal, spacescope
-from core.memory.domain import claimtext, ownerfacts
+from core.memory.domain import claimtext, oneoff, ownerfacts
 from core.memory.adapters import safe_write as sw
 from core.security import provenance as provenance_mod
 from core.sessions import store as sessions_mod
@@ -242,7 +242,7 @@ def _decide(conn, item, *, day: str, trace_id: str, by_message: dict, standing: 
         report.decisions.append({"claim": claim, "decision": "dropped-ungrounded",
                                  "audit_id": ""})
         return
-    if claimtext.asked(quote, str(origin.get("content") or "")) or claimtext.requested(quote, str(origin.get("content") or "")):
+    if claimtext.asked(quote, str(origin.get("content") or "")) or oneoff.requested(quote, str(origin.get("content") or "")):
         # A question's presupposition is not a fact, whoever asked it, nor is a one-off task ("create a file ...").
         report.asked += 1
         report.decisions.append({"claim": claim, "decision": "dropped-question", "audit_id": ""})

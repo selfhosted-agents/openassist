@@ -308,36 +308,6 @@ def asked(quote: str, source: str) -> bool:
     return found
 
 
-# Said, asked, or told to do.
-#: What a sentence that is only a task for the assistant starts with, after its "please" and "can you": a verb of work done once ("create a file called hello.txt"). A verb that saves, remembers or sets a standing rule is not here.
-_LEADS = (r"(?:(?:ok(?:ay)?|hey|hi|so|now|then|also|and|but|please|just|kindly|go\s+ahead\s+and"
-          r"|(?:can|could|would|will)\s+you(?:\s+please)?|i(?:['\u2019]d|\s+would)?\s+(?:want|need|like)\s+you\s+to)\s*[,:]?\s+)*")
-_TASKS = (r"create|make|write|generate|draw|run|execute|open|delete|remove|send|email|find|look\s+up|search|show|list|summari[sz]e|translate|fix|build"
-          r"|install|download|upload|fetch|print|convert|rename|move|copy|compile|deploy|check|read|plot|calculate|compose|draft|book|order|schedule"
-          r"|tell\s+me|give\s+me|explain")
-_A_TASK = re.compile(rf"{_LEADS}(?:{_TASKS})\b", re.IGNORECASE)
-#: A sentence that sets a rule for later, or says to save something, is a fact about the owner, not a task.
-_NOT_ONE_OFF = re.compile(r"\b(?:always|never|from\s+now\s+on|going\s+forward|from\s+here\s+on|every\s+time|each\s+time|whenever|by\s+default|in\s+(?:the\s+)?future|henceforth|memory|remember)\b",
-                          re.IGNORECASE)
-
-
-def requested(quote: str, source: str) -> bool:
-    """`quote` is a one-off task for the assistant ("create a file called hello.txt"), not a fact: every sentence of `source` that holds it starts with a task verb and sets no rule for later.
-    A quote also found in a sentence that says something else was said; one not found is `grounded`'s refusal."""
-    flat_quote = _WS.sub(" ", quote or "").strip().casefold()
-    if not flat_quote:
-        return False
-    found = False
-    for line in (source or "").split("\n"):
-        for sentence in _SENTENCES.split(line.strip()):
-            flat = _WS.sub(" ", sentence).strip()
-            if flat_quote in flat.casefold():
-                found = True
-                if not _A_TASK.match(flat) or _NOT_ONE_OFF.search(flat):
-                    return False
-    return found
-
-
 # What a claim is typed inside.
 #: A reference mark an answer cites with (`[1]`, `[2][3]`, `[1, 2]`, `[4-6]`): digits only.
 _MARK = r"\[\s*\d{1,3}(?:\s*[,\u2013-]\s*\d{1,3})*\s*\]"

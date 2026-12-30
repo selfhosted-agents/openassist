@@ -103,7 +103,7 @@ def did_by_trace(conn, traces: list[str]) -> dict[str, list[str]]:
 
 def _searched_for_nothing(conn, traces: list[str]) -> set[str]:
     """The runs that searched memory and were handed no note by any search, from the memory door's own log: the digest's row says its
-    question matched nothing (`_NO_MATCH_ROW`), and a search the model made is empty only if it answered something and named no note.
+    question matched nothing (`_NO_MATCH_ROW`), and a search the model made is empty only when the door marked it so (an answer holding no note at all).
     A search that failed said nothing, so it never reads as "nothing matched"."""
     marks = ",".join("?" * len(traces))
     try:
@@ -119,8 +119,8 @@ def _searched_for_nothing(conn, traces: list[str]) -> set[str]:
                 searched.add(run)
         else:
             searched.add(run)
-            if paths or not size:
-                unclear.add(run)
+            if namespace != _NO_MATCH_ROW or paths or not size:
+                unclear.add(run)                              # only the door's own mark says a search found nothing
     return searched - unclear
 
 
