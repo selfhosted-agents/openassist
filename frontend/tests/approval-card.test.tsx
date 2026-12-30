@@ -1060,6 +1060,23 @@ describe("a card that asks for the password", () => {
 
   afterEach(() => { cleanup(); mocks.api.mockReset(); setHoldMs(4000); });
 
+  it("drawn in full where a compact strip asked for it, scrolled to its end, offers Allow once: only a compact card is ever too long for its line", () => {
+    const metrics = { scrollHeight: 40, clientHeight: 20, scrollTop: 0 };
+    for (const key of ["scrollHeight", "clientHeight", "scrollTop"] as const)
+      Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get: () => metrics[key], set: () => {} });
+    try {
+      const cramped = vi.fn();
+      render(<MemoryRouter><ApprovalCard row={row({})} compact="chip" lead={<p>Push</p>} onCramped={cramped} /></MemoryRouter>);
+      expect(screen.queryByTestId("approval-cramped")).toBeNull();
+      metrics.scrollTop = 20;
+      act(() => { fireEvent.scroll(screen.getByTestId("approval-action")); });
+      expect((verbs().getByRole("button", { name: /^Allow once/ }) as HTMLButtonElement).disabled).toBe(false);
+      expect(cramped).not.toHaveBeenCalledWith(true);
+    } finally {
+      for (const key of ["scrollHeight", "clientHeight", "scrollTop"]) delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key];
+    }
+  });
+
   describe("a high-stakes card", () => {
     it("opens the password field on Allow once, says why in plain words, and posts nothing until it is typed", () => {
       render(<ApprovalCard row={row({ id: 71, trace_id: "t-pw-1" })} />);

@@ -129,7 +129,9 @@ export function ApprovalCard({ row, onDecided, onTap, flat, compact, lead, onCra
   const continues = pair ? saidSo || box.overflows : box.overflows;
   // A COMPACT BOX THAT CANNOT HOLD ITS CALL OFFERS NO VERB: it neither scrolls nor grows, so its end could never be read there. Measured, not
   // guessed from the window; the verbs keep their room, so the box does not widen into a fit and back.
-  const cramped = Boolean(compact) && box.overflows;
+  // Only a card DRAWN compact can be cramped: one with no compact shape is drawn in full, with a box that scrolls.
+  const compactShape = Boolean(compact) && !isPrivate(row) && !pair && !needsPassword("once") && !isFetchedCode(row);
+  const cramped = compactShape && box.overflows;
   useLayoutEffect(() => { if (compact) onCramped?.(cramped); }, [compact, cramped, onCramped]);
 
   if ((mine || held) && !failed) {
@@ -237,7 +239,7 @@ export function ApprovalCard({ row, onDecided, onTap, flat, compact, lead, onCra
         failed={asking ? undefined : failed} asking={step} note={note} />
     );
   }
-  if (compact && !privateCard && !pair && !needsPassword("once") && !isFetchedCode(row)) {
+  if (compactShape) {
     return (
       <section data-testid="approval-card" aria-label={HELD} tabIndex={-1} onKeyDown={onKey} className="flex min-w-0 flex-1 items-center gap-2.5 outline-none">
         <div className="min-w-0 flex-1">
