@@ -54,7 +54,7 @@ on what disconnecting does). `openassist connect` in a terminal lists what could
 
 **task schedule** — on a task's page: every day, weekdays, or once a week, at a time, in your time zone or the task's own. The next run is shown beside it.
 
-**tidy memory now** — the Memory page's head: shows what the tidy-up would change; Tidy up makes it, with one Undo.
+**tidy memory now** — the Memory page's head: shows what the tidy-up would change in today's notes; Tidy up makes it, with one Undo.
 
 **notes** — Memory › Notes: the memory folder's files, to read, edit or delete (with a confirm). Every write shows in History and can be undone.
 

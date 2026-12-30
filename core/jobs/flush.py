@@ -3,7 +3,8 @@
 A conversation idle for `flush_idle_minutes` (`core.memory.domain.caps`), or archived, is read by
 `core.memory.app.extract.extract` scoped to it, with the same model class and checks. Claims land in
 today's note, `[own]` when the owner said them in a run that read nothing from outside,
-`[tainted-derived]` otherwise; curation alone promotes into `MEMORY.md`.
+`[tainted-derived]` otherwise (the assistant's own words in such a chat say so in their source, `extract.ASSISTANT_WORDS`);
+curation alone promotes into `MEMORY.md`.
 
 `sessions.flushed_ms` (migration 107) is the newest message read. A pass that did not complete is retried
 after `flush_retry_minutes`, remembered in process only (a restart costs one retry).

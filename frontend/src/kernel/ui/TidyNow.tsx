@@ -14,6 +14,7 @@ import { Link } from "react-router-dom";
 import type { MemoryChange, MemoryDecision } from "../../contract/wire";
 import { api, ApiError } from "../lib/api";
 import { errorText } from "./feedback";
+import { dayWords } from "./claims/words";
 import { Button } from "./kit";
 
 /** Memory's History tab, where every change is listed with its own undo. */
@@ -32,10 +33,10 @@ const DOES: Record<string, keyof typeof TIDY.verb> = {
 type Planned = { verb: keyof typeof TIDY.verb; claim: string };
 /** A step still running: its id, and how long it has run by the door's clock. A step whose answer has no `running: true` is done. */
 type Job = { job?: string; running?: boolean; elapsed_ms?: number };
-type Preview = Job & { preview?: boolean; plan?: string; status?: string; what?: string; decisions?: MemoryDecision[] };
+type Preview = Job & { preview?: boolean; plan?: string; day?: string; status?: string; what?: string; decisions?: MemoryDecision[] };
 type Applied = Job & { ran?: boolean; trace_id?: string; at?: number; status?: string; what?: string };
 type Done = { kind: "done"; ok: boolean; changes: number | null; why?: string; rows: MemoryChange[] };
-type State = { kind: "idle" } | { kind: "looking"; since: number } | { kind: "plan"; plan: string; lines: Planned[] } | { kind: "making"; since: number }
+type State = { kind: "idle" } | { kind: "looking"; since: number } | { kind: "plan"; plan: string; lines: Planned[]; day: string } | { kind: "making"; since: number }
   | Done | { kind: "failed"; why: string };
 
 /** How often a running step is read back, and how many reads in a row may fail (a blip) before it is told as failed. */
@@ -50,7 +51,7 @@ export function took(ms: number): string {
 
 export const TIDY = {
   button: "Tidy memory now", busy: "Tidying…",
-  title: "Shows what the overnight tidy-up would do now: merge repeats, retire what is out of date, file what is new. Nothing changes until you say so.",
+  title: "Shows what the overnight tidy-up would do now with today's notes: merge repeats, retire what is out of date, file what is new. Nothing changes until you say so.",
   looking: (ms: number) => `Reading your notes… ${took(ms)}. This can take a few minutes.`,
   making: (ms: number) => `Tidying memory… ${took(ms)}`,
   verb: { keep: "Keep", change: "Merge", forget: "Forget", hold: "Hold for you" },
@@ -62,7 +63,11 @@ export const TIDY = {
   },
   more: (n: number) => `and ${n} more`,
   confirm: "Tidy up", cancel: "Not now",
-  nothing: "Nothing needs tidying.",
+  /** Which notes it read, so "nothing" is never read as "nothing anywhere": the page names the day the server did. */
+  nothing: (day: string) => {
+    const said = dayWords(day);
+    return `Nothing needs tidying in ${said === "Today" ? "today's" : said === "Yesterday" ? "yesterday's" : said ? `${said}'s` : "the"} notes.`;
+  },
   done: (n: number | null) => (n === null ? "Tidy-up finished." : n === 0 ? "Tidy-up finished. Nothing needed changing." : `Tidy-up finished. ${n} change${n === 1 ? "" : "s"}.`),
   ended: (why: string) => `The tidy-up did not finish${why ? `: ${why}` : "."}`,
   failed: (why: string) => `It did not start: ${why}`,
@@ -119,7 +124,7 @@ export function TidyNow({ changed, left = false }: { changed: () => void; left?:
     api<Preview>("/memory/curate", { method: "POST", body: { preview: true } })
       .then((started) => finished(started, "looking"))
       .then((got) => (got.status === "ok" && got.plan
-        ? set({ kind: "plan", plan: got.plan, lines: planned(got.decisions) })
+        ? set({ kind: "plan", plan: got.plan, lines: planned(got.decisions), day: got.day ?? "" })
         : set({ kind: "done", ok: false, changes: null, why: firstLine(got.what), rows: [] })))
       .catch((e: unknown) => set({ kind: "failed", why: errorText(e) }));
   };
@@ -173,7 +178,7 @@ export function TidyNow({ changed, left = false }: { changed: () => void; left?:
     <span className={`inline-flex flex-wrap items-center gap-x-3 gap-y-1 ${left ? "justify-start" : "justify-end"}`}>
       <span role="status" className="text-meta text-fg-dim">
         {state.kind === "looking" ? TIDY.looking(now - state.since) : state.kind === "making" ? TIDY.making(now - state.since)
-          : state.kind === "plan" && !state.lines.length ? TIDY.nothing
+          : state.kind === "plan" && !state.lines.length ? TIDY.nothing(state.day)
           : state.kind === "plan" ? <span data-testid="tidy-plan">
               {TIDY.plan(state.lines)}
               <ul className="m-0 list-none p-0">
