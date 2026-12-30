@@ -15,7 +15,7 @@ export const ACTIONS: Record<string, FindingAction> = {
   "vault-actor": { label: "Open the Vault", to: "/vault" },
   "job-outside-window": { label: "Open Tasks", to: "/tasks" },
   "repeated-denials": { label: "See what was refused", to: "/activity/refused" },
-  "connector-silent": { label: "Open Plugins", to: "/plugins" },
+  "connector-silent": { label: "Open Connectors", to: "/plugins" },
   "critic-overridden": { label: "See what you allowed", to: "/activity/asked" },
 };
 

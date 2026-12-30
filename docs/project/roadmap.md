@@ -28,7 +28,7 @@ Add a thumbs-up or a use case on an item's issue, or ask in
 
 Known gaps. They are listed so you can plan around them, not promised.
 
-- **Checked Home Assistant and Proxmox plugins,** each reaching one LAN host. [#40](https://github.com/selfhosted-agents/openassist/issues/40)
+- **Checked Home Assistant and Proxmox connectors,** each reaching one LAN host. [#40](https://github.com/selfhosted-agents/openassist/issues/40)
 - **Import memory** from another assistant. [#41](https://github.com/selfhosted-agents/openassist/issues/41)
 - **Google without your own OAuth client.** [#42](https://github.com/selfhosted-agents/openassist/issues/42)
 - **A light install.** Fewer long-running containers; today there are twelve.

@@ -68,8 +68,8 @@ def test_a_work_space_names_its_blocks_and_the_rules_they_read_and_none_has_read
     rules = {r["id"]: r for r in answer.json()["watch"]}
     assert set(rules) == {"agenda", "unread", "prs", "assigned"}
     assert rules["agenda"]["tool"] == "get_events" and rules["prs"]["tool"] == "search_pull_requests"
-    assert all(r["state"] == "off" for r in rules.values()), "no plugin is installed here, so no rule runs and each says why"
-    assert answer.json()["missing"] == ["github", "google-workspace"], "and the page is told which plugins are not there at all, so it offers to add one and not to turn a position on"
+    assert all(r["state"] == "off" for r in rules.values()), "no connector is installed here, so no rule runs and each says why"
+    assert answer.json()["missing"] == ["github", "google-workspace"], "and the page is told which connectors are not there at all, so it offers to add one and not to turn a position on"
 
 
 def test_the_documents_space_names_each_widget_of_its_file_index_and_the_page_draws_them(client, db):

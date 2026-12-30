@@ -48,7 +48,7 @@ describe("what is not built is not drawn", () => {
 describe("Reconnect", () => {
   const row = async () => (await screen.findByText("google-token")).closest("li")!;
 
-  it("starts the plugin's own consent flow for that grant and opens it in a tab, then reads the list again when the owner comes back", async () => {
+  it("starts the connector's own consent flow for that grant and opens it in a tab, then reads the list again when the owner comes back", async () => {
     open();
     fireEvent.click(within(await row()).getByRole("button", { name: "Reconnect google-token" }));
     await waitFor(() => expect(mocks.consent).toHaveBeenCalledTimes(1));

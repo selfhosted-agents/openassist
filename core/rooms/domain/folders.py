@@ -32,7 +32,7 @@ def unreadable(where: str, *, desktop: bool) -> str:
     if desktop:
         return (f"{lead} It is not shared with Docker (Docker Desktop: Settings > Resources > File sharing), or macOS privacy settings keep "
                 f"Docker from it (System Settings > Privacy & Security > Files and Folders).")
-    return (f"{lead} On Linux: plugins look as user {LOOKS_AS}, and this folder lets in only its owner and group. Pick a folder you share on "
+    return (f"{lead} On Linux: connectors look as user {LOOKS_AS}, and this folder lets in only its owner and group. Pick a folder you share on "
             f"purpose, or let only that user in: sudo setfacl -m u:{LOOKS_AS}:rx {where} (sudo apt install acl if setfacl is missing). Its private "
             f"subfolders (mode 0700) stay closed until shared the same way. chmod o+rx would open it to every account here.")
 

@@ -213,7 +213,7 @@ def decide(conn: sqlite3.Connection, approval_id: int, decision: str, *, by: str
     if scope in (*decision_mac.WIDENING, ALWAYS) and subject["rule"] in ONCE_ONLY_RULES and not _space_read(subject, scope):
         # A send to an address the owner did not type: a yes is for that send once (rt-10), and the sentinel writes no grant for it. Another space's plugin
         # likewise: "always" would set the tool to Allow, which is not what the card asks (`core.agent.spacehold`).
-        raise ValueError("another space's plugin takes Allow once, Deny or, for a read, Allow its reads in this chat"
+        raise ValueError("another space's connector takes Allow once, Deny or, for a read, Allow its reads in this chat"
                          if subject["rule"] == "SPACE:elsewhere" else
                          "a send to an address you did not type takes Allow once or Deny; a reply to it again asks again")
     content = view["content"]

@@ -71,7 +71,7 @@ def _cmd_schedule(args: argparse.Namespace) -> int:
         # THE RUNNING SCHEDULE, the same one the clock and Run now read: a job whose
         # connector is not connected fetches nothing, so it is refused rather than run.
         if job.name not in {j.name for j in running_jobs(jobs)}:
-            print(f"{job.name} fetches for the {job.connector} connector, which is not "
+            print(f"{job.name} fetches for the {job.connector} account, which is not "
                   f"connected — connect it first", file=sys.stderr)
             return 2
         from core.jobs.scheduler.daemon import run_job

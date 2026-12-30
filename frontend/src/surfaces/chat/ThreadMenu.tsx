@@ -164,7 +164,7 @@ export default function ThreadMenu({ thread, onClose, onChanged, onRename, start
                 <p className="m-0 px-3.5 py-3 text-ui text-fg-dimmer">No space is installed yet. Make one from Spaces.</p>
               ) : null}
             </Frame>
-            <p className="m-0 mt-2 text-meta text-fg-dimmer">A chat uses its space's plugins without asking; another space's plugin asks first.</p>
+            <p className="m-0 mt-2 text-meta text-fg-dimmer">A chat uses its space's connectors without asking; another space's connector asks first.</p>
           </>
         ) : null}
         {step === "delete" ? (

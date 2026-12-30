@@ -105,7 +105,7 @@ class Profile:
             # The one row that is not this instance's own: the credential boundary is one process per
             # machine, shared by every instance, so "isolated" is never true of it.
             ("vault", f"{_hostd_addr()}  (SHARED with every instance on this "
-                            f"machine — connector credentials are not isolated)"),
+                            f"machine — account credentials are not isolated)"),
             ("scheduler", "enabled" if self.scheduler_enabled else "disabled"),
         ]
         width = max(len(k) for k, _ in rows)

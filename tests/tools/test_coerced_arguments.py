@@ -211,7 +211,7 @@ def test_a_search_called_as_if_it_were_a_plugins_tool_is_the_search():
     (found,) = toolbox.typed_calls((ToolCall(id="c1", name=f"mcp__{mcptools.SEARCH}", arguments={"queries": ["gmail list labels"]}),))
     assert found == ToolCall(id="c1", name=mcptools.SEARCH, arguments={"queries": ["gmail list labels"]})
     plugin = call("mcp__google-workspace__list_gmail_labels")
-    assert toolbox.typed_calls((plugin,)) == (plugin,), "a plugin's own tool keeps its name"
+    assert toolbox.typed_calls((plugin,)) == (plugin,), "a connector's own tool keeps its name"
 
 
 def test_a_bridges_doubled_prefix_is_the_offered_tool_it_names_and_never_one_not_offered():

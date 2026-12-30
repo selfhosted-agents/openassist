@@ -72,7 +72,7 @@ def test_a_list_that_is_not_whole_is_a_store_error_and_never_an_empty_list(tmp_p
 
 
 def test_a_name_a_plugin_of_the_list_also_holds_refuses_the_whole_list(tmp_path):
-    with pytest.raises(StoreError, match="homelab is both a plugin and a space"):
+    with pytest.raises(StoreError, match="homelab is both a connector and a space"):
         checked.load(listing(tmp_path, [ENTRY], plugins=[{"name": "homelab"}]))
 
 

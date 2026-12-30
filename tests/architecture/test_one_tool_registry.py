@@ -86,7 +86,7 @@ class _Session:
 
     def call(self, tool, arguments, *, ticket="", ns=""):
         self.calls.append((tool, arguments, ticket, ns))
-        return "the plugin's answer"
+        return "the connector's answer"
 
 
 def test_a_plugin_tool_is_the_same_record(monkeypatch):
@@ -103,5 +103,5 @@ def test_a_plugin_tool_is_the_same_record(monkeypatch):
     assert registry.get(mcptools.SEARCH) is mcptools.SEARCH_TOOL
 
     result = read.run({"path": "a.md"}, registry.ToolContext(conn=None, ns="work", cwd=".", ticket="tk", span_id="c1"))
-    assert result.text == "the plugin's answer" and result.reason is None
+    assert result.text == "the connector's answer" and result.reason is None
     assert session.calls == [("read_file", {"path": "a.md"}, "tk", "work")]

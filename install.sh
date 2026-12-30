@@ -647,15 +647,15 @@ settle_docker_gid() {
   if [ -n "$have" ]; then
     if [ -n "$gid" ] && [ "$gid" != "$have" ]; then
       warn "keeping OPENASSIST_DOCKER_GID=$have from .env; the Docker socket's group is $gid" \
-        "delete that line from .env and run this again if plugins cannot start"
+        "delete that line from .env and run this again if connectors cannot start"
     else
-      say OK "the Docker socket's group for plugins: $have"
+      say OK "the Docker socket's group for connectors: $have"
     fi
   elif [ -n "$gid" ]; then
     append_line "OPENASSIST_DOCKER_GID=$gid" "$env_file"
-    say OK "the Docker socket's group for plugins: $gid (written to .env)"
+    say OK "the Docker socket's group for connectors: $gid (written to .env)"
   else
-    warn "could not read the Docker socket's group; plugins will not start" \
+    warn "could not read the Docker socket's group; connectors will not start" \
       "echo \"OPENASSIST_DOCKER_GID=\$(stat -c %g $sock)\" >> .env, then run this again"
   fi
 }

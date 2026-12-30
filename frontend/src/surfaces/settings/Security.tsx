@@ -154,7 +154,7 @@ function Connects() {
       <Label>Connected accounts</Label>
       <Group label="connected accounts">
         {status.error ? (
-          <Item title="Not loaded" below={<Said text={`the connectors did not load: ${status.error}`} bad />}>
+          <Item title="Not loaded" below={<Said text={`the accounts did not load: ${status.error}`} bad />}>
             <Button onClick={status.reload}>Try again</Button>
           </Item>
         ) : null}

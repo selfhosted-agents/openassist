@@ -95,7 +95,7 @@ def check(ticket: str, *, key: Ed25519PublicKey | None, now_ms: float, plugin: s
     claims = _claims(ticket, key)
     expires = _expires(claims, now_ms)
     if claims.get("kind") != "plugin":
-        raise Refused("wrong_kind", "this is not a plugin ticket")
+        raise Refused("wrong_kind", "this is not a connector ticket")
     name = wire_name(plugin, tool)
     if claims.get("tool") != name:
         raise Refused("wrong_tool", "the ticket is for another tool")

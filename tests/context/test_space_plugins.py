@@ -49,7 +49,7 @@ def chat_in(conn, space: str | None, *, job: str | None = None) -> str:
 
 def test_a_chat_sees_its_spaces_plugins_and_the_every_chat_ones_and_another_spaces_plugin_is_away(conn, path):
     files = sources.reach_of_run(conn, chat_in(conn, "files"))
-    assert files.here("checked:filesystem") and files.here("registry:io.github.acme/notes") and files.here("checked:gatus"), "a plugin no space names is everyone's"
+    assert files.here("checked:filesystem") and files.here("registry:io.github.acme/notes") and files.here("checked:gatus"), "a connector no space names is everyone's"
     assert not files.here("checked:ledger") and files.away("checked:ledger") == ("Projects",)
     assert files.own("checked:filesystem") and not files.own("checked:gatus")
 
@@ -59,7 +59,7 @@ def test_a_chat_sees_its_spaces_plugins_and_the_every_chat_ones_and_another_spac
 
     SqliteEverywhere(lambda: migrations.connect(path)).mark("checked:ledger", True)
     assert sources.reach_of_run(conn, chat_in(conn, None)).here("checked:ledger"), "the owner set it for every chat"
-    assert sources.reach_of_run(conn, chat_in(conn, None, job="nightly")) is None, "a scheduled task's run is no chat: it keeps every plugin"
+    assert sources.reach_of_run(conn, chat_in(conn, None, job="nightly")) is None, "a scheduled task's run is no chat: it keeps every connector"
 
 
 def test_a_space_that_does_not_read_leaves_the_chat_no_plugin_and_says_so(conn, monkeypatch, caplog):
@@ -77,9 +77,9 @@ def test_a_scheduled_tasks_prompt_and_a_task_it_spawns_name_every_plugin_before_
     world.install()                                    # widgets, which the Projects space names
     queued = parent_run(conn)                          # the row `runbus.launch` queues: no job on it yet
     job = context_mod._turn_plugins(conn, RunRequest(text="x", trace_id=queued, job="nightly"), Context(trace_id=queued))
-    assert job == {"widgets": ("get_me", "create_issue")}, "the job's prompt names the plugins its loop is offered"
+    assert job == {"widgets": ("get_me", "create_issue")}, "the job's prompt names the connectors its loop is offered"
     chat = context_mod._turn_plugins(conn, RunRequest(text="x", trace_id=queued), Context(trace_id=queued))
-    assert chat == {} and chat.away, "the same row asked as a chat in no space: Projects' plugin is only found"
+    assert chat == {} and chat.away, "the same row asked as a chat in no space: Projects' connector is only found"
 
     child = subagents.create_row(conn, parent_run(conn, job="nightly"), "span-1", title="read the notes")
     task = context_mod._turn_plugins(conn, RunRequest(text="x", trace_id=child, source=subagents.KIND), Context(trace_id=child))

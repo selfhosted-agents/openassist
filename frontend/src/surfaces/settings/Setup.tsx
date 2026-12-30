@@ -22,7 +22,7 @@ import { Group, Item, type Save, type SettingsPayload } from "./parts";
 /** The sentence under a switch: what was started and where it waits, or what did not start. */
 function told(out: { started: string[]; spaces: string[]; failed: { title: string; why: string }[] }): string {
   const cards = out.started.length + out.spaces.length;
-  const ok = cards ? `${cards} card${cards === 1 ? " waits" : "s wait"} for your OK in Plugins.` : "Nothing new to start: what it brings is already there or waiting.";
+  const ok = cards ? `${cards} card${cards === 1 ? " waits" : "s wait"} for your OK in Connectors.` : "Nothing new to start: what it brings is already there or waiting.";
   return out.failed.length ? `${ok} Not started: ${out.failed.map((f) => `${f.title} (${f.why})`).join("; ")}.` : ok;
 }
 
@@ -30,7 +30,7 @@ function told(out: { started: string[]; spaces: string[]; failed: { title: strin
 function brings(chosen: SpacePreset, checked: Checked[]): string {
   const spaces = chosen.spaces.filter((s) => !s.held).length;
   const plugins = chosen.picks.filter((source) => startable(source, checked)).length;
-  const parts = [spaces ? `${spaces} ${spaces === 1 ? "space" : "spaces"}` : "", plugins ? `${plugins} ${plugins === 1 ? "plugin" : "plugins"}` : ""].filter(Boolean);
+  const parts = [spaces ? `${spaces} ${spaces === 1 ? "space" : "spaces"}` : "", plugins ? `${plugins} ${plugins === 1 ? "connector" : "connectors"}` : ""].filter(Boolean);
   return parts.length ? `This will ask to install ${parts.join(" and ")}. Nothing is installed until you approve each.` : "It has nothing new to install, so nothing changes but the choice.";
 }
 
@@ -87,7 +87,7 @@ export function Setup({ settings, save, reload }: { settings: SettingsPayload; s
           desc={now ? <Shown text={now.layout} /> : "Pick one below to start its spaces. Chat, memory and web search work without any."}>
           {now ? <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-m bg-surface-3 text-fg-dim"><Icon name={spaceIcon(now.icon)} size={18} /></span> : null}
         </Item>
-        <Item id="set-switch-setup" title="Switch starter setup" desc="Starts the cards for its spaces and plugins. Nothing is installed until you approve each, and nothing is removed."
+        <Item id="set-switch-setup" title="Switch starter setup" desc="Starts the cards for its spaces and connectors. Nothing is installed until you approve each, and nothing is removed."
           below={<><Said text={presets.error ? `The presets could not be read: ${presets.error}` : said?.text ?? null} bad={Boolean(presets.error) || said?.bad} /></>}>
           {/* Five names do not fit one line of a phone: they wrap, each a full-height tap. */}
           {list.length ? (

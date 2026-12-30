@@ -53,7 +53,7 @@ def with_trust(run_once: Callable[[RoomSpec, float, int], Ran], cert_image: str,
         raise Refused("lan_unpinned", f"{unpinned[0].host} is spoken to over https with no pinned certificate, so the room did not start: a certificate that changes is a new tap")
     if example := [entry for entry in spec.lan if entry.example_ca]:
         raise Refused("lan_unpinned", f"{example[0].host} still holds the example CA the list ships, which no host's certificate chains to, so the room did not start: "
-                                      "give the CA that issued its certificate in your lab file, and update the plugin")
+                                      "give the CA that issued its certificate in your lab file, and update the connector")
     pinned = [entry for entry in spec.lan if entry.pin]
     authorities = [entry.ca for entry in spec.lan if entry.ca]
     if not pinned and not authorities:
@@ -66,6 +66,6 @@ def with_trust(run_once: Callable[[RoomSpec, float, int], Ran], cert_image: str,
         if trust.fingerprint(der) != entry.pin:
             raise Refused("lan_certificate_changed",
                           f"{entry.host} presented a certificate that is not the one the card pinned ({colon(entry.pin)}). "
-                          "Nothing was changed; if you replaced it, update the plugin to pin the new one.")
+                          "Nothing was changed; if you replaced it, update the connector to pin the new one.")
         certificates.append(trust.pem(der))
     return replace(delivery, files=(*delivery.files, File(trust.CA_PATH, "".join(certificates))), env=(*delivery.env, *trust.env()))

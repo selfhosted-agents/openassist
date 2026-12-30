@@ -69,7 +69,7 @@ def load(slug: str) -> Manifest:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise ManifestError(
-            f"no consent manifest for {slug!r}. A connector without one cannot ask for "
+            f"no consent manifest for {slug!r}. An account without one cannot ask for "
             f"consent, so it cannot be connected: add {path}."
         ) from None
     except json.JSONDecodeError as exc:

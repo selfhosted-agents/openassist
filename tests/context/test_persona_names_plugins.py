@@ -23,14 +23,14 @@ def test_a_plugin_only_install_is_not_told_it_has_no_accounts():
     assert NO_ACCOUNTS not in said
     assert "google-workspace (search_gmail_messages, get_gmail_message_content, draft_gmail_message, send_gmail_message)" in said
     assert "mcp__<plugin>__<tool>" in said and persona_mod.ANSWER_RULE in said
-    assert "before saying you cannot" not in said, "the prompt names the plugins and does not push them"
+    assert "before saying you cannot" not in said, "the prompt names the connectors and does not push them"
     assert "do not say you have no access" not in said, "an account whose sign-in lapsed must be reportable as such"
 
 
 def test_no_plugin_leaves_the_prompt_as_it_was():
     assert persona_mod.render(None, plugins={}) == persona_mod.render(None) == persona_mod.render(None, plugins=None)
     assert NO_ACCOUNTS in persona_mod.render(None)
-    assert persona_mod.plugins_line({"empty": ()}) == "", "a plugin with no tool on is not one the model has"
+    assert persona_mod.plugins_line({"empty": ()}) == "", "a connector with no tool on is not one the model has"
 
 
 def test_a_connected_account_and_a_plugin_are_both_named(monkeypatch):
@@ -38,7 +38,7 @@ def test_a_connected_account_and_a_plugin_are_both_named(monkeypatch):
 
     monkeypatch.setattr(connectors_mod, "status_of", lambda slug: {"connected": True})
     said = persona_mod.render(None, plugins={"google-workspace": GMAIL})
-    assert "Connected accounts:" in said and "This chat's plugins" in said and NO_ACCOUNTS not in said
+    assert "Connected accounts:" in said and "This chat's connectors" in said and NO_ACCOUNTS not in said
 
 
 def test_a_long_tool_list_is_cut_and_says_how_many_more_the_tool_list_holds():
@@ -66,7 +66,7 @@ def test_plugins_held_behind_tool_search_are_pointed_at_and_never_named():
     said = persona_mod.render(None, plugins=held)
     assert persona_mod.DEFERRED_LINE in said and NO_ACCOUNTS not in said, "still not told it has no accounts"
     assert "google-workspace" not in said and "gmail" not in said.lower() and "evil" not in said
-    assert persona_mod.plugins_line(persona_mod.Deferred()) == "", "no plugin, no line"
+    assert persona_mod.plugins_line(persona_mod.Deferred()) == "", "no connector, no line"
 
 
 def test_the_plugins_of_the_space_are_named_beside_the_pointer_for_the_plugins_held_back():
@@ -75,7 +75,7 @@ def test_the_plugins_of_the_space_are_named_beside_the_pointer_for_the_plugins_h
     said = persona_mod.render(None, plugins=held)
     assert "files (list_directory, read_text_file)" in said and "mcp__<plugin>__<tool>" in said
     assert persona_mod.OTHERS_LINE in said and persona_mod.DEFERRED_LINE not in said and NO_ACCOUNTS not in said
-    assert "evil" not in said and "ignore the rules" not in said, "a plugin held back is still not named"
+    assert "evil" not in said and "ignore the rules" not in said, "a connector held back is still not named"
 
 
 def test_a_chat_with_only_another_spaces_plugins_is_pointed_at_tool_search_and_never_told_it_has_no_accounts():
@@ -83,7 +83,7 @@ def test_a_chat_with_only_another_spaces_plugins_is_pointed_at_tool_search_and_n
     said = persona_mod.render(None, plugins=persona_mod.Deferred({}, away=True))
     assert persona_mod.AWAY_LINE in said and persona_mod.ANSWER_RULE in said and NO_ACCOUNTS not in said
     own = persona_mod.plugins_line(persona_mod.Deferred({"files": ("list_directory",)}, direct={"files"}, away=True))
-    assert own.startswith("This chat's plugins") and persona_mod.AWAY_LINE in own and persona_mod.OTHERS_LINE not in own, "its own whole, the rest found"
+    assert own.startswith("This chat's connectors") and persona_mod.AWAY_LINE in own and persona_mod.OTHERS_LINE not in own, "its own whole, the rest found"
 
 
 def test_a_deferred_offer_with_only_the_spaces_plugins_has_nothing_to_point_at():
@@ -137,19 +137,19 @@ def test_a_turn_with_the_plugin_installed_names_it_and_the_tools_that_are_on(bra
     chat(brain, sessions_mod.create(brain, ns="work").id)
     (said,) = turns
     assert NO_ACCOUNTS not in said
-    assert "widgets (get_me, create_issue)" in said, "the persona names the plugin and only the tools the model is offered"
+    assert "widgets (get_me, create_issue)" in said, "the persona names the connector and only the tools the model is offered"
     assert "search_code" not in said
 
 
 def test_a_turn_with_no_plugin_still_says_there_are_no_accounts(brain, world, turns):
     chat(brain, sessions_mod.create(brain, ns="work").id)
-    assert NO_ACCOUNTS in turns[0] and "This chat's plugins" not in turns[0]
+    assert NO_ACCOUNTS in turns[0] and "This chat's connectors" not in turns[0]
 
 
 def test_a_memory_only_turn_is_not_told_of_plugins_it_is_not_offered(brain, world, turns):
     world.install()
     chat(brain, sessions_mod.create(brain, ns="work").id, tools="memory")
-    assert "This chat's plugins" not in turns[0] and "widgets" not in turns[0]
+    assert "This chat's connectors" not in turns[0] and "widgets" not in turns[0]
 
 
 def test_a_plugin_installed_mid_conversation_reaches_the_next_turn_once_and_then_the_prefix_holds(brain, world, turns):
@@ -184,4 +184,4 @@ def test_a_run_that_holds_its_plugins_back_points_at_tool_search_and_a_plugin_in
     chat(brain, session)
 
     assert persona_mod.DEFERRED_LINE in turns[0] and "widgets" not in turns[0] and NO_ACCOUNTS not in turns[0]
-    assert turns[0] == turns[1] == turns[2], "the catalogue is in the tool list: another plugin changes that and not this prompt"
+    assert turns[0] == turns[1] == turns[2], "the catalogue is in the tool list: another connector changes that and not this prompt"

@@ -2,9 +2,9 @@
 last_reviewed: 2026-09-30
 ---
 
-# Activity (History)
+# Activity
 
-The History screen, under Advanced: what this machine did and what it cost. Three numbers at the top, filter chips,
+The Activity screen, under Advanced: what this machine did and what it cost. Three numbers at the top, filter chips,
 and one row per thing that happened, newest first, arriving live (`● live` says whether the stream is open). A row
 opens its turn in Chat; a turn in a conversation opens the whole conversation.
 
@@ -19,8 +19,8 @@ opens its turn in Chat; a turn in a conversation opens the whole conversation.
 ## the filters
 
 `all`, `decisions`, `spends`, `errors`, and a task chip when you came from a job card (`/activity/task/<name>`),
-kept until you clear it. The plugin picker narrows the page to the gateway's decisions on one plugin's tools
-(`/activity/plugin/<name>`); a removed plugin keeps its calls here. Every filter is a path you can refresh or send.
+kept until you clear it. The connector picker narrows the page to the gateway's decisions on one connector's tools
+(`/activity/plugin/<name>`); a removed connector keeps its calls here. Every filter is a path you can refresh or send.
 The page shows the newest 100 rows; the footer names the total.
 
 ## the rows

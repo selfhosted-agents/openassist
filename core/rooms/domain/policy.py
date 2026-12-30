@@ -38,11 +38,11 @@ class Policy:
         """Raises `Refused` for the first rule the spec breaks."""
         _refuse_its_shape(spec)
         if not spec.plugin:
-            raise Refused("plugin_required", "a room names the plugin it runs for: its image and its roots are that plugin's")
+            raise Refused("plugin_required", "a room names the connector it runs for: its image and its roots are that connector's")
         if spec.image:
-            raise Refused("image_named", "a room's image is the broker's to name, from the plugin store; a start that names one is refused")
+            raise Refused("image_named", "a room's image is the broker's to name, from the connector store; a start that names one is refused")
         if spec.mounts:
-            raise Refused("mounts_named", "a room's folders are its plugin's declared files and the owner's settings (`mounts.py`); "
+            raise Refused("mounts_named", "a room's folders are its connector's declared files and the owner's settings (`mounts.py`); "
                                           "a start that names one is refused")
 
     def check_own(self, spec: RoomSpec, probe_image: str = "") -> None:
@@ -51,17 +51,17 @@ class Policy:
         rule broken."""
         _refuse_its_shape(spec)
         if spec.plugin or spec.workload or spec.spec_digest:
-            raise Refused("own_names_plugin", "a room of the broker's own runs for no plugin")
+            raise Refused("own_names_plugin", "a room of the broker's own runs for no connector")
         if spec.mounts and not (is_fill(spec, self.gate_image) or is_probe(spec, probe_image) or is_listing(spec, probe_image)):
             raise Refused("own_has_mounts", "a room of the broker's own mounts nothing but the gate volume, to fill it, and read-only directories "
                                             "of the host, to look at the way to a folder or to list one")
         if spec.secret_names:
             raise Refused("own_has_secrets", "a room of the broker's own holds no secret")
         if spec.lan and not is_cert_probe(spec, self.cert_image):
-            raise Refused("own_has_lan", "a room of the broker's own reaches no host of the owner's network: that is a plugin's, after the owner's tap, "
+            raise Refused("own_has_lan", "a room of the broker's own reaches no host of the owner's network: that is a connector's, after the owner's tap, "
                                          "and the one check that reads a pinned host's certificate")
         if not spec.image:
-            raise Refused("own_image_required", "a room of the broker's own names its image: there is no plugin to fill it from")
+            raise Refused("own_image_required", "a room of the broker's own names its image: there is no connector to fill it from")
         if not PINNED_IMAGE.fullmatch(spec.image):
             raise Refused("own_image_unpinned", "a room of the broker's own has egress, so its image is pinned by @sha256:<64 hex>, never a tag")
         if not spec.command:

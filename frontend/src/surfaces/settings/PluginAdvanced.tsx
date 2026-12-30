@@ -21,7 +21,7 @@ const RUNTIMES = [
   { key: "kata", label: "Strongest isolation", hint: "kata, Kata Containers: each sandbox in its own lightweight VM" },
 ];
 export const NOT_INSTALLED = "Not installed on this machine";
-const HELP = "A plugin's risk level sets where its tools start, which Allows are warned about and whether its folders are read-only. It changes no switch you set.";
+const HELP = "A connector's risk level sets where its tools start, which Allows are warned about and whether its folders are read-only. It changes no switch you set.";
 
 function Overrides({ plugin, detail, reload }: { plugin: Plugin; detail: PluginDetail; reload: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -74,7 +74,7 @@ function One({ plugin }: { plugin: Plugin }) {
   return (
     <Card title={plugin.title}>
       <div role="region" aria-label={plugin.title}>
-        <Loaded resource={found} skeleton={2} read="this plugin" missing={{ title: "No plugin by that name." }}>
+        <Loaded resource={found} skeleton={2} read="this connector" missing={{ title: "No connector by that name." }}>
           {(detail) => <Overrides plugin={plugin} detail={detail} reload={found.reload} />}
         </Loaded>
       </div>
@@ -88,11 +88,11 @@ const installed = (rows: Plugin[]) => rows.filter((row) => row.job === undefined
 export default function PluginAdvanced() {
   const list = useResource<Plugin[]>(() => api<Plugin[]>("/plugins"), []);
   return (
-    <section aria-label="plugin overrides">
-      <h3 className="m-0 mb-1 text-ui font-semibold text-fg-dim">Plugin risk level</h3>
+    <section aria-label="connector overrides">
+      <h3 className="m-0 mb-1 text-ui font-semibold text-fg-dim">Connector risk level</h3>
       <p className="m-0 mb-3 max-w-prose text-meta text-fg-dimmer">{HELP}</p>
-      <Loaded resource={list} read="the plugins" skeleton={3} isEmpty={(rows) => installed(rows).length === 0}
-        empty={{ title: "No plugin is installed.", hint: "Add one from Plugins, and its risk level and isolation are here." }}>
+      <Loaded resource={list} read="the connectors" skeleton={3} isEmpty={(rows) => installed(rows).length === 0}
+        empty={{ title: "No connector is installed.", hint: "Add one from Connectors, and its risk level and isolation are here." }}>
         {(rows) => <div className="flex flex-col gap-gap">{installed(rows).map((row) => <One key={row.name} plugin={row} />)}</div>}
       </Loaded>
     </section>

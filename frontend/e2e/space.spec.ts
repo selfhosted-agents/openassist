@@ -16,7 +16,7 @@ const TEMPLATES = [
   { id: "homelab", name: "Homelab", icon: "server", blurb: "Servers, backups and what is running.", widgets: "", picks: [
     { name: "Proxmox", kind: "package", source: "" }, { name: "Grafana", kind: "checked", source: "checked:grafana" }], reads: { label: "Proxmox host URL", value: "node1.home.arpa:8006", folders: false },
     space: { title: "Homelab" } },
-  { id: "custom", name: "Custom", icon: "settings", blurb: "Start empty.", widgets: "", picks: [], reads: { label: "Sources", value: "Added with each plugin", folders: false }, space: { title: "My space" } },
+  { id: "custom", name: "Custom", icon: "settings", blurb: "Start empty.", widgets: "", picks: [], reads: { label: "Sources", value: "Added with each connector", folders: false }, space: { title: "My space" } },
 ];
 const rule = (id: string, plugin: string, tool: string, over: Record<string, unknown>) => ({
   id, plugin, tool, every: "15m", state: "ready", says: "", at: Date.now() - 4 * 60_000, tried: Date.now() - 4 * 60_000, data: null, ...over });
@@ -196,7 +196,7 @@ test("SP2 with no space installed the rail and the phone keep their Spaces way i
   const phone = info.project.name === "phone";
   const nav = page.getByRole("navigation", { name: phone ? "tabs" : "mission control views" });
   if (phone) {
-    await expect(nav.getByRole("link")).toHaveText([/^Today/, "Chat", "History", "Memory"]);
+    await expect(nav.getByRole("link")).toHaveText([/^Today/, "Chat", "Activity", "Memory"]);
     await nav.getByRole("button", { name: "More" }).click();
   }
   const way = (phone ? page.getByTestId("sheet") : nav).getByRole("link", { name: "Spaces", exact: true });
@@ -221,7 +221,7 @@ test("SP2 with no space installed the rail and the phone keep their Spaces way i
   }
 });
 
-test("SP3 the quick asks, Customize and the Plugins tab: a quick ask opens a chat with the words in its composer and sends nothing, a hidden block and a given name survive a reload, and the plugins say what the checked list says", async ({ page }, info) => {
+test("SP3 the quick asks, Customize and the Connectors tab: a quick ask opens a chat with the words in its composer and sends nothing, a hidden block and a given name survive a reload, and the connectors say what the checked list says", async ({ page }, info) => {
   await signedIn(page);
   const kept: Kept = { hide: [], title: null };
   const writes: Writes = [];
@@ -236,7 +236,7 @@ test("SP3 the quick asks, Customize and the Plugins tab: a quick ask opens a cha
   await expect(page.getByRole("button", { name: "New chat" })).toBeVisible();
   const tabs = page.getByRole("navigation", { name: "this space" });
   await expect(tabs.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
-  await expect(tabs.getByRole("link")).toHaveText([/^Dashboard$/, /^Chats/, /^Sources/, /^Plugins/, /^Memory$/]);
+  await expect(tabs.getByRole("link")).toHaveText([/^Dashboard$/, /^Chats/, /^Sources/, /^Connectors/, /^Memory$/]);
   await expect(page.getByRole("link", { name: /back to/ })).toHaveCount(0);
   await expectTouchable(page, "the head's buttons", page.getByRole("button", { name: /^(Customize|New chat)$/ }));
   await expectTouchable(page, "a tab", tabs.getByRole("link"));
@@ -278,9 +278,9 @@ test("SP3 the quick asks, Customize and the Plugins tab: a quick ask opens a cha
   expect(writes.slice(2)).toEqual([{ hide: [] }, { title: "Homelab" }]);
 
   // The Plugins tab: installed with its tier and state and its page, one tap to add a checked one, and nothing the checked list does not hold.
-  await tabs.getByRole("link", { name: /^Plugins/ }).click();
+  await tabs.getByRole("link", { name: /^Connectors/ }).click();
   await expect(page).toHaveURL(/\/app\/spaces\/homelab\/plugins$/);
-  const plugins = page.getByRole("list", { name: "plugins" });
+  const plugins = page.getByRole("list", { name: "connectors" });
   await expect(plugins.getByRole("link", { name: "Proxmox" })).toHaveAttribute("href", "/app/plugins/proxmox");
   await expect(plugins.getByText("Installed", { exact: true })).toBeVisible();
   await expect(plugins.getByRole("button", { name: "Add Grafana" })).toBeVisible();
@@ -290,10 +290,10 @@ test("SP3 the quick asks, Customize and the Plugins tab: a quick ask opens a cha
   await expect(plugins.getByText("Checked list · not installed")).toBeVisible();
   await expect(plugins.getByText(/mcp-thing/)).toHaveCount(0);
   // Add a plugin names another plugin in this space, from a sheet on this page.
-  await page.getByRole("button", { name: "Add a plugin" }).click();
-  await expect(page.getByRole("dialog", { name: "Add a plugin" })).toBeVisible();
+  await page.getByRole("button", { name: "Add a connector" }).click();
+  await expect(page.getByRole("dialog", { name: "Add a connector" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Add a plugin" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Add a connector" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /back to/ })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   for (const theme of ["light", "dark"]) {
@@ -393,9 +393,9 @@ test("SP5 the Chats, Sources and Memory tabs say what their routes say, and none
   const addSource = page.getByRole("button", { name: "Add a source" });
   await expectTouchable(page, "Add a source", addSource);
   await addSource.click();
-  await expect(page.getByRole("dialog", { name: "Add a plugin" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Add a connector" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Add a plugin" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Add a connector" })).toHaveCount(0);
   await expect(addSource).toBeFocused();
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);

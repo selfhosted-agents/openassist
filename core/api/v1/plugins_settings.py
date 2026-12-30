@@ -144,7 +144,7 @@ def put_plugin_switch(name: str, request: Request, body: Any = Body(default=None
 def _installed(request: Request, name: str) -> Any:
     """The console's door to the broker, for a plugin that is installed: 404 for one that is not."""
     if plugins_pages.collaborators(request.app.state.openassist_db)["store"].read(name) is None:
-        raise HTTPException(404, {"error": "no_such_plugin", "detail": "No plugin by that name."})
+        raise HTTPException(404, {"error": "no_such_plugin", "detail": "No connector by that name."})
     return request.app.state.plugin_rooms
 
 

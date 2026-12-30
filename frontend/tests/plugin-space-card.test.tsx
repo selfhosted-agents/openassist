@@ -22,7 +22,7 @@ const space = (over: Partial<SpaceCard> = {}): PluginCard => card({
   name: "homelab", version: "", source: "checked:homelab", image: { kind: "none", ref: "" }, tier_reason: "a space brings no host, secret, folder or code of its own, so nothing is scored",
   files: [], tools: [], space: { ...HOMELAB, ...over },
   can: ["keep its notes in an area of memory of its own", "show 1 widget on a page of its own"],
-  cant: ["install or change a plugin", "write or send through a plugin, or call anything but a read at Allow", "hold a secret, or reach a host of its own", "run code"],
+  cant: ["install or change a connector", "write or send through a connector, or call anything but a read at Allow", "hold a secret, or reach a host of its own", "run code"],
 });
 const open = () => render(
   <MemoryRouter initialEntries={[`/plugins/install/${JOB}`]}>
@@ -49,7 +49,7 @@ describe("the Space section", () => {
     expect(document.body.textContent).not.toMatch(/pinned by|image /);
   });
 
-  it("starts open and says the widgets by their names and where each comes from, the plugins it suggests by name, and the quick asks, with no block id, source string or tool in sight", async () => {
+  it("starts open and says the widgets by their names and where each comes from, the connectors it suggests by name, and the quick asks, with no block id, source string or tool in sight", async () => {
     serve(mocks.api, { plugin: space() });
     open();
     await screen.findByRole("heading", { name: "Homelab" });
@@ -60,13 +60,13 @@ describe("the Space section", () => {
     expect(widgets.getByText(/from Proxmox · also on Today/)).toBeTruthy();
     expect(screen.getByText("It reads from Proxmox, each on its own clock.")).toBeTruthy();
     expect(screen.getAllByText(/a read runs only when its tool is a read set to Allow, and never writes or sends/)).toHaveLength(1);
-    const plugins = within(screen.getByRole("list", { name: "suggested plugins" }));
+    const plugins = within(screen.getByRole("list", { name: "suggested connectors" }));
     expect(plugins.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Proxmox", "Grafana"]);
     expect(within(screen.getByRole("list", { name: "quick asks" })).getByText("Did every backup finish?")).toBeTruthy();
     expect(visibleText()).not.toMatch(/checked:|registry:|list_nodes|table of|node, status|every 15m/);
   });
 
-  it("keeps the exact reads, each rule's plugin, tool and arguments, one tap down in a fold that starts closed", async () => {
+  it("keeps the exact reads, each rule's connector, tool and arguments, one tap down in a fold that starts closed", async () => {
     serve(mocks.api, { plugin: space() });
     open();
     await screen.findByRole("heading", { name: "Homelab" });
@@ -109,7 +109,7 @@ describe("the Space section", () => {
     open();
     await screen.findByRole("heading", { name: "Homelab" });
     expect(screen.getByText(/It keeps its notes in an area of memory of its own/)).toBeTruthy();
-    for (const label of ["widgets", "exact reads", "suggested plugins", "quick asks"]) expect(screen.queryByRole("list", { name: label })).toBeNull();
+    for (const label of ["widgets", "exact reads", "suggested connectors", "quick asks"]) expect(screen.queryByRole("list", { name: label })).toBeNull();
     expect(screen.queryByRole("button", { name: /^The exact read/ })).toBeNull();
   });
 
@@ -120,7 +120,7 @@ describe("the Space section", () => {
     for (const name of [/^Tools/, /^Hosts/, /^Secrets/, /^Skills/]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
-  it("a plugin's card has no Space section", async () => {
+  it("a connector's card has no Space section", async () => {
     serve(mocks.api);
     open();
     await screen.findByRole("heading", { name: "Folder Reader" });
@@ -136,7 +136,7 @@ describe("the page a new space lands on", () => {
     expect(screen.getByText("Nothing is created until you accept this card.")).toBeTruthy();
   });
 
-  it("titles a plugin's card for what it does, not as a space's set-up", async () => {
+  it("titles a connector's card for what it does, not as a space's set-up", async () => {
     serve(mocks.api);
     open();
     await screen.findByRole("heading", { name: "Folder Reader" });
@@ -154,7 +154,7 @@ describe("the steps above the card", () => {
     expect(document.body.textContent).not.toMatch(/Pulling the image|Checking its tools/);
   });
 
-  it("still draws them for a plugin, whose install did both", async () => {
+  it("still draws them for a connector, whose install did both", async () => {
     serve(mocks.api);
     open();
     await screen.findByRole("heading", { name: "Folder Reader" });
@@ -163,19 +163,19 @@ describe("the steps above the card", () => {
 });
 
 describe("the tap on a space's card", () => {
-  it("installs with one decide, asks for no folder, says nothing was started, and opens the space and not a plugin page", async () => {
+  it("installs with one decide, asks for no folder, says nothing was started, and opens the space and not a connector page", async () => {
     serve(mocks.api, { plugin: space(), decide: () => Promise.resolve({
       id: CARD_ID, decision: "approved", resumed: false, status: "installed", connect: [],
-      output: "The space homelab is installed. It runs no code and installed no plugin." }) });
+      output: "The space homelab is installed. It runs no code and installed no connector." }) });
     open();
     await screen.findByRole("heading", { name: "Homelab" });
     const install = screen.getByRole("button", { name: /^Create space/ }) as HTMLButtonElement;
     expect(install.disabled).toBe(false);
     await act(async () => { fireEvent.click(install); });
-    expect(await screen.findByText("Created. Each plugin it suggests asks you on its own card.")).toBeTruthy();
-    expect(screen.getByText("The space homelab is installed. It runs no code and installed no plugin.")).toBeTruthy();
+    expect(await screen.findByText("Created. Each connector it suggests asks you on its own card.")).toBeTruthy();
+    expect(screen.getByText("The space homelab is installed. It runs no code and installed no connector.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open space" }).getAttribute("href")).toBe("/spaces/homelab");
-    expect(screen.queryByRole("link", { name: "Open plugin" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open connector" })).toBeNull();
     expect(calls(mocks.api).filter((c) => !c.startsWith("GET"))).toEqual([`POST /approvals/${CARD_ID}/decide`]);
   });
 

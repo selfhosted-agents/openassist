@@ -57,5 +57,5 @@ def test_a_contributed_surface_cannot_take_a_name_the_product_ships():
         pass
     else:
         raise AssertionError(
-            "a contributed lever took an unprefixed key, so a plugin can redefine what one "
+            "a contributed lever took an unprefixed key, so a connector can redefine what one "
             "turn may spend")

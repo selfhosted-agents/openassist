@@ -90,7 +90,7 @@ class SubagentSpec:
             return cls(task=task, title=title[:200], kind=kind, plugin=reader_mod.chosen_plugin(plugin))
         if plugin:
             raise SpawnRefused("spawn-invalid", f"plugin is for a {reader_mod.KIND} (kind={reader_mod.KIND}): "
-                               f"a task is not tied to one plugin")
+                               f"a task is not tied to one connector")
         return cls(task=task, title=title[:200],
                    effort=effort if effort in subagentroute.EFFORTS
                    else subagentroute.DEFAULT_EFFORT,

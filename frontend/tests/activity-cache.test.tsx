@@ -1,4 +1,4 @@
-/* History's Chats and runs tab keeps two tiles (how many runs, what today cost) and no longer draws the "Tool results" and "Today's cache" tiles, whose figures said nothing a person
+/* Activity's Chats and runs tab keeps two tiles (how many runs, what today cost) and no longer draws the "Tool results" and "Today's cache" tiles, whose figures said nothing a person
  * acts on. A run's own share of reused input is a line behind its Details (`cache_read / total_input` from the `/runs` item), and a run with no input says nothing rather than "NaN%" or "0%".
  */
 import { act, fireEvent, render, screen, within } from "@testing-library/react";

@@ -27,7 +27,7 @@ LIVE = FIXTURES / "plugin-lists.json"
 SNAPSHOT = FIXTURES / "hi-request.json"
 #: THE CEILING on what a fresh "hi" sends, at the estimator's rate: the persona and the registry's tools
 #: (`FIXED_PROMPT_TOKENS`), `tool_search` with the catalogue, and the folder pins.
-HI_TOKENS = 3232
+HI_TOKENS = 3237
 
 
 class _NoBroker:
@@ -108,6 +108,6 @@ def test_a_plain_hi_is_one_model_call_and_one_greeting(brain, reply):  # noqa: F
 if __name__ == "__main__" and sys.argv[1:] == ["--write"]:
     now = snapshot_of(sent())
     SNAPSHOT.write_text("\n".join([
-        "{", ' "from": "every plugin tool a fresh \\"hi\\" sends with two plugins installed (`plugin-lists.json`, filesystem given a folder), in order, at '
+        "{", ' "from": "every connector tool a fresh \\"hi\\" sends with two connectors installed (`plugin-lists.json`, filesystem given a folder), in order, at '
         '`discovery.schema_tokens`. Written by `python -m tests.tools.test_hi_budget --write`.",', ' "tools": [',
         ",\n".join(f"  {json.dumps(row)}" for row in now["tools"]), " ],", f' "tokens": {now["tokens"]}', "}", ""]), encoding="utf-8")

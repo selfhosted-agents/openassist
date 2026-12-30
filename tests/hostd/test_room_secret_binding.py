@@ -79,7 +79,7 @@ def test_a_secret_typed_for_one_plugin_is_not_lent_to_another_that_names_it(gate
     assert "refused" in rows()[-1]["outcome"] and VALUE not in json.dumps(rows())
 
     lent = ask(gateway, time_digest, "time")
-    assert (lent.status_code, lent.json()["secrets"]) == (200, {"a": VALUE}), "the control: its own plugin is lent it"
+    assert (lent.status_code, lent.json()["secrets"]) == (200, {"a": VALUE}), "the control: its own connector is lent it"
 
 
 def test_the_binding_is_listed_beside_the_entry_and_never_with_a_value(gateway, world):  # noqa: F811
@@ -88,7 +88,7 @@ def test_the_binding_is_listed_beside_the_entry_and_never_with_a_value(gateway, 
     row = listed()
     assert (row["plugin"], row["origin"]) == ("time", "checked:time") and row["scoped_to"] == ["room:a"] and VALUE not in json.dumps(row)
     assert type_in("b").status_code == 200
-    assert "plugin" not in listed("b"), "an entry typed for no plugin names none"
+    assert "plugin" not in listed("b"), "an entry typed for no connector names none"
 
 
 @attack("rt-57")
@@ -100,7 +100,7 @@ def test_an_entry_from_before_goes_to_the_one_plugin_that_declares_it_and_is_the
     assert (entry()["plugin"], entry()["origin"]) == ("time", "checked:time") and listed()["plugin"] == "time" and listed()["origin"] == "checked:time"
 
     clock_digest = install(world, "clock")
-    assert ask(gateway, clock_digest, "clock").status_code == 403, "a plugin installed after took the first one's token"
+    assert ask(gateway, clock_digest, "clock").status_code == 403, "a connector installed after took the first one's token"
     assert ask(gateway, time_digest, "time").status_code == 200
 
 
@@ -115,7 +115,7 @@ def test_an_entry_from_before_that_two_plugins_declare_is_lent_to_neither(gatewa
         assert "type it again" in refused.text
     assert "plugin" not in entry(), "an ambiguous entry was given to whoever asked first"
 
-    assert type_in(plugin="clock").status_code == 200, "the owner typing it on a plugin's page settles it"
+    assert type_in(plugin="clock").status_code == 200, "the owner typing it on a connector's page settles it"
     assert ask(gateway, clock_digest, "clock").json()["secrets"] == {"a": VALUE}
     assert ask(gateway, time_digest, "time").status_code == 403
 
@@ -181,7 +181,7 @@ def test_a_plugin_named_with_no_source_is_kept_for_the_source_its_sealed_spec_re
     digest = install(world, "time")
     assert plain_post(plugin="time").status_code == 200
     assert entry() == {"value": VALUE, "plugin": "time", "origin": "checked:time"} and listed()["origin"] == "checked:time"
-    assert ask(gateway, digest, "time").json()["secrets"] == {"a": VALUE}, "the plugin it was typed for is lent it"
+    assert ask(gateway, digest, "time").json()["secrets"] == {"a": VALUE}, "the connector it was typed for is lent it"
 
     world.write("clock", secret_names=["a"], origin="registry:ai.example/clock")
     assert full().put("/v1/vault/secret/b", headers=auth(), json={"value": NEWER, "plugin": "clock"}).status_code == 200
@@ -201,7 +201,7 @@ def test_a_plugin_of_the_same_name_from_another_source_is_not_lent_the_old_token
     """A removed plugin's token must not go to whoever takes its name: the binding is the name AND the source its spec records."""
     digest = install(world, "time")
     assert type_in(plugin="time").status_code == 200
-    assert ask(gateway, digest, "time").json()["secrets"] == {"a": VALUE}, "the control: the plugin it was typed for"
+    assert ask(gateway, digest, "time").json()["secrets"] == {"a": VALUE}, "the control: the connector it was typed for"
 
     spec, settings = world.write("time", secret_names=["a"], origin="registry:ai.example/time")
     another = roomspec.stored_room(spec, widgets.TOOLS, settings).spec.spec_digest

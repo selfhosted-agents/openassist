@@ -5,7 +5,7 @@ last_reviewed: 2026-12-28
 # Approvals and tool settings
 
 When does OpenAssist stop and ask you, what exactly are you agreeing to, and how do you make it ask more or less? A
-card is the stop. Allow, Ask and Off are the standing rules for a plugin's tools. Modes and "when should it ask me"
+card is the stop. Allow, Ask and Off are the standing rules for a connector's tools. Modes and "when should it ask me"
 tune the rest.
 
 ## The card
@@ -53,9 +53,9 @@ Each chat has a **Mode** control in the composer; **Settings > Assistant** sets 
 
 In all four, sending data out asks, as does a search with words you never typed in a private chat.
 
-## Allow, Ask or Off for each plugin tool
+## Allow, Ask or Off for each connector tool
 
-Open **Plugins**, pick a plugin: every tool it offers has one of three positions.
+Open **Connectors**, pick a connector: every tool it offers has one of three positions.
 
 - **Allow:** runs without a card.
 - **Ask:** every call shows a card with the exact arguments, and the tap approves that call and no other.
@@ -68,9 +68,9 @@ every tool starts at Ask. An unlabelled tool counts as a write.
   shows a warning first for a write or a send. Moving an on tool from Allow to Ask, or turning it Off, never asks.
 - **Allow is not the last word.** Your safety settings still apply, a send after the turn read outside text asks
   again, and a tool the checked list marks ask-only can never be set to Allow.
-- **A card shows three marks:** *private* (the plugin holds a secret or folder), *untrusted* (a read that brings outside
+- **A card shows three marks:** *private* (the connector holds a secret or folder), *untrusted* (a read that brings outside
   text back) and *exfil* (it can send arguments to a host). Keep a tool with all three at Ask.
-- **Test** on the plugin's page runs one read through the same path a model's call takes.
+- **Test** on the connector's page runs one read through the same path a model's call takes.
 
 ## When should it ask me
 
@@ -81,5 +81,5 @@ next call it covered ask again.
 
 At night, a task that hits a stop parks it as a card for the morning on **Today** instead of deciding for itself.
 
-How the sentinel decides: [How it works](../how-it-works.md#how-a-call-is-decided). Why a plugin tool's reach is
-bounded: [Plugins](plugins.md).
+How the sentinel decides: [How it works](../how-it-works.md#how-a-call-is-decided). Why a connector tool's reach is
+bounded: [Connectors](plugins.md).

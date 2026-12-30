@@ -58,7 +58,7 @@ def test_a_clean_package_has_no_problem_and_a_summary_of_the_reach_the_card_show
 @pytest.mark.parametrize("files, line", [
     (plugin(**{"mcp.json": doc({"mcpServers": {"worker": {"command": "worker-mcp"}, "other": {"command": "other-mcp"}}}),
                "io.openassist/permissions.json": doc({"version": 1, "servers": {"worker": SERVER, "other": SERVER}})}),
-     "mcp.json: mcpServers: names 2 servers, and a plugin of several servers has no install room yet (keep one server per package)"),
+     "mcp.json: mcpServers: names 2 servers, and a connector of several servers has no install room yet (keep one server per package)"),
     (plugin(**{"io.openassist/space.json": doc(SPACE)}),
      "io.openassist/space.json: (file): a package with a server may not also carry a space"),
     (space_only(**{"io.openassist/space.json": doc({**SPACE, "name": "other"})}),

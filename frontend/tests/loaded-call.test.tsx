@@ -90,7 +90,7 @@ describe("the trace rows", () => {
 });
 
 describe("the notice and the no-tool line", () => {
-  it("a heal is no failed plugin call, and a turn whose only row is one still ran no tool", () => {
+  it("a heal is no failed connector call, and a turn whose only row is one still ran no tool", () => {
     expect(noticesOf([{ ...LOADED, says: "401 Unauthorized: credential" } as TraceStep])).toEqual([]);
     const claim = "I have created /mnt/notes/today.md for you.";
     expect(claimsChange(claim)).toBe(true);

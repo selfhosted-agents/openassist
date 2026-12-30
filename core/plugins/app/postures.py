@@ -78,7 +78,7 @@ def _read(store: PolicyStore, name: str) -> Plugin:
     if plugin is not None and whole(plugin.spec):
         return plugin
     if name not in store.names():
-        raise Refusal("missing", "no_such_plugin", "No plugin by that name.")
+        raise Refusal("missing", "no_such_plugin", "No connector by that name.")
     raise Refusal("state", "plugin_off", f"{name} is off: its files are missing, torn or not from one install, and a setting does not bring it "
                                           "back. Add it again.")
 
@@ -101,7 +101,7 @@ def _warn(plugin: Plugin, tool: str, listed: Callable[[], Mapping[str, Listed]])
 
 
 def _conflict() -> Refusal:
-    return Refusal("state", "conflict", "The plugin's settings kept changing while this was saved, so nothing was saved. Try again.")
+    return Refusal("state", "conflict", "The connector's settings kept changing while this was saved, so nothing was saved. Try again.")
 
 
 def _tool_line(plugin: Plugin, tool: str, posture: Posture) -> str:
@@ -136,9 +136,9 @@ def set_posture(store: PolicyStore, listed: Callable[[], Mapping[str, Listed]], 
         if postures[tool] is posture:
             return Flipped(posture)
         if posture is not Posture.OFF and tool in (plugin.spec.off_only or ()):
-            raise Refusal("invalid", "off_only", f"{tool} stays off: the plugin's list entry holds it off, because its answers could carry what the plugin holds.")
+            raise Refusal("invalid", "off_only", f"{tool} stays off: the connector's list entry holds it off, because its answers could carry what the connector holds.")
         if posture is Posture.ALLOW and tool in (plugin.spec.ask_only or ()):
-            raise Refusal("invalid", "ask_only", f"{tool} always asks: the plugin's list entry does not let it be set to Allow. Turn it Off if you do not want it offered.")
+            raise Refusal("invalid", "ask_only", f"{tool} always asks: the connector's list entry does not let it be set to Allow. Turn it Off if you do not want it offered.")
         if posture is Posture.ALLOW and not confirm and (why := _warn(plugin, tool, listed)):
             return Flipped(postures[tool], why)
         changed = tuple(sorted({**postures, tool: posture}.items()))
@@ -227,14 +227,14 @@ def _record(changes: Changes, name: str, lines: list[str]) -> None:
         for line in lines:
             changes.record(name, line)
     except StoreError as exc:
-        raise Refusal("state", "activity_unwritten", f"Nothing was saved: the line for the plugin's activity could not be written ({exc}).") from None
+        raise Refusal("state", "activity_unwritten", f"Nothing was saved: the line for the connector's activity could not be written ({exc}).") from None
 
 
 def _unsaved(changes: Changes, name: str, lines: list[str]) -> None:
     """The rename `lines` were kept for did not land: say so, best effort. Nothing is put back; a write made meanwhile is the owner's."""
     if lines:
         with contextlib.suppress(StoreError):
-            changes.record(name, "That change was not saved: the plugin's settings moved or the plugin went off.")
+            changes.record(name, "That change was not saved: the connector's settings moved or the connector went off.")
 
 
 def _landed(store: PolicyStore, changes: Changes, name: str, plugin: Plugin, settings: Settings, lines: list[str]) -> bool:
@@ -265,7 +265,7 @@ def _checked_rows(name: str, plugin: Plugin, rows: Any) -> Settings:
         if (entry := slots.governing(declared, folder.path)) is None:
             raise Refusal("invalid", "unknown_path", f"{name} declares no folder at {folder.path}.")
         if folder.mode is FsMode.RW and entry.mode is FsMode.RO:
-            raise Refusal("invalid", "wider_than_declared", f"{folder.path} was declared read-only by the plugin, so it cannot be given read-write.")
+            raise Refusal("invalid", "wider_than_declared", f"{folder.path} was declared read-only by the connector, so it cannot be given read-write.")
     return settings
 
 

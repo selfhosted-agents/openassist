@@ -113,14 +113,14 @@ export function MarketplaceBody() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Where plugins come from" className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Where connectors come from" className="flex flex-wrap items-center gap-2">
           <button type="button" aria-pressed={filter === null} onClick={() => pick(null)} className={CHIP}>All</button>
           {SOURCES.map((s) => (
             <button key={s.key} type="button" aria-pressed={filter === s.key} onClick={() => pick(filter === s.key ? null : s.key)} className={CHIP}>{s.label}</button>
           ))}
         </div>
         {typedForm ? null : (
-          <Field type="search" label="Search plugins" labelHidden placeholder={WORDS.search} className="ml-auto min-w-[14rem] max-w-[22.5rem] flex-1"
+          <Field type="search" label="Search connectors" labelHidden placeholder={WORDS.search} className="ml-auto min-w-[14rem] max-w-[22.5rem] flex-1"
             spellCheck={false} autoComplete="off" value={typed} onChange={(e) => type(e.target.value)} />
         )}
       </div>

@@ -522,7 +522,7 @@ describe("failed rows", () => {
       expect(onSend).toHaveBeenCalledWith("what is the bike called", { replaces: 1 });
     });
 
-    it("draws a refused row, as a reload reads it back, as a failed turn with its way out: the plugin's page and Retry, in the server's words", () => {
+    it("draws a refused row, as a reload reads it back, as a failed turn with its way out: the connector's page and Retry, in the server's words", () => {
       /* THE STORED ROW THE DOOR REALLY SENDS (`tests/api/test_refused_tools.py` holds the file to a fresh run), not one typed by hand. */
       const onSend = thread([Q(1, 1), A(2, 2, refused.message as Partial<Message>)]);
 

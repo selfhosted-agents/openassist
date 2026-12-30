@@ -64,7 +64,7 @@ function serve(world: Partial<World> = {}, over: { post?: (path: string, body: u
     if (path === "/vault") return Promise.resolve({ entries: now.entries });
     const one = /^\/plugins\/([^/]+)$/.exec(path);
     if (one && now.details[one[1]!]) return Promise.resolve(now.details[one[1]!]);
-    return Promise.reject(new ApiError(404, "No plugin by that name."));
+    return Promise.reject(new ApiError(404, "No connector by that name."));
   });
   return now;
 }
@@ -79,7 +79,7 @@ const listed = async () => within(await screen.findByRole("list", { name: "secre
 beforeEach(() => { mocks.api.mockReset(); });
 
 describe("the list", () => {
-  it("names each typed secret with its plugin, kind, scope and last use, and lists a plugin's sign-in as one to reconnect", async () => {
+  it("names each typed secret with its connector, kind, scope and last use, and lists a connector's sign-in as one to reconnect", async () => {
     serve();
     visit();
     const tokens = await listed();
@@ -120,17 +120,17 @@ describe("the list", () => {
     expect(tokens.queryByRole("button", { name: /Forget/ })).toBeNull();
   });
 
-  it("lists a held name that no installed plugin names, with Replace and Forget", async () => {
+  it("lists a held name that no installed connector names, with Replace and Forget", async () => {
     serve({ entries: [entry("github-token"), entry("old-token")] });
     visit();
     const tokens = await listed();
     expect(tokens.getByText("old-token")).toBeTruthy();
-    expect(tokens.getByText(/no installed plugin names it/)).toBeTruthy();
+    expect(tokens.getByText(/no installed connector names it/)).toBeTruthy();
     expect(tokens.getByRole("button", { name: "Forget old-token" })).toBeTruthy();
     expect(tokens.getByRole("button", { name: "Replace old-token" })).toBeTruthy();
   });
 
-  it("lists only a name under the sandbox mount: another mount labelled secret is not a plugin's token", async () => {
+  it("lists only a name under the sandbox mount: another mount labelled secret is not a connector's token", async () => {
     serve({ entries: [entry("github-token"), entry("stray", { scoped_to: ["mount:stray"] })] });
     visit();
     const tokens = await listed();
@@ -138,7 +138,7 @@ describe("the list", () => {
     expect(tokens.queryByText("stray")).toBeNull();
   });
 
-  it("says so when no plugin names a token", async () => {
+  it("says so when no connector names a token", async () => {
     serve({ entries: [], details: { github: detail("github", "GitHub", []), "google-workspace": detail("google-workspace", "Google Workspace", []) } });
     visit();
     expect(await screen.findByText("The vault is empty.")).toBeTruthy();
@@ -153,7 +153,7 @@ describe("the list", () => {
 });
 
 describe("Add and Replace", () => {
-  it("Add posts the value once to the plugin's own door, shows it nowhere, and the re-read says it is held", async () => {
+  it("Add posts the value once to the connector's own door, shows it nowhere, and the re-read says it is held", async () => {
     serve({ entries: [] });
     visit();
     fireEvent.click(await screen.findByRole("button", { name: "Add github-token" }));
@@ -269,7 +269,7 @@ describe("Forget", () => {
     expect(screen.getByText("Missing")).toBeTruthy();
   });
 
-  it("names every plugin that shares the secret, since the vault holds one entry for the name", async () => {
+  it("names every connector that shares the secret, since the vault holds one entry for the name", async () => {
     serve({
       plugins: [row("github", "GitHub"), row("linear", "Linear"), row("notes", "Notes")],
       entries: [entry("shared-token")],
@@ -282,11 +282,11 @@ describe("Forget", () => {
     expect(screen.getByText(/GitHub, Linear and Notes cannot start until you add it again/)).toBeTruthy();
   });
 
-  it("says nothing stops working for a name no installed plugin names, and the row goes once it is forgotten", async () => {
+  it("says nothing stops working for a name no installed connector names, and the row goes once it is forgotten", async () => {
     serve({ entries: [entry("github-token"), entry("old-token")] });
     visit();
     fireEvent.click(await screen.findByRole("button", { name: "Forget old-token" }));
-    expect(screen.getByText("No installed plugin names it, so nothing stops working.")).toBeTruthy();
+    expect(screen.getByText("No installed connector names it, so nothing stops working.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Forget old-token" }));
     await waitFor(() => expect(screen.queryByText("old-token")).toBeNull());
     expect(writes()).toEqual([["/vault/secret/old-token", { method: "DELETE" }]]);
@@ -351,7 +351,7 @@ describe("reading", () => {
     expect(await within(await screen.findByRole("list", { name: "secrets" })).findByText("github-token")).toBeTruthy();
   });
 
-  it("gives a plugin that cannot be read one row with a Retry, and the others still list and still forget", async () => {
+  it("gives a connector that cannot be read one row with a Retry, and the others still list and still forget", async () => {
     serve({
       plugins: [row("github", "GitHub"), row("linear", "Linear")],
       entries: [entry("linear-token", { last_used_ms: USED })],
@@ -373,7 +373,7 @@ describe("reading", () => {
     expect(screen.queryByText(/could not be read/)).toBeNull();
   });
 
-  it("forgets another plugin's token while one plugin cannot be read, and says the unread one may need it too", async () => {
+  it("forgets another connector's token while one connector cannot be read, and says the unread one may need it too", async () => {
     serve({
       plugins: [row("github", "GitHub"), row("linear", "Linear")],
       entries: [entry("linear-token")],
@@ -384,23 +384,23 @@ describe("reading", () => {
       path === "/plugins/github" ? Promise.reject(new ApiError(500, "its store would not open")) : world(path, init));
     visit();
     fireEvent.click(await screen.findByRole("button", { name: "Forget linear-token" }));
-    expect(screen.getByText(/Linear cannot start until you add it again\. A plugin that could not be read may need it too\./)).toBeTruthy();
+    expect(screen.getByText(/Linear cannot start until you add it again\. A connector that could not be read may need it too\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Forget linear-token" }));
     expect(await screen.findByText("Forgot linear-token.")).toBeTruthy();
     expect(writes()).toEqual([["/vault/secret/linear-token", { method: "DELETE" }]]);
   });
 
-  it("does not say nothing stops working for a held name while a plugin cannot be read", async () => {
+  it("does not say nothing stops working for a held name while a connector cannot be read", async () => {
     serve({ entries: [entry("old-token")] });
     const world = mocks.api.getMockImplementation()!;
     mocks.api.mockImplementation((path: string, init?: Init) =>
       path === "/plugins/github" ? Promise.reject(new ApiError(500, "its store would not open")) : world(path, init));
     visit();
     const tokens = await listed();
-    expect(tokens.getByText(/a plugin that could not be read may name it/)).toBeTruthy();
-    expect(tokens.queryByText(/no installed plugin names it/)).toBeNull();
+    expect(tokens.getByText(/a connector that could not be read may name it/)).toBeTruthy();
+    expect(tokens.queryByText(/no installed connector names it/)).toBeNull();
     fireEvent.click(tokens.getByRole("button", { name: "Forget old-token" }));
-    expect(screen.getByText("A plugin that could not be read may name it, so something may stop working.")).toBeTruthy();
+    expect(screen.getByText("A connector that could not be read may name it, so something may stop working.")).toBeTruthy();
     expect(screen.queryByText(/nothing stops working/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Forget old-token" }));
     expect(await screen.findByText("Forgot old-token.")).toBeTruthy();
@@ -416,7 +416,7 @@ describe("reading", () => {
     expect(screen.queryByRole("list", { name: "secrets" })).toBeNull();
   });
 
-  it("passes over a plugin that went between the list and its page", async () => {
+  it("passes over a connector that went between the list and its page", async () => {
     serve({ plugins: [row("github", "GitHub"), row("gone", "Gone")] });
     visit();
     expect((await listed()).getByText("github-token")).toBeTruthy();
@@ -424,7 +424,7 @@ describe("reading", () => {
 });
 
 describe("the way in", () => {
-  it("/plugins/vault lands on the Vault, not on a plugin named vault", async () => {
+  it("/plugins/vault lands on the Vault, not on a connector named vault", async () => {
     serve();
     visit("/plugins/vault");
     expect((await screen.findByRole("heading", { level: 1, name: "Vault" })).textContent).toBe("Vault");
@@ -438,7 +438,7 @@ describe("the way in", () => {
     expect(mocks.api).not.toHaveBeenCalledWith("/plugins/vault");
   });
 
-  it("never reads the word vault as a plugin's name", async () => {
+  it("never reads the word vault as a connector's name", async () => {
     serve();
     visit();
     await listed();
@@ -573,7 +573,7 @@ describe("door", () => {
       expect(screen.queryByRole("option", { name: /password|SSH/i })).toBeNull();
     });
 
-    it("fills the name from who it is for, and a token for a plugin's own name is read-only", async () => {
+    it("fills the name from who it is for, and a token for a connector's own name is read-only", async () => {
       const base = mocks.api.getMockImplementation()!;
       mocks.api.mockImplementation((path: string, init?: Init) => path === "/plugins" ? Promise.resolve([{ name: "github", title: "GitHub", state: "installed" }])
         : path === "/plugins/github" ? Promise.resolve({ name: "github", title: "GitHub", secrets: [{ name: "github-token", kind: "token", held: false }] }) : base(path, init));
@@ -607,7 +607,7 @@ describe("door", () => {
       expect(document.body.textContent).not.toContain(SECRET);
     });
 
-    it("keeps a token added for a plugin for that plugin: the write names it, and 'Another name' names none", async () => {
+    it("keeps a token added for a connector for that connector: the write names it, and 'Another name' names none", async () => {
       const base = mocks.api.getMockImplementation()!;
       mocks.api.mockImplementation((path: string, init?: Init) => path === "/plugins" ? Promise.resolve([{ name: "github", title: "GitHub", state: "installed" }])
         : path === "/plugins/github" ? Promise.resolve({ name: "github", title: "GitHub", secrets: [{ name: "github-token", kind: "token", held: false }] }) : base(path, init));
@@ -645,7 +645,7 @@ describe("door", () => {
       expect(container.querySelectorAll('[data-spec="vault.audit"] i')).toHaveLength(9);
     });
 
-    it("is History's Keys tab, not a page of the Vault: the Vault's list says every use is recorded and leads to it", async () => {
+    it("is Activity's Keys tab, not a page of the Vault: the Vault's list says every use is recorded and leads to it", async () => {
       open();
       expect((await screen.findByRole("link", { name: "See the key history" })).getAttribute("href")).toBe("/activity/keys");
       expect(screen.queryByText(/key events/)).toBeNull();

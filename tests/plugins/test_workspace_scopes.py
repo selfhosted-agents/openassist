@@ -58,7 +58,7 @@ def test_every_tool_the_entry_declares_names_the_scopes_upstream_gives_it_and_on
     server, _, _ = entry()
     declared = {rule.name: rule.scopes for rule in server.tools}
     assert declared and all(scopes == tuple(UPSTREAM[tool]) for tool, scopes in declared.items() if scopes), "a tool's scopes are workspace-mcp's own, in its order"
-    assert all(scopes for scopes in declared.values()), "a tool of this plugin that names no scope would be offered whatever the grant holds"
+    assert all(scopes for scopes in declared.values()), "a tool of this connector that names no scope would be offered whatever the grant holds"
 
 
 def test_the_launch_registers_the_tools_the_card_can_serve_and_the_recorded_list_is_exactly_them():

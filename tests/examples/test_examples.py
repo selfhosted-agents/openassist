@@ -16,9 +16,9 @@ from core.plugins.domain import tarball
 
 ROOT = Path(__file__).resolve().parents[2] / "examples"
 PINNED = {
-    "hello-plugin": "aca40edc9e3d625cc7a3f9c57cf30273ecbf42ad572d034e58c58068653b48b1",
-    "hello-skill": "6fa768f43956fb9adacdbab6c3413a5b90b74f0b3dbe6f15714b8c59fd160f86",
-    "hello-space": "717736d95fcddb9ce54bdd3649bb663f04c797604ed18b0a53605fd873d8ef88",
+    "hello-plugin": "a83823e50994c014a0bdcbfcca40959aeba3f156b8e652dea0f8546fbcc39590",
+    "hello-skill": "2127e5edfa4e5524bc99d507bd3f1b2e618b8d4eafe91104b44a78572190fde7",
+    "hello-space": "0531c081047091d66c01708a530ff0010997dc67ffa25c656126e62c44e6e8de",
 }
 
 
@@ -181,7 +181,7 @@ def test_validate_json_is_one_object_a_ci_reads(capsys, tmp_path):
 
 def test_the_readme_says_how_the_owner_is_protected():
     said = (ROOT / "hello-plugin" / "README.md").read_text()
-    assert "The manifest is read without running any plugin code." in said
+    assert "The manifest is read without running any connector code." in said
     assert "Listed is not audited: the checked list vouches for the pin and the declared reach, not for the server's code." in said
 
 

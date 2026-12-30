@@ -11,7 +11,7 @@ import { titleOf, type Named } from "../../kernel/lib/pluginName";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 import { isInstallCard } from "../../kernel/shell/cardWords";
 
-export const HEAD = { title: "History", sub: "What it did for you, and what you allowed." } as const;
+export const HEAD = { title: "Activity", sub: "What it did for you, and what you allowed." } as const;
 
 /** The tabs, the four logs first. `to` is the tab's own address; the calls are also the address of their readings (`asked`, `refused`, one plugin's) and of nothing else,
  *  so an old link to a reading still lands on them. The chats and runs own `runs`, `errors` and one task's runs (`task/<name>`). */
@@ -57,7 +57,7 @@ export const count = (n: number): string => n.toLocaleString("en-US");
 /* ------------------------------------------------------------------------------ the Log */
 
 export const LOG = {
-  plugin: "Plugin", allPlugins: "All plugins", outcome: "Outcome",
+  plugin: "Connector", allPlugins: "All connectors", outcome: "Outcome",
   segs: [{ key: "all", label: "All" }, { key: "asked", label: "Asked you" }, { key: "refused", label: "Refused, off or blocked" }],
   note: "Each row says what decided it. Tap one for where it ran and the log entry.",
   system: "Show background reads", systemHint: "The product's own reads and its jobs' calls: a record read, a sandbox starting, a state check.",
@@ -149,7 +149,7 @@ export function ruleWords(call: Call): string | null {
 
 export const SHEET = {
   verdict: "Verdict", rule: "Deciding rule", room: "Room", where: "Where", detail: "Detail", ledger: "Ledger",
-  switches: "Plugin switches", trace: "Open turn trace",
+  switches: "Connector switches", trace: "Open turn trace",
   here: "on this machine's network", left: "off this machine's network",
   chain: (prev: string): string => `previous entry ${prev.slice(0, 8)}…${prev.slice(-4)}`,
   genesis: "the first entry",
@@ -185,7 +185,7 @@ export const AUDIT = {
   chainOk: "Record checked, nothing altered", chainBroken: (n: number): string => `Record altered: ${n} ${n === 1 ? "place" : "places"} no longer match`, chainNever: "Record not checked yet",
   /** The check runs once a day (`verify-chain`), so its verdict is as old as its last run: the card says when, how long ago, and that it is daily, so a day-old "verified" is not read as now. */
   checked: (at: string, age: string): string => `Last checked ${at}, ${age}. It runs once a day.`, neverChecked: "The scheduled check has not run yet.", breaks: "Where it no longer matches:",
-  plugin: "Plugin", verdict: "Verdict", who: "Who", allPlugins: "All plugins", export: "Export CSV", exportHint: "The calls as a file, without their arguments. A plugin and a refusal narrow it.",
+  plugin: "Connector", verdict: "Verdict", who: "Who", allPlugins: "All connectors", export: "Export CSV", exportHint: "The calls as a file, without their arguments. A connector and a refusal narrow it.",
   nothing: "Nothing matches.", none: "Nothing has been recorded yet.",
   verdicts: [["all", "All verdicts"], ["Allowed", "Allowed"], ["Approved", "Approved"], ["Asked", "Asked"], ["Denied", "Denied"], ["Refused", "Refused"], ["Off", "Off"]],
   whos: [["all", "Everyone"], ["chat", "Chat agent"], ["task", "Tasks"], ["system", "The product"]],
@@ -229,7 +229,7 @@ export const PERMS = {
   endpointEnds: "until you revoke it", endpointDrops: "Drops its key and its approved address.",
   none: "Nothing is allowed right now. A card you allow for this task, or once, is listed here.",
   cards: [
-    { title: "Per-tool switches", body: "Allow, Ask or Off on each plugin", to: "/plugins" },
+    { title: "Per-tool switches", body: "Allow, Ask or Off on each connector", to: "/plugins" },
     { title: "When to ask me", body: "Send, upload and unattended rules", to: "/settings/privacy#levers" },
   ],
   reads: { grants: "your standing permissions", once: "what you allowed once", endpoints: "your model addresses" },
@@ -291,8 +291,8 @@ export const USAGE = {
   today: (cap: string): string => `today · cap ${cap}`, todayOnly: "today", last7: "last 7 days", cache: "prompt cache hits", median: "median per task",
   fortnight: "Spend, last 14 days", byModel: "By model, this week", perTask: "Cost per task",
   fortnightChart: (days: string[]): string => `Daily spend, oldest first: ${days.join(", ")}`,
-  byAgent: "Who spent it, this week", noAgents: "Nothing has spent this week.", cached: (pct: number): string => `${pct}% cached`, thought: (n: number): string => `${n.toLocaleString("en-US")} thinking`, byPlugin: "By plugin, this week", noPlugins: "No plugin has been called this week.",
-  pluginNote: "Tool results are fed back to the model, so a chatty plugin costs tokens even when its calls are free. The token figure is an estimate.",
+  byAgent: "Who spent it, this week", noAgents: "Nothing has spent this week.", cached: (pct: number): string => `${pct}% cached`, thought: (n: number): string => `${n.toLocaleString("en-US")} thinking`, byPlugin: "By connector, this week", noPlugins: "No connector has been called this week.",
+  pluginNote: "Tool results are fed back to the model, so a chatty connector costs tokens even when its calls are free. The token figure is an estimate.",
   noModels: "No model call was priced this week.", noTasks: "No task has run this week.",
   note: "Priced per call from the price book. A model on this machine says local. An endpoint you declared free, a router or a bridge over your own subscription records no price: it says not priced and adds nothing to the totals.",
   stale: (age: number | null): string => `The price book is ${age === null ? "of unknown age" : `${Math.round(age)} days old`}, so these prices may be out of date.`,

@@ -119,7 +119,7 @@ class _Ask(NamedTuple):
 
     def row(self, outcome: str) -> None:
         vault_mod.audit("room_secret", ROOM_SECRET_MOUNT, ",".join(self.names), outcome=(
-            f"{outcome} (room {self.room}, plugin {self.plugin}, trace {self.trace}, spec {self.digest})"))
+            f"{outcome} (room {self.room}, connector {self.plugin}, trace {self.trace}, spec {self.digest})"))
 
     def refuse(self, status: int, why: str) -> HTTPException:
         self.row(f"refused: {why}")
@@ -146,7 +146,7 @@ def _derived(ask: _Ask) -> accepted.Made:
     neither knows. A checked list that cannot be read names nothing: it admits no install room."""
     found, unreadable = accepted.rooms_of(ask.plugin)
     if not found:
-        return None, f"{ask.plugin} is neither a plugin of the store nor one on the checked list" + (f" ({unreadable})" if unreadable else "")
+        return None, f"{ask.plugin} is neither a connector of the store nor one on the checked list" + (f" ({unreadable})" if unreadable else "")
     for room, _ in found:
         if room is not None and room.spec.spec_digest == ask.digest and sorted(room.spec.secret_names) == sorted(ask.names):
             return room, ""
@@ -178,7 +178,7 @@ def _misnamed(rows: tuple[Secret, ...]) -> str:
     has misread what the vault holds."""
     for row in rows:
         if row.kind.value != _kind(row.name):
-            return (f"secret {row.name} is {row.kind.value} in the plugin's spec and {_kind(row.name)} in the vault; "
+            return (f"secret {row.name} is {row.kind.value} in the connector's spec and {_kind(row.name)} in the vault; "
                     f"nothing was handed")
     return ""
 
@@ -233,7 +233,7 @@ def _token(slug: str, shown: tuple[str, ...] | None = None, narrowed: bool = Fal
     expected = connectors.asked_scopes(slug) if shown is None else shown
     why = connectors.reconnect_why(slug, held.get("scopes"), expected)[0]
     if not why and not narrowed and (lacking := connectors.missing_scopes(held.get("scopes"), expected)):
-        why = (f"{connectors.reconnect_sentence(slug, lacking)} This version of the plugin runs only on all of it: update it to use a limited grant, "
+        why = (f"{connectors.reconnect_sentence(slug, lacking)} This version of the connector runs only on all of it: update it to use a limited grant, "
                f"or leave every permission ticked.")
     if why:
         raise HTTPException(status_code=409, detail={"error": f"{why} Connect it again; nothing was handed."})
@@ -300,7 +300,7 @@ def kept_for(name: str, plugin: str | None, origin: str | None) -> tuple[str, st
     bound = _bound(status) if status.get("present") else None
     if mine and bound and bound != mine:
         raise HTTPException(status_code=409, detail=(
-            f"{name} is kept for {bound[0]} ({bound[1]}), so it is not stored for {mine[0]} ({mine[1]}): forget it first, or type it on that plugin's page"))
+            f"{name} is kept for {bound[0]} ({bound[1]}), so it is not stored for {mine[0]} ({mine[1]}): forget it first, or type it on that connector's page"))
     return mine or bound
 
 
@@ -325,8 +325,8 @@ def _adopt(name: str, plugin: str, origin: str, held: dict) -> tuple[str, str]:
     declared = accepted.declared_by(name)
     if declared != (plugin,):
         raise HTTPException(status_code=403, detail={"error": (
-            f"secret {name} is held but kept for no plugin, and {' and '.join(declared) or 'no plugin'} "
-            f"declare{'s' if len(declared) == 1 else ''} it: type it again on the page of the plugin it is for; nothing was handed")})
+            f"secret {name} is held but kept for no connector, and {' and '.join(declared) or 'no connector'} "
+            f"declare{'s' if len(declared) == 1 else ''} it: type it again on the page of the connector it is for; nothing was handed")})
     vault_mod.LocalEncryptedStore().put(ROOM_SECRET_MOUNT, name, {**held, "plugin": plugin, "origin": origin}, label={"plugin": plugin, "origin": origin})
     return plugin, origin
 

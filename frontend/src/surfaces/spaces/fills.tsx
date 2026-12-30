@@ -19,7 +19,7 @@ export function ruleFix(rule: SpaceRule, plugins: Plugins, missing: readonly str
   if (known.checked) {
     return { says: FILL.notAdded(known.title), tag: FILL.tag, action: <Button size="xs" busy={plugins.starting === rule.plugin} onClick={() => plugins.start(rule.plugin)}>{FILL.add(known.title)}</Button> };
   }
-  return { says: FILL.notListed(known.title), tag: FILL.tag, action: <Button size="xs" to="/plugins">{FILL.open("Plugins")}</Button> };
+  return { says: FILL.notListed(known.title), tag: FILL.tag, action: <Button size="xs" to="/plugins">{FILL.open("Connectors")}</Button> };
 }
 
 /** What a read that failed (or whose latest run failed, beside older data) says and offers: the console names the cause (`rule.why`) and the page words it with the plugin's name, with the one tap

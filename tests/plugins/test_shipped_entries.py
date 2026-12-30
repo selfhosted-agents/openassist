@@ -211,7 +211,7 @@ def test_every_shipped_tool_is_grouped_by_its_direction_and_only_a_shell_verb_ra
     sealed = {Direction.READ: READ, Direction.WRITE: CHANGE, Direction.SEND: SEND}
     raised = {(name, tool): does(tool, effect.direction) for name, vector in VECTORS.items() for tool, effect in proposed(name, vector)[1].items()
               if does(tool, effect.direction) != sealed[effect.direction]}
-    assert raised == {}, "no shipped plugin has a tool whose name raises its group"
+    assert raised == {}, "no shipped connector has a tool whose name raises its group"
     assert does("run_command", Direction.WRITE) == RUN and does("delete_file", Direction.WRITE) == CHANGE, "the verb rule itself still raises a command"
 
 

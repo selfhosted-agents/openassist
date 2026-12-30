@@ -40,7 +40,7 @@ function open() {
   return render(
     <MemoryRouter initialEntries={["/plugins/filesystem"]}>
       <Routes><Route path="/plugins/*" element={<Plugins />} /></Routes>
-      <Link to="/plugins/google-workspace">next plugin</Link>
+      <Link to="/plugins/google-workspace">next connector</Link>
     </MemoryRouter>);
 }
 
@@ -77,9 +77,9 @@ describe("before the owner asks", () => {
   });
 
   it("is not on a page that could not be read", async () => {
-    serve(mocks.api, FILESYSTEM, { detail: () => Promise.reject(new ApiError(503, "the plugin store is not readable")) });
+    serve(mocks.api, FILESYSTEM, { detail: () => Promise.reject(new ApiError(503, "the connector store is not readable")) });
     open();
-    await screen.findByText("Could not read this plugin: the plugin store is not readable");
+    await screen.findByText("Could not read this connector: the connector store is not readable");
     expect(screen.queryByRole("button", { name: /^Remove .+…$/ })).toBeNull();
   });
 });
@@ -96,7 +96,7 @@ describe("the sheet", () => {
 });
 
 describe("the panel", () => {
-  it("reads what removing this plugin does, from the plugin's own removal route", async () => {
+  it("reads what removing this connector does, from the connector's own removal route", async () => {
     serve(mocks.api);
     open();
     await asked();
@@ -188,7 +188,7 @@ describe("a removal that is blocked", () => {
 });
 
 describe("Remove is a second tap", () => {
-  it("writes nothing on opening, nothing on Cancel, and one DELETE of this plugin on Remove", async () => {
+  it("writes nothing on opening, nothing on Cancel, and one DELETE of this connector on Remove", async () => {
     serve(mocks.api);
     open();
     const panel = await asked();
@@ -199,15 +199,15 @@ describe("Remove is a second tap", () => {
 
     const again = await asked();
     fireEvent.click(again.getByRole("button", { name: "Remove" }));
-    await screen.findByRole("heading", { level: 1, name: "Plugins" });
+    await screen.findByRole("heading", { level: 1, name: "Connectors" });
     expect(deletes(mocks.api).map(([path, init]) => [path, (init as { method: string }).method])).toEqual([["/plugins/filesystem", "DELETE"]]);
   });
 
-  it("takes the owner to Plugins when every step of the cleanup happened", async () => {
+  it("takes the owner to Connectors when every step of the cleanup happened", async () => {
     serve(mocks.api, FILESYSTEM, { remove: removed([]) });
     open();
     fireEvent.click((await asked()).getByRole("button", { name: "Remove" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Plugins" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Connectors" })).toBeTruthy();
     expect(screen.queryByText(/did not happen/)).toBeNull();
     expect((await screen.findByTestId("removed-toast")).textContent).toBe("Removed Filesystem.");
   });
@@ -225,7 +225,7 @@ describe("Remove is a second tap", () => {
     expect(screen.getByRole("dialog", { name: "Remove Filesystem?" })).toBeTruthy();
   });
 
-  it("says the sentence of a refusal and leaves the plugin where it was, with Remove still on offer", async () => {
+  it("says the sentence of a refusal and leaves the connector where it was, with Remove still on offer", async () => {
     serve(mocks.api, FILESYSTEM, {
       remove: () => Promise.reject(new ApiError(409, "A call of filesystem is running. Remove it when the call has finished.")),
     });
@@ -235,7 +235,7 @@ describe("Remove is a second tap", () => {
     expect(await panel.findByText("Not removed: A call of filesystem is running. Remove it when the call has finished.")).toBeTruthy();
     // The sheet is modal, so the page behind it is hidden from the accessibility tree while it is open.
     expect(screen.getByRole("heading", { level: 1, name: "Filesystem", hidden: true })).toBeTruthy();
-    expect(screen.queryByRole("heading", { level: 1, name: "Plugins", hidden: true })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Connectors", hidden: true })).toBeNull();
     expect(panel.getByRole("button", { name: "Remove" })).toHaveProperty("disabled", false);
   });
 });
@@ -254,24 +254,24 @@ describe("what was left", () => {
     expect(group.getByText(/did not happen/)).toBeTruthy();
     const steps = group.getByRole("list", { name: "left" });
     expect(items(steps)).toEqual(["image: Its image was not deleted: the engine did not answer.", "grant: Its Google sign-in was not withdrawn: hostd did not answer."]);
-    expect(screen.queryByRole("heading", { level: 1, name: "Plugins" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Connectors" })).toBeNull();
   });
 
-  it("goes to Plugins from there, and stays put until then", async () => {
+  it("goes to Connectors from there, and stays put until then", async () => {
     serve(mocks.api, FILESYSTEM, { remove: removed(LEFT) });
     open();
     fireEvent.click((await asked()).getByRole("button", { name: "Remove" }));
     const group = within(await screen.findByRole("group", { name: "Removed Filesystem" }));
-    expect(group.getByRole("link", { name: "Go to Plugins" }).getAttribute("href")).toBe("/plugins");
-    fireEvent.click(group.getByRole("link", { name: "Go to Plugins" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Plugins" })).toBeTruthy();
+    expect(group.getByRole("link", { name: "Go to Connectors" }).getAttribute("href")).toBe("/plugins");
+    fireEvent.click(group.getByRole("link", { name: "Go to Connectors" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Connectors" })).toBeTruthy();
   });
 
-  it("holds when the page is read again and the plugin is no longer there", async () => {
+  it("holds when the page is read again and the connector is no longer there", async () => {
     let gone = false;
     serve(mocks.api, FILESYSTEM, {
       remove: () => { gone = true; return removed(LEFT)(); },
-      detail: () => (gone ? Promise.reject(new ApiError(404, "No plugin by that name.")) : Promise.resolve(structuredClone(FILESYSTEM))),
+      detail: () => (gone ? Promise.reject(new ApiError(404, "No connector by that name.")) : Promise.resolve(structuredClone(FILESYSTEM))),
     });
     open();
     fireEvent.click((await asked()).getByRole("button", { name: "Remove" }));
@@ -282,11 +282,11 @@ describe("what was left", () => {
     await waitFor(() => expect(readsOfIt()).toBeGreaterThan(before));
     await new Promise((done) => setTimeout(done, 20));
     expect(screen.getByRole("group", { name: "Removed Filesystem" })).toBeTruthy();
-    expect(screen.queryByText("No plugin by that name.")).toBeNull();
+    expect(screen.queryByText("No connector by that name.")).toBeNull();
   });
 });
 
-describe("another plugin's address", () => {
+describe("another connector's address", () => {
   /** The world, with a second plugin at its own address: a move from one to the other does not leave the route. */
   function twoPlugins(remove?: () => Promise<unknown>) {
     serve(mocks.api, FILESYSTEM, remove ? { remove } : {});
@@ -295,12 +295,12 @@ describe("another plugin's address", () => {
       (path === "/plugins/google-workspace" ? Promise.resolve(structuredClone(GOOGLE)) : wired(path, init)));
   }
 
-  it("starts with no Removed card of the last plugin's", async () => {
+  it("starts with no Removed card of the last connector's", async () => {
     twoPlugins(removed([{ step: "image", says: "Its image was not deleted: the engine did not answer." }]));
     open();
     fireEvent.click((await asked()).getByRole("button", { name: "Remove" }));
     await screen.findByRole("group", { name: "Removed Filesystem" });
-    fireEvent.click(screen.getByRole("link", { name: "next plugin", hidden: true }));
+    fireEvent.click(screen.getByRole("link", { name: "next connector", hidden: true }));
     expect(await screen.findByRole("heading", { level: 1, name: "Google Workspace" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: /^Remove .+…$/ })).toBeTruthy();
     expect(screen.queryByRole("group", { name: /^Removed / })).toBeNull();
@@ -311,7 +311,7 @@ describe("another plugin's address", () => {
     twoPlugins();
     open();
     await asked();
-    fireEvent.click(screen.getByRole("link", { name: "next plugin", hidden: true }));
+    fireEvent.click(screen.getByRole("link", { name: "next connector", hidden: true }));
     expect(await screen.findByRole("heading", { level: 1, name: "Google Workspace" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: /^Remove .+…$/ })).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: /^Remove / })).toBeNull();

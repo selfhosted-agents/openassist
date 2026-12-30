@@ -439,13 +439,13 @@ describe("an empty list while machine-started chats exist", () => {
     });
   });
 
-  it("does not say there are no conversations, says why they are not listed, and links to History", async () => {
+  it("does not say there are no conversations, says why they are not listed, and links to Activity", async () => {
     drawn("/chat");
-    const link = await screen.findByRole("link", { name: "Open History" });
+    const link = await screen.findByRole("link", { name: "Open Activity" });
     expect(link.getAttribute("href")).toBe("/activity/runs");
     expect(screen.queryByText("No conversations yet.")).toBeNull();
     expect(screen.getByText(/started by an automated browser or a test/)).toBeTruthy();
-    expect(screen.getByText(/History lists every turn that ran/)).toBeTruthy();
+    expect(screen.getByText(/Activity lists every turn that ran/)).toBeTruthy();
   });
 
   it("never says No conversations yet while the lookup has not answered", async () => {
@@ -455,7 +455,7 @@ describe("an empty list while machine-started chats exist", () => {
     await waitFor(() => expect(mocks.api.mock.calls.some(([path]) => String(path).includes("overhead=true"))).toBe(true));
     expect(screen.queryByText("No conversations yet.")).toBeNull();
     answer(machine);
-    expect(await screen.findByRole("link", { name: "Open History" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Open Activity" })).toBeTruthy();
     expect(screen.queryByText("No conversations yet.")).toBeNull();
   });
 
@@ -463,7 +463,7 @@ describe("an empty list while machine-started chats exist", () => {
     machine = [];
     drawn("/chat");
     expect(await screen.findByText("No conversations yet.")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Open History" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open Activity" })).toBeNull();
   });
 });
 

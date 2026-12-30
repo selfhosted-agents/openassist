@@ -234,7 +234,7 @@ def test_a_package_is_held_at_the_high_tier_in_code_whatever_the_owners_profile_
         {"version": 1, "maintained_within_days": 365, "rows": [{"name": "all-low", "when": {}, "tier": "low", "reason": "the owner's profile"}]})
     done = run(world)
     assert done.spec.tier is Tier.HIGH and done.assessment.floored is True and done.assessment.reason == "nothing in it was reviewed"
-    assert world.run().spec.tier is Tier.LOW, "a checked plugin is not touched by it"
+    assert world.run().spec.tier is Tier.LOW, "a checked connector is not touched by it"
 
 
 def test_the_card_names_the_host_the_package_came_from_as_its_source_and_not_as_something_it_can_do(world):
@@ -307,7 +307,7 @@ def test_a_package_may_not_name_a_secret_the_checked_list_declares(world):
     """hostd hands a secret out by its name alone."""
     data = tarball(files(**with_secret({"name": "widgets-token", "kind": "token", "var": "W"})))
     world.packages[URL] = data
-    with pytest.raises(install.InstallError, match="widgets-token.*checked list or a plugin already installed declares"):
+    with pytest.raises(install.InstallError, match="widgets-token.*checked list or a connector already installed declares"):
         run(world, source_of(data))
     assert world.kinds() == ["package"]
 
@@ -329,11 +329,11 @@ def test_a_package_may_not_name_a_secret_the_vault_already_holds(world):
     data = tarball(files(**with_secret(GITHUB)))
     world.packages[URL] = data
     world.vault = Held("github-token")
-    with pytest.raises(install.InstallError, match="github-token.*vault already keeps for another plugin or for none"):
+    with pytest.raises(install.InstallError, match="github-token.*vault already keeps for another connector or for none"):
         run(world, source_of(data))
     assert world.kinds() == ["package"]
     world.vault = Held("github-token", plugin="another-plugin")
-    with pytest.raises(install.InstallError, match="github-token.*vault already keeps for another plugin or for none"):
+    with pytest.raises(install.InstallError, match="github-token.*vault already keeps for another connector or for none"):
         run(world, source_of(data))
     world.vault = Held("some-other-token")
     assert run(world, source_of(data)).spec.secret_names == ("github-token",)

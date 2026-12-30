@@ -185,13 +185,13 @@ function roomPanel(room: Room, c: Ctx): Described {
   const decisions = decisionsOf(c.read.decided);
   const cross = crossings(c.spans, c.read.between_calls).filter((x) => keys.has(x.room));
   const unseen = c.read.unwitnessed.filter((u) => keys.has(u.plugin));
-  const note = room.kind === "edge" ? "The web fetch and search service. Its slot allows public hosts only, and Smokescreen refuses private addresses. It is a service, not a plugin room."
+  const note = room.kind === "edge" ? "The web fetch and search service. Its slot allows public hosts only, and Smokescreen refuses private addresses. It is a service, not a connector room."
     : room.kind === "builtin" ? "Memory tools run in-process. There is no container and no egress, but Sentinel still decides every call."
     : room.members ? "More rooms are active than the map has rows for, so the least recent share one row per group. Their marks and crossings land on this row."
     : "Its own container, its own secrets and its own Smokescreen slot. Its only way out is the hosts it declared.";
   const p = room.plugin;
   return {
-    kind: room.kind === "builtin" ? "built-in tools" : room.kind === "edge" ? "service" : room.members ? "folded rooms" : "room · plugin container", title: room.members ? room.name.slice(1) : room.name,
+    kind: room.kind === "builtin" ? "built-in tools" : room.kind === "edge" ? "service" : room.members ? "folded rooms" : "room · connector container", title: room.members ? room.name.slice(1) : room.name,
     body: (
       <>
         <Pill tone={state === "busy" ? "ok" : "neutral"}>{ROOM_STATE_WORD[state]}{flying ? ` · ${flying}` : ""}</Pill>
@@ -302,7 +302,7 @@ function wallPanel(wall: "sentinel" | "smokescreen", c: Ctx): Described {
       kind: "policy gate", title: "Sentinel",
       body: (
         <>
-          <Note>Shut by default. Every tool call meets this wall. An allowed plugin call gets a signed ticket; a refusal bounces and leaves a red mark; a call that needs you waits here, and only its own run waits.</Note>
+          <Note>Shut by default. Every tool call meets this wall. An allowed connector call gets a signed ticket; a refusal bounces and leaves a red mark; a call that needs you waits here, and only its own run waits.</Note>
           <Fields rows={[
             calls.length > 0 && { label: "this hour", value: <>{(["allowed", "approved", "held", "denied", "sent-back"] as const).filter((k) => count[k]).map((k) => <div key={k}>{count[k]} {MARK_WORD[k]}</div>)}</> },
             c.waiting > 0 && { label: "waiting on you", value: String(c.waiting) },

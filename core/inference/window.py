@@ -41,13 +41,13 @@ TOOLS_FILL_THE_WINDOW = (
     "with the {answer:,} kept back for its answer already fill it, so no message could fit. "
     "Nothing was sent. {remedy}")
 RAISE_THE_LOCAL_WINDOW = (
-    "Turn some of a plugin's tools Off on its page, or raise `agent.local_window_tokens` (now {window:,}) "
+    "Turn some of a connector's tools Off on its page, or raise `agent.local_window_tokens` (now {window:,}) "
     "together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.")
 RAISE_THE_DAEMON = (
-    "Turn some of a plugin's tools Off on its page, or raise Ollama's own `OLLAMA_CONTEXT_LENGTH` to {policy:,} or more "
+    "Turn some of a connector's tools Off on its page, or raise Ollama's own `OLLAMA_CONTEXT_LENGTH` to {policy:,} or more "
     "and reload the model: Ollama has it loaded with {window:,} tokens, less than `agent.local_window_tokens`.")
-PICK_A_BIGGER_WINDOW = "Turn some of a plugin's tools Off on its page, or pick a model with a larger window."
-RAISE_THE_OWNER_WINDOW = "Turn some of a plugin's tools Off on its page, or raise the window you set for this model in Settings › Models (now {window:,})."
+PICK_A_BIGGER_WINDOW = "Turn some of a connector's tools Off on its page, or pick a model with a larger window."
+RAISE_THE_OWNER_WINDOW = "Turn some of a connector's tools Off on its page, or raise the window you set for this model in Settings › Models (now {window:,})."
 #: Said after the long-message sentence when the daemon, not the setting, is what is short.
 THE_DAEMON_IS_SHORT = (" Ollama has {model} loaded with {window:,} tokens, less than `agent.local_window_tokens` ({policy:,}): "
                        "raise `OLLAMA_CONTEXT_LENGTH` to {policy:,} or more and reload the model to use all of it.")

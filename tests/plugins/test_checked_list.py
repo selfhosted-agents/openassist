@@ -67,7 +67,7 @@ def test_a_bundled_entrys_digest_covers_the_source_it_is_built_from_so_an_edit_o
 
 
 def test_a_bundled_entry_whose_source_the_build_lacks_is_not_a_whole_list(tmp_path):
-    with pytest.raises(StoreError, match="no plugin source"):
+    with pytest.raises(StoreError, match="no connector source"):
         checked.load(write(tmp_path, bundled_entry()), plugins=tmp_path / "none")
 
 
@@ -147,7 +147,7 @@ def _file(d, name: str, text: str) -> None:
     "a list file the catalog has not got": lambda d: _file(d, "_extras.json", "[]"),
     "spaces that are not a list": lambda d: _file(d, "_spaces.json", "{}"),
     "an entry that is not an entry": lambda d: lay(d, {"name": "widgets"}),
-    "a plugin listed twice": lambda d: lay(d, widgets.entry_dict(), widgets.entry_dict()),
+    "a connector listed twice": lambda d: lay(d, widgets.entry_dict(), widgets.entry_dict()),
     "a reserved name": lambda d: lay(d, widgets.entry_dict("vault")),
 }.items())
 def test_a_list_that_is_not_whole_is_an_error_and_never_an_empty_list(tmp_path, why, make):

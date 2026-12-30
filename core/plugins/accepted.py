@@ -25,7 +25,7 @@ def _installed(plugin: str) -> Made | None:
         return None
     held = policystore.files().read(plugin)
     if held is None:
-        return None, f"{plugin} is off: its files in the plugin store are missing, torn or not from one install"
+        return None, f"{plugin} is off: its files in the connector store are missing, torn or not from one install"
     try:
         return stored_room(held.spec, held.tools, held.settings), ""
     except SpecError as exc:

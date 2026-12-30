@@ -112,7 +112,7 @@ async def _run_what_was_pressed(conn, jobs, say, pulse: Callable[[], object] | N
             # schedule: gated is not gone, and nothing was attempted.
             known = next((j for j in load_jobs() if j.name == row["job"]), None)
             if known is not None and known.connector:
-                reason = f"its connector ({known.connector}) is not connected; not run"
+                reason = f"its account ({known.connector}) is not connected; not run"
                 queue_mod.finish(conn, int(row["id"]), "skipped", reason=reason)
                 say(f"  skipped {row['job']}: {reason}")
             else:

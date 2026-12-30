@@ -46,7 +46,7 @@ export const MORNING = {
   noRow: "This card is still being filed. It can be tapped in a moment.",
   tooLarge: "This step is too large to run from a card. You can deny it.",
   changed: "The words on this card are not the step that was held for you, so it can only be denied.",
-  offNow: "Off now: you turned this tool off since the night, so a tap would be refused. Turn it on in its plugin's page first, or deny it.",
+  offNow: "Off now: you turned this tool off since the night, so a tap would be refused. Turn it on in its connector's page first, or deny it.",
   from: (task: string): string => `Task · ${taskTitle(task)}`,
   readNamed: "The run had read:", readUnnamed: "The run read something earlier in the night; the name of it was not kept.",
   readMore: (n: number): string => `and ${n} more`,

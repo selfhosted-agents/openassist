@@ -167,9 +167,9 @@ def test_a_packages_card_says_its_host_is_the_taps_to_admit_for_its_room_alone_w
         shown.append(api.get(f"/api/v1/approvals/{card_of(api, package(world))}").json()["preview"]["plugin"])
     assert [card["unadmitted"] for card in shown] == [[], [], []] and not any(line.startswith("start:") for card in shown for line in card["cant"])
     assert shown[0]["can"] == shown[1]["can"] == shown[2]["can"]
-    assert "reach api.gadgets.example (this tap lets only this plugin's room reach it)" in shown[0]["can"]
+    assert "reach api.gadgets.example (this tap lets only this connector's room reach it)" in shown[0]["can"]
     queue = api.get("/api/v1/approvals").json()
-    assert "this tap lets only this plugin's room reach it" in next(a for a in queue if a["preview"].get("plugin"))["preview"]["card_text"]
+    assert "this tap lets only this connector's room reach it" in next(a for a in queue if a["preview"].get("plugin"))["preview"]["card_text"]
 
 
 def test_the_tap_on_a_package_admits_its_hosts_for_its_room_and_adds_none_to_anything_the_agent_may_reach(api, world, sentinel, tmp_path):
@@ -277,11 +277,11 @@ def test_a_tap_before_the_install_waits_is_refused_with_the_true_sentence_and_en
     """The decision is recorded before the accept claims the install."""
     installs = Installs()
     kept, _ = installs.begin("package:a", lambda _id: True)
-    with pytest.raises(InstallError, match="was not ready for a tap yet when the card was answered.*Add the plugin again"):
+    with pytest.raises(InstallError, match="was not ready for a tap yet when the card was answered.*Add the connector again"):
         installs.claim(kept.id, 7)
     installs.settle(kept.id, NEEDS_ACCEPT, card_id=7, result=None)
     got = installs.get(kept.id)
-    assert got.state == FAILED and "was not ready for a tap when the card was answered" in got.error and "Add the plugin again" in got.error
+    assert got.state == FAILED and "was not ready for a tap when the card was answered" in got.error and "Add the connector again" in got.error
     with pytest.raises(InstallError, match="not waiting for a tap"):
         installs.claim(kept.id, 7)
     other, _ = installs.begin("package:b", lambda _id: True)

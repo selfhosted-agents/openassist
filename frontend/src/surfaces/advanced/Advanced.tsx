@@ -29,8 +29,8 @@ export default function Advanced() {
   const last = Array.isArray(latest.data) ? latest.data[0]?.id : undefined;
   const cards: Card[] = [
     { to: "/overview", icon: "pulse", title: "System view", line: "What it is doing right now, and what it may reach" },
-    { to: "/grounds", icon: "grounds", title: "Map", line: "Your spaces and plugins at a glance" },
-    { to: "/activity", icon: "activity", title: "History", line: "Every chat, tool call and use of a key, and what you allowed" },
+    { to: "/grounds", icon: "grounds", title: "Map", line: "Your spaces and connectors at a glance" },
+    { to: "/activity", icon: "activity", title: "Activity", line: "Every chat, tool call and use of a key, and what you allowed" },
     { to: last ? `/chat/${encodeURIComponent(last)}/trace` : "/chat", icon: "layers", title: "Trace", line: "One answer, step by step" },
     { to: "/security", icon: "security", title: "How it works", line: "The walls, who works for you, and what each may touch" },
   ];

@@ -75,7 +75,7 @@ def test_hostds_refusal_reaches_the_page_with_its_reason_and_an_unreachable_vaul
     for refused in (put(client, "oauth_token", "gmail", value=FIRST), client.delete("/api/v1/vault/password/owner", headers=AUTH),
                     put(client, "secret", "Bad Name", value=FIRST)):
         assert refused.status_code == 400 and FIRST not in refused.text, refused.text
-    assert "Connectors" in put(client, "oauth_token", "gmail", value=FIRST).text
+    assert "sign in" in put(client, "oauth_token", "gmail", value=FIRST).text
 
     def nobody_home(*_a, **_k):
         raise hostd_mod.HostdUnavailable("connection refused")

@@ -47,7 +47,7 @@ export function FolderInput({ files, picks, onPick, readOnly, plugin }: {
         return (
           <div key={file.path} className="flex flex-wrap items-end gap-3">
             <Field label={`Folder for ${file.path}`} mono className="min-w-[16rem] flex-1" value={pick.dir}
-              placeholder="the full path on this machine" hint={`The plugin sees it as ${file.path}.`}
+              placeholder="the full path on this machine" hint={`The connector sees it as ${file.path}.`}
               onChange={(e) => onPick(file.path, { ...pick, dir: e.target.value })} />
             <span className="pb-1"><Browse who={titleOf(plugin)} label={`Browse for ${file.path}`} from={pick.dir}
               onPick={(dir) => onPick(file.path, { ...pick, dir })} /></span>

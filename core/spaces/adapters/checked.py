@@ -35,7 +35,7 @@ def load(directory: Path | None = None) -> dict[str, Entry]:
             raise ValueError("checked list: plugins is a list of named plugins")
         plugins = {row["name"] for row in named}
         if clash := sorted(found.keys() & plugins):
-            raise ValueError(f"checked list: {clash[0]} is both a plugin and a space")
+            raise ValueError(f"checked list: {clash[0]} is both a connector and a space")
     except (OSError, ValueError, RecursionError) as exc:
         raise StoreError(f"the checked spaces could not be read ({exc if isinstance(exc, ValueError) else type(exc).__name__})") from None
     return found

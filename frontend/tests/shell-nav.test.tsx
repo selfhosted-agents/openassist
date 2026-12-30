@@ -38,7 +38,7 @@ const at = (path: string, ui: React.ReactNode) => render(<MemoryRouter initialEn
 const lit = (nav: HTMLElement) => [...nav.querySelectorAll("[aria-current=page]")].map((el) => el.textContent);
 
 describe("the rail", () => {
-  it("lights the one door the URL is inside: Today for Approvals, Memory for its own pages, Settings for its pages (Models, Vault), Advanced for History and the Map, and none for an address it does not draw", async () => {
+  it("lights the one door the URL is inside: Today for Approvals, Memory for its own pages, Settings for its pages (Models, Vault), Advanced for Activity and the Map, and none for an address it does not draw", async () => {
     const rail = () => screen.getByRole("navigation", { name: "mission control views" });
     for (const [path, door] of [["/approvals", "Today3"], ["/memory/pinned", "Memory"], ["/vault", "Settings"], ["/tasks", "Tasks"], ["/activity/asked", "Advanced"], ["/grounds", "Advanced"]] as const) {
       const { unmount } = at(path, <Rail views={VIEWS} />);
@@ -118,17 +118,17 @@ describe("the Spaces row", () => {
 });
 
 describe("the phone", () => {
-  it("draws Today, Chat, History, Memory and More, and More holds Tasks, Spaces, Plugins, Settings, Advanced and the dark-mode switch", async () => {
+  it("draws Today, Chat, Activity, Memory and More, and More holds Tasks, Spaces, Connectors, Settings, Advanced and the dark-mode switch", async () => {
     at("/vault", <TabBar views={VIEWS} />);
     const bar = screen.getByRole("navigation", { name: "tabs" });
     await screen.findByRole("img", { name: "3 need you" });
     const tabs = within(bar).getAllByRole("link");
-    expect(tabs.map((a) => a.textContent)).toEqual(["Today3", "Chat", "History", "Memory"]);
+    expect(tabs.map((a) => a.textContent)).toEqual(["Today3", "Chat", "Activity", "Memory"]);
     expect(tabs[2]!.getAttribute("href")).toBe("/activity");
     expect(lit(bar)).toEqual(["More"]);
     fireEvent.click(within(bar).getByRole("button", { name: "More" }));
     const sheet = await screen.findByTestId("sheet");
-    expect(within(sheet).getAllByRole("link").map((a) => a.textContent)).toEqual(["Tasks", "Spaces", "Plugins", "Settings", "Advanced"]);
+    expect(within(sheet).getAllByRole("link").map((a) => a.textContent)).toEqual(["Tasks", "Spaces", "Connectors", "Settings", "Advanced"]);
     expect(within(sheet).getByRole("button", { name: /^(Dark|Light) mode$/ })).toBeTruthy();
     expect(lit(sheet)).toEqual(["Settings"]);
   });
@@ -139,9 +139,9 @@ describe("the phone", () => {
     expect(lit(screen.getByRole("navigation", { name: "tabs" }))).toEqual(["Today3"]);
   });
 
-  it("lights the History tab on History and its tabs, and More on Advanced and its other pages", async () => {
+  it("lights the Activity tab on Activity and its tabs, and More on Advanced and its other pages", async () => {
     const { unmount } = at("/activity/keys", <TabBar views={VIEWS} />);
-    expect(lit(screen.getByRole("navigation", { name: "tabs" })), "History is a page of Advanced, and the tab claims it: More is not lit beside it").toEqual(["History"]);
+    expect(lit(screen.getByRole("navigation", { name: "tabs" })), "Activity is a page of Advanced, and the tab claims it: More is not lit beside it").toEqual(["Activity"]);
     unmount();
     for (const path of ["/advanced", "/grounds", "/overview"]) {
       const { unmount: leave } = at(path, <TabBar views={VIEWS} />);
@@ -169,7 +169,7 @@ describe("the phone", () => {
       unmount();
       return found;
     };
-    const quiet = [["Today3", "Chat", "History", "Memory"], ["More"], 1];
+    const quiet = [["Today3", "Chat", "Activity", "Memory"], ["More"], 1];
     expect(await shape({ rows: null, error: null })).toEqual(quiet);
     expect(await shape({ rows: [], error: null })).toEqual(quiet);
     expect(await shape({ rows: null, error: "the spaces could not be read" })).toEqual(quiet);
@@ -489,8 +489,8 @@ describe("page shrink", () => {
       render(<MemoryRouter>{node}</MemoryRouter>).container.querySelector("h1")!.className.split(/\s+/);
 
     it("is the prototype's large bold head on every door, and only the greeting enters", () => {
-      expect(title(<Page title="Plugins">x</Page>)).toContain("text-greeting");
-      expect(title(<Page title="Plugins">x</Page>)).not.toContain("greet-in");
+      expect(title(<Page title="Connectors">x</Page>)).toContain("text-greeting");
+      expect(title(<Page title="Connectors">x</Page>)).not.toContain("greet-in");
       expect(title(<Page title="Good morning." voice="greeting">x</Page>)).toEqual(expect.arrayContaining(["text-greeting", "greet-in"]));
     });
   });

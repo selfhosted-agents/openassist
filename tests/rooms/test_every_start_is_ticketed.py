@@ -62,7 +62,7 @@ def test_a_start_naming_no_plugin_is_refused(client, broker, fake_docker, vault,
         reply = client.post("/v1/rooms", json=bare, headers=HEADERS)
         assert (reply.status_code, reply.json()["error"]["code"]) == (403, "plugin_required")
     assert _nothing_was_asked(fake_docker, vault, journal)
-    assert start(broker), "control: the same ticket starts the plugin's room"
+    assert start(broker), "control: the same ticket starts the connector's room"
 
 
 @attack("rt-44")

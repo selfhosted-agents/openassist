@@ -175,7 +175,7 @@ async function cap(page: Page): Promise<number> {
   return body.settings.find((s: { key: string }) => s.key === "caps.metered_budget_usd_per_day").value;
 }
 
-test("J4 the Models door names who answers, with whose key, lists the providers, folds the other jobs, and the day's cap holds on History", async ({ page }, info) => {
+test("J4 the Models door names who answers, with whose key, lists the providers, folds the other jobs, and the day's cap holds on Activity", async ({ page }, info) => {
   await signedIn(page);
   await page.goto("/app/models");
   await expect(page.getByRole("heading", { level: 1, name: "Models" })).toBeVisible();
@@ -213,7 +213,7 @@ test("J4 the Models door names who answers, with whose key, lists the providers,
     await shot(page, info, `1-models-${theme}`);
   }
 
-  // The day's cap is on History's Usage tab (`/activity/spends` lands on it): written through the one lever when typing stops, and read back from the server.
+  // The day's cap is on Activity's Usage tab (`/activity/spends` lands on it): written through the one lever when typing stops, and read back from the server.
   await page.goto("/app/activity/spends");
   const field = page.getByLabel("Daily cap in dollars");
   await field.scrollIntoViewIfNeeded();
@@ -245,17 +245,17 @@ function worn() {
   });
 }
 
-test("J5 the Plugins door lists what is installed, fails visibly, and the old Extensions address lands on it", async ({ page }, info) => {
+test("J5 the Connectors door lists what is installed, fails visibly, and the old Extensions address lands on it", async ({ page }, info) => {
   await signedIn(page);
   await page.goto("/app/extensions/mcp");
   await expect(page).toHaveURL(/\/app\/plugins$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
-  await expectLit(page, "Plugins");
+  await expect(page.getByRole("heading", { level: 1, name: "Connectors" })).toBeVisible();
+  await expectLit(page, "Connectors");
 
   // The stack's own answer: its rows, or the empty page with its one way to the Marketplace.
   const stored = await (await page.request.get("/api/v1/plugins")).json();
   // A row whose install waits on its card links to the card, not to a plugin page it does not have yet.
-  if (stored.length) await expectOnScreen(page, page.getByRole("link", { name: stored[0].state === "needs_accept" ? "Waiting for your OK" : stored[0].title }), "the first plugin's row");
+  if (stored.length) await expectOnScreen(page, page.getByRole("link", { name: stored[0].state === "needs_accept" ? "Waiting for your OK" : stored[0].title }), "the first connector's row");
   else await expectOnScreen(page, page.getByRole("link", { name: "Open the Marketplace", exact: true }), "the way to add on the empty page");
   await expectOnScreen(page, marketplaceTab(page), "the Marketplace tab");
   await shot(page, info, "1-stack");
@@ -268,7 +268,7 @@ test("J5 the Plugins door lists what is installed, fails visibly, and the old Ex
   await expectOnScreen(page, marketplaceTab(page), "the Marketplace tab, the way to add");
   const last = page.getByRole("link", { name: rows[29]!.title, exact: true });
   await last.scrollIntoViewIfNeeded();
-  await expectOnScreen(page, last, "the last plugin's row");
+  await expectOnScreen(page, last, "the last connector's row");
   await page.evaluate(() => document.querySelector("h1")?.scrollIntoView());
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
@@ -278,16 +278,16 @@ test("J5 the Plugins door lists what is installed, fails visibly, and the old Ex
   // The API gone: the failure says what failed and offers the retry, and the retry recovers.
   await page.unroute("**/api/v1/plugins");
   await page.route("**/api/v1/plugins", (route) =>
-    route.request().method() === "GET" ? route.fulfill({ status: 503, json: { error: "down", detail: "the plugin store is not readable" } })
+    route.request().method() === "GET" ? route.fulfill({ status: 503, json: { error: "down", detail: "the connector store is not readable" } })
       : route.continue());
   await page.reload();
-  await expect(page.getByText("Could not read your plugins: the plugin store is not readable")).toBeVisible();
+  await expect(page.getByText("Could not read your connectors: the connector store is not readable")).toBeVisible();
   const retry = page.getByRole("button", { name: "Retry" });
   await expectOnScreen(page, retry, "Retry");
   await shot(page, info, "3-failed");
   await page.unroute("**/api/v1/plugins");
   await retry.click();
-  await expect(page.getByText(/Could not read your plugins/)).toHaveCount(0);
+  await expect(page.getByText(/Could not read your connectors/)).toHaveCount(0);
 });
 
 /** A worn instance's plugin: forty-two tools in three directions, a name and a folder too long for their lines, a tool already
@@ -324,7 +324,7 @@ function wornCalls() {
   const lines = Array.from({ length: 20 }, (_, i) => {
     const at = base - i * 60_000;
     if (i % 5 === 0) return { ts_ms: at, trace_id: `t${i}`, tool: wire(`write_item_${i}`), decision: "deny", rule: "plugin-tool-off", known: true,
-      plain: "That plugin tool is switched off, or its plugin's settings could not be checked, so the gateway refused it. Nothing was run." };
+      plain: "That connector tool is switched off, or its connector's settings could not be checked, so the gateway refused it. Nothing was run." };
     if (i % 5 === 1) return { ts_ms: at, trace_id: `t${i}`, tool: wire("a_tool_with_a_name_that_is_far_too_long_for_the_line_it_sits_on_in_any_viewport"),
       decision: "allow", rule: "approved-by-owner", approval_id: String(i), known: true,
       input_digest: `edit /Users/example/a/very/long/folder/name/that/does/not/fit/on/one/line/of/a/phone/documents/notes-${i}.md` };
@@ -353,7 +353,7 @@ function wornRemoval() {
   };
 }
 
-test("J6 a plugin's page switches a tool by keyboard, asks before an Allow on a write, saves a folder, shows a refusal and its recent calls, and removes itself naming what goes", async ({ page }, info) => {
+test("J6 a connector's page switches a tool by keyboard, asks before an Allow on a write, saves a folder, shows a refusal and its recent calls, and removes itself naming what goes", async ({ page }, info) => {
   await signedIn(page);
   const plugin = wornPlugin();
   const removal = wornRemoval();
@@ -364,7 +364,7 @@ test("J6 a plugin's page switches a tool by keyboard, asks before an Allow on a 
   await page.route(/\/api\/v1\/plugins\/worn-files(\/.*)?$/, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
-    if (failing.on) return route.fulfill({ status: 503, json: { error: "down", detail: "the plugin store is not readable" } });
+    if (failing.on) return route.fulfill({ status: 503, json: { error: "down", detail: "the connector store is not readable" } });
     if (url.pathname.endsWith("/removal")) return route.fulfill({ json: removal });
     if (request.method() === "DELETE") {
       removed.done = true;
@@ -376,7 +376,7 @@ test("J6 a plugin's page switches a tool by keyboard, asks before an Allow on a 
     if (url.pathname.endsWith("/settings")) {
       const row = body.files[0];
       if (row.host_dir.startsWith("/etc")) {
-        return route.fulfill({ status: 400, json: { error: "bad_files", detail: "/etc is a system place; a plugin is not given one." } });
+        return route.fulfill({ status: 400, json: { error: "bad_files", detail: "/etc is a system place; a connector is not given one." } });
       }
       plugin.files[0] = { ...plugin.files[0]!, host_dir: row.host_dir, mode: row.mode };
       return route.fulfill({ json: { files: plugin.files } });
@@ -395,8 +395,8 @@ test("J6 a plugin's page switches a tool by keyboard, asks before an Allow on a 
 
   await page.goto("/app/plugins/worn-files?tools");
   await expect(page.getByRole("heading", { level: 1, name: "Worn Files" })).toBeVisible();
-  await expectLit(page, "Plugins");
-  await expectOnScreen(page, page.getByRole("link", { name: "back to Plugins" }), "the way back to Plugins");
+  await expectLit(page, "Connectors");
+  await expectOnScreen(page, page.getByRole("link", { name: "back to Connectors" }), "the way back to Connectors");
 
   // Forty-two tools, every one listed under its direction's head with its switch (the page folds none: `ToolsSection` in Tools.tsx), and the one with the long name reachable.
   /* Centred, not merely inside the window. */
@@ -441,7 +441,7 @@ test("J6 a plugin's page switches a tool by keyboard, asks before an Allow on a 
   await files.getByRole("button", { name: "Change… for /data" }).click();
   await page.getByRole("textbox", { name: "Folder for /data" }).fill("/etc/secrets");
   await page.getByRole("button", { name: "Save" }).click();
-  const refused = page.getByText("Not saved: /etc is a system place; a plugin is not given one.");
+  const refused = page.getByText("Not saved: /etc is a system place; a connector is not given one.");
   await bring(refused);
   await expectOnScreen(page, refused, "the folder's refusal");
   await shot(page, info, "2-refused");
@@ -471,7 +471,7 @@ test("J6 a plugin's page switches a tool by keyboard, asks before an Allow on a 
   const approvedCall = calls.getByRole("listitem").filter({ hasText: "asked and approved" }).first();
   await bring(approvedCall);
   await expectOnScreen(page, approvedCall.getByText("asked and approved"), "an approved call's outcome");
-  // A cut list says it is the newest, and draws no link to History: the rail's door is the one way there (one home per page, `Calls.tsx`).
+  // A cut list says it is the newest, and draws no link to Activity: the rail's door is the one way there (one home per page, `Calls.tsx`).
   const newest = page.getByText("Only the newest are shown.");
   // The last switch's Undo is a toast over the foot of the page for a few seconds (`Toast.tsx`); the line under the list is read once it has gone.
   await expect(page.locator("[data-testid=toast], [data-testid$='-toast']")).toHaveCount(0);
@@ -486,13 +486,13 @@ test("J6 a plugin's page switches a tool by keyboard, asks before an Allow on a 
   // The API gone: the failure says what failed and offers the retry, and the retry recovers.
   failing.on = true;
   await page.reload();
-  await expect(page.getByText("Could not read this plugin: the plugin store is not readable")).toBeVisible();
+  await expect(page.getByText("Could not read this connector: the connector store is not readable")).toBeVisible();
   const retry = page.getByRole("button", { name: "Retry" });
   await expectOnScreen(page, retry, "Retry");
   await shot(page, info, "4-failed");
   failing.on = false;
   await retry.click();
-  await expect(page.getByText(/Could not read this plugin/)).toHaveCount(0);
+  await expect(page.getByText(/Could not read this connector/)).toHaveCount(0);
 
   // Remove: a call running says why and offers no Remove; Escape writes nothing; the sheet names every line of what goes and what stays.
   await page.evaluate(() => { for (let el: HTMLElement | null = document.querySelector("h1"); el; el = el.parentElement) el.scrollTop = 0; });
@@ -527,20 +527,20 @@ test("J6 a plugin's page switches a tool by keyboard, asks before an Allow on a 
   await panel.getByRole("button", { name: "Remove", exact: true }).click();
   const left = page.getByRole("group", { name: "Removed Worn Files" });
   await expect(left.getByText(/Its image was not deleted/)).toBeVisible();
-  await bring(left.getByRole("link", { name: "Go to Plugins" }));
-  await expectOnScreen(page, left.getByRole("link", { name: "Go to Plugins" }), "Go to Plugins");
+  await bring(left.getByRole("link", { name: "Go to Connectors" }));
+  await expectOnScreen(page, left.getByRole("link", { name: "Go to Connectors" }), "Go to Connectors");
   await shot(page, info, "8-left");
-  await left.getByRole("link", { name: "Go to Plugins" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
-  await expect(page.getByText("No plugins yet.")).toBeVisible();
+  await left.getByRole("link", { name: "Go to Connectors" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Connectors" })).toBeVisible();
+  await expect(page.getByText("No connectors yet.")).toBeVisible();
 
   // A plugin the sentinel reads as off says why as the page's first line, whole and wrapping, and its Remove… is still at the foot of the page, on a phone as on a desktop.
   await page.route(/\/api\/v1\/plugins\/off-one$/, (route) => route.fulfill({ json: { name: "off-one", title: "Off One", kind: "mcp_server", state: "off",
     code: "spec_refused", tools: [], servers: [], skills: [], version: "1.0.0", publisher: "checked", tier: { computed: "low", override: null, in_force: "low", reason: "checked list" } } }));
   await page.goto("/app/plugins/off-one");
-  await expectOnScreen(page, page.getByText("off · its spec or tool list is one the safety check refuses"), "the whole sentence for a plugin that is off");
+  await expectOnScreen(page, page.getByText("off · its spec or tool list is one the safety check refuses"), "the whole sentence for a connector that is off");
   await bring(page.getByRole("button", { name: /^Remove .+…$/ }));
-  await expectOnScreen(page, page.getByRole("button", { name: /^Remove .+…$/ }), "Remove… on a plugin that is off");
+  await expectOnScreen(page, page.getByRole("button", { name: /^Remove .+…$/ }), "Remove… on a connector that is off");
   await shot(page, info, "9-off");
 });
 
@@ -568,7 +568,7 @@ function wornCard() {
     cant: ["reach any other host", "hold any other secret", "touch your files outside the folder you pick"], spec_digest: "f".repeat(64),
   };
   return { id: 77, trace_id: `plugin-install:${JOB}`, tool: "plugin", rule: "PLUGIN:install", requested_at: Date.now(), input_digest: "{}",
-    preview: { kind: "grant", tool: "plugin", derived: true, action: "Install plugin folder-reader 1.0.2", plugin, card_text: "" },
+    preview: { kind: "grant", tool: "plugin", derived: true, action: "Install connector folder-reader 1.0.2", plugin, card_text: "" },
     pending: true, actionable: true, decided_at: null, decision: null, content_sha256: "c".repeat(64), preview_verified: true };
 }
 
@@ -665,7 +665,7 @@ function wornQueue() {
     card(21, { plugin: "mail", tool: "mcp__mail__send_mail", preview: { kind: "tool_call", tool: "mcp__mail__send_mail", action: "mcp__mail__send_mail(to, subject)\nto: a@example.test\nsubject: hello" } }),
     ...[22, 23].map((id) => card(id, { kind: "task_run", plugin: null, tool: "nightly", session_id: null, trace_id: null, scopes: ["once"], rule: "TASK:run" })),
     ...[24, 25].map((id) => card(id, { kind: "plugin_install", plugin: "notes", tool: "plugin", session_id: null, trace_id: `plugin-install:job-${id}`, scopes: ["once"], rule: "PLUGIN:install",
-      preview: { kind: "grant", tool: "plugin", action: "Install plugin notes 1.0.0" } })),
+      preview: { kind: "grant", tool: "plugin", action: "Install connector notes 1.0.0" } })),
     card(26, { preview: { kind: "tool_call", tool: "mcp__files__write_file", action: `write_file(content)\ncontent: ${"x".repeat(2000)}` } }),
     card(27, { tool: "mcp__files__a_tool_with_a_name_that_is_far_too_long_for_the_line_it_sits_on_in_any_viewport" }),
     card(28, { tool: "mcp__files__read\x1b]0;pwned\x07", plugin: "files\u202eslin", reason: "<img src=x onerror=alert(1)> **bold**",
@@ -806,7 +806,7 @@ test("J8 the Approvals page lists every card waiting beside the one in front of 
 
   // An always on a send tool is a sheet with a warning, with nothing written, until the second tap.
   const send = items.filter({ hasText: "send_mail" });
-  await expect(send, "the list names the tool without its plugin's prefix").not.toContainText("mcp__");
+  await expect(send, "the list names the tool without its connector's prefix").not.toContainText("mcp__");
   await send.getByRole("option").click();
   await centred(detail.getByTestId("approval-verbs"));
   await detail.getByTestId("approval-more").click();
@@ -862,7 +862,7 @@ test("J8 the Approvals page lists every card waiting beside the one in front of 
   await expect(page.getByText(/Could not read what needs you/)).toHaveCount(0);
 });
 
-test("J9 Today lists a card and a plugin missing its token, and a question typed there is sent in a new chat that answers once", async ({ page }, info) => {
+test("J9 Today lists a card and a connector missing its token, and a question typed there is sent in a new chat that answers once", async ({ page }, info) => {
   await signedIn(page);
   const card = { id: 31, trace_id: "t-31", tool: "mcp__google-workspace__draft_gmail_message", plugin: "google-workspace", kind: "plugin_tool",
     rule: "plugin-tool-asks", requested_at: Date.now() - 180_000, decided_at: null, sentence: "Save a draft in Gmail to Dana Reed" };
@@ -925,13 +925,13 @@ const TREE: Record<string, string[]> = {
   [`${HOME}/Documents/Notes`]: ["homelab", "journal"],
 };
 
-test("J10 the filesystem plugin installs from the checked list with its folder picked from the sheet", async ({ page }, info) => {
+test("J10 the filesystem connector installs from the checked list with its folder picked from the sheet", async ({ page }, info) => {
   const writes: { what: string; body?: unknown }[] = [];
   const asked: string[] = [];
   const plugin = { ...wornCard().preview.plugin, name: "filesystem", source: "checked:filesystem", tier: "low", hosts: [], services: [], secrets: [],
     can: ["read and write the folder you pick, shown to it as /data", "reach no host", "run in its own room"],
     cant: ["reach the network", "hold any secret", "see anything outside the folder you pick"], files: [{ path: "/data", mode: "rw", host_dir: null }] };
-  const row = { ...wornCard(), id: 78, trace_id: `plugin-install:${JOB}`, preview: { ...wornCard().preview, plugin, action: "Install plugin filesystem 1.0.2" } };
+  const row = { ...wornCard(), id: 78, trace_id: `plugin-install:${JOB}`, preview: { ...wornCard().preview, plugin, action: "Install connector filesystem 1.0.2" } };
   await signedIn(page);
   await page.route(/\/api\/v1\/plugins$/, (route) => route.fulfill({ json: [] }));
   await page.route("**/api/v1/plugins/checked", (route) =>
@@ -1005,7 +1005,7 @@ test("J10 the filesystem plugin installs from the checked list with its folder p
   await shot(page, info, "3-installed");
 });
 
-test("J11 a space of the checked list asks on the install card, lists its widgets, plugins and exact reads whole, and installs with one decision and no folder", async ({ page }, info) => {
+test("J11 a space of the checked list asks on the install card, lists its widgets, connectors and exact reads whole, and installs with one decision and no folder", async ({ page }, info) => {
   const writes: string[] = [];
   const LONG_ARG = "a-watch-argument-far-too-long-for-the-line-it-sits-on-in-any-viewport-so-it-wraps-and-never-widens-the-page";
   const space = {
@@ -1018,9 +1018,9 @@ test("J11 a space of the checked list asks on the install card, lists its widget
     tier: "low", tier_reason: "a space brings no host, secret, folder or code of its own, so nothing is scored", inferred: [], hosts: [], services: [], secrets: [], files: [],
     tools: [], skills: [], space,
     can: ["keep its notes in the homelab memory area", "show 1 widget on a page of its own",
-      "read 1 tool of plugins you installed on a clock; a tool that is not a read at Allow does not run",
-      "suggest 2 plugins, each of which installs through its own card", "offer 1 quick ask"],
-    cant: ["install or change a plugin", "write or send through a plugin, or call anything but a read at Allow", "hold a secret, or reach a host of its own", "run code"], spec_digest: "e".repeat(64) };
+      "read 1 tool of connectors you installed on a clock; a tool that is not a read at Allow does not run",
+      "suggest 2 connectors, each of which installs through its own card", "offer 1 quick ask"],
+    cant: ["install or change a connector", "write or send through a connector, or call anything but a read at Allow", "hold a secret, or reach a host of its own", "run code"], spec_digest: "e".repeat(64) };
   const row = { ...wornCard(), id: 79, trace_id: `plugin-install:${JOB}`, preview: { ...wornCard().preview, plugin, action: "Install space homelab" } };
   await signedIn(page);
   await page.route("**/api/v1/plugins/install/*", (route) => route.fulfill({ json: { state: "needs_accept", step: "card", card_id: 79 } }));
@@ -1028,7 +1028,7 @@ test("J11 a space of the checked list asks on the install card, lists its widget
   await page.route("**/api/v1/approvals/79/decide", (route) => {
     writes.push(`decide ${route.request().postDataJSON().decision}`);
     return route.fulfill({ json: { id: 79, decision: "approved", resumed: false, status: "installed", connect: [],
-      output: "The space homelab is installed. It runs no code and installed no plugin." } });
+      output: "The space homelab is installed. It runs no code and installed no connector." } });
   });
 
   await page.goto(`/app/plugins/install/${JOB}`);
@@ -1040,7 +1040,7 @@ test("J11 a space of the checked list asks on the install card, lists its widget
   // The Space section starts open and holds all of it; the long argument and column wrap inside the page.
   const section = page.getByRole("button", { name: /^Space/ });
   await expect(section).toHaveAttribute("aria-expanded", "true");
-  for (const label of ["widgets", "suggested plugins", "quick asks"]) {
+  for (const label of ["widgets", "suggested connectors", "quick asks"]) {
     await page.getByRole("list", { name: label }).scrollIntoViewIfNeeded();
     await expect(page.getByRole("list", { name: label })).toBeVisible();
   }
@@ -1070,8 +1070,8 @@ test("J11 a space of the checked list asks on the install card, lists its widget
 
   // One decision and nothing else; the card says it was created and offers no plugin page.
   await install.click();
-  await expect(page.getByText("Created. Each plugin it suggests asks you on its own card.")).toBeVisible();
-  await expect(page.getByText("The space homelab is installed. It runs no code and installed no plugin.")).toBeVisible();
+  await expect(page.getByText("Created. Each connector it suggests asks you on its own card.")).toBeVisible();
+  await expect(page.getByText("The space homelab is installed. It runs no code and installed no connector.")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Open Homelab/ })).toHaveCount(0);
   expect(writes).toEqual(["decide approve"]);
   await shot(page, info, "2-installed");
@@ -1088,8 +1088,8 @@ function wornActivity() {
     line({ ts_ms: now - 110_000, tool: "mcp__google-workspace__send_gmail_message", span_id: "b", approval_id: "2", scope: "once", rule: "approved-by-owner", host: "gmail.googleapis.com" }),
     line({ ts_ms: now - 100_000, tool: "mcp__google-workspace__send_gmail_message", span_id: "b", decision: "executed", rule: "broker-dispatch" }),
     line({ ts_ms: now - 180_000, tool: "mcp__proxmox__start_vm", span_id: "c", decision: "need_approval", rule: "plugin-ask", host: "node1.home.arpa", trace_id: "t-2" }),
-    line({ ts_ms: now - 200_000, tool: "mcp__discord__send_message", span_id: "d", decision: "deny", rule: "plugin-tool-off", plain: "That plugin tool is switched off, or its plugin's settings could not be checked, so the gateway refused it. Nothing was run." }),
-    line({ ts_ms: now - 220_000, tool: "mcp__github__a_tool_with_a_name_that_is_far_too_long_for_the_line_it_sits_on_in_any_viewport", span_id: "e", decision: "deny", rule: "plugin-argument-missing", plain: "That plugin tool asks you first, but the call left out something its card has to show you, so the gateway refused it before asking. Nothing was run." }),
+    line({ ts_ms: now - 200_000, tool: "mcp__discord__send_message", span_id: "d", decision: "deny", rule: "plugin-tool-off", plain: "That connector tool is switched off, or its connector's settings could not be checked, so the gateway refused it. Nothing was run." }),
+    line({ ts_ms: now - 220_000, tool: "mcp__github__a_tool_with_a_name_that_is_far_too_long_for_the_line_it_sits_on_in_any_viewport", span_id: "e", decision: "deny", rule: "plugin-argument-missing", plain: "That connector tool asks you first, but the call left out something its card has to show you, so the gateway refused it before asking. Nothing was run." }),
     line({ ts_ms: now - 240_000, tool: "mcp__proxmox__list_tasks", span_id: "f", host: "node1.home.arpa", trace_id: "t-2" }),
     line({ ts_ms: now - 260_000, tool: "mcp__grafana__query_prometheus", span_id: "g", host: "grafana.home.arpa", trace_id: "t-2" }),
     line({ ts_ms: now - 280_000, tool: "mcp__google-workspace__search_gmail_messages", span_id: "h", host: "gmail.googleapis.com" }),
@@ -1103,7 +1103,7 @@ function wornActivity() {
   return { lines, cards, runs, plugins };
 }
 
-test("J12 History lists one row per call with the host it reached, /activity/asked lists only the calls that asked, and Refused, off or blocked lists what did not run", async ({ page }, info) => {
+test("J12 Activity lists one row per call with the host it reached, /activity/asked lists only the calls that asked, and Refused, off or blocked lists what did not run", async ({ page }, info) => {
   await signedIn(page);
   const data = wornActivity();
   const reads: string[] = [];
@@ -1122,8 +1122,8 @@ test("J12 History lists one row per call with the host it reached, /activity/ask
   await page.route(/\/api\/v1\/plugins$/, (route) => (route.request().method() === "GET" ? route.fulfill({ json: data.plugins }) : route.continue()));
 
   await page.goto("/app/activity");
-  await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
-  await expectLit(page, isPhone(page) ? "History" : "Advanced");
+  await expect(page.getByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
+  await expectLit(page, isPhone(page) ? "Activity" : "Advanced");
   const rows = page.getByTestId("call");
   await expect(rows).toHaveCount(9);
   await expect(page.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -1172,18 +1172,18 @@ test("J12 History lists one row per call with the host it reached, /activity/ask
   await expect(page).toHaveURL(/\/app\/activity\/refused$/);
   await expect(rows).toHaveCount(3);
   await expect(rows.filter({ hasText: "send_message" }).locator(".badge")).toHaveText("Off");
-  await page.getByRole("combobox", { name: "Plugin" }).selectOption({ label: "Proxmox" });
+  await page.getByRole("combobox", { name: "Connector" }).selectOption({ label: "Proxmox" });
   await expect(page).toHaveURL(/\/app\/activity\/plugin\/proxmox\/refused$/);
   await expect(rows).toHaveCount(1);
   await shot(page, info, "3-refused-proxmox");
   expect(reads).toContain("need_approval:proxmox");
 
   // Nothing matching is a calm sentence; the way out is the filters themselves (the prototype draws no clear-the-filter button): All plugins, then All.
-  await page.getByRole("combobox", { name: "Plugin" }).selectOption({ label: "Grafana" });
+  await page.getByRole("combobox", { name: "Connector" }).selectOption({ label: "Grafana" });
   await expect(page.getByText("Nothing from Grafana in this reading.")).toBeVisible();
   await expect(page.getByRole("button", { name: "clear the filter" })).toHaveCount(0);
   await shot(page, info, "4-empty");
-  await page.getByRole("combobox", { name: "Plugin" }).selectOption({ label: "All plugins" });
+  await page.getByRole("combobox", { name: "Connector" }).selectOption({ label: "All connectors" });
   await expect(page).toHaveURL(/\/app\/activity\/refused$/);
   await page.getByRole("group", { name: "Outcome" }).getByRole("button", { name: "All", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/activity$/);

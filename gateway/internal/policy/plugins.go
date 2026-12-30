@@ -138,7 +138,7 @@ func (p *Policy) LoadPlugins(dir string) error {
 			err = withCode(err, offSpec)
 		}
 		if err != nil {
-			pl.off, pl.offCode = fmt.Sprintf("plugin %q is off: %v", name, err), codeOf(err)
+			pl.off, pl.offCode = fmt.Sprintf("connector %q is off: %v", name, err), codeOf(err)
 			continue
 		}
 		pl.hosts, pl.own, pl.lan, pl.advertised, pl.askOnly, pl.offOnly = files.hosts, files.own, files.lan, map[string]bool{}, files.askOnly, files.offOnly
@@ -147,7 +147,7 @@ func (p *Policy) LoadPlugins(dir string) error {
 			pl.advertised[tool.Name] = true
 		}
 		if conflict := p.Declared.Merge(tools); conflict != "" {
-			return fmt.Errorf("two plugins both offer %q; one rule would silently be deciding for the other's tool", conflict)
+			return fmt.Errorf("two connectors both offer %q; one rule would silently be deciding for the other's tool", conflict)
 		}
 		pl.refresh()
 	}
@@ -172,7 +172,7 @@ func (s *pluginStore) view(wire string) (pluginView, bool) {
 		v.why = pl.off
 		return v, true
 	case !pl.advertised[tool]:
-		v.why = fmt.Sprintf("plugin %q advertises no tool %q", name, tool)
+		v.why = fmt.Sprintf("connector %q advertises no tool %q", name, tool)
 		return v, true
 	}
 	v.requires = pl.requires[tool]
@@ -185,7 +185,7 @@ func (s *pluginStore) view(wire string) (pluginView, bool) {
 	}
 	v.posture = pl.postures[tool]
 	if v.posture == postureOff {
-		v.why = fmt.Sprintf("you set %s to Off on its plugin's page", tool)
+		v.why = fmt.Sprintf("you set %s to Off on its connector's page", tool)
 	}
 	return v, true
 }

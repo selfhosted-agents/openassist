@@ -88,7 +88,7 @@ def plugins(item: Installed, store: Spaces, body: object) -> Space:
     plugins the space shows as its own. `ValueError` for a change that is not allowed."""
     key, value = _one(body, ("add", "remove"))
     if not isinstance(value, str):
-        raise ValueError(f"{key}: a plugin's source")
+        raise ValueError(f"{key}: a connector's source")
     changed = catalog.bind(item.space, value) if key == "add" else catalog.unbind(item.space, value)
     if not store.rearrange(changed):
         raise ValueError("this space is no longer installed")

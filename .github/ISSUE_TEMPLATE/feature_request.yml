@@ -5,9 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        **A plugin or space idea?** Features belong in plugins, not core: most new tools, pages and
-        skills live in your own repository as a plugin package. [`docs/extending.md`](../blob/master/docs/extending.md)
-        says which path fits. File here when a plugin needs something core does not offer yet.
+        **A connector or space idea?** Features belong in connectors, not core: most new tools, pages and
+        skills live in your own repository as a connector package. [`docs/extending.md`](../blob/master/docs/extending.md)
+        says which path fits. File here when a connector needs something core does not offer yet.
 
         The design lives in [`docs/how-it-works.md`](../blob/master/docs/how-it-works.md)
         and the decisions that mattered in [`docs/specs/`](../tree/master/docs/specs).
@@ -19,7 +19,7 @@ body:
     attributes:
       label: What kind of change
       options:
-        - a plugin or space idea (docs/extending.md)
+        - a connector or space idea (docs/extending.md)
         - a channel adapter or provider row
         - a change to core
         - a question

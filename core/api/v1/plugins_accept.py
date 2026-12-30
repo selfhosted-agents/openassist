@@ -82,7 +82,7 @@ def _tap(row, *, conn, approval_id: int, take: Callable[[dict], accept.Accepted]
     except InstallError as exc:
         return _failed(str(exc))
     if done.space:
-        return {"status": "installed", "connect": [], "output": f"The space {done.name} is installed. It runs no code and installed no plugin."}
+        return {"status": "installed", "connect": [], "output": f"The space {done.name} is installed. It runs no code and installed no connector."}
     loaded = _loaded(done)
     connect = [{key: value for key, value in dataclasses.asdict(flow).items() if value} for flow in done.connect]
     # A flow that could not start is in `connect` with its own sentence, which the card draws once; saying it here too printed it twice.

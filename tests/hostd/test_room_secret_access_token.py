@@ -154,7 +154,7 @@ def test_a_grant_below_the_floor_is_refused_with_a_reconnect_sentence(gateway, s
     said = short.json()["detail"]["error"]
     assert said.startswith("Reconnect google") and "`gmail.readonly`" in said and "gmail.compose" not in said
     assert not any(v in short.text for v in (REFRESH, CACHED, "ya29.minted")) and google.calls == [], (
-        "a grant that cannot serve the plugin was refreshed or handed anyway")
+        "a grant that cannot serve the connector was refreshed or handed anyway")
     assert _outcomes()[-1].startswith("refused: Reconnect google") and _no_value_on_the_trail()
     # Control: the owner reconnects with both scopes, and the same room starts; the refusal took nothing from it.
     _connect()
@@ -216,7 +216,7 @@ def test_a_vault_failure_still_writes_its_refusal_row(gateway, stack, vault, goo
 
     (row,) = [r for r in rows() if r["action"] == "room_secret"]
     assert row["path"] == "google" and row["outcome"].startswith(
-        f"refused: the read of a secret failed ({type(failure).__name__}) (room {1:016x}, plugin time")
+        f"refused: the read of a secret failed ({type(failure).__name__}) (room {1:016x}, connector time")
     assert "handed" not in row["outcome"] and _no_value_on_the_trail()
     # Control: the vault comes back and the same room asks again; the failure did not hold the pair for its hours.
     monkeypatch.setattr(connectors, "read_token", real)

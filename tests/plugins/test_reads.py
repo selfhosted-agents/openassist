@@ -28,7 +28,7 @@ def test_a_read_at_allow_stands(widgets_in_store):
 
 
 @pytest.mark.parametrize(("tool", "says"), [
-    ("create_issue", "create_issue is not a read (can carry content out through its plugin's host)"),
+    ("create_issue", "create_issue is not a read (can carry content out through its connector's host)"),
     ("search_code", "search_code is not one of the tools of widgets that you accepted"),
     ("delete_everything", "delete_everything is not one of the tools of widgets that you accepted"),
 ], ids=["a-send", "a-tool-the-spec-does-not-name", "a-tool-it-does-not-have"])

@@ -17,7 +17,7 @@ import { card, CARD_ID, JOB, row, serve } from "./fixtures/plugincard";
 
 const GREW = ["reach cdn.example.test", "offer a new write tool, delete_file"];
 const update = (over: Record<string, unknown> = {}) => card({ version: "1.1.0", update: { from: "1.0.2", grown: GREW }, ...over });
-const waiting = () => row(update(), { rule: "PLUGIN:update", preview: { kind: "grant", tool: "plugin", derived: true, action: "Update plugin folder-reader 1.1.0",
+const waiting = () => row(update(), { rule: "PLUGIN:update", preview: { kind: "grant", tool: "plugin", derived: true, action: "Update connector folder-reader 1.1.0",
   plugin: update(), card_text: "Update folder-reader 1.1.0 from 1.0.2?" } });
 
 const Where = () => <p data-testid="where">{useLocation().pathname}</p>;
@@ -48,7 +48,7 @@ const offer = (start: () => Promise<unknown>, preview: () => Promise<unknown> = 
 beforeEach(() => { mocks.api.mockReset(); });
 
 describe("the offer", () => {
-  it("is a button on the plugin's page that opens what the update changes, and only the sheet's Update starts it and follows the job", async () => {
+  it("is a button on the connector's page that opens what the update changes, and only the sheet's Update starts it and follows the job", async () => {
     offer(() => Promise.resolve({ job: JOB }));
     page("/plugins/filesystem");
     fireEvent.click(await screen.findByRole("button", { name: "Update filesystem" }));
@@ -75,7 +75,7 @@ describe("the offer", () => {
     expect(posted()).toEqual([]);
   });
 
-  it("is plainly an update available, in a quiet chip, with the plugin's description kept; the button names the version only when it is another one", async () => {
+  it("is plainly an update available, in a quiet chip, with the connector's description kept; the button names the version only when it is another one", async () => {
     serveDetail(mocks.api, { ...FILESYSTEM, version: "0.1.0", blurb: "Reads and writes the folders you gave it.", update: { to: "0.1.0" } } as never, {});
     page("/plugins/filesystem");
     const chip = await screen.findByText("Update ready");
@@ -114,7 +114,7 @@ describe("the offer", () => {
     expect(screen.queryByRole("link", { name: /^update/ })).toBeNull();
   });
 
-  it("is not there when the plugin is at the pin its source names, and nothing is sent without a tap", async () => {
+  it("is not there when the connector is at the pin its source names, and nothing is sent without a tap", async () => {
     serveDetail(mocks.api);
     page("/plugins/filesystem");
     await screen.findByRole("button", { name: /^Remove .+…$/ });
@@ -122,7 +122,7 @@ describe("the offer", () => {
     expect(posted()).toEqual([]);
   });
 
-  it("a failed update's page is titled for the update, and its Try again returns to the plugin's page, not to the Marketplace", async () => {
+  it("a failed update's page is titled for the update, and its Try again returns to the connector's page, not to the Marketplace", async () => {
     offer(() => Promise.resolve({ job: JOB }));
     const base = mocks.api.getMockImplementation()!;
     mocks.api.mockImplementation((path: string, init?: { method?: string }) => path === `/plugins/install/${JOB}`
@@ -147,7 +147,7 @@ describe("the offer", () => {
 });
 
 describe("an update that grew nothing", () => {
-  it("ends on the sentence the console wrote, under the update's title, with no card to tap and the way to the plugin", async () => {
+  it("ends on the sentence the console wrote, under the update's title, with no card to tap and the way to the connector", async () => {
     const says = "Updated folder-reader from 1.0.2 to 1.1.0: nothing it can reach grew, and each tool kept its position.";
     serve(mocks.api, { job: () => Promise.resolve({ state: "installed", step: "card", kind: "update", name: "folder-reader", title: "Folder Reader", says }) });
     card_();
@@ -171,7 +171,7 @@ describe("the update card", () => {
     expect(screen.queryByRole("button", { name: /^Install/ })).toBeNull();
   });
 
-  it("a tap the console answers as failed ends with Try again to the plugin's page", async () => {
+  it("a tap the console answers as failed ends with Try again to the connector's page", async () => {
     serve(mocks.api, { row: () => Promise.resolve(waiting()), decide: () => Promise.resolve({ id: CARD_ID, status: "failed", output: "Approved, and installing it failed: the pin moved." }) });
     card_();
     await screen.findByRole("heading", { name: "Folder Reader" });

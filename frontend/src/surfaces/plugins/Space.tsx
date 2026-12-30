@@ -61,7 +61,7 @@ export function SpaceBody({ space }: { space: SpaceCard }) {
       <Group title="Widgets" label="widgets" items={built(space.blocks).map((b) => (
         <><span className="text-ui text-fg"><Shown text={b.title ?? idWords(b.id)} /></span><Said text={` · ${fromOf(space, b)}${b.today ? SPACE.today : ""}`} /></>))} />
       {reads.length ? <p className="m-0 text-meta text-fg-dim"><Shown text={SPACE.reads(reads)} /></p> : null}
-      <Group title="Plugins it suggests" label="suggested plugins" items={space.plugins.map((source) => <Said text={pluginOf(source)} />)} />
+      <Group title="Connectors it suggests" label="suggested connectors" items={space.plugins.map((source) => <Said text={pluginOf(source)} />)} />
       <Group title="Quick asks" label="quick asks" items={space.asks.map((ask) => <Said text={ask} />)} />
       {space.watch.length ? (
         <Fold label={SPACE.exact(space.watch.length)} labelClassName="text-meta font-medium text-fg-dimmer hover:text-fg">

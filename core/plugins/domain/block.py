@@ -27,7 +27,7 @@ __all__ = ["BLOCK_VERSION", "CHECKED_TOOL_KEYS", "PACKAGE_DIRECTIONS", "RESERVED
            "check_name", "install_launch", "parse", "parse_entry"]
 
 #: Why a multi-server checked entry has no install room or spec yet (after `<name>: `).
-SEVERAL_SERVERS = "a plugin of several servers has no install room yet"
+SEVERAL_SERVERS = "a connector of several servers has no install room yet"
 
 #: Names that are `/plugins/...` routes: a plugin of one would shadow it, or be shadowed.
 RESERVED = frozenset({"vault", "install", "checked", "resolve", "registry", "add", "discover"})
@@ -211,7 +211,7 @@ def parse(raw: object, *, checked: bool = False) -> Block:
     block = Block(tuple(_server(name, server, checked) for name, server in sorted(servers.items())))
     reads = [t.name for s in block.servers for t in s.tools if t.direction is not None and t.direction not in PACKAGE_DIRECTIONS]
     if reads and not checked:
-        raise ValueError(f"tools.{reads[0]}.direction: a plugin's block may only tighten to write or send; read is the checked list's")
+        raise ValueError(f"tools.{reads[0]}.direction: a connector's block may only tighten to write or send; read is the checked list's")
     return block
 
 

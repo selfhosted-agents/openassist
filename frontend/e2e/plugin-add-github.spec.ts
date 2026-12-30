@@ -13,7 +13,7 @@ test("PG1 the Marketplace's GitHub filter says unchecked code installs at the hi
     return route.fulfill({ json: { state: "installing", step: "resolving" } });
   });
   await page.goto("/app/plugins/marketplace");
-  const source = page.getByRole("group", { name: "Where plugins come from" });
+  const source = page.getByRole("group", { name: "Where connectors come from" });
   await expectOnScreen(page, source.getByRole("button", { name: "GitHub" }), "the GitHub source");
   await source.getByRole("button", { name: "GitHub" }).click();
   await expect(page).toHaveURL(/\/app\/plugins\/marketplace\?source=github$/);

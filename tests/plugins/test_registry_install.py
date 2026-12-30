@@ -104,7 +104,7 @@ def test_the_card_quotes_the_summary_the_install_seals_so_the_owner_sees_what_th
     assert card["summary"] == done.spec.summary == "Automated DOCX Redlining Engine"
     assert 'What it says it is for (the server\'s own words, quoted): "Automated DOCX Redlining Engine"' in installcard.text(card)
     checked = world.run().card()
-    assert "summary" not in checked and "says it is for" not in installcard.text(checked), "the list's own plugins seal none, and the card says none"
+    assert "summary" not in checked and "says it is for" not in installcard.text(checked), "the list's own connectors seal none, and the card says none"
 
 
 def test_a_record_with_no_description_seals_no_summary_and_a_checked_install_seals_none_either(world, tmp_path):
@@ -132,7 +132,7 @@ def test_a_record_with_no_description_takes_the_one_line_its_server_said_when_it
     (tmp_path / "list").mkdir()
     listed = World(tmp_path / "list")
     listed.said = "What the room said."
-    assert listed.run().spec.summary == "" and listed.run().entry.blurb == "", "a checked plugin's line is the list's, never the room's"
+    assert listed.run().spec.summary == "" and listed.run().entry.blurb == "", "a checked connector's line is the list's, never the room's"
 
 
 def test_a_reworded_description_is_the_same_source_so_it_offers_no_update(world):
@@ -153,7 +153,7 @@ def test_the_card_shows_the_package_the_program_and_that_it_is_not_the_checked_l
     assert card["inferred"] == list(infer.MARKS) and card["image"] == {"kind": "npm", "ref": "@adeu/mcp-server@1.7.1"}
     assert f"run node {ADEU} (npm @adeu/mcp-server@1.7.1; its dependencies are not reviewed)" in card["can"]
     text = installcard.text(card)
-    assert "From the registry, not the checked list, high tier" in text and "Not declared by the plugin, guessed" in text
+    assert "From the registry, not the checked list, high tier" in text and "Not declared by the connector, guessed" in text
     assert installcard.text(world.run().card()).startswith("Install widgets 1.0? From the checked list")
 
 
@@ -232,7 +232,7 @@ def test_a_name_a_plugin_cannot_have_is_refused(registry_name):
     if registry_name == "io.x/" + "a" * 120:
         assert len(registry_entry.plugin_name(registry_name)) <= 64
         return
-    with pytest.raises(ResolveError, match="cannot be a plugin's name"):
+    with pytest.raises(ResolveError, match="cannot be a connector's name"):
         registry_entry.plugin_name(registry_name)
 
 
@@ -338,7 +338,7 @@ def test_a_registry_install_may_not_name_a_secret_an_installed_plugin_declares(w
     assert world.run("registry:ai.2kw/mcp-server").spec.secret_names == ("ai-2kw-api-key",), "nothing else declares it"
     world.claimed = ["ai-2kw-api-key"]
     world.events.clear()
-    with pytest.raises(install.InstallError, match="ai-2kw-api-key.*checked list or a plugin already installed declares"):
+    with pytest.raises(install.InstallError, match="ai-2kw-api-key.*checked list or a connector already installed declares"):
         world.run("registry:ai.2kw/mcp-server")
     assert world.kinds() == ["record"], "refused after the record was read and before an image, a room or a file"
 
@@ -350,7 +350,7 @@ def test_a_registry_install_may_not_name_a_secret_the_checked_list_declares(worl
     (tmp_path / "listing").mkdir()
     listing = World(tmp_path / "listing", raw=raw)
     listing.records = world.records
-    with pytest.raises(install.InstallError, match="ai-2kw-api-key.*checked list or a plugin already installed declares"):
+    with pytest.raises(install.InstallError, match="ai-2kw-api-key.*checked list or a connector already installed declares"):
         listing.run("registry:ai.2kw/mcp-server")
 
 
@@ -359,7 +359,7 @@ def test_a_registry_install_may_not_name_a_secret_the_vault_keeps_for_another_pl
     for kept in ("another-plugin", None):
         world.events.clear()
         world.vault = Kept(ai_2kw_api_key=kept)
-        with pytest.raises(install.InstallError, match="ai-2kw-api-key.*vault already keeps for another plugin or for none"):
+        with pytest.raises(install.InstallError, match="ai-2kw-api-key.*vault already keeps for another connector or for none"):
             world.run("registry:ai.2kw/mcp-server")
         assert world.kinds() == ["record"]
 

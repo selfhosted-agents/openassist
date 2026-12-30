@@ -76,7 +76,7 @@ def test_the_secret_is_in_no_response_log_line_list_audit_row_or_error_body(clie
     assert not any(SECRET in p.read_text(errors="ignore") for p in tmp_path.rglob("*.jsonl"))
 
 
-@pytest.mark.parametrize("kind, door", [("oauth_token", "Connectors"), ("password", "Settings")])
+@pytest.mark.parametrize("kind, door", [("oauth_token", "sign in"), ("password", "Settings")])
 def test_a_kind_without_a_consumer_is_refused_naming_its_door(client, kind, door):
     refused = put(client, kind=kind, name="gmail", secret=SECRET)
 

@@ -124,7 +124,7 @@ export function PluginsTab({ space, onNamed }: { space: SpaceRow; onNamed: () =>
           )}
         </Loaded>
       ) : <p className="m-0 text-body text-fg-dim">{space.plugins.length ? PLUGINS.noneSet : PLUGINS.none}</p>}
-      <Said text={said ?? (installed.error ? `Could not read your plugins, so no state is drawn: ${installed.error}` : null)} bad />
+      <Said text={said ?? (installed.error ? `Could not read your connectors, so no state is drawn: ${installed.error}` : null)} bad />
       {add}
     </section>
   );

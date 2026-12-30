@@ -180,7 +180,7 @@ describe("an answer with its sources", () => {
     expect(await screen.findByTestId("source-empty")).toBeTruthy();
   });
 
-  it("names a local tool by itself and a plugin with no title by its slug", async () => {
+  it("names a local tool by itself and a connector with no title by its slug", async () => {
     serve([source(1, { plugin: null, tool: "memory_read", about: "memory/kim.md" }),
            source(2, { plugin: "obsidian", tool: "read_note", about: "" })], []);
     render(<MemoryRouter><CitedAnswer source="Notes [1] [2]" traceId="t1" /></MemoryRouter>);

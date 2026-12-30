@@ -19,7 +19,7 @@ const PARTS: readonly (readonly [key: string, title: string, effect: string])[] 
   ["vault", "The key holder is not answering", "Models and sign-ins that need a key cannot be reached until it is back."],
   ["agent", "The assistant is not answering", "Messages and tasks wait until it is back."],
   ["runner", "Commands cannot run", "The place they run is not answering."],
-  ["rooms", "Plugins cannot start", "The service that runs them is not answering."],
+  ["rooms", "Connectors cannot start", "The service that runs them is not answering."],
   ["channels", "Chat channels are offline", "Messages sent to the bot wait until it is back."],
 ];
 

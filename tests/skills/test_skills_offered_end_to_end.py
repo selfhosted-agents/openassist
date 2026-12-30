@@ -160,10 +160,10 @@ def test_a_packages_skill_accepted_on_its_card_is_offered_and_loads_narrowed_and
     assert "triage" in _offered(conn), sources_mod.resolve(conn, NS).refusals
     said = skill_ops.load_skill(conn, NS, {"name": "triage"})
     assert "Read, then summarise." in said, said
-    assert "allowed-tools: mcp__gadgets__" in said and "Bash" not in said, "the copy keeps `allowed-tools` narrowed to the plugin's own tools"
+    assert "allowed-tools: mcp__gadgets__" in said and "Bash" not in said, "the copy keeps `allowed-tools` narrowed to the connector's own tools"
 
     assert rails.accepted_skills() == {f"triage@sha256:{row.bundle_sha256}"}
-    assert skills.forget("gadgets"), "the plugin's Remove takes its skills out of the registry (`removal.Removal`)"
+    assert skills.forget("gadgets"), "the connector's Remove takes its skills out of the registry (`removal.Removal`)"
     assert registry.all_skills(conn) == [] and "triage" not in _offered(conn)
     assert rails.accepted_skills() == frozenset(), "and their grants out of the overlay"
     assert "not a skill this run may load" in skill_ops.load_skill(conn, NS, {"name": "triage"})

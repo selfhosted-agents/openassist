@@ -193,7 +193,7 @@ def broker(fake_docker, journal, clock, vault, fake_bridge, fake_plugins):
 
 def test_the_room_starts_only_on_the_pinned_certificate_and_trusts_that_one_alone(broker, fake_docker):
     room = started(broker, fake_docker, der_of(CERT_A))
-    assert len([e for e in fake_docker.events if e.startswith("container.create") and not e.endswith("-proxy")]) == 2, "the probe, then the plugin's room"
+    assert len([e for e in fake_docker.events if e.startswith("container.create") and not e.endswith("-proxy")]) == 2, "the probe, then the connector's room"
     box = fake_docker.live[f"oa-room-{room}"]
     env = box.kwargs["environment"]
     assert env["SSL_CERT_FILE"] == env["NODE_EXTRA_CA_CERTS"] == trust.CA_PATH
@@ -214,9 +214,9 @@ def test_a_host_that_presents_a_different_certificate_refuses_the_start_and_leav
     with pytest.raises(Refused) as refused:
         started(broker, fake_docker, der_of(CERT_B))
     assert refused.value.code == "lan_certificate_changed"
-    assert "node1.home.arpa" in str(refused.value) and colon(PIN_A) in str(refused.value) and "update the plugin" in str(refused.value)
+    assert "node1.home.arpa" in str(refused.value) and colon(PIN_A) in str(refused.value) and "update the connector" in str(refused.value)
     made = [e for e in fake_docker.events if e.startswith("container.create") and not e.endswith("-proxy")]
-    assert len(made) == 1, f"only the probe was made, no plugin room: {made}"
+    assert len(made) == 1, f"only the probe was made, no connector room: {made}"
     assert fake_docker.live == {}, "the probe, its proxy and its network are removed"
     assert journal.live() == []
 

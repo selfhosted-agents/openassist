@@ -258,14 +258,14 @@ describe("the queue", () => {
 
   it("draws an install as its title and the way to its own page, with nothing to decide it by, and the other cards as they are", async () => {
     const install = row({ rule: "PLUGIN:install", kind: "plugin_install", plugin: "gadgets", tool: "plugin", session_id: null, scopes: ["once"],
-      trace_id: "plugin-install:a-trace-the-agent-could-write", preview: { kind: "grant", tool: "plugin", action: "Install plugin gadgets 1.0.0" }, requested_at: 9_000 });
+      trace_id: "plugin-install:a-trace-the-agent-could-write", preview: { kind: "grant", tool: "plugin", action: "Install connector gadgets 1.0.0" }, requested_at: 9_000 });
     const w = serve({ pending: [install, row({ requested_at: 1_000 })] });
     open();
     await waitFor(() => expect(items().length).toBe(2));
     const detail = screen.getByTestId("queue-detail");
     expect(within(detail).queryByTestId("approval-verbs")).toBeNull();
     expect(within(detail).queryAllByRole("button")).toEqual([]);
-    expect(within(detail).getByTestId("approval-install").textContent).toBe("Install plugin gadgets 1.0.0");
+    expect(within(detail).getByTestId("approval-install").textContent).toBe("Install connector gadgets 1.0.0");
     // By the card's own id: the trace of a row is the agent container's to rewrite.
     expect(within(detail).getByRole("link", { name: /^Open the install card/ }).getAttribute("href")).toBe(`/plugins/install/${install.id}`);
 
@@ -279,7 +279,7 @@ describe("the queue", () => {
     expect(hint()).toBe("JK moveY allow onceN don't allow");
   });
 
-  it("says the tool once: as the title where the server gave no sentence, beside the plugin where it did", async () => {
+  it("says the tool once: as the title where the server gave no sentence, beside the connector where it did", async () => {
     serve({ pending: [row({ requested_at: 2_000 }), row({ requested_at: 1_000, sentence: "Read your profile", tool: "mcp__widgets__get_profile" })] });
     open();
     await waitFor(() => expect(items().length).toBe(2));
@@ -293,7 +293,7 @@ describe("the queue", () => {
     expect(screen.getByTestId("queue-detail").textContent).toContain("Widgets Pro · get_profile");
   });
 
-  it("names a plugin by its title in the list, the card's header and the filter line, and by its slug where no title is read", async () => {
+  it("names a connector by its title in the list, the card's header and the filter line, and by its slug where no title is read", async () => {
     serve({ pending: [row({ requested_at: 2_000 }), row({ requested_at: 1_000, plugin: "gadgets" })] });
     open();
     await waitFor(() => expect(items().length).toBe(2));
@@ -303,7 +303,7 @@ describe("the queue", () => {
     expect(screen.getByTestId("queue-detail").textContent).toContain("Widgets Pro");
   });
 
-  it("names the plugin, the tool and where each card came from", async () => {
+  it("names the connector, the tool and where each card came from", async () => {
     serve({ pending: [row({ requested_at: 2_000, run_title: "Nightly backup" }), row({ requested_at: 1_000, plugin: null, kind: "task_run", tool: "nightly", session_id: null })] });
     open();
     await waitFor(() => expect(items().length).toBe(2));
@@ -367,14 +367,14 @@ describe("the words", () => {
 });
 
 describe("the address", () => {
-  it("holds the filters a plugin row's link carries, says so, and Show all lifts them", async () => {
+  it("holds the filters a connector row's link carries, says so, and Show all lifts them", async () => {
     const w = serve({ pending: [row(), row({ plugin: "gadgets" })] });
     open("/approvals?plugin=widgets&kind=plugin_tool&conversation=none");
     await waitFor(() => expect(lastAsked(w).get("state")).toBe("pending"));
     expect(Object.fromEntries(w.asked.filter((q) => q.get("plugin")).at(-1)!)).toEqual({ state: "pending", plugin: "widgets", kind: "plugin_tool", conversation: "none" });
     expect(await screen.findByText(/^Only/)).toBeTruthy();
     expect(screen.getByText(/^Only/).textContent).toContain("Widgets Pro");
-    expect(screen.getByText(/^Only/).textContent).toContain("a plugin's tool call");
+    expect(screen.getByText(/^Only/).textContent).toContain("a connector's tool call");
     expect(screen.getByText(/^Only/).textContent).toContain("no conversation");
 
     fireEvent.click(screen.getByRole("button", { name: "Show all" }));
@@ -548,7 +548,7 @@ describe("decided today", () => {
     expect(rowOf(804).textContent).toMatch(/Expired/);
   });
 
-  it("titles a decided install by what it asked, never by the word plugin its tool column holds", async () => {
+  it("titles a decided install by what it asked, never by the word connector its tool column holds", async () => {
     serve({ history: [DONE(810, { kind: "plugin_install", tool: "plugin", plugin: "filesystem", sentence: null, rule: "PLUGIN:install" }),
       DONE(811, { kind: "task_run", tool: "task", plugin: null, sentence: null, run_title: "Nightly backup check" })] });
     open();
@@ -913,7 +913,7 @@ describe("the single-key switch", () => {
 });
 
 describe("the verbs a card lists", () => {
-  it("are the card's scopes: a plugin tool's card can be tapped always, a held call from a run can be tapped for its task", async () => {
+  it("are the card's scopes: a connector tool's card can be tapped always, a held call from a run can be tapped for its task", async () => {
     serve({ pending: [
       row({ requested_at: 3_000 }),
       row({ kind: "other", plugin: null, tool: "bash", scopes: ["once", "run"], requested_at: 2_000 }),
@@ -985,7 +985,7 @@ describe("always allow", () => {
     await waitFor(() => expect(items().length).toBe(1));
     tap();
     const dialog = await sheet();
-    expect(dialog.textContent).toContain("Runs without asking you. Your Send setting still applies, and what one plugin read is still checked before another plugin gets it.");
+    expect(dialog.textContent).toContain("Runs without asking you. Your Send setting still applies, and what one connector read is still checked before another connector gets it.");
     expect(dialog.textContent).toContain("Medium: a send tool, from a checked publisher.");
     expect(dialog.className).toContain("oa-sheet");
     expect(w.decisions.length).toBe(1);
@@ -1041,11 +1041,11 @@ describe("always allow", () => {
   });
 
   it("says why when the position could not be written, with the card still waiting and its verbs back", async () => {
-    const w = serve({ pending: [row()], answer: () => Promise.reject(new ApiError(409, "the plugin store changed under this write; try again", "conflict")) });
+    const w = serve({ pending: [row()], answer: () => Promise.reject(new ApiError(409, "the connector store changed under this write; try again", "conflict")) });
     open();
     await waitFor(() => expect(items().length).toBe(1));
     tap();
-    expect((await screen.findByRole("alert")).textContent).toContain("the plugin store changed under this write; try again");
+    expect((await screen.findByRole("alert")).textContent).toContain("the connector store changed under this write; try again");
     expect(items().length).toBe(1);
     expect(screen.queryByTestId("approval-dead")).toBeNull();
     expect(screen.getByRole("button", { name: /^Always allow/ })).toHaveProperty("disabled", false);

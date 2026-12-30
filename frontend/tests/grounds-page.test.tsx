@@ -84,7 +84,7 @@ describe("the Grounds", () => {
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Create a new file in the folder is waiting for you at the gate."));
   });
 
-  it("says the shell's own number for what waits on the owner: a plugin that needs its token counts, as it does on the rail's badge", async () => {
+  it("says the shell's own number for what waits on the owner: a connector that needs its token counts, as it does on the rail's badge", async () => {
     serve({
       "/runs?state=waiting": { items: [{ trace_id: "h1", raw_prompt: "Send the note", conversation_id: "s1", status: "needs_approval", started_ts: Date.now() - 90_000 }] },
       "/approvals": [{ id: 7, trace_id: "h1", tool: "mcp__mail__send", plugin: "mail", sentence: "Send an email to Sam", actionable: true }],
@@ -108,7 +108,7 @@ describe("the Grounds", () => {
     expect(document.querySelector(".map-lit")).not.toBeNull();
   });
 
-  it("says what a room can reach, and links on to the plugin and its calls", async () => {
+  it("says what a room can reach, and links on to the connector and its calls", async () => {
     serve();
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Mail, a sealed room" }));
@@ -140,7 +140,7 @@ describe("the Grounds", () => {
     expect(within(work).getByText("Read the logs")).toBeTruthy();
     const places = screen.getByRole("region", { name: "Places" });
     for (const name of ["Sentinel", "Box", "Filesystem", "Mail", "Chats", "Memory", "Tasks", "Vault"]) expect(within(places).getByText(name)).toBeTruthy();
-    expect(within(places).queryByText("Add a plugin")).toBeNull();
+    expect(within(places).queryByText("Add a connector")).toBeNull();
   });
 
   it("says a read that failed, and offers it again, rather than drawing an empty plate", async () => {
@@ -256,7 +256,7 @@ describe("layout", () => {
       expect(plan.lots.filter((lot) => lot.kind === "room")).toHaveLength(MAX_ROOMS);
       expect(plan.lots.find((lot) => lot.kind === "more")?.name).toBe(`${1000 - MAX_ROOMS} more`);
     });
-    it("offers a plugin only while the plate has room to say so", () => {
+    it("offers a connector only while the plate has room to say so", () => {
       expect(planFor(1120, rooms(2)).lots.some((lot) => lot.kind === "add")).toBe(true);
     });
   });
@@ -274,13 +274,13 @@ describe("where", () => {
       expect(whereOf(job, [], undefined, rooms).place).toBe("tasks");
     });
 
-    it("puts a plugin call in that plugin's room, and says Last because the step has finished", () => {
+    it("puts a connector call in that connector's room, and says Last because the step has finished", () => {
       const spot = whereOf(turn, [tool("mcp__filesystem__read_file")], undefined, rooms);
       expect(spot.place).toBe("room:filesystem");
       expect(spot.doing).toBe("Last: read_file in Filesystem");
     });
 
-    it("does not invent a room for a plugin that is not installed", () => {
+    it("does not invent a room for a connector that is not installed", () => {
       expect(whereOf(turn, [tool("mcp__gone__read")], undefined, rooms).place).toBe("box");
     });
 

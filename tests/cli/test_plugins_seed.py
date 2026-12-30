@@ -335,7 +335,7 @@ def test_a_second_seed_of_an_installed_plugin_asks_for_no_card_and_gives_the_fol
     assert seed("widgets", "--folder", HOME, "--mode", "ro") == 0
 
     assert world.events == started, "no second install room was run"
-    assert owner.asked == [], "an installed plugin has no card to put to the owner"
+    assert owner.asked == [], "an installed connector has no card to put to the owner"
     assert stored().settings.files == (Folder("/data", HOME, FsMode.RO),)
     assert sentinel.asked == [("widgets",)]
 

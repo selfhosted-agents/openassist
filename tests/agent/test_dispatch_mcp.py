@@ -93,7 +93,7 @@ def _drive(monkeypatch, output, wall, ticket=""):
 def test_an_mcp_call_runs_on_the_ticket_the_sentinel_minted_for_it_and_is_decided_with_the_attached_rooms(monkeypatch):
     loop = _drive(monkeypatch, "ok", wall=1, ticket="exec-ticket")
     assert loop.attached.ran == [("mcp__echo__shout", {"text": "hi"}, "exec-ticket", "work")]
-    assert loop.asked[0]["rooms"] is loop.attached, "the gate starts the plugin's room and binds the ticket to it"
+    assert loop.asked[0]["rooms"] is loop.attached, "the gate starts the connector's room and binds the ticket to it"
 
 
 def test_an_mcp_call_that_ends_past_the_wall_clock_ends_the_turn(monkeypatch):
@@ -293,9 +293,9 @@ def test_a_missing_file_is_the_plugins_own_error_with_a_way_on_and_never_the_fol
     loop = _drive(monkeypatch, mcp_session.Failure(said), wall=1)
     assert loop.reasons == ["exception"], "no notice is drawn, so none is claimed"
     told = loop.messages[0]["content"]
-    assert "notes.md" in told and "ENOENT" in told, "the model reads what the plugin said"
+    assert "notes.md" in told and "ENOENT" in told, "the model reads what the connector said"
     assert "already been shown" not in told and "Do not explain" not in told
-    assert "List the folder" in told and told.index("ENOENT") < told.index("nearest"), "the way on follows the plugin's words"
+    assert "List the folder" in told and told.index("ENOENT") < told.index("nearest"), "the way on follows the connector's words"
     assert told.rindex("</plugin-output") < told.index("List the folder"), "and sits outside their data"
 
 
@@ -325,7 +325,7 @@ def test_a_click_result_carries_the_page_once_read_on_its_own_ticket_and_fenced_
     assert loop.flying == ["mcp__web__click", "mcp__web__look"], "a Stop names the read as cut, as it does the click"
     told = loop.messages[0]["content"]
     assert told.count("PAGE heading Checkboxes") == 1 and told.count("<" + fence.STEM) == 2 and told.count("</" + fence.STEM) == 2
-    assert told.index("Clicked the link.") < told.index("Output of look from the web plugin.") < told.index("PAGE heading")
+    assert told.index("Clicked the link.") < told.index("Output of look from the web connector.") < told.index("PAGE heading")
 
 
 def test_a_read_the_sentinel_would_ask_about_or_refuse_is_not_run_after_the_click(monkeypatch):

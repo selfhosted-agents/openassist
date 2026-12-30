@@ -26,7 +26,7 @@ const dollars = (value: number) => {
 };
 
 /** What "Left this machine" means, in the turn's own facts: a web page it read is named by its host, and a plugin's hosts are its room's allowlist, not a log of what it sent. */
-const PLUGINS_REACH = "These are the places this answer's tools could reach. A plugin's list is where its sandbox may go, not a log of what it sent.";
+const PLUGINS_REACH = "These are the places this answer's tools could reach. A connector's list is where its sandbox may go, not a log of what it sent.";
 export function leftExplained(facts: Pick<Facts, "left" | "pages" | "fetched" | "searched">, modelsLeft: boolean): string {
   const web = facts.fetched ? `This answer used a web page${facts.pages.length ? `: ${facts.pages.join(", ")}` : ""}.${facts.searched ? " It also searched the web." : ""}`
     : facts.searched ? "This answer used a web search." : "";
@@ -66,9 +66,9 @@ const PHONE_FOLDS = "max-nav:hidden!";
 /** A call that recorded nothing about where it went, in one plain line and, behind Why, what that means: it is counted under neither Left nor Stayed. */
 export const UNRECORDED = {
   model: "not recorded whether this left the machine",
-  plugin: "not recorded where a plugin call could reach",
+  plugin: "not recorded where a connector call could reach",
   why: (plugin: boolean, model: boolean) => [
-    plugin ? "A plugin call was made and the places its sandbox could reach were not saved with it." : "",
+    plugin ? "A connector call was made and the places its sandbox could reach were not saved with it." : "",
     model ? "The model call behind this answer did not save which endpoint answered it, as an older answer may not." : "",
     "So it is counted under neither Left this machine nor Stayed on this machine.",
   ].filter(Boolean).join(" "),

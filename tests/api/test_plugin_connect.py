@@ -256,6 +256,6 @@ def test_only_the_owners_pages_start_a_sign_in_and_never_without_presence():
                and getattr(node.func, "attr", getattr(node.func, "id", "")) in {"begin_flow", "connect_plugin"}}
     assert callers == {"core/api/v1/connect.py", "core/api/v1/plugins_connect.py"}
     pages = {path.relative_to(root).as_posix() for path in (root / "frontend" / "src").rglob("*.ts*") if "}/connect`, {" in path.read_text(encoding="utf-8")}
-    assert pages == {"frontend/src/surfaces/plugins/SignIn.tsx", "frontend/src/surfaces/vault/Row.tsx"}, "the plugin page and the vault page, both the owner's"
+    assert pages == {"frontend/src/surfaces/plugins/SignIn.tsx", "frontend/src/surfaces/vault/Row.tsx"}, "the connector page and the vault page, both the owner's"
     (route,) = [r for r in plugins_connect.guarded.routes if getattr(r, "path", "") == "/api/v1/plugins/{name}/connect" and "POST" in r.methods]
     assert presence_always in [dep.call for dep in route.dependant.dependencies]

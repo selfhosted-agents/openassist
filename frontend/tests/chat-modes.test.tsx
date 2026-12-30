@@ -245,7 +245,7 @@ describe("the plan card (Plan mode, held, no step has run)", () => {
     expect(screen.queryByText(/could not be written/)).toBeNull();
   });
 
-  it("names tools as the page draws them: a plugin once per run of its tools, a built-in as itself", () => {
+  it("names tools as the page draws them: a connector once per run of its tools, a built-in as itself", () => {
     expect(toolsTag(["mcp__proxmox__list_tasks", "mcp__proxmox__get_storage", "memory_search", "mcp__grafana__query"]))
       .toBe("proxmox.list_tasks, get_storage, memory_search, grafana.query");
     expect(toolsTag(["mcp__google-workspace__search_gmail_messages"])).toBe("google-workspace.search_gmail_messages");
@@ -391,7 +391,7 @@ describe("the mode rides with the turn and the new session", () => {
     expect(bodyOf()).toMatchObject({ mode: "plan", plan_approved: true });
   });
 
-  it("a send without a plugin says so on this turn's body and on no other", async () => {
+  it("a send without a connector says so on this turn's body and on no other", async () => {
     mocks.stream.mockResolvedValue(undefined);
     const { result } = renderHook(() => useChatTurn("m", "s1"), { wrapper });
     await act(async () => { await result.current.send("go", "s1", async () => "s1", { replaces: 4, without: "github" }); });

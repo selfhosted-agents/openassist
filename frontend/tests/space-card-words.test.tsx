@@ -54,13 +54,13 @@ describe("the Space section of a real template's card", () => {
     });
   }
 
-  it("says the suggested plugins by name, a registry plugin by the last part of its name", async () => {
+  it("says the suggested connectors by name, a registry connector by the last part of its name", async () => {
     /* No shipped template suggests a registry plugin, so the real Work card is given one the way a package's space may carry it. */
     const card = REAL.work!;
     serve(mocks.api, { plugin: { ...card, space: { ...card.space!, plugins: [...card.space!.plugins, "registry:io.github.grafana/mcp-grafana"] } } });
     open();
     await screen.findByRole("heading", { name: card.space!.title });
-    const named = within(screen.getByRole("list", { name: "suggested plugins" })).getAllByRole("listitem").map((li) => li.textContent);
+    const named = within(screen.getByRole("list", { name: "suggested connectors" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(named).toContain("Grafana");
     expect(named).toContain("GitHub");
     expect(named.some((n) => n?.includes(":"))).toBe(false);

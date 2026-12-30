@@ -101,7 +101,7 @@ function Form({ templates }: { templates: SpaceTemplate[] }) {
       for (const pick of template.picks.filter((p) => startable(p.source, list))) {
         try { started.push((await startSource(pick.source)).job); } catch { left.push(pick.name); }
       }
-      if (left.length) setSaid(`Not started: ${left.join(", ")}. Add ${left.length === 1 ? "it" : "them"} from the space's Plugins tab.`);
+      if (left.length) setSaid(`Not started: ${left.join(", ")}. Add ${left.length === 1 ? "it" : "them"} from the space's Connectors tab.`);
       /* The space's card names the cards this Create started beside it, so Cancel on it can cancel them too: nothing waits that the owner did not mean to keep. */
       /* `?space` is what makes the card's page a Spaces page (`nav.roomPath`): the door lit and the way back are Spaces, and the page is titled "Set up <space>". */
       go(`${PATH.plugins}/install/${encodeURIComponent(job)}?space${started.length ? `&with=${started.join(",")}` : ""}`);

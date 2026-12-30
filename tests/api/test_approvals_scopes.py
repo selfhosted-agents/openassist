@@ -40,7 +40,7 @@ def test_always_is_for_a_plugin_tools_card_by_its_kind_and_not_by_the_spelling_o
         reply = decide(api, rewritten, scope="always", **more)
         assert reply.status_code == 400 and reply.json()["error"] == "bad_scope", reply.text
     assert pending(db, rewritten) and snapshot() == before, "nothing was decided and no position moved"
-    assert decide(api, ordinary, scope="always").status_code == 200, "the same tool on a plugin tool's own card is still tapped always"
+    assert decide(api, ordinary, scope="always").status_code == 200, "the same tool on a connector tool's own card is still tapped always"
 
 
 def test_a_card_lists_the_verbs_it_takes(api, db):
@@ -50,7 +50,7 @@ def test_a_card_lists_the_verbs_it_takes(api, db):
     install = install_card(db)
     task = card_of(db, "TASK:run", "automation", trace="task-run:nightly")
     seen = by_id(api, state="pending")
-    assert seen[chat]["scopes"] == ["once", "run", "always"], "a plugin tool's card in a run: this call, this task, this tool from now on"
+    assert seen[chat]["scopes"] == ["once", "run", "always"], "a connector tool's card in a run: this call, this task, this tool from now on"
     assert seen[no_run]["scopes"] == ["once", "always"], "no run, no task to scope"
     assert seen[builtin]["scopes"] == ["once", "run"], "a built-in tool has no position to set"
     assert seen[install]["scopes"] == ["once"], "an install executes on the tap"

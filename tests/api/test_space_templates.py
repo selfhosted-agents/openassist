@@ -78,7 +78,7 @@ def test_the_card_is_the_owners_own_and_the_tap_writes_it_under_their_title_with
     (row,) = listed(api)
     assert (row["name"], row["title"], row["template"], row["hue"], row["source"]) == ("my-lab", "My Lab", "Work", "c1", "checked:my-lab")
     assert draft_names(api) == [], "the draft is taken with its card"
-    assert policystore.files().names() == (), "no plugin was written"
+    assert policystore.files().names() == (), "no connector was written"
     assert world.events == [] and sentinel.asked == [] and vault.asked == [] and connect.started == []
 
 

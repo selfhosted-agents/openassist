@@ -100,13 +100,13 @@ function about(place: PlaceId, plugins: readonly Plugin[], waiting: number, sent
     case "chats": return { name: "Chats", line: "Where a conversation starts. A turn comes back here to answer.", ways: [{ to: "/chat", icon: "chat", words: "Open Chat" }] };
     case "memory": return { name: "Memory", line: "What it has written down, kept as files on this machine. Notes it uses go to the model you chose.", ways: [{ to: "/memory", icon: "memory", words: "Open Memory" }] };
     case "tasks": return { name: "Tasks", line: "What runs without you, on its own clock.", facts: <TaskFacts />, ways: [{ to: "/tasks", icon: "tasks", words: "Open Tasks" }] };
-    case "vault": return { name: "Vault", line: "Secrets, kept apart. A plugin gets what it may use and never sees the rest.", facts: <VaultFacts />, ways: [{ to: "/vault", icon: "vault", words: "Open the Vault" }] };
+    case "vault": return { name: "Vault", line: "Secrets, kept apart. A connector gets what it may use and never sees the rest.", facts: <VaultFacts />, ways: [{ to: "/vault", icon: "vault", words: "Open the Vault" }] };
     case "box": return { name: "Box", line: "Where built-in tools run, sealed off from the rest of the machine.", ways: [{ to: "/activity", icon: "activity", words: "See its calls" }] };
     case "gate": {
       const calls = plugins.reduce((sum, plugin) => sum + (plugin.calls_today ?? 0), 0);
       return {
         name: "Sentinel", line: "Every call goes through this gate. It checks each one, and stops anything you have to decide.",
-        facts: <><Fact label="State">{sentinelWords}</Fact><Fact label="Waiting for you">{waiting}</Fact><Fact label="Plugin calls today">{calls}</Fact></>,
+        facts: <><Fact label="State">{sentinelWords}</Fact><Fact label="Waiting for you">{waiting}</Fact><Fact label="Connector calls today">{calls}</Fact></>,
         ways: [
           ...(waiting ? [{ to: "/approvals", icon: "approvals" as const, words: "Open Approvals" }] : []),
           { to: "/activity/asked", icon: "activity", words: "What it asked you" },
@@ -131,7 +131,7 @@ function about(place: PlaceId, plugins: readonly Plugin[], waiting: number, sent
           </>
         ),
         ways: [
-          { to: `/plugins/${encodeURIComponent(name)}`, icon: "plugins", words: "Open the plugin" },
+          { to: `/plugins/${encodeURIComponent(name)}`, icon: "plugins", words: "Open the connector" },
           { to: `/activity/plugin/${encodeURIComponent(name)}`, icon: "activity", words: "See its calls" },
         ],
       };

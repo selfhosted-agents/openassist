@@ -47,7 +47,7 @@ def test_the_build_context_is_the_template_the_lock_and_the_source_under_src(bui
     assert asked == ["sample-mcp"] and build["files"]["Dockerfile"] == TEMPLATE.read_bytes()
     assert sorted(build["files"]) == ["Dockerfile", "lock", "src/sample_mcp/__init__.py", "src/sample_mcp/ops.py"]
     assert build["files"]["src/sample_mcp/ops.py"] == SOURCE["sample_mcp/ops.py"]
-    assert b"sample" not in build["files"]["Dockerfile"].split(b"ARG BASE")[1], "the template names no plugin"
+    assert b"sample" not in build["files"]["Dockerfile"].split(b"ARG BASE")[1], "the template names no connector"
 
 
 def test_the_template_is_the_pypi_one_with_the_source_copied_in_after_the_install():
@@ -96,7 +96,7 @@ def test_the_source_reader_gives_the_package_by_its_underscored_name_and_only_py
 
 
 def test_the_source_reader_refuses_a_plugin_that_is_not_shipped_is_empty_has_a_link_or_is_too_big(tmp_path):
-    with pytest.raises(Refused, match="ships no plugin"):
+    with pytest.raises(Refused, match="ships no connector"):
         sources.read("nothing", tmp_path)
     package = tmp_path / "p" / "p"
     package.mkdir(parents=True)

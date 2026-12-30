@@ -266,7 +266,7 @@ def test_a_watch_step_logs_each_rule_it_read_and_what_it_left(db, monkeypatch):
     monkeypatch.setattr(daemon_mod.spacewatch_mod, "run_step", lambda path: [Ran("example", "hosts", ""), Ran("example", "disks", "it failed")])
     said: list[str] = []
     assert len(asyncio.run(daemon_mod.run_watch_step(db, log=said.append))) == 2
-    assert said == ["  watched example/hosts: kept", "  watched example/disks: failed"], "the rule and whether it worked, never the plugin's words"
+    assert said == ["  watched example/hosts: kept", "  watched example/disks: failed"], "the rule and whether it worked, never the connector's words"
 
 
 def test_a_long_watch_pass_neither_blocks_the_loop_nor_stops_the_pulse(db, monkeypatch):

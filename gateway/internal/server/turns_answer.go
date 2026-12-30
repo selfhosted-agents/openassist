@@ -33,7 +33,7 @@ func (s *gatewayServer) handleTurnsAnswer(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if !viaCapability {
-		refuse(http.StatusForbidden, "a plugin's answer is posted under the turn's own capability; the standing bearer owns no session")
+		refuse(http.StatusForbidden, "a connector's answer is posted under the turn's own capability; the standing bearer owns no session")
 		return
 	}
 	if g, _ := s.capabilities.Grant(bearerToken(r), s.turnGrace); g.Kind == capability.KindPerform {

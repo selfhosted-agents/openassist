@@ -30,7 +30,7 @@ def test_core_counts_the_sources_rule_8_counts():
         for word in (w.strip() for w in case.split(",")):
             named.add(word.strip('"') if word.startswith('"') else constants[word])
     assert named == OUTSIDE_SOURCES
-    assert "isPluginTool(c.Tool)" in body, "every plugin tool is a source on both sides (`gate._outside_tool` counts `mcp__`)"
+    assert "isPluginTool(c.Tool)" in body, "every connector tool is a source on both sides (`gate._outside_tool` counts `mcp__`)"
 
 
 def test_the_turn_start_posture_is_raised_by_reads_alone_never_by_the_memory_head():

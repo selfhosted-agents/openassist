@@ -44,7 +44,7 @@ def pages() -> tuple[Place, ...]:
     """The pages an idea may always lead to."""
     return (Place("page:tasks", "/tasks", "Tasks: make something happen on a schedule"),
             Place("page:new-space", "/spaces/new", "Make a space from a template"),
-            Place("page:plugins", "/plugins/discover", "Browse plugins"),
+            Place("page:plugins", "/plugins/discover", "Browse connectors"),
             Place("page:memory", "/memory", "Memory: what it remembers about you"))
 
 

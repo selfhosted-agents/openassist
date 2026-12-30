@@ -80,7 +80,7 @@ def test_the_install_room_of_every_shipped_plugin_starts_through_hostd_and_is_of
     # What an empty tool list buys: nothing. The room has no network and no folder, a call into it is refused before the bridge is asked, and a stop removes it.
     box = fake_docker.live[f"oa-room-{room}"]
     assert box.kwargs["network_mode"] == "none" and "network" not in box.kwargs, "no host, so no network and no proxy"
-    assert box.kwargs["mounts"] == [], "no folder, whatever the owner has chosen for the plugin"
+    assert box.kwargs["mounts"] == [], "no folder, whatever the owner has chosen for the connector"
     tool = next(iter(fake_bridge.tools))["name"]
     asked = claims_for(name, tool, {}, boot=broker.boot_id(room), now=clock.now, trace=TRACE)
     with pytest.raises(Refused) as refused:

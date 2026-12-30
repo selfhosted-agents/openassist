@@ -42,14 +42,14 @@ def test_another_spaces_plugin_is_found_marked_with_its_space_and_a_call_to_it_w
 
     verdict = decide("span-1", GET_ME, {})
     assert verdict.needs_approval and verdict.rule == spacehold.RULE
-    assert verdict.reason == ("Widgets is a plugin of your Finance space, and this chat is in Personal. "
+    assert verdict.reason == ("Widgets is a connector of your Finance space, and this chat is in Personal. "
                               "A yes lets this turn read it; a change or a send asks again.")
     assert [tuple(row) for row in conn.execute("SELECT tool, rule, reason FROM approvals WHERE trace_id = ?", (trace,))] == [(GET_ME, spacehold.RULE, verdict.reason)]
 
     with conn:
         conn.execute("UPDATE approvals SET decision = 'approved', decided_at = 1 WHERE trace_id = ?", (trace,))
     read_again = SimpleNamespace(id="span-2", name=GET_ME, arguments={})
-    assert spacehold.hold_for(conn, read_again, rooms=held, trace_id=trace, ns="work", cwd="/w") is None, "the yes covers the plugin's reads for the turn"
+    assert spacehold.hold_for(conn, read_again, rooms=held, trace_id=trace, ns="work", cwd="/w") is None, "the yes covers the connector's reads for the turn"
     send = decide("span-3", CREATE_ISSUE, {"title": "x"})
     assert send.needs_approval and send.reason.endswith("A yes is for this one call."), "a send asks again"
     refused = spacehold.hold_for(conn, read_again, rooms=held, trace_id=trace, ns="work", cwd="/w", unattended=True)
@@ -90,7 +90,7 @@ def test_a_chat_in_no_space_reads_any_spaces_plugin_with_no_card_and_a_change_st
     """Two folder listings in a chat with no space each raised a card. Such a chat crosses no line the owner drew by reading."""
     world.install()
     held = mcptools.attach(store=world.store, reach=reach_of(None, [("money", "Finance", ["checked:widgets"])]))
-    assert held.away_of(GET_ME) == ("Finance",), "the plugin is still another space's, found through tool_search"
+    assert held.away_of(GET_ME) == ("Finance",), "the connector is still another space's, found through tool_search"
     conn = fresh_db(tmp_path / "t.db")
     trace = parent_run(conn)
 
@@ -99,7 +99,7 @@ def test_a_chat_in_no_space_reads_any_spaces_plugin_with_no_card_and_a_change_st
 
     assert hold(GET_ME) is None and hold(GET_ME, unattended=True) is None
     send = hold(CREATE_ISSUE)
-    assert send.needs_approval and send.reason.startswith("Widgets is a plugin of your Finance space, and this chat is in no space.")
+    assert send.needs_approval and send.reason.startswith("Widgets is a connector of your Finance space, and this chat is in no space.")
     named = mcptools.attach(store=world.store, reach=reach_of("personal", [("money", "Finance", ["checked:widgets"]), ("personal", "Personal", [])]))
     assert spacehold.hold_for(conn, SimpleNamespace(id="s-x", name=GET_ME, arguments={}), rooms=named, trace_id=trace, ns="work",
                               cwd="/w").needs_approval, "a read from another named space still asks"

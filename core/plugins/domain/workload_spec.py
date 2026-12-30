@@ -303,7 +303,7 @@ class WorkloadSpec:
                                                       *_PLUGIN_FIELDS))
         origin = _text(body["origin"], ORIGIN, "origin") if "origin" in body else None
         if origin is not None and origin.startswith("checked:") and origin != f"checked:{Identity.from_dict(body['identity']).name}":
-            raise ValueError("origin: a plugin of the checked list is the list's entry of its own name")
+            raise ValueError("origin: a connector of the checked list is the list's entry of its own name")
         fs = body["fs"]
         if not isinstance(fs, list):
             raise ValueError("fs: not a list")

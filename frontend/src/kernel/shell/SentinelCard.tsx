@@ -9,7 +9,7 @@ export function SentinelCard() {
   const s = useSentinel();
   if (s.state !== "silent" && s.state !== "unread") return null;
   const [head, line] = s.state === "silent"
-    ? ["Safety check not answering", "plugins show what their files say"]
+    ? ["Safety check not answering", "connectors show what their files say"]
     : ["Safety check", "its state could not be read"];
   return (
     <Link to="/security" title="how every call reaches the model, and the sandboxes running now"

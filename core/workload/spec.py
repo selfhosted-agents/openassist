@@ -215,7 +215,7 @@ def parse(raw: Any) -> RoomSpec:
         raise RoomSpecError("privileged, keep: booleans")
     command, env = _strings(raw.get("command", []), "command"), _env(raw.get("env", {}))
     if raw.get("plugin") and any(trust.flag(word) for word in command):    # word 0 too: an image runs its entrypoint on the whole command
-        raise RoomSpecError("command: a flag that names a TLS trust store or turns verification off, which a plugin's room never runs with")
+        raise RoomSpecError("command: a flag that names a TLS trust store or turns verification off, which a connector's room never runs with")
     if not command:
         raise RoomSpecError("command: a room names the command it runs; the image's own default is never relied on, and a "
                             "room whose secrets are files starts its command behind a gate")

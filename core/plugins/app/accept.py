@@ -113,7 +113,7 @@ def _agrees(done: Installed, shown: Mapping[str, Any], load: Callable[[], Mappin
         raise InstallError(f"{entry.name} no longer makes the spec this card showed, so nothing was installed.")
     if canonical(done.card()) != canonical(dict(shown)):
         raise InstallError("The card in the queue is not the card this console built for the install, so nothing was installed. "
-                           "Add the plugin again.")
+                           "Add the connector again.")
     return spec
 
 
@@ -126,7 +126,7 @@ def _vault_keeps_none_of_it(vault: Vault, name: str, rows: Sequence[Secret], ori
     except VaultUnavailable as exc:
         raise InstallError(f"{exc} This card changed nothing.") from None
     if kept:
-        raise InstallError(f"{kept[0]} is a secret the vault keeps for another plugin or for none, and this plugin's is its own, so this card changed nothing.")
+        raise InstallError(f"{kept[0]} is a secret the vault keeps for another connector or for none, and this connector's is its own, so this card changed nothing.")
 
 
 def _consents(spec: WorkloadSpec, connect: Connect) -> tuple[Secret, ...]:
@@ -154,9 +154,9 @@ def _write(store: PolicyStore, spec: WorkloadSpec, done: Installed, settings: Se
     except ConflictError:
         raise InstallError(f"{name} was installed while this card waited, so this card changed nothing.") from None
     except ValueError as exc:
-        raise InstallError(f"The plugin store would not take {name} ({exc}).") from None
+        raise InstallError(f"The connector store would not take {name} ({exc}).") from None
     except OSError as exc:
-        raise InstallError(f"The plugin store could not be written ({type(exc).__name__}).") from None
+        raise InstallError(f"The connector store could not be written ({type(exc).__name__}).") from None
 
 
 def _allowed(spec: WorkloadSpec, changes: Changes | None) -> None:
@@ -165,7 +165,7 @@ def _allowed(spec: WorkloadSpec, changes: Changes | None) -> None:
         return
     for row in spec.lan:
         try:
-            changes.record(spec.identity.name, f"Allowed {row.line} on your network for this plugin's room alone"
+            changes.record(spec.identity.name, f"Allowed {row.line} on your network for this connector's room alone"
                            f"{', unencrypted across your network' if row.scheme == 'http' else ''}.")
         except StoreError:
             _log.warning("plugin %s: the line for %s could not be kept", spec.identity.name, row.host)
@@ -183,12 +183,12 @@ def _install(done: Installed, shown: Mapping[str, Any], *, by: str, load: Callab
     if store.read(name) is not None:
         raise InstallError(f"{name} is already installed, so this card changed nothing.")
     if not done.origin.checked and (shared := sorted(set(spec.secret_names) & store.secret_names())):
-        raise InstallError(f"{shared[0]} is a secret that a plugin already installed declares, and a card says a secret is held for whoever names it, "
+        raise InstallError(f"{shared[0]} is a secret that a connector already installed declares, and a card says a secret is held for whoever names it, "
                            "so this card changed nothing.")
     if not done.origin.checked:
         _vault_keeps_none_of_it(vault, name, spec.secrets or (), done.origin.text, ())
     if clash := sorted(set(done.rooms) & set(store.names())):
-        raise InstallError(f"{clash[0]} is a plugin already installed, and a room of this package's servers would be named like it, so this card changed nothing.")
+        raise InstallError(f"{clash[0]} is a connector already installed, and a room of this package's servers would be named like it, so this card changed nothing.")
     try:
         written, held = effects.chosen(done.effects, done.tools, postures or {})
     except ValueError as exc:
@@ -335,7 +335,7 @@ def apply_update(done: Installed, *, store: PolicyStore, rooms: Rooms, changes: 
         raise InstallError(f"{name} brings skills, which an update does not replace yet, so nothing was updated.")
     current = store.read(name)
     if current is None or current.spec.identity.digest != update.base:
-        raise InstallError(f"{name} is not the plugin this update was made for (it was changed or removed meanwhile), so nothing was updated. "
+        raise InstallError(f"{name} is not the connector this update was made for (it was changed or removed meanwhile), so nothing was updated. "
                            "Tap Update again.")
     carried = growth.carried(current.spec, current.settings, done.spec, done.effects)
     settings, kept = held_off(store, name, current.settings, carried)       # a plugin the owner switched Off stays Off, whatever the update brings
@@ -347,9 +347,9 @@ def apply_update(done: Installed, *, store: PolicyStore, rooms: Rooms, changes: 
     except ConflictError:
         raise InstallError(f"{name}'s settings changed while it was updating, so nothing was updated. Tap Update again.") from None
     except ValueError as exc:
-        raise InstallError(f"The plugin store would not take {name} ({exc}).") from None
+        raise InstallError(f"The connector store would not take {name} ({exc}).") from None
     except OSError as exc:
-        raise InstallError(f"The plugin store could not be written ({type(exc).__name__}).") from None
+        raise InstallError(f"The connector store could not be written ({type(exc).__name__}).") from None
     # A new build under the same version is said as one: "from 0.1.0 to 0.1.0" reads as an update that did nothing.
     now = version_of(done.spec)
     moved = f"to a new build of {now}" if now == update.previous else f"from {update.previous} to {now}"

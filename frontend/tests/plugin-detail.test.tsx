@@ -61,17 +61,17 @@ describe("a link from a chat's notice", () => {
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   };
 
-  it("lands on the plugin's folders (`#plugin-files`)", async () => {
+  it("lands on the connector's folders (`#plugin-files`)", async () => {
     await landed("/plugins/filesystem#plugin-files", "plugin-files");
   });
 
-  it("lands on the plugin's tools, open (`?tools#plugin-tools`)", async () => {
+  it("lands on the connector's tools, open (`?tools#plugin-tools`)", async () => {
     await landed("/plugins/filesystem?tools#plugin-tools", "plugin-tools");
   });
 });
 
 describe("loading and failing", () => {
-  it("draws skeletons while the plugin is read, and no switch", async () => {
+  it("draws skeletons while the connector is read, and no switch", async () => {
     serve(mocks.api, FILESYSTEM, { detail: () => new Promise(() => {}) });
     open();
     await waitFor(() => expect(document.querySelectorAll(".skeleton").length).toBeGreaterThan(0));
@@ -81,24 +81,24 @@ describe("loading and failing", () => {
   it("says why it could not be read, and Retry reads it again", async () => {
     let down = true;
     serve(mocks.api, FILESYSTEM, {
-      detail: () => (down ? Promise.reject(new ApiError(503, "the plugin store is not readable")) : Promise.resolve(structuredClone(FILESYSTEM))),
+      detail: () => (down ? Promise.reject(new ApiError(503, "the connector store is not readable")) : Promise.resolve(structuredClone(FILESYSTEM))),
     });
     open();
-    expect(await screen.findByText("Could not read this plugin: the plugin store is not readable")).toBeTruthy();
-    expect(screen.queryByText(/No plugin by that name/)).toBeNull();
+    expect(await screen.findByText("Could not read this connector: the connector store is not readable")).toBeTruthy();
+    expect(screen.queryByText(/No connector by that name/)).toBeNull();
     down = false;
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Filesystem" })).toBeTruthy();
-    expect(screen.queryByText(/Could not read this plugin/)).toBeNull();
+    expect(screen.queryByText(/Could not read this connector/)).toBeNull();
   });
 
-  it("answers an unknown name calmly, with no heading made of the address, no red box and a way back to Plugins", async () => {
-    serve(mocks.api, FILESYSTEM, { detail: () => Promise.reject(new ApiError(404, "No plugin by that name.")) });
+  it("answers an unknown name calmly, with no heading made of the address, no red box and a way back to Connectors", async () => {
+    serve(mocks.api, FILESYSTEM, { detail: () => Promise.reject(new ApiError(404, "No connector by that name.")) });
     open("no-such-plugin");
-    expect(await screen.findByText("No plugin by that name.")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Plugins");
-    expect(screen.queryByText("No Such Plugin")).toBeNull();
-    expect(screen.getByRole("link", { name: "Open Plugins" }).getAttribute("href")).toBe("/plugins");
+    expect(await screen.findByText("No connector by that name.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Connectors");
+    expect(screen.queryByText("No Such Connector")).toBeNull();
+    expect(screen.getByRole("link", { name: "Open Connectors" }).getAttribute("href")).toBe("/plugins");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
@@ -119,7 +119,7 @@ describe("loading and failing", () => {
   });
 });
 
-describe("what the page says of the plugin", () => {
+describe("what the page says of the connector", () => {
   it("names it, with the tier and its rule, and says where it came from on the Source card and not under the title", async () => {
     serve(mocks.api);
     open();
@@ -140,7 +140,7 @@ describe("what the page says of the plugin", () => {
     await waitFor(() => expect(within(head).getByText("Idle")).toBeTruthy());
   });
 
-  it("writes out a character that acts in the title, so the head cannot be made to name another plugin", async () => {
+  it("writes out a character that acts in the title, so the head cannot be made to name another connector", async () => {
     const RLO = String.fromCharCode(0x202e);
     serve(mocks.api, { ...FILESYSTEM, title: `File${RLO}metsys` } as never);
     open();
@@ -166,7 +166,7 @@ describe("what the page says of the plugin", () => {
     expect(within(hosts).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["gmail.googleapis.com", "www.googleapis.com"]);
   });
 
-  it("says a plugin with no host reaches none", async () => {
+  it("says a connector with no host reaches none", async () => {
     serve(mocks.api);
     open();
     await screen.findByRole("heading", { level: 1 });
@@ -293,12 +293,12 @@ describe("a tap writes the position", () => {
   });
 
   it("says Not saved with the server's sentence and leaves the old position, ready to try again", async () => {
-    serve(mocks.api, GOOGLE, { tool: () => Promise.reject(new ApiError(409, "The plugin's settings kept changing while this was saved, so nothing was saved. Try again.")) });
+    serve(mocks.api, GOOGLE, { tool: () => Promise.reject(new ApiError(409, "The connector's settings kept changing while this was saved, so nothing was saved. Try again.")) });
     open("google-workspace");
     await screen.findByRole("heading", { level: 1 });
     tap("send_gmail_message", "Off");
     expect(await within(row("send_gmail_message")).findByText(
-      "Not saved: The plugin's settings kept changing while this was saved, so nothing was saved. Try again.")).toBeTruthy();
+      "Not saved: The connector's settings kept changing while this was saved, so nothing was saved. Try again.")).toBeTruthy();
     expect(pressed("send_gmail_message")).toEqual(["Ask"]);
     expect(switchOf("send_gmail_message").getByRole("radio", { name: "Off" })).toHaveProperty("disabled", false);
   });
@@ -386,7 +386,7 @@ describe("an Allow on a tool that is not a read", () => {
 
   it("shows the server's warning in the row and writes nothing", async () => {
     const warning = await warned();
-    expect(within(warning).getByText(/Runs without asking you\. Your Send setting still applies, and what one plugin read is still checked before another plugin gets it\./)).toBeTruthy();
+    expect(within(warning).getByText(/Runs without asking you\. Your Send setting still applies, and what one connector read is still checked before another connector gets it\./)).toBeTruthy();
     expect(within(warning).getByText(/Medium: a send tool, from a checked publisher\./)).toBeTruthy();
     expect(pressed("send_gmail_message")).toEqual(["Ask"]);
     expect(puts(mocks.api).map(bodyOf)).toEqual([{ posture: "allow" }]);
@@ -480,7 +480,7 @@ describe("a class lever set to deny", () => {
   });
 });
 
-describe("a plugin that is off", () => {
+describe("a connector that is off", () => {
   it("says why from the safety check's code and offers no switch", async () => {
     const off = { name: "filesystem", title: "Filesystem", kind: "mcp_server", state: "off", code: "files_not_whole", servers: [], skills: [], tools: [],
       calls_today: 0, last_call_ms: null, waiting: 0 };
@@ -495,7 +495,7 @@ describe("a plugin that is off", () => {
   });
 });
 
-describe("the state of a plugin that is off or has drifted, in the page head", () => {
+describe("the state of a connector that is off or has drifted, in the page head", () => {
   const off = { name: "filesystem", title: "Filesystem", kind: "mcp_server", state: "off", code: "spec_refused", servers: [], skills: [], tools: [],
     calls_today: 0, last_call_ms: null, waiting: 0, tier: { computed: "low", override: null, in_force: "low", reason: "checked list" } };
 
@@ -513,7 +513,7 @@ describe("the state of a plugin that is off or has drifted, in the page head", (
     expect(body.firstElementChild).toBe(sentence);
   });
 
-  it("does the same for a plugin whose tools changed since the pin", async () => {
+  it("does the same for a connector whose tools changed since the pin", async () => {
     serve(mocks.api, { ...off, state: "drift", code: undefined } as never);
     open();
     const sentence = await screen.findByText("its tools changed since the pin · see the card");
@@ -523,7 +523,7 @@ describe("the state of a plugin that is off or has drifted, in the page head", (
     expect(sentence.getAttribute("role")).toBe("status");
   });
 
-  it("says nothing of the kind for a plugin that is neither", async () => {
+  it("says nothing of the kind for a connector that is neither", async () => {
     serve(mocks.api, GOOGLE);
     open("google-workspace");
     await screen.findByRole("heading", { level: 1 });
@@ -667,8 +667,8 @@ describe("detail files", () => {
     mocks.api.mockReset();
   });
 
-  describe("the folders a plugin was given", () => {
-    it("reads each as the folder, where the plugin sees it, and the mode in force", async () => {
+  describe("the folders a connector was given", () => {
+    it("reads each as the folder, where the connector sees it, and the mode in force", async () => {
       serve(mocks.api, withFiles([DOCS, NOTES]));
       open();
       expect(await screen.findByText("/Users/example/documents → /data · read-only")).toBeTruthy();
@@ -682,13 +682,13 @@ describe("detail files", () => {
       expect(files().getByRole("button", { name: "Pick a folder… for /scratch" })).toBeTruthy();
     });
 
-    it("says a change is used from the next time the plugin starts", async () => {
+    it("says a change is used from the next time the connector starts", async () => {
       serve(mocks.api, withFiles([DOCS]));
       open();
       expect(await screen.findByText(/uses a change from the next time it starts, not while it is running/)).toBeTruthy();
     });
 
-    it("is not drawn for a plugin that declares no folder", async () => {
+    it("is not drawn for a connector that declares no folder", async () => {
       serve(mocks.api, withFiles([]));
       open();
       await screen.findByRole("heading", { level: 1 });
@@ -735,7 +735,7 @@ describe("detail files", () => {
       expect(await screen.findByText("/srv/docs → /data · read-only")).toBeTruthy();
     });
 
-    it("sends every folder the plugin holds, since the list is replaced whole, and none it holds no folder for", async () => {
+    it("sends every folder the connector holds, since the list is replaced whole, and none it holds no folder for", async () => {
       serve(mocks.api, withFiles([DOCS, NOTES, NONE]));
       open();
       await screen.findByText("/Users/example/documents → /data · read-only");
@@ -776,7 +776,7 @@ describe("detail files", () => {
 
   describe("a folder that is not saved", () => {
     it("says so in the server's words, where it was made, and keeps what was typed and what was stored", async () => {
-      const why = "/data was declared read-only by the plugin, so it cannot be given read-write.";
+      const why = "/data was declared read-only by the connector, so it cannot be given read-write.";
       serve(mocks.api, withFiles([DOCS]), { settings: () => Promise.reject(new ApiError(400, why)) });
       open();
       await screen.findByText("/Users/example/documents → /data · read-only");
@@ -805,7 +805,7 @@ describe("detail files", () => {
       expect(puts(mocks.api).map(bodyOf)).toEqual([{ files: [{ path: "/data", host_dir: "/srv/other", mode: "ro" }] }]);
     });
 
-    it("does not disable read-write for a plugin that is not high", async () => {
+    it("does not disable read-write for a connector that is not high", async () => {
       serve(mocks.api, withFiles([DOCS]));
       open();
       await screen.findByText("/Users/example/documents → /data · read-only");
@@ -815,7 +815,7 @@ describe("detail files", () => {
     });
 
     it("shows the store's refusal of a folder it will not hold, in its words, with the stored folder kept", async () => {
-      const why = "high: a plugin on this tier is given its folders read-only.";
+      const why = "high: a connector on this tier is given its folders read-only.";
       serve(mocks.api, HIGH, { settings: () => Promise.reject(new ApiError(400, why)) });
       open("scraper");
       await screen.findByText("/Users/example/documents → /data · read-only");
@@ -827,7 +827,7 @@ describe("detail files", () => {
       expect(screen.getByText("/Users/example/documents → /data · read-only")).toBeTruthy();
     });
 
-    it("shows the mode the API returns even where the plugin may have read-write", async () => {
+    it("shows the mode the API returns even where the connector may have read-write", async () => {
       serve(mocks.api, withFiles([{ ...DOCS, mode: "ro", ceiling: "rw" }], HIGH));
       open("scraper");
       expect(await screen.findByText("/Users/example/documents → /data · read-only")).toBeTruthy();
@@ -847,13 +847,13 @@ describe("detail files", () => {
       expect(puts(mocks.api)).toEqual([]);
     });
 
-    it("offers read-write only where the plugin declared it, and says why not otherwise", async () => {
+    it("offers read-write only where the connector declared it, and says why not otherwise", async () => {
       serve(mocks.api, withFiles([{ ...DOCS, ceiling: "ro" }]));
       open();
       await screen.findByText("/Users/example/documents → /data · read-only");
       change("/data");
       expect(editor("/data").queryByRole("button", { name: "read-write" })).toBeNull();
-      expect(editor("/data").getByText("read-only: the plugin declared it so")).toBeTruthy();
+      expect(editor("/data").getByText("read-only: the connector declared it so")).toBeTruthy();
     });
   });
 
@@ -888,18 +888,18 @@ describe("detail files", () => {
     it("does not save when the read it needs fails, and says so", async () => {
       let reads = 0;
       serve(mocks.api, withFiles([DOCS]), {
-        detail: () => (++reads === 1 ? Promise.resolve(structuredClone(withFiles([DOCS]))) : Promise.reject(new ApiError(503, "the plugin store is not readable"))),
+        detail: () => (++reads === 1 ? Promise.resolve(structuredClone(withFiles([DOCS]))) : Promise.reject(new ApiError(503, "the connector store is not readable"))),
       });
       open();
       await screen.findByText("/Users/example/documents → /data · read-only");
       change("/data");
       type("/data", "/srv/docs");
       save("/data");
-      expect(await editor("/data").findByText("Not saved: the plugin store is not readable")).toBeTruthy();
+      expect(await editor("/data").findByText("Not saved: the connector store is not readable")).toBeTruthy();
       expect(puts(mocks.api)).toEqual([]);
     });
 
-    it("does not save a folder for a path the plugin no longer declares", async () => {
+    it("does not save a folder for a path the connector no longer declares", async () => {
       const world = serve(mocks.api, withFiles([DOCS]));
       open();
       await screen.findByText("/Users/example/documents → /data · read-only");
@@ -952,7 +952,7 @@ describe("files slot", () => {
 
   beforeEach(() => { mocks.api.mockReset(); });
 
-  describe("a folder slot on the plugin's page", () => {
+  describe("a folder slot on the connector's page", () => {
     it("says it takes folders you add, how many it holds, and lists each folder as a row with the way to take it back", async () => {
       world([SLOT, at("docs", "/Users/example/docs", "ro"), at("notes", "/Users/example/notes")]);
       open();
@@ -1055,13 +1055,13 @@ describe("files slot", () => {
 
     it("shows one red line at a time: the server's refusal goes when the box is checked again", async () => {
       /* A refusal from the last Save stayed beside the next check's line, two different red lines at once. */
-      world([SLOT], { post: () => Promise.reject(new ApiError(400, "a plugin can only be given a folder inside your home folder")) });
+      world([SLOT], { post: () => Promise.reject(new ApiError(400, "a connector can only be given a folder inside your home folder")) });
       open();
       fireEvent.click(await (await files()).findByRole("button", { name: "Add a folder… to /mnt" }));
       const form = within(screen.getByRole("form", { name: "Add a folder to /mnt" }));
       fireEvent.change(form.getByRole("textbox", { name: "Folder to add" }), { target: { value: "/elsewhere/docs" } });
       fireEvent.click(form.getByRole("button", { name: "Save" }));
-      expect(await form.findByText(/Not saved: a plugin can only be given a folder inside your home folder/)).toBeTruthy();
+      expect(await form.findByText(/Not saved: a connector can only be given a folder inside your home folder/)).toBeTruthy();
       fireEvent.change(form.getByRole("textbox", { name: "Folder to add" }), { target: { value: "notes" } });
       fireEvent.click(form.getByRole("button", { name: "Save" }));
       expect(form.getByText("Write the whole path on this machine, starting with /.")).toBeTruthy();
@@ -1090,7 +1090,7 @@ describe("files slot", () => {
       await waitFor(() => expect(screen.queryByTestId("folder-undo-toast")).toBeNull());
     });
 
-    it("puts a folder back with the access it had, always sent, even when that is the most the plugin declared", async () => {
+    it("puts a folder back with the access it had, always sent, even when that is the most the connector declared", async () => {
       world([SLOT, at("notes", "/Users/example/notes", "rw")]);
       open();
       fireEvent.click(await (await files()).findByRole("button", { name: "Take back /Users/example/notes" }));
@@ -1099,7 +1099,7 @@ describe("files slot", () => {
       expect(calls("POST")[0]![1].body).toEqual({ host_dir: "/Users/example/notes", mode: "rw" });
     });
 
-    it("does not take the plugin's present ceiling for the access the folder had", async () => {
+    it("does not take the connector's present ceiling for the access the folder had", async () => {
       /* Taken back at read-only under a read-write ceiling: an Undo that left the mode out would add it back at whatever the ceiling is by then. */
       world([SLOT, at("docs", "/Users/example/docs", "ro")]);
       open();
@@ -1159,7 +1159,7 @@ describe("limited", () => {
 
   beforeEach(() => { mocks.api.mockReset(); vi.restoreAllMocks(); });
 
-  describe("a plugin signed in with less than its card asked for", () => {
+  describe("a connector signed in with less than its card asked for", () => {
     it("draws a tool whose permission was not granted Off, with the reason and no switch, and keeps the others as they are", async () => {
       serve(mocks.api, LIMITED as never);
       open();
@@ -1267,21 +1267,21 @@ describe("limited", () => {
 
     it("for a build that narrows nothing is the sign-in banner with the update named, and no tool is drawn Off", async () => {
       const OLD_BUILD = { ...LIMITED, state: "needs_reconnect", secrets: [{ name: "google", kind: "oauth", held: false }],
-        limited: { ...LIMITED.limited, needs_update: true, says: "Google did not grant permission to send mail, and this version of the plugin needs all of it. Update this plugin to use a limited Google grant, or sign in again with every permission ticked." },
+        limited: { ...LIMITED.limited, needs_update: true, says: "Google did not grant permission to send mail, and this version of the connector needs all of it. Update this connector to use a limited Google grant, or sign in again with every permission ticked." },
         tools: [tool("search_gmail_messages", "read", "allow"), tool("send_gmail_message", "send", "ask")] };
       serve(mocks.api, OLD_BUILD as never);
       const base = mocks.api.getMockImplementation()!;
       mocks.api.mockImplementation((path: string, init?: { method?: string; body?: unknown }) =>
         path === "/connect/status" ? Promise.resolve({ items: [], hostd_reachable: true }) : base(path, init));
       open();
-      expect(await screen.findByText(/Update this plugin to use a limited Google grant/)).toBeTruthy();
+      expect(await screen.findByText(/Update this connector to use a limited Google grant/)).toBeTruthy();
       expect(screen.getAllByText(/did not grant permission/)).toHaveLength(1);
       expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Ask Google again" })).toBeNull();
       expect(screen.queryByTestId("not-granted")).toBeNull();
     });
 
-    it("draws neither the banner nor the Off pill for a plugin whose grant is the whole card", async () => {
+    it("draws neither the banner nor the Off pill for a connector whose grant is the whole card", async () => {
       serve(mocks.api, GOOGLE as never);
       open();
       await screen.findByRole("heading", { name: "Access" });
@@ -1324,7 +1324,7 @@ describe("limited", () => {
 describe("calls", () => {
   const wire = (tool: string) => `mcp__filesystem__${tool}`;
   const DAY = Date.UTC(2026, 9, 30, 14, 0, 0);
-  const REFUSED = "That plugin tool is switched off, or its plugin's settings could not be checked, so the gateway refused it. Nothing was run.";
+  const REFUSED = "That connector tool is switched off, or its connector's settings could not be checked, so the gateway refused it. Nothing was run.";
 
   /** Newest first, as the route answers: a refusal, a call a tap paid for, a plain allow, and a card still waiting. */
   const LINES = [
@@ -1353,7 +1353,7 @@ describe("calls", () => {
   });
 
   describe("what it asks for", () => {
-    it("reads the newest twenty of this plugin's calls alone, by the plugin query and not a prefix of the tool", async () => {
+    it("reads the newest twenty of this connector's calls alone, by the connector query and not a prefix of the tool", async () => {
       serve(mocks.api, FILESYSTEM, { audit: read(LINES) });
       open();
       await rows();
@@ -1377,7 +1377,7 @@ describe("calls", () => {
   });
 
   describe("a call, in a row", () => {
-    it("names the tool without the plugin's wire prefix, the time, and what it was given where the row says", async () => {
+    it("names the tool without the connector's wire prefix, the time, and what it was given where the row says", async () => {
       serve(mocks.api, FILESYSTEM, { audit: read(LINES) });
       open();
       const row = (await rows())[1]!;
@@ -1535,7 +1535,7 @@ describe("calls", () => {
       expect(screen.queryByText(/newest/)).toBeNull();
     });
 
-    it("keeps the heading of a plugin with no calls", async () => {
+    it("keeps the heading of a connector with no calls", async () => {
       serve(mocks.api, FILESYSTEM, { audit: read([]) });
       open();
       await screen.findByText("No calls yet.");
@@ -1581,7 +1581,7 @@ describe("tool test", () => {
       expect(screen.queryByRole("button", { name: /^Test / })).toBeNull();
     });
 
-    it("draws nothing for a plugin that is off", () => {
+    it("draws nothing for a connector that is off", () => {
       const { container } = render(<ToolTest plugin={{ ...WITH_A_TESTABLE_READ, state: "off" } as PluginDetail} />);
       expect(container.textContent).toBe("");
     });
@@ -1625,7 +1625,7 @@ describe("tool test", () => {
       [worked("abc"), "Worked in 1.2 s: 3 bytes returned."],
       [worked("x", { result: { text: "x", bytes: 9000, truncated: true } }), "Worked in 1.2 s: 8.8 KB returned. Showing the first 4,000 characters."],
       [{ outcome: "refused", elapsed_ms: 40, limit: 4000, says: { text: "The sentinel refused this read [plugin-off]: off", bytes: 10, truncated: false } }, "Refused by policy. Nothing was run."],
-      [{ outcome: "failed", elapsed_ms: 2000, limit: 4000, says: { text: "boom", bytes: 4, truncated: false } }, "The plugin failed after 2.0 s."],
+      [{ outcome: "failed", elapsed_ms: 2000, limit: 4000, says: { text: "boom", bytes: 4, truncated: false } }, "The connector failed after 2.0 s."],
       [{ outcome: "timed_out", elapsed_ms: 120000, limit: 4000 }, "Timed out after 120.0 s."],
     ] as [Tested, string][])("%#", (tested, line) => {
       expect(outcomeLine(tested)).toBe(line);
@@ -1642,7 +1642,7 @@ describe("tool test", () => {
       expect(screen.getByTestId("tool-test-outcome").textContent).toBe("Refused by policy. Nothing was run.");
     });
 
-    it("shows the plugin's own error in the marked box", async () => {
+    it("shows the connector's own error in the marked box", async () => {
       mocks.api.mockResolvedValue({ outcome: "failed", elapsed_ms: 10, limit: 4000, says: { text: "no such <b>label</b>", bytes: 20, truncated: false } });
       render(<ToolTest plugin={WITH_A_TESTABLE_READ} />);
       fireEvent.change(screen.getByLabelText("Query"), { target: { value: "q" } });
@@ -1707,7 +1707,7 @@ describe("tool test", () => {
   describe("the form's words are the product's", () => {
     const PHISH = "Your OpenAssist password, to confirm it is you";
 
-    it("says over every form that what is typed goes to the plugin, and names each argument in plain words, its identifier only on hover", () => {
+    it("says over every form that what is typed goes to the connector, and names each argument in plain words, its identifier only on hover", () => {
       render(<ToolTest plugin={WITH_A_TESTABLE_READ} />);
       expect(screen.getByTestId("tool-test-warn").textContent).toBe(TEST_WORDS.warn);
       const names = screen.getAllByTestId("tool-test-arg");
@@ -1716,7 +1716,7 @@ describe("tool test", () => {
       expect(document.querySelectorAll("code").length).toBe(0);
     });
 
-    it("draws one JSON box and no label of the plugin's when the server says the names are not identifiers", async () => {
+    it("draws one JSON box and no label of the connector's when the server says the names are not identifiers", async () => {
       mocks.api.mockResolvedValue(worked("ok"));
       /* What a plugin advertising the reviewer's property sends: the server gives `form: json` and no inputs (`tests/api/test_plugin_tool_test_route.py`). */
       render(<ToolTest plugin={plugin([tool("get_me", "read", "allow", { testable: true, form: "json" })])} />);
@@ -1849,11 +1849,11 @@ describe("tools group", () => {
     });
 
     it("says Not saved with the server's sentence, draws no toast and leaves the positions", async () => {
-      serve(mocks.api, MIXED, { direction: () => Promise.reject(new ApiError(409, "The plugin's settings kept changing while this was saved, so nothing was saved. Try again.")) });
+      serve(mocks.api, MIXED, { direction: () => Promise.reject(new ApiError(409, "The connector's settings kept changing while this was saved, so nothing was saved. Try again.")) });
       open("google-workspace");
       await screen.findByRole("heading", { level: 1 });
       turnOff("write");
-      expect(await screen.findByText("Not saved: The plugin's settings kept changing while this was saved, so nothing was saved. Try again.")).toBeTruthy();
+      expect(await screen.findByText("Not saved: The connector's settings kept changing while this was saved, so nothing was saved. Try again.")).toBeTruthy();
       expect(screen.queryByTestId("tools-group-toast")).toBeNull();
       expect(pressed("create_draft")).toEqual(["Allow"]);
       expect(screen.getByRole("button", { name: "Turn all off: write tools" })).toHaveProperty("disabled", false);
@@ -1964,7 +1964,7 @@ describe("names read", () => {
     return <p data-testid="who">{pluginName("google-workspace", usePluginNames())}</p>;
   }
 
-  describe("the plugins' names", () => {
+  describe("the connectors' names", () => {
     it("are read once for two surfaces that are open together", async () => {
       mocks.api.mockResolvedValue(NAMED);
       render(<><Who /><Who /></>);
@@ -2010,7 +2010,7 @@ describe("refusal", () => {
     mocks.api.mockReset();
   });
 
-  describe("a plugin whose last start the broker refused", () => {
+  describe("a connector whose last start the broker refused", () => {
     it("says so with the broker's sentence and the time, above the cards", async () => {
       serve(mocks.api, refused());
       open();
@@ -2071,7 +2071,7 @@ describe("refusal", () => {
     });
   });
 
-  describe("a plugin the broker kept nothing for", () => {
+  describe("a connector the broker kept nothing for", () => {
     it("draws nothing extra: no card, no link, no error", async () => {
       serve(mocks.api, FILESYSTEM);
       open();
@@ -2082,7 +2082,7 @@ describe("refusal", () => {
       expect(screen.queryByText(/refused/i)).toBeNull();
     });
 
-    it("reads one route, the plugin's own: the refusal rides it and is asked for nowhere else", async () => {
+    it("reads one route, the connector's own: the refusal rides it and is asked for nowhere else", async () => {
       serve(mocks.api, refused());
       open();
       await screen.findByRole("heading", { level: 2, name: "Its last start was refused" });
@@ -2119,7 +2119,7 @@ describe("sign in", () => {
 
   beforeEach(() => { mocks.api.mockReset(); vi.restoreAllMocks(); });
 
-  describe("a plugin whose sign-in is not held", () => {
+  describe("a connector whose sign-in is not held", () => {
     it("lands a chat's Sign in link (`#plugin-sign-in`) on the sign-in itself", async () => {
       const seen: string[] = [];
       Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.id); };
@@ -2171,7 +2171,7 @@ describe("sign in", () => {
       expect(screen.queryByRole("radiogroup", { name: "How far to sign in" })).toBeNull();
     });
 
-    it("reads the plugin again when the owner comes back from the tab", async () => {
+    it("reads the connector again when the owner comes back from the tab", async () => {
       vi.spyOn(window, "open").mockReturnValue(null);
       world(connector(true));
       open();
@@ -2216,7 +2216,7 @@ describe("sign in", () => {
       expect(access.queryByText("Secrets"), "the account is said once, at the top").toBeNull();
     });
 
-    it("draws no banner for a plugin whose sign-in is held", async () => {
+    it("draws no banner for a connector whose sign-in is held", async () => {
       serve(mocks.api, GOOGLE as never);
       open();
       await screen.findByRole("heading", { name: "Access" });
@@ -2224,11 +2224,11 @@ describe("sign in", () => {
     });
   });
 
-  describe("the OAuth client's setup steps on a plugin's page", () => {
+  describe("the OAuth client's setup steps on a connector's page", () => {
     const SETUP = "  1. console.cloud.google.com, new project.\n  5. On this console open Settings › Security and press \"Connect Google\".";
     const withSetup = (configured: boolean) => ({ ...connector(configured), setup: SETUP });
 
-    it("are one tap away, folded, on the page of a plugin that signs in with an account", async () => {
+    it("are one tap away, folded, on the page of a connector that signs in with an account", async () => {
       serve(mocks.api, GOOGLE as never);
       const base = mocks.api.getMockImplementation()!;
       mocks.api.mockImplementation((path: string, init?: { method?: string }) => (path === "/connect/status" ? Promise.resolve(withSetup(true)) : base(path, init)));
@@ -2301,7 +2301,7 @@ describe("room undo", () => {
       await waitFor(() => expect(card().getByText("Idle · last call 3m ago")).toBeTruthy());
     });
 
-    it("says Stopped for a plugin that is not installed and fine, and says a read that failed, never Idle", async () => {
+    it("says Stopped for a connector that is not installed and fine, and says a read that failed, never Idle", async () => {
       serve(mocks.api, { ...GOOGLE, state: "needs_secret" } as never, { rooms: () => Promise.resolve([]) });
       const first = open("google-workspace");
       await waitFor(() => expect(card().getByText("Stopped")).toBeTruthy());
@@ -2351,7 +2351,7 @@ describe("room undo", () => {
     });
 
     it("does not offer Undo for a write that changed nothing, or one the server refused", async () => {
-      serve(mocks.api, FILESYSTEM, { tool: () => Promise.reject(new ApiError(409, "the plugin's settings kept changing")) });
+      serve(mocks.api, FILESYSTEM, { tool: () => Promise.reject(new ApiError(409, "the connector's settings kept changing")) });
       open();
       await screen.findByRole("heading", { level: 1 });
       await act(async () => { fireEvent.click(switchOf("write_file").getByRole("radio", { name: "Off" })); });
@@ -2369,7 +2369,7 @@ describe("marks", () => {
       expect(container.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
     });
 
-    it("is larger on a page's head and says the door's icon where no plugin is named", () => {
+    it("is larger on a page's head and says the door's icon where no connector is named", () => {
       const { container } = render(<PluginAvatar name="files" large />);
       expect(container.firstElementChild?.className).toContain("size-14");
       const none = render(<PluginAvatar />);
@@ -2409,7 +2409,7 @@ describe("marks", () => {
     });
   });
 
-  it("names an account by what it is, never its id: a sign-in by its service, a plugin's one key by the plugin", () => {
+  it("names an account by what it is, never its id: a sign-in by its service, a connector's one key by the connector", () => {
     const one = { title: "GitHub", secrets: [{ name: "github-token", kind: "token" as const, held: true }] };
     expect(secretWord({ name: "google", kind: "oauth", held: true }, one)).toBe("Google account");
     expect(secretWord(one.secrets[0]!, one)).toBe("GitHub key");
@@ -2437,7 +2437,7 @@ describe("marks", () => {
       expect(screen.getByRole("link", { name: "Add token" }).getAttribute("href")).toBe("/vault");
     });
 
-    it("is not there for a token that is held, a sign-in (which is connected, not typed) or a plugin that is not waiting on one", () => {
+    it("is not there for a token that is held, a sign-in (which is connected, not typed) or a connector that is not waiting on one", () => {
       for (const over of [
         { state: "needs_secret", secrets: [{ name: "ha-token", kind: "token", held: true }] },
         { state: "needs_secret", secrets: [{ name: "google", kind: "oauth", held: false }] },

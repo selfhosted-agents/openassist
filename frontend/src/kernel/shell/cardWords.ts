@@ -102,7 +102,7 @@ export function riskWords(row: Approval): string | null {
   const parts = [RISK_WORDS[row.risk ?? ""] ?? "",
     rule.endsWith("egress-unlisted-asks") ? "a host not on your list" : "",
     rule.endsWith("effect-not-understood") ? "what it does is not known" : "",
-    rule === "SPACE:elsewhere" ? "another space's plugin" : ""].filter(Boolean);
+    rule === "SPACE:elsewhere" ? "another space's connector" : ""].filter(Boolean);
   if (!parts.length) return null;
   const text = parts.join(" · ");
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -120,7 +120,7 @@ export function heldBy(row: Approval): string {
   // `bash` is allowed, so a shell card says why THIS command asked, never that every one does, and the risk is not said twice.
   const undone = row.tool === "bash" && rule.endsWith("irreversible-needs-approval");
   const rail = rule === "MODE:ask" ? "Ask mode"
-    : rule === "MODE:plan" ? "Plan mode" : rule === "SPACE:elsewhere" ? "another space's plugin"
+    : rule === "MODE:plan" ? "Plan mode" : rule === "SPACE:elsewhere" ? "another space's connector"
     : rule.endsWith("egress-unlisted-asks") ? "an unlisted host"
     : rule === "private-data" ? "private data"
     : undone ? (row.risk === "unread" ? "this machine can't read the code it runs, so it asks" : "this command can't be undone, so it asks")

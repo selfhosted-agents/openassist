@@ -137,10 +137,10 @@ def test_the_tap_writes_the_space_and_loads_connects_and_installs_nothing_else(a
     card_id = card_of(api)
     reply = tap(api, card_id)
     assert reply.status_code == 200 and reply.json()["status"] == "installed" and reply.json()["connect"] == []
-    assert reply.json()["output"] == "The space homelab is installed. It runs no code and installed no plugin."
+    assert reply.json()["output"] == "The space homelab is installed. It runs no code and installed no connector."
     (row,) = listed(api)
     assert (row["name"], row["title"], row["source"], row["memory"]) == ("homelab", "Homelab", "checked:homelab", {"area": "homelab", "sealed": False})
-    assert policystore.files().names() == (), "no plugin was written"
+    assert policystore.files().names() == (), "no connector was written"
     nothing_ran(world, sentinel, vault, connect)
     assert api.get(f"/api/v1/approvals/{card_id}").json()["decision"] == "approved"
 
@@ -183,7 +183,7 @@ def test_a_space_that_is_installed_cannot_be_added_again_and_the_job_says_why(ap
 def test_a_name_an_installed_plugin_holds_is_a_clash_the_install_refuses(api):
     widgets.install(policystore.files(), name="homelab")
     got = settle(api, "checked:homelab")
-    assert got["state"] == "failed" and "name of an installed plugin" in got["error"]
+    assert got["state"] == "failed" and "name of an installed connector" in got["error"]
     assert listed(api) == []
 
 
@@ -191,7 +191,7 @@ def test_a_plugin_installed_while_the_card_waited_makes_the_tap_write_nothing(ap
     card_id = card_of(api)
     widgets.install(policystore.files(), name="homelab")
     reply = tap(api, card_id).json()
-    assert reply["status"] == "failed" and "name of an installed plugin" in reply["output"]
+    assert reply["status"] == "failed" and "name of an installed connector" in reply["output"]
     assert listed(api) == [] and sentinel.asked == []
 
 
@@ -223,7 +223,7 @@ def test_a_registry_server_cannot_take_a_checked_spaces_name(api, world, spaces)
     world.records, world.bins = {QUIET: recorded(QUIET)}, {"adeu": "dist/index.js"}
     spaces["adeu"] = parse_entry({"name": "adeu", "space": {**MINIMAL, "name": "adeu"}})
     got = settle(api, "registry:ai.adeu/adeu")
-    assert got["state"] == "failed" and "plugin or a space on the checked list" in got["error"]
+    assert got["state"] == "failed" and "connector or a space on the checked list" in got["error"]
     assert policystore.files().names() == ()
 
 

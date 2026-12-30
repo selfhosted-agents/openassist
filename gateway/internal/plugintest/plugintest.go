@@ -99,7 +99,7 @@ func Sum(sealed []byte) string {
 func write(t testing.TB, path string, content []byte) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatalf("making the plugin's directory: %v", err)
+		t.Fatalf("making the connector's directory: %v", err)
 	}
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, content, 0o644); err != nil {
@@ -195,7 +195,7 @@ func (p *Plugin) Install(t testing.TB, policyDir string) {
 		"identity":      map[string]string{"name": p.Name, "version": "1.0", "digest": fmt.Sprintf("%064x", 1)},
 		"workload_type": "third-party-mcp", "trust": "untrusted", "isolation": "room", "tools": names,
 		"egress": hosts, "fs": []any{}, "secret_names": append([]string{}, p.Secrets...), "irreversible": irreversible,
-		"deny_url_classes": []string{}, "caveat": "A synthetic plugin for a test.", "directions": directions,
+		"deny_url_classes": []string{}, "caveat": "A synthetic connector for a test.", "directions": directions,
 		"scope": map[string]string{"kind": "install", "ref": p.Name},
 		"tier":  "medium", "runtime": "runc",
 	}

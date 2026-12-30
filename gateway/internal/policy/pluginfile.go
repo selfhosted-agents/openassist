@@ -301,7 +301,7 @@ func readPluginFiles(dir, name string, allowlist []string) (files pluginFiles, e
 		return pluginFiles{}, fmt.Errorf("spec.json does not parse")
 	}
 	if spec.Identity.Name != name {
-		return pluginFiles{}, fmt.Errorf("spec.json is another plugin's")
+		return pluginFiles{}, fmt.Errorf("spec.json is another connector's")
 	}
 	var tools []storedTool
 	if err := json.Unmarshal(toolsFile.body, &tools); err != nil {
@@ -347,14 +347,14 @@ func readPluginFiles(dir, name string, allowlist []string) (files pluginFiles, e
 		own = spec.Egress
 		for _, host := range spec.Egress {
 			if !egress.ValidName(host) || egress.PrivateHost(host) {
-				return pluginFiles{}, fmt.Errorf("its room reaches %q, which is not a public name a room can be given, so the plugin is off until it names another", host)
+				return pluginFiles{}, fmt.Errorf("its room reaches %q, which is not a public name a room can be given, so the connector is off until it names another", host)
 			}
 		}
 	} else {
 		for _, host := range spec.Egress {
 			if !egress.ValidName(host) || !egress.HostAllowed(host, allowlist) {
 				return pluginFiles{}, fmt.Errorf("its room reaches %q, which egress_allowlist does not admit: every call "+
-					"would be refused one check later, so the plugin is off until the host is listed or dropped", host)
+					"would be refused one check later, so the connector is off until the host is listed or dropped", host)
 			}
 		}
 	}
@@ -471,7 +471,7 @@ func storedPluginNames(root string) ([]string, error) {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("reading the plugin store %q: %w", root, err)
+		return nil, fmt.Errorf("reading the connector store %q: %w", root, err)
 	}
 	var names []string
 	for _, entry := range entries {

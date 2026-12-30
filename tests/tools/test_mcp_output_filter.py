@@ -72,7 +72,7 @@ def test_an_error_result_passes_the_filter_too_and_stays_a_failure():
 @attack("rt-39")
 @pytest.mark.parametrize("said, gone", [
     ("gmail: McpError: your code is 483920", "483920"),                                       # the plugin's own error
-    ("the plugin answered with an error: reset https://x.example/reset?token=abc123", "abc123"),
+    ("the connector answered with an error: reset https://x.example/reset?token=abc123", "abc123"),
 ])
 def test_a_servers_own_error_text_passes_the_door_too(said, gone):
     seen = _Session((502, {"error": {"code": "server_error", "msg": said}})).call("read_message", {})

@@ -204,7 +204,7 @@ def parse_list(raw: object, *, hosts: tuple[str, ...] = (), secrets: bool = Fals
     if not ssh and (shell := [entry for entry in found if entry.scheme == "ssh"]):
         raise ValueError(f"lan.scheme: {shell[0].host} is spoken to over ssh, which only the checked list's own entries may do")
     if secrets and (clear := [entry for entry in found if entry.scheme == "http"]):
-        raise ValueError(f"lan: {clear[0].host} is spoken to over http, and this plugin holds a secret that would cross your network in clear")
+        raise ValueError(f"lan: {clear[0].host} is spoken to over http, and this connector holds a secret that would cross your network in clear")
     return found
 
 

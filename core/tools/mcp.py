@@ -261,7 +261,7 @@ class Attached:
         """`SEARCH`'s answer: each search's best tools (`discovery.Shelf.answer`), loaded into the list. A plugin that matched alone loads nothing. Only the tools
         this run is offered can match, so one the owner turned Off never does."""
         if self._shown is None or self._shelf is None:
-            return "Every plugin tool is already in your tool list."
+            return "Every connector tool is already in your tool list."
         queries = discovery.queries_of(arguments)
         if not queries:
             return 'tool_search needs 1 to 3 short searches in `queries`, such as "gmail search inbox".'
@@ -328,7 +328,7 @@ class Attached:
             # A WHOLE-DISK SEARCH NAMED NO FOLDER, and says so (`WHOLE_DISK`): the chat's note under it reads this to say what the command did.
             seen = f"bash cannot see your folders, so {WHOLE_DISK} finds nothing in them ({spot})" if disk else f"bash cannot see your folders ({spot})"
             # ANOTHER SPACE'S PLUGIN is found the same way (`defer`), and the model is told its call waits for the owner (`core.agent.spacehold`).
-            away = (f" It is a plugin of the user's {' and '.join(self._homes[grant.plugin])} space, so a call to it waits until the user allows it."
+            away = (f" It is a connector of the user's {' and '.join(self._homes[grant.plugin])} space, so a call to it waits until the user allows it."
                     if grant.plugin in self._homes else "")
             return ("bash-no-folders",
                     f"{seen}: it runs in a separate box that holds only its own /workspace. "
@@ -347,7 +347,7 @@ class Attached:
             return ("folder-not-given",
                     f"{place} is in no folder {plugin} was given, so nothing was written and no approval was asked; its room holds only "
                     f"{', '.join(g.path for g in given)}. Write inside one of those, or say in one sentence that the user can give {plugin} that "
-                    f"folder (Plugins, {plugin}, Access, Folders). Do not create the folder or look for another way to write it.")
+                    f"folder (Connectors, {plugin}, Access, Folders). Do not create the folder or look for another way to write it.")
         # The way out is the one the notice shows (`core.runs.notices.notice_of`, same `Grant.offered`): a
         # button when the owner may widen the folder, else the Folders setting. A path the plugin declared
         # read-only has none.
@@ -356,9 +356,9 @@ class Attached:
                      "sentence that it is read-only and that the button under your answer can allow changes; do not send them to Settings")
         elif not grant.widenable:
             shown = (f"{grant.plugin} itself declared that folder read-only, so it cannot be made writable in Settings. Say in one sentence that it is "
-                     f"read-only because the plugin declared it so; do not send them to Settings")
+                     f"read-only because the connector declared it so; do not send them to Settings")
         else:
-            shown = (f"The user has been shown, under your answer, how to allow changes in that folder (Plugins, {grant.plugin}, Access, Folders). Say in one "
+            shown = (f"The user has been shown, under your answer, how to allow changes in that folder (Connectors, {grant.plugin}, Access, Folders). Say in one "
                      f"sentence that it is read-only")
         return ("folder-read-only",
                 f"{grant.path} is read-only for {grant.plugin}, so nothing was written there and no approval was asked. "
@@ -612,13 +612,13 @@ def attach(*, store: PolicyStore | None = None, broker: RoomsBroker | None = Non
     entries = _entries() if names else {}
     if only is not None:
         if only not in names:
-            attached.refusals.append(f"{only}: not a plugin this machine has, so this reader has no tools" if only
-                                     else "this reader names no plugin, so it has no tools")
+            attached.refusals.append(f"{only}: not a connector this machine has, so this reader has no tools" if only
+                                     else "this reader names no connector, so it has no tools")
         names = tuple(name for name in names if name == only)
     for name in names:
         held = store.read(name)
         if held is None:
-            attached.refusals.append(f"{name}: it is off, because its files in the plugin store are missing, torn or not from one "
+            attached.refusals.append(f"{name}: it is off, because its files in the connector store are missing, torn or not from one "
                                      f"install, so none of its tools is offered")
             continue
         tools, why = _offered(held)

@@ -38,14 +38,14 @@ export function named(titles: string[], most = 4): string {
 
 /** What a page says when the spaces could not be read. */
 export function offLine(unread: string): string {
-  return `Plugins are off in every chat until this is fixed: ${unread.replace(/\.?$/, ".")}`;
+  return `Connectors are off in every chat until this is fixed: ${unread.replace(/\.?$/, ".")}`;
 }
 
 /** The composer's one line: the plugins this chat uses, and that another space's asks first when there is one. Null when no plugin is installed. */
 export function pluginsLine(read: ChatPlugins): string | null {
   if (read.unread) return offLine(read.unread);
   const here = read.here.map((plugin) => plugin.title);
-  const asks = read.away.length ? " Another space's plugin asks you first." : "";
-  if (here.length) return `Plugins here: ${named(here)}.${asks}`;
-  return read.away.length ? "No plugins here. A space's plugins work in its own chats, and ask you first anywhere else." : null;
+  const asks = read.away.length ? " Another space's connector asks you first." : "";
+  if (here.length) return `Connectors here: ${named(here)}.${asks}`;
+  return read.away.length ? "No connectors here. A space's connectors work in its own chats, and ask you first anywhere else." : null;
 }

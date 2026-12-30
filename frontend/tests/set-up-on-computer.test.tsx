@@ -64,7 +64,7 @@ describe("where the row stands", () => {
     width(true);
     advanced();
     expect(screen.getByTestId(ROW).getAttribute("href")).toBe("/overview");
-    expect((await screen.findAllByTestId("advanced-card")).map((c) => c.querySelector("b")!.textContent)).toEqual(["System view", "Map", "History", "Trace", "How it works"]);
+    expect((await screen.findAllByTestId("advanced-card")).map((c) => c.querySelector("b")!.textContent)).toEqual(["System view", "Map", "Activity", "Trace", "How it works"]);
   });
 
   it("is not on Advanced at the product's width", async () => {
@@ -74,7 +74,7 @@ describe("where the row stands", () => {
     expect(screen.queryByTestId(ROW)).toBeNull();
   });
 
-  it("is on the plugin list on a phone, leading to the Marketplace, and not at the product's width", async () => {
+  it("is on the connector list on a phone, leading to the Marketplace, and not at the product's width", async () => {
     const list = () => render(<MemoryRouter initialEntries={["/plugins"]}><Routes><Route path="/plugins/*" element={<Plugins />} /></Routes></MemoryRouter>);
     width(true);
     list();
@@ -82,7 +82,7 @@ describe("where the row stands", () => {
     cleanup();
     width(false);
     list();
-    await screen.findByRole("heading", { level: 1, name: "Plugins" });
+    await screen.findByRole("heading", { level: 1, name: "Connectors" });
     expect(screen.queryByTestId(ROW)).toBeNull();
   });
 });

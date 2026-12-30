@@ -22,10 +22,10 @@ Forgotten the password? Set a new one from the machine that runs OpenAssist:
 A fresh instance opens five setup steps. **Skip** on the first leaves them all, **Continue** on step 2 keeps its
 default, and **Settings > Setup and data** runs them again, deleting nothing.
 
-1. **What will you use it for?** Picks the spaces and plugins it suggests. Start empty brings none.
+1. **What will you use it for?** Picks the spaces and connectors it suggests. Start empty brings none.
 2. **How chatty should it be?** Whether it speaks up unasked. It never contacts anyone for you.
 3. **Choose a model.** See below.
-4. **Connect something, or nothing.** Each plugin you pick starts an install card that waits for you.
+4. **Connect something, or nothing.** Each connector you pick starts an install card that waits for you.
 5. **Ready.** Your first question; without a chat model it reads **Almost ready**.
 
 ## 3. Add a model
@@ -53,7 +53,7 @@ Add or change models later in **Settings > Models and providers**. Cloud models 
 
 ## 4. Go on
 
-[Your first ten minutes](first-ten-minutes.md) sends a first chat, adds a plugin and shows an approval card.
+[Your first ten minutes](first-ten-minutes.md) sends a first chat, adds a connector and shows an approval card.
 
 ## Next
 

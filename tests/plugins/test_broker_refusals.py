@@ -23,7 +23,7 @@ def reading(status: int, body: dict, asked: list | None = None) -> BrokerRefusal
 def test_what_the_broker_kept_comes_back_with_its_time_in_milliseconds():
     asked: list = []
     assert reading(200, {"refusal": KEPT}, asked).last("time") == StartRefusal(1_787_000_000_250, "mount_system", KEPT["sentence"])
-    assert asked == [("GET", "/v1/plugins/time/refusal")], "it asks for the plugin it was given"
+    assert asked == [("GET", "/v1/plugins/time/refusal")], "it asks for the connector it was given"
 
 
 def test_a_plugin_the_broker_kept_nothing_for_has_none():

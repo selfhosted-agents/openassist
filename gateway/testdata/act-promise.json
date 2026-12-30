@@ -1,7 +1,7 @@
 {
  "_doc": "What the product SAYS Act (the mode a new chat starts in) runs without asking and what it asks about, and the calls that prove each clause against the shipped policy. The shell checker is a heuristic, not a boundary (SECURITY.md), so its sentence says what it recognises and that it can miss spellings; the boundary is the box, proved by tests/deploy/test_act_box.py. Each sentence is its lead, its clauses listed with its word, and its end; gateway/internal/policy/act_promise_test.go rebuilds every sentence from its clauses and runs every call through Authorize with config/policy.json, at least ten per clause, and a clause that is `same_as` others says its own `want` and runs their calls against it; tests/plugins/test_act_promise.py proves the plugin clause. `free` is the free and box sentences, and `asks` the asks, checker and tainted ones: frontend/src/kernel/lib/words.ts draws them (frontend/tests/act-promise.test.ts). Drop a clause rather than overclaim.",
  "free": "Without asking, it reads its workspace and its notes, searches the web, keeps notes, and makes, edits and builds files in its own workspace. Its commands run in a box with no network and none of your files, and that workspace is emptied when the box restarts.",
- "asks": "It asks before a plugin changes or sends something or one of its notes is deleted or moved. In its workspace, a checker also asks before commands it recognises as deleting files or running scripts; it can miss some spellings, so keep nothing there you would miss. Once it has read a web page, it can also ask before saving, searching, or fetching.",
+ "asks": "It asks before a connector changes or sends something or one of its notes is deleted or moved. In its workspace, a checker also asks before commands it recognises as deleting files or running scripts; it can miss some spellings, so keep nothing there you would miss. Once it has read a web page, it can also ask before saving, searching, or fetching.",
  "sentences": [
   {
    "name": "free",
@@ -323,7 +323,7 @@
    "end": ".",
    "clauses": [
     {
-     "words": "a plugin changes or sends something",
+     "words": "a connector changes or sends something",
      "want": "ask",
      "proved_by": "tests/plugins/test_act_promise.py",
      "calls": []

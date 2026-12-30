@@ -227,7 +227,7 @@ def test_the_install_says_nothing_about_ollama_when_it_has_no_curl_to_ask_with(t
 
 def test_a_quoted_group_in_env_is_the_same_group_and_is_not_warned_about(tmp_path):
     done, env = _settle_gid(tmp_path, env_line='OPENASSIST_DOCKER_GID="988"')
-    assert env == 'OPENASSIST_DOCKER_GID="988"\n' and done.stderr == "" and "for plugins: 988" in done.stdout
+    assert env == 'OPENASSIST_DOCKER_GID="988"\n' and done.stderr == "" and "for connectors: 988" in done.stdout
 
 
 @pytest.mark.parametrize("where, written", [

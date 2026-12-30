@@ -78,7 +78,7 @@ def health(request: Request) -> dict:
 
 #: A check's states. `unknown` is one that could not run from here: never counted as `ok`.
 OK, WARN, FAIL, UNKNOWN = "ok", "warn", "fail", "unknown"
-_SERVICES = {"sentinel": "Sentinel", "vault": "Vault", "agent": "Agent", "runner": "Runner", "rooms": "Plugin rooms", "channels": "Chat channels service"}
+_SERVICES = {"sentinel": "Sentinel", "vault": "Vault", "agent": "Agent", "runner": "Runner", "rooms": "Connector rooms", "channels": "Chat channels service"}
 _OFF = {"files_not_whole": "a file of it is missing or not whole", "spec_refused": "the safety check refuses its spec or tool list",
         "settings_refused": "its settings are not what the console writes", "host_not_admitted": "it reaches a host this machine does not admit",
         "reload_pending": "it waits for the safety check to reload"}
@@ -188,7 +188,7 @@ def embedder_check(e: dict) -> dict:
 def plugin_check(page: dict, outcomes: dict[str, int]) -> dict:
     """A plugin's row: the sentinel's word, its key and grants, the room's last refusal, and its last tool call that worked or failed."""
     name, title = page["name"], page.get("title") or page["name"]
-    id_, fix = f"plugin:{name}", f"Plugins › {title}"
+    id_, fix = f"plugin:{name}", f"Connectors › {title}"
     if page.get("sentinel") == "unreachable":
         return _check(id_, title, UNKNOWN, "the safety check did not answer, so whether it runs is not known")
     if page["state"] == "off":
@@ -262,7 +262,7 @@ def health_checks(request: Request) -> dict:
     rows = [*service_checks(ready_mod.boundary()), scheduler_check(clock),
             *_read("models", "Models", lambda: _model_checks(request)),
             *_read("embedder", "Memory search", lambda: embedder_check(memory_embedder(request))),
-            *_read("plugins", "Plugins", lambda: _plugin_checks(request)),
+            *_read("plugins", "Connectors", lambda: _plugin_checks(request)),
             *_read("channels", "Chat channels", lambda: channel_checks(held_channels())),
             *_read("disk", "Disk", lambda: disk_check(shutil.disk_usage(datadir.data_root()).free)),
             *_read("backup", "Last backup", lambda: backup_check(last_backup_at(), time.time()))]

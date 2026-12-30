@@ -1,10 +1,10 @@
 # hello-plugin
 
-The smallest plugin package OpenAssist installs: the MCP reference server
+The smallest connector package OpenAssist installs: the MCP reference server
 ([`@modelcontextprotocol/server-everything`](https://www.npmjs.com/package/@modelcontextprotocol/server-everything)),
 with no host, no secret, no memory and no folder, and one tool held to a card. Copy this folder to start your own.
 
-The manifest is read without running any plugin code.
+The manifest is read without running any connector code.
 
 ## Before you start: the CLI
 
@@ -72,7 +72,7 @@ Either way, `pin` downloads the URL once, as the console will, validates the byt
 redirect, so a GitHub release asset cannot be pinned, because it redirects to a signed URL. There is no install from a local folder: try
 a change by pinning a pre-release tag.
 
-**Install.** The owner runs this on the console, or pastes the source on the Plugins page:
+**Install.** The owner runs this on the console, or pastes the source on the Connectors page:
 
 ```
 docker compose exec console openassist plugins install 'package:https://...#sha256=<64 hex>'

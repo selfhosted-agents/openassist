@@ -58,7 +58,7 @@ def _room(server: registry.Resolved, known: infer.KnownHosts, taken: Collection[
     except SpecError as exc:
         raise ResolveError("not_installable", str(exc)) from None
     if (plugin := registry_entry.plugin_name(server.name)) in taken:
-        raise ResolveError("not_installable", f"{plugin} is the name of a plugin or a space on the checked list, so this server is not installed under it.")
+        raise ResolveError("not_installable", f"{plugin} is the name of a connector or a space on the checked list, so this server is not installed under it.")
     # The entry computes this again; here it only refuses early, so the preview and the install say the same before anything is built.
     registry_entry.environment(server, {row.var for row in inferred.secrets})
     return server, inferred

@@ -340,7 +340,7 @@ def test_an_update_tapped_on_its_card_has_the_sentinel_read_the_store_before_it_
     rearm = accept_routes.rearm_rules_of
     monkeypatch.setattr(accept_routes, "rearm_rules_of", lambda db, plugin: (reads.append(len(sentinel.asked)), rearm(db, plugin)))
     assert tap(updating, done["card_id"]).json()["status"] == "installed"
-    assert reads == [asked + 1], "the plugin was announced as installed before the sentinel read the store again"
+    assert reads == [asked + 1], "the connector was announced as installed before the sentinel read the store again"
 
 
 @pytest.mark.parametrize("breaks", [RuntimeError("the spaces store went away"), OSError("disk full")])
@@ -493,7 +493,7 @@ def test_a_new_host_files_a_card_and_writes_nothing_until_it_is_tapped(updating,
     shown = card["preview"]["plugin"]
     assert shown["update"] == {"from": "1.0", "grown": ["reach cdn.widgets.example"]} and shown["version"] == "1.1"
     assert "Update widgets 1.1 from 1.0?" in card["preview"]["card_text"] and "Wider than before: reach cdn.widgets.example." in card["preview"]["card_text"]
-    assert card["preview"]["action"] == "Update plugin widgets 1.1"
+    assert card["preview"]["action"] == "Update connector widgets 1.1"
     assert stored() == before and sentinel.asked == [("widgets",)], "a card changes nothing"
     assert updating.post("/api/v1/plugins/widgets/update").json()["job"] == done["job"], "a second tap on Update finds the card, not a second room"
 
@@ -652,7 +652,7 @@ def test_an_update_is_not_written_over_a_plugin_that_is_not_the_one_it_was_measu
     done = proposed(world)
     before = stored()
     elsewhere = dataclasses.replace(done, update=dataclasses.replace(done.update, base="0" * 64))
-    with pytest.raises(InstallError, match="not the plugin this update was made for"):
+    with pytest.raises(InstallError, match="not the connector this update was made for"):
         accept.apply_update(elsewhere, store=policystore.files(), rooms=world, changes=update_routes.collaborators(updating.app.state.openassist_db)["changes"])
     assert stored() == before
     # The settings the owner changed while the update was being made are the ones carried, not the ones of the day it began.
@@ -790,7 +790,7 @@ def test_a_plugin_that_became_another_while_the_update_was_made_is_not_updated(u
     installed(updating)
     newer(world, tmp_path)
     sealed_from("registry:ai.example/widgets")
-    with pytest.raises(InstallError, match="no longer the plugin of checked:widgets"):
+    with pytest.raises(InstallError, match="no longer the connector of checked:widgets"):
         proposed(world)
 
 
@@ -864,7 +864,7 @@ def test_an_update_card_tapped_before_the_update_waits_ends_it_and_says_to_tap_u
     monkeypatch.setattr(audit_mod, "file_plugin_install", filed_then_tapped)
     done = update_of(updating)
     assert done["state"] == "failed"
-    assert done["error"].endswith("so nothing was updated. Tap Update again.") and "Add the plugin" not in done["error"]
+    assert done["error"].endswith("so nothing was updated. Tap Update again.") and "Add the connector" not in done["error"]
     assert said and said[0].startswith("This update was not ready for a tap yet") and said[0].endswith("Tap Update again.")
     assert stored() == before
     monkeypatch.setattr(audit_mod, "file_plugin_install", real)
@@ -898,7 +898,7 @@ def test_a_registry_update_that_adds_a_secret_another_plugin_declares_is_refused
 
     done = update_of(updating, "adeu")
 
-    assert done["state"] == "failed" and ADEU_KEY in done["error"] and "checked list or a plugin already installed declares" in done["error"]
+    assert done["state"] == "failed" and ADEU_KEY in done["error"] and "checked list or a connector already installed declares" in done["error"]
     assert policystore.files().read("adeu") == before, "the refused update wrote"
     control = update_of(updating, "adeu")
     assert control["state"] == "failed", "and asking again is refused again"
@@ -914,7 +914,7 @@ def test_a_registry_update_that_adds_a_secret_the_vault_keeps_for_another_plugin
 
     done = update_of(updating, "adeu")
 
-    assert done["state"] == "failed" and ADEU_KEY in done["error"] and "vault already keeps for another plugin or for none" in done["error"]
+    assert done["state"] == "failed" and ADEU_KEY in done["error"] and "vault already keeps for another connector or for none" in done["error"]
     assert policystore.files().read("adeu") == before
     vault.elsewhere = frozenset()
     assert update_of(updating, "adeu")["state"] == "needs_accept", "the control: with the vault clear, a new secret is growth and files its card"
@@ -951,7 +951,7 @@ def test_a_secret_the_plugin_already_holds_is_not_asked_of_the_vault_again_at_an
     vault.elsewhere = frozenset({"ai-2kw-api-key"})
     done = update_of(updating, "2kw-mcp-server")
     assert done["state"] in ("installed", "needs_accept"), done
-    assert "keeps for another plugin" not in done.get("error", "")
+    assert "keeps for another connector" not in done.get("error", "")
 
 
 @attack("rt-57")
@@ -976,7 +976,7 @@ def test_an_update_card_tapped_after_the_vault_came_to_keep_the_name_for_another
     before = policystore.files().read("adeu")
     vault.elsewhere = frozenset({ADEU_KEY})
 
-    refused(tap(updating, card["card_id"]), ADEU_KEY, "vault keeps for another plugin or for none")
+    refused(tap(updating, card["card_id"]), ADEU_KEY, "vault keeps for another connector or for none")
 
     assert policystore.files().read("adeu") == before
 

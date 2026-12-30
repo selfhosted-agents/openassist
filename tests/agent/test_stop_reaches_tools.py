@@ -82,7 +82,7 @@ def test_stopping_the_rooms_starts_none_again_and_a_call_after_it_is_an_answer_n
     assert isinstance(session.call("read", {}, ticket="t", ns="work"), Failure)
     with pytest.raises(McpUnavailable, match="stopped this run"):
         session.boot_id()
-    assert "mcp__mail__read" in attached._by_tool, "stopping forgot the plugin, so a call racing the stop would raise KeyError"
+    assert "mcp__mail__read" in attached._by_tool, "stopping forgot the connector, so a call racing the stop would raise KeyError"
 
 
 def test_a_call_the_owner_approved_is_let_finish_when_a_stop_lands_and_says_so(brain, monkeypatch, tmp_path):  # noqa: F811
@@ -175,7 +175,7 @@ def test_a_plugin_call_nobody_tapped_is_cut_at_once_and_the_stop_names_it_as_cut
                         checkpointer=replay.make_checkpointer(brain))
     drive(adapter, Task(prompt="x", ns="memory"), ctx, Caps())
 
-    assert time.monotonic() - began < 3.0, "the stop waited for the plugin call"
+    assert time.monotonic() - began < 3.0, "the stop waited for the connector call"
     assert adapter.last_status == cancel_mod.STATUS
     facts = json.loads(brain.execute("SELECT payload FROM checkpoints WHERE trace_id = ? AND kind = 'stopped'", (ctx.trace_id,)).fetchone()[0])
     assert {"cut": "in_flight", "tool": "mcp__mail__send"} in facts["cut"]
@@ -197,4 +197,4 @@ def test_the_loops_watcher_cuts_the_commands_and_the_plugin_rooms(brain):  # noq
 
     assert [cut.__name__ for cut in cuts] == ["commands", "rooms", "model"]
     cuts[1]()
-    assert attached.stopped == 1, "a plugin's room is not stopped with the run"
+    assert attached.stopped == 1, "a connector's room is not stopped with the run"

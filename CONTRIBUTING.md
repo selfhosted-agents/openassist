@@ -6,12 +6,12 @@ Questions: [`SUPPORT.md`](SUPPORT.md).
 
 ## What goes where
 
-Features belong in plugins, not core: a plugin ships from your own repository without a review.
+Features belong in connectors, not core: a connector ships from your own repository without a review.
 [`docs/extending.md`](docs/extending.md) has a guide for each path.
 
-- **Tools** (an MCP server): a plugin package, in your own repository.
+- **Tools** (an MCP server): a connector package, in your own repository.
 - **A page for one part of the owner's life**, with no code: a space package, in your own repository.
-- **Instructions the model reads for a task**: a skill, inside a plugin package.
+- **Instructions the model reads for a task**: a skill, inside a connector package.
 - **A chat app the owner talks from**: a channel adapter, in this repository.
 - **A model endpoint**: a provider row in `config/providers.json`.
 - **Anything else is core**: agree the approach in an issue before you write code.
@@ -30,7 +30,7 @@ contracts/                schemas and test vectors
 security/                 the attack catalogue
 deploy/                   Dockerfiles, scripts
 ./                        docker-compose.yml, install.sh
-examples/                 a plugin, skill and space to copy
+examples/                 a connector, skill and space to copy
 tests/                    Python tests (Go's sit beside their code)
 docs/                     the design, manual and specs
 ```
@@ -77,7 +77,7 @@ make build && make serve   # :8000, state under ~/.openassist/data
 answer each where it was raised, fixed with the commit or declined with the reason.
 
 Most changes get one review. **Security paths** (every path in `.github/CODEOWNERS`: the sentinel, the vault, rooms,
-approvals and tokens, the runner and sandbox, plugin code, policy files, compose, Dockerfiles, `security/`, `.github/`,
+approvals and tokens, the runner and sandbox, connector code, policy files, compose, Dockerfiles, `security/`, `.github/`,
 `contracts/`) get a second pass (`GOVERNANCE.md`) and a rollback note: how to undo the change, and what a user loses.
 
 ## AI-assisted contributions

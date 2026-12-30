@@ -65,7 +65,7 @@ def begin(name: str, *, store: PolicyStore, listed: Mapping[str, Listed]) -> str
     plugin = store.read(name)
     if plugin is None or not whole(plugin.spec):
         if name not in store.names():
-            raise Refusal("missing", "no_such_plugin", "No plugin by that name.")
+            raise Refusal("missing", "no_such_plugin", "No connector by that name.")
         raise Refusal("state", "plugin_off", f"{name} is off: its files are not whole, so there is no accepted pin to update from.")
     where = origin.recorded(plugin.spec.origin, name)
     if where.package or where.line:
@@ -113,10 +113,10 @@ def run(name: str, source: str, *, store: PolicyStore, listed: Mapping[str, List
     under the store's lock on write."""
     plugin = store.read(name)
     if plugin is None or not whole(plugin.spec) or plugin.spec.pins is None:
-        raise InstallError(f"{name} is not an installed plugin that is on, so there is nothing to update.")
+        raise InstallError(f"{name} is not an installed connector that is on, so there is nothing to update.")
     came = origin.recorded(plugin.spec.origin, name)
     if came.text != source:
-        raise InstallError(f"{name} is no longer the plugin of {source}, so nothing was updated.")
+        raise InstallError(f"{name} is no longer the connector of {source}, so nothing was updated.")
     if came.package or came.line:
         raise AtThePin(_PINNED.format(name))
     done = install.run(source, listed=listed, rooms=rooms, tickets=tickets, staging=staging, profile=profile, today=today, job=job, step=step,

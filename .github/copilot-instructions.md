@@ -15,7 +15,7 @@ Flag as **blocking**:
 - **Personal data.** A real person's name, email, phone, address, employer, host name, IP address, home path or
   account id, anywhere: code, fixtures, tests, docs, comments, commit text. Fixtures use the repository's fictional
   people and `example.com` / `.test` addresses.
-- **The walls.** A provider key or connector token outside the vault (in the agent's process or environment, a log,
+- **The walls.** A provider key or account token outside the vault (in the agent's process or environment, a log,
   the model's context or the repository); a new route out of the agent's or a room's network; a wildcard bind on a
   host; an approval that shows a category instead of the exact action; an irreversible action that does not pause for
   a human; untrusted code run anywhere but the runner. Name the rule in `AGENTS.md` it breaks.

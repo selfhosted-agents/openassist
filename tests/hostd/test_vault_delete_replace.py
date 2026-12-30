@@ -118,7 +118,7 @@ def test_a_name_a_room_could_never_be_handed_is_refused_and_nothing_is_stored(cl
     assert put(client, "secret", "a" * 64).status_code == 200, "control: the grammar's own limit is taken"
 
 
-@pytest.mark.parametrize("kind, door", [("oauth_token", "Connectors"), ("password", "Settings"), ("nonsense", "use api_key or secret")])
+@pytest.mark.parametrize("kind, door", [("oauth_token", "sign in"), ("password", "Settings"), ("nonsense", "use api_key or secret")])
 def test_a_kind_with_no_free_form_reader_is_refused_naming_its_door_for_both_verbs(client, kind, door):
     for refused in (client.put(f"/v1/vault/{kind}/{NAME}", headers=auth(), json={"value": FIRST}),
                     client.delete(f"/v1/vault/{kind}/{NAME}", headers=auth())):

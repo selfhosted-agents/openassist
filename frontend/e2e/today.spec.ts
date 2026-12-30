@@ -28,7 +28,7 @@ test("T1 the quiet line says the calls, what left the network, the spend against
   await expect(async () => {
     await line.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await expectOnScreen(page, line, "the quiet line");
-    await expectOnScreen(page, line.getByRole("link", { name: "History" }), "the History link");
+    await expectOnScreen(page, line.getByRole("link", { name: "Activity" }), "the Activity link");
     await expectOnScreen(page, line.getByRole("link", { name: "4 memory changes" }), "the memory changes link");
   }).toPass({ timeout: 30_000 });
   expect(asked.length, "the audit is asked for the day's allowed calls").toBeGreaterThan(0);

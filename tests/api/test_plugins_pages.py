@@ -251,7 +251,7 @@ def test_a_plugin_whose_files_are_not_whole_is_listed_as_off_and_says_why(api, w
     (tmp_path / "policy" / "plugins" / "gadgets" / "spec.json").write_text("{torn")
     row = rows(api)["gadgets"]
     assert (row["state"], row["code"], row["title"]) == ("off", "files_not_whole", "Gadgets")
-    assert rows(api)["widgets"]["state"] == "installed", "one plugin that is off costs the others nothing"
+    assert rows(api)["widgets"]["state"] == "installed", "one connector that is off costs the others nothing"
 
 
 def test_the_sentinels_own_reason_is_the_code_of_a_plugin_that_is_off_there(api, world, sentinel):
@@ -366,7 +366,7 @@ def test_a_spec_that_seals_no_tool_scopes_narrows_nothing_so_a_short_grant_is_a_
     assert rows(api)["widgets"]["state"] == "needs_reconnect"
     page = detail(api)
     assert page["state"] == "needs_reconnect" and page["secrets"][0]["held"] is False
-    assert page["limited"]["needs_update"] is True and "Update this plugin to use a limited Widgets grant" in page["limited"]["says"]
+    assert page["limited"]["needs_update"] is True and "Update this connector to use a limited Widgets grant" in page["limited"]["says"]
     assert "off" not in page["limited"]["says"].lower().replace("update", "") and not any("not_granted" in t for t in page["tools"])
     vault.granted_scopes = frozenset({"repo:read", "issues:write"})       # the whole card: connected as it always was
     page = detail(api)
@@ -396,7 +396,7 @@ def test_an_install_in_flight_is_a_row_until_the_plugin_is_in_the_store(api, wor
         assert (rows(api)["widgets"]["state"], rows(api)["widgets"]["card_id"]) == (NEEDS_ACCEPT, 7)
         conn.execute("UPDATE approvals SET decided_at = 2, decision = 'denied' WHERE id = 7")
         conn.commit()
-    assert rows(api) == {}, "a card that was decided is no longer waiting for the plugin to be added"
+    assert rows(api) == {}, "a card that was decided is no longer waiting for the connector to be added"
     installs.settle(running.id, NEEDS_ACCEPT, card_id=7)
     world.install()
     assert rows(api)["widgets"]["state"] == "installed" and "job" not in rows(api)["widgets"]
@@ -462,7 +462,7 @@ def test_an_entry_that_reaches_the_owners_own_network_is_offered_only_once_the_l
     """The default catalog is what anyone can run; an entry with `lan` is the opt-in homelab pack, listed only when the owner's lab file names it."""
     world.entry["block"]["servers"]["widgets"]["lan"] = [{"host": "widgets.home.arpa", "address": "10.255.255.20", "port": 443, "scheme": "https",
                                                           "tls": {"pin": "sha256:" + "ab" * 32}}]
-    assert api.get("/api/v1/plugins/checked").json() == [], "a stranger's install lists no homelab plugin"
+    assert api.get("/api/v1/plugins/checked").json() == [], "a stranger's install lists no homelab connector"
     (tmp_path / "lab.json").write_text(json.dumps({"version": 1, "plugins": {"widgets": {"lan": {"widgets.home.arpa": {"address": "10.123.0.20"}}}}}), encoding="utf-8")
     monkeypatch.setenv("OPENASSIST_LAB_FILE", str(tmp_path / "lab.json"))
     assert api.get("/api/v1/plugins/checked").json()[0]["pack"] == "homelab"

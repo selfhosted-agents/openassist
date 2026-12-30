@@ -276,7 +276,7 @@ def test_the_proxys_log_names_every_option_it_relies_on_so_no_daemon_default_fil
     proxy = fake_docker.live[PROXY].kwargs["log_config"]
     assert (proxy.type, proxy.config) == ("json-file", {"max-size": "16m", "max-file": "2", "mode": "blocking"})
     room = fake_docker.live[NAME].kwargs["log_config"]
-    assert room.type == "none", "a plugin room's stdout is its answers, unstruck: the broker hears it on the attach, and the engine keeps none of it"
+    assert room.type == "none", "a connector room's stdout is its answers, unstruck: the broker hears it on the attach, and the engine keeps none of it"
 
 
 def test_a_one_shot_room_keeps_its_capped_log_which_is_how_its_output_is_read():

@@ -246,7 +246,7 @@ def test_a_slot_beside_a_single_path_leaves_the_single_folder_alone(store):
     assert held(store) == [("/notes", "/home/example/notes", None)]
     with pytest.raises(postures.Refusal) as caught:
         postures.remove_folder(store, "widgets", "/notes", changes=Changes())
-    assert caught.value.code == "no_such_folder", "the single folder is changed on the plugin's page, not taken back like a slot's"
+    assert caught.value.code == "no_such_folder", "the single folder is changed on the connector's page, not taken back like a slot's"
 
 
 def test_the_page_lists_a_slot_with_the_folders_in_it_and_says_it_can_take_more(store):

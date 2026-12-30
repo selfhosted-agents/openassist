@@ -161,7 +161,7 @@ def test_a_ticket_the_sentinel_minted_is_not_enough_without_a_stored_spec_that_h
     # not hold all redeem, and none is the stored room's.
     for plugin, asked_digest, names in (("time", "e" * 64, ("a",)), ("time", digest, ("a", "b")), ("google", digest, ("a",))):
         reply = post(client(), body(mint(gateway, asked_digest, names), asked_digest, names, plugin))
-        assert reply.status_code == 403 and ("not a room" in reply.text or "neither a plugin" in reply.text), (plugin, names)
+        assert reply.status_code == 403 and ("not a room" in reply.text or "neither a connector" in reply.text), (plugin, names)
         assert vault == [] and not any(v in reply.text for v in VALUES.values())
     # Control: the accepted digest and its names.
     assert post(client(), body(mint(gateway, digest, ("a",), "t2"), digest)).status_code == 200
@@ -233,8 +233,8 @@ def test_each_request_leaves_one_row_naming_room_digest_names_and_outcome_and_ne
     post(c, body(mint(gateway, digest, ("a",), "t2"), digest, ("a", "b")))             # outside the ticket
     ours = [row for row in rows() if row["action"] == "room_secret"]
     assert [r["path"] for r in ours] == ["a,b", "a,b"]
-    assert ours[0]["outcome"] == f"handed (room {ROOM}, plugin time, trace {TRACE}, spec {digest})"
-    assert ours[1]["outcome"].startswith("refused: no live decision") and f"plugin time, trace {TRACE}, spec {digest}" in ours[1]["outcome"]
+    assert ours[0]["outcome"] == f"handed (room {ROOM}, connector time, trace {TRACE}, spec {digest})"
+    assert ours[1]["outcome"].startswith("refused: no live decision") and f"connector time, trace {TRACE}, spec {digest}" in ours[1]["outcome"]
     assert (ours[0]["actor"], ours[0]["grant"].endswith("hop:rooms")) == ("rooms", True)
     assert not any(v in vault_mod.audit_path().read_text() for v in VALUES.values())
 

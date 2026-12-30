@@ -23,7 +23,7 @@ describe("the retirement table", () => {
     expect(to["/usage"]).toBe("/activity/spends");
   });
 
-  it("Plugins is the door Extensions was: /extensions retires to it, bar the sync's connector", () => {
+  it("Connectors is the door Extensions was: /extensions retires to it, bar the sync's connector", () => {
     const to = Object.fromEntries(RETIRED.map(({ from, to }) => [from, to]));
     expect(livePaths.has("/plugins")).toBe(true);
     expect(livePaths.has("/extensions")).toBe(false);
@@ -32,7 +32,7 @@ describe("the retirement table", () => {
     expect(to["/extensions/connector"]).toBe("/settings/security");
   });
 
-  it("/connectors and /skills land on Plugins, and /marketplace and /discover on its Marketplace tab", () => {
+  it("/connectors and /skills land on Connectors, and /marketplace and /discover on its Marketplace tab", () => {
     const to = Object.fromEntries(RETIRED.map(({ from, to }) => [from, to]));
     expect(to["/connectors"]).toBe("/plugins");
     expect(to["/skills"]).toBe("/plugins");
@@ -65,7 +65,7 @@ describe("the retirement table", () => {
     expect(RETIRED.map((r) => r.from)).not.toContain("/agents");
   });
 
-  it("History is the one page for every log: the Vault's audit, the old Runs door and the old Audit address land on its tabs", () => {
+  it("Activity is the one page for every log: the Vault's audit, the old Runs door and the old Audit address land on its tabs", () => {
     const to = Object.fromEntries(RETIRED.map(({ from, to }) => [from, to]));
     expect(REDIRECTS["/vault/audit"]).toBe("/activity/keys");
     expect(REDIRECTS["/audit"]).toBe("/activity/audit");
@@ -80,7 +80,7 @@ describe("the retirement table", () => {
     expect(Object.keys(REDIRECTS)).not.toContain("/advanced/agents");
   });
 
-  it("lands the three doors that were never built on History, where what they were for is read", () => {
+  it("lands the three doors that were never built on Activity, where what they were for is read", () => {
     const to = Object.fromEntries(RETIRED.map(({ from, to }) => [from, to]));
     for (const gone of ["/documents", "/library", "/dashboard"]) {
       expect(livePaths.has(gone)).toBe(false);

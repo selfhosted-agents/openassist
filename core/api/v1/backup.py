@@ -32,7 +32,7 @@ __all__ = ["backup_now", "backup_state", "discard_stage", "last_backup_at", "sta
 
 #: What a backup made here leaves out, said to the owner so it is read and not assumed.
 LEFT_OUT = ("The vault: its credentials never leave it. Backing up from the machine (bash deploy/backup.sh) includes them.",
-            "Plugin skills: they come back when the plugin is installed again (after a restore, remove it and add it).",
+            "Connector skills: they come back when the connector is installed again (after a restore, remove it and add it).",
             "Conversations, approvals and spend: a reset is meant to drop those.",
             "The file index: it is rebuilt from your folders, and the patterns you added to what is never indexed are not in a backup.",
             "Client tokens and the job ledger, here and from the machine (bash deploy/backup.sh): a restore must never bring back a token you revoked or let the clock run a task twice. Make new tokens after restoring on a new machine.")

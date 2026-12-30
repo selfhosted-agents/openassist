@@ -338,7 +338,7 @@ function SettingsRoom() {
                     <LinkRow to="/security" icon="security" title="How it keeps you safe" desc="Four steps between your question and your things, in plain words" />
                     <LinkRow to="/vault" icon="vault" title="Vault" desc="Every key and token it holds, and what each may do" />
                     <LinkRow to="/activity/permissions" icon="approvals" title="Things you've allowed" desc="Everything you allowed for good or for a task. Revoke any" />
-                    <LinkRow to="/settings/privacy#levers" icon="sliders" title="When to ask me" desc="Which tools run, ask first, or are off, for every plugin" />
+                    <LinkRow to="/settings/privacy#levers" icon="sliders" title="When to ask me" desc="Which tools run, ask first, or are off, for every connector" />
                     <LinkRow to="/limits" icon="sliders" title="Limits" desc="How long, how far and how much it may run" />
                     <ReviewerModel lever={byKey.get("models.reviewer")} save={save} />
                     <AllowLasts />
@@ -362,7 +362,7 @@ function SettingsRoom() {
                   <div className="mt-3">
                     <Group label="account and more">
                       <LinkRow to="/settings/security" icon="user" title="Account and connected accounts" desc="Your password, the push topic and Google" />
-                      <LinkRow to="/settings/data" icon="sliders" title="Data" desc="Export, backup, restore and how long history is kept" />
+                      <LinkRow to="/settings/data" icon="sliders" title="Data" desc="Export, backup, restore and how long Activity is kept" />
                       <LinkRow to="/settings/apps" icon="link" title="Use from other apps" desc="The address and tokens for Raycast, Open WebUI and other apps" />
                       <LinkRow to="/settings/health" icon="sliders" title="Health" desc="What is working and what is not, each with its fix" />
                     </Group>

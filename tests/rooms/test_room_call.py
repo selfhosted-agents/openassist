@@ -119,8 +119,8 @@ def refusals():
     """A ticket that is not for this call: the claim that makes it another, and the refusal that names it."""
     other = "mcp__other__" + SEARCH
     return [
-        pytest.param({"tool": wire(PLUGIN, OTHER_TOOL)}, "wrong_tool", id="another tool of the plugin"),
-        pytest.param({"tool": other}, "wrong_tool", id="the same tool of another plugin"),
+        pytest.param({"tool": wire(PLUGIN, OTHER_TOOL)}, "wrong_tool", id="another tool of the connector"),
+        pytest.param({"tool": other}, "wrong_tool", id="the same tool of another connector"),
         pytest.param({"runner_boot": "stale-boot:" + "0" * 16}, "wrong_boot", id="a room from before a broker restart"),
         pytest.param({"trace_id": "turn-2"}, "trace_mismatch", id="another turn's trace"),
         pytest.param({"kind": "shell", "tool": None}, "wrong_kind", id="a shell ticket"),
@@ -276,7 +276,7 @@ def test_an_answer_over_the_size_limit_is_said_in_the_owners_words(api, clock, f
     room = begin(api)
     fake_bridge.fail = "flood"
     said = call(api, room, SEARCH, {}, ticket(room, SEARCH, {}, clock)).json()["error"]["msg"]
-    assert said == "the plugin's answer was too large to read, so its room was stopped"
+    assert said == "the connector's answer was too large to read, so its room was stopped"
 
 
 def test_a_server_that_answers_with_an_error_leaves_the_room_standing_and_the_ticket_spent(api, clock, fake_bridge, fake_docker):
@@ -359,7 +359,7 @@ def test_a_busy_bridge_is_a_plain_reason_that_names_the_limit_and_leaves_nothing
     held = [begin(api) for _ in range(fake_bridge.capacity)]
     refused = api.post("/v1/rooms", json=derived(), headers=HEADERS)
     assert refused.status_code == 503 and code(refused) == "busy"
-    assert refused.json()["error"]["msg"] == "4 plugins are already running; one must finish first"
+    assert refused.json()["error"]["msg"] == "4 connectors are already running; one must finish first"
     assert len(fake_docker.live) == 4 and len(journal.live()) == 4, "the room that was refused is gone, container and row"
     assert len(vault.asked) == 4 and len(fake_docker.created) == 4, "a full bridge is known before hostd spends the start ticket"
     api.delete(f"/v1/rooms/{held[0]['room']}")

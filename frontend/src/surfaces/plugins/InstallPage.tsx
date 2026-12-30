@@ -25,7 +25,7 @@ import { Stepper } from "./Stepper";
 import type { InstallJob as Job, InstallProgress } from "./types";
 
 const POLL_MS = 1000;
-const MISSING = { title: "No install by that id.", hint: "This console forgets an install when it restarts. Add the plugin again." };
+const MISSING = { title: "No install by that id.", hint: "This console forgets an install when it restarts. Add the connector again." };
 const PLUGIN_PAGE = /^\/plugins\/([a-z0-9][a-z0-9-]{0,63})$/;
 
 /** The space a card sets up (`docs/specs/spaces.md`), from the preview or, once decided, from the card the row records; null for any other card. */
@@ -65,9 +65,9 @@ function Crumb({ to, label }: { to: string; label: string }) {
 /** What the page is doing, in its title: an update or an add, by the plugin's name once the job knows it, and that it could not, was stopped or is done once it ended. */
 const doing = (job: Job): string => {
   const named = job.title ?? (job.name ? titleOf(job.name) : undefined);
-  if (job.state === "cancelled") return job.kind === "update" ? JOB.stoppedUpdating(named ?? "the plugin") : named ? JOB.stoppedAdding(named) : JOB.stoppedAddingSome;
-  if (job.kind === "update" && job.says) return JOB.updateDone(named ?? "the plugin");
-  if (job.kind === "update") return job.error ? JOB.failedUpdate(named ?? "the plugin") : JOB.updating(named ?? "the plugin");
+  if (job.state === "cancelled") return job.kind === "update" ? JOB.stoppedUpdating(named ?? "the connector") : named ? JOB.stoppedAdding(named) : JOB.stoppedAddingSome;
+  if (job.kind === "update" && job.says) return JOB.updateDone(named ?? "the connector");
+  if (job.kind === "update") return job.error ? JOB.failedUpdate(named ?? "the connector") : JOB.updating(named ?? "the connector");
   if (job.error) return named ? JOB.failed(named) : JOB.failedSome;
   return named ? JOB.adding(named) : JOB.addingSome;
 };
@@ -283,7 +283,7 @@ function Install({ at }: { at: string }) {
   /* The job's own read names an update's plugin; until it is in, the way back is where the owner came from. Read again here only for the crumb's sake would be a second
      poll, so the crumb follows the address the owner came from, and an update's page carries its plugin's address in it (`Update.tsx`). */
   /* A card opened by its own id came from a card elsewhere (Today, a chat): its way back is the Plugins list, not a Marketplace it never left. */
-  const back = byCard ? { to: "/plugins", label: "Plugins" } : wayBack(again);
+  const back = byCard ? { to: "/plugins", label: "Connectors" } : wayBack(again);
   return (
     <div className="grow shrink-0">
       <div className="flex max-w-[45rem] flex-col gap-gap">

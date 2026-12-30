@@ -22,7 +22,7 @@ export type Named = { plugin: string; title: string; secret: string };
 
 const NOTE: Record<Kind, string> = {
   api_key: "Stored encrypted in the vault and added to model calls for you. It is never shown again here.",
-  secret: "Stored encrypted; a plugin's sandbox is lent it as a file, and only for the secret its spec declares. It is never shown again here.",
+  secret: "Stored encrypted; a connector's sandbox is lent it as a file, and only for the secret its spec declares. It is never shown again here.",
 };
 const OTHER = "";
 
@@ -67,7 +67,7 @@ export function Add({ named, onClose, onStored }: { named: Named[]; onClose: () 
             : named.map((n) => <option key={`${n.plugin}|${n.secret}`} value={`${n.plugin}|${n.secret}`}>{visible(n.title)} · {visible(n.secret)}</option>)}
         </Field>
         <Field label="Name" mono value={name} placeholder="e.g. uptime-kuma-key" readOnly={kind === "api_key" || forWhom !== OTHER}
-          hint={kind === "api_key" ? "the provider's own name" : forWhom !== OTHER ? "the name the plugin's card gives the token" : "the name a plugin's card gives the token"}
+          hint={kind === "api_key" ? "the provider's own name" : forWhom !== OTHER ? "the name the connector's card gives the token" : "the name a connector's card gives the token"}
           onChange={(e) => setName(e.target.value)} />
         <Field label="Value" type="password" mono autoComplete="off" placeholder="Paste here" value={secret} onChange={(e) => setSecret(e.target.value)} />
         <Said text={kind === "api_key" && catalog.error ? errorText(catalog.error) : null} bad />

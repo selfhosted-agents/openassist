@@ -23,9 +23,9 @@ def read(ref: str, root: Path | None = None) -> dict[str, bytes]:
     package = ref.replace("-", "_")
     base = (root or datadir.shipped_root() / "plugins") / ref / package
     if base.is_symlink() or not base.is_dir():
-        raise Refused("no_such_source", "the product ships no plugin source by that name")
+        raise Refused("no_such_source", "the product ships no connector source by that name")
     files = {f"{package}/{path.relative_to(base).as_posix()}": path.read_bytes() for path in sorted(base.rglob("*"))
              if path.is_file() and not path.is_symlink() and path.suffix in _KEPT and "__pycache__" not in path.parts}
     if not files or len(files) > MAX_FILES or sum(map(len, files.values())) > MAX_BYTES or any(p.is_symlink() for p in base.rglob("*")):
-        raise Refused("source_not_whole", "the plugin's source is empty, has a link in it, or is over the size the broker builds")
+        raise Refused("source_not_whole", "the connector's source is empty, has a link in it, or is over the size the broker builds")
     return files

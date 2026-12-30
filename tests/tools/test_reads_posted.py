@@ -114,7 +114,7 @@ def test_a_failed_post_shows_nothing(posted, monkeypatch):
     with capability_mod.use("turn-cap"):
         shown = _attached("filesystem", FILE_LINE).call("mcp__filesystem__read_file", {}, span="c1")
     assert isinstance(shown, NotRecorded) and shown == turn_mod.NOT_RECORDED and "warranty" not in shown
-    monkeypatch.setattr(turn_mod, "_post", lambda *a, **k: {"error": "this session has not read that plugin"})
+    monkeypatch.setattr(turn_mod, "_post", lambda *a, **k: {"error": "this session has not read that connector"})
     with capability_mod.use("turn-cap"):
         assert isinstance(_attached("filesystem", FILE_LINE).call("mcp__filesystem__read_file", {}, span="c1"), NotRecorded)
 

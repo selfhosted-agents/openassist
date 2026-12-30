@@ -166,7 +166,7 @@ def test_a_flip_that_loses_every_race_says_its_change_was_not_saved(api, monkeyp
 
     monkeypatch.setattr(policystore.PolicyStore, "flip", flip)
     assert put(api, "get_me", "off").status_code == 409
-    assert "That change was not saved: the plugin's settings moved or the plugin went off." in activity(api)
+    assert "That change was not saved: the connector's settings moved or the connector went off." in activity(api)
 
 
 REASON = "medium: a send tool, from a checked publisher"

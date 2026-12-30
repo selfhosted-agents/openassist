@@ -46,7 +46,7 @@ const open = () => render(<MemoryRouter><HowItWorks /></MemoryRouter>);
 beforeEach(() => { mocks.api.mockReset(); });
 
 describe("the Recent blocks heading", () => {
-  it("holds its own link to History's Full record, as the prototype's does", async () => {
+  it("holds its own link to Activity's Full record, as the prototype's does", async () => {
     serve();
     open();
     const heading = await screen.findByRole("heading", { level: 2, name: /^Recent blocks/ });
@@ -105,11 +105,11 @@ describe("the fixed words", () => {
     const walls = within(await screen.findByRole("list", { name: "the four walls" }));
     expect(walls.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       expect.stringContaining("The agent holds nothing"), expect.stringContaining("The sentinel decides"),
-      expect.stringContaining("Each plugin is sealed"), expect.stringContaining("Keys stay in the vault"),
+      expect.stringContaining("Each connector is sealed"), expect.stringContaining("Keys stay in the vault"),
     ]);
     expect(walls.getByText(/If it can’t decide, it refuses\./)).toBeTruthy();
     const legend = within(screen.getByRole("list", { name: "what the drawing says" }));
-    for (const words of ["Stays inside your network, a plugin's hosts there included", "Leaves: web pages, cloud models, a plugin's public hosts", "Blocked"]) {
+    for (const words of ["Stays inside your network, a connector's hosts there included", "Leaves: web pages, cloud models, a connector's public hosts", "Blocked"]) {
       expect(legend.getByText(words)).toBeTruthy();
     }
   });
@@ -122,7 +122,7 @@ describe("the fixed words", () => {
     expect(screen.getByRole("region", { name: "Architecture drawing" }).className).toContain("max-nav:hidden");
     const path = screen.getByRole("list", { name: "How a call travels" });
     expect(path.className).toContain("nav:hidden");
-    expect(within(path).getAllByRole("listitem").map((li) => li.querySelector("b")?.textContent)).toEqual(["You", "Agent", "Sentinel", "Broker", "A room per plugin"]);
+    expect(within(path).getAllByRole("listitem").map((li) => li.querySelector("b")?.textContent)).toEqual(["You", "Agent", "Sentinel", "Broker", "A room per connector"]);
     expect(screen.queryByText(/Swipe the drawing/)).toBeNull();
     await waitFor(() => expect(drawing.textContent).toContain("GitHub"));
     expect(drawing.textContent).toContain("Filesystem");
@@ -131,7 +131,7 @@ describe("the fixed words", () => {
     expect(drawing.textContent).not.toContain("Half-added");
   });
 
-  it("draws every installed plugin with what its Access card lists: a host of your own network is never offline", async () => {
+  it("draws every installed connector with what its Access card lists: a host of your own network is never offline", async () => {
     serve();
     open();
     const drawing = await screen.findByRole("img", { name: /OpenAssist architecture/ });
@@ -148,7 +148,7 @@ describe("the fixed words", () => {
 });
 
 describe("rooms right now", () => {
-  it("says Running for a room the broker lists, Idle for an installed one it does not, Stopped for a plugin that is off, and lists the hosts", async () => {
+  it("says Running for a room the broker lists, Idle for an installed one it does not, Stopped for a connector that is off, and lists the hosts", async () => {
     serve();
     open();
     const table = within(await screen.findByRole("table"));
@@ -165,7 +165,7 @@ describe("rooms right now", () => {
     expect(table.getByRole("link", { name: "GitHub" }).getAttribute("href")).toBe("/plugins/github");
   });
 
-  it("says when the rooms could not be asked, rather than drawing every plugin as Idle", async () => {
+  it("says when the rooms could not be asked, rather than drawing every connector as Idle", async () => {
     serve({ "/rooms": () => Promise.reject(new ApiError(503, "the rooms broker did not answer", "rooms_unreachable")) });
     open();
     expect((await screen.findByRole("alert")).textContent).toContain("Could not ask which rooms run");
@@ -178,15 +178,15 @@ describe("rooms right now", () => {
   it("says plainly when nothing is installed", async () => {
     serve({ "/plugins": () => Promise.resolve([]), "/rooms": () => Promise.resolve([]) });
     open();
-    expect(await screen.findByText(/No plugin is installed, so no room exists/)).toBeTruthy();
+    expect(await screen.findByText(/No connector is installed, so no room exists/)).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("says the plugins could not be read, with a way to try again", async () => {
+  it("says the connectors could not be read, with a way to try again", async () => {
     serve({ "/plugins": () => Promise.reject(new ApiError(500, "the store failed", "boom")) });
     open();
     expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy();
-    expect(screen.getByText(/Could not read the plugins/)).toBeTruthy();
+    expect(screen.getByText(/Could not read the connectors/)).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
   });
 });

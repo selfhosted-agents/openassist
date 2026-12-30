@@ -272,13 +272,13 @@ PLAIN_RULES: dict[str, str] = {
         "A background task tried to hand a helper more than it was allowed to do itself, so "
         "this was refused.",
     "room-tool-unnamed":
-        "A plugin was asked to run with no room started for it, or to do something its accepted "
+        "A connector was asked to run with no room started for it, or to do something its accepted "
         "spec does not list, so the gateway refused it.",
     "plugin-tool-off":
-        "That plugin tool is switched off, or its plugin's settings could not be checked, so "
+        "That connector tool is switched off, or its connector's settings could not be checked, so "
         "the gateway refused it. Nothing was run.",
     "plugin-argument-missing":
-        "That plugin tool asks you first, but the call left out something its card has to show "
+        "That connector tool asks you first, but the call left out something its card has to show "
         "you, so the gateway refused it before asking. Nothing was run.",
     "card-cannot-show-call":
         "That call would have asked you first, but its card cannot show all of it (too many "

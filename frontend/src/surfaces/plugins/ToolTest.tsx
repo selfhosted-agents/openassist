@@ -28,14 +28,14 @@ const PATIENCE_MS = 340_000;
 
 export const TEST_WORDS = {
   none: "No tool here can be tested. Only a read set to Allow can be tried here; a tool that asks first is tried in a chat, where you approve the call.",
-  warn: "What you type here is sent to the plugin. Never type a password or a key.",
+  warn: "What you type here is sent to the connector. Never type a password or a key.",
   json: "Arguments, as one JSON object",
   jsonWhy: "This tool's argument names are not all plain identifiers, so they are not drawn as fields.",
   returned: "What the tool returned",
   raw: "Raw answer",
-  error: "What the plugin said",
+  error: "What the connector said",
   reason: "The reason given",
-  outside: "Text from the plugin or the path it ran on, not from OpenAssist. It is shown as plain text; links in it do not open.",
+  outside: "Text from the connector or the path it ran on, not from OpenAssist. It is shown as plain text; links in it do not open.",
 } as const;
 
 function size(bytes: number): string {
@@ -55,7 +55,7 @@ export function outcomeLine(tested: Tested): string {
     case "timed_out":
       return `Timed out after ${seconds(tested.elapsed_ms)}.`;
     default:
-      return `The plugin failed after ${seconds(tested.elapsed_ms)}.`;
+      return `The connector failed after ${seconds(tested.elapsed_ms)}.`;
   }
 }
 

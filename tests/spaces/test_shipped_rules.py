@@ -37,7 +37,7 @@ def not_reads(spaces: Mapping[str, Space], plugins: Mapping[str, Listed]) -> lis
     for name, space in spaces.items():
         for rule in space.watch:
             if rule.plugin not in reads:
-                found.append(f"{name}/{rule.id}: {rule.plugin} is not a plugin of the checked list")
+                found.append(f"{name}/{rule.id}: {rule.plugin} is not a connector of the checked list")
             elif rule.tool not in reads[rule.plugin]:
                 found.append(f"{name}/{rule.id}: {rule.plugin}.{rule.tool} is not a read at Allow in the list its server declares")
     return found
@@ -72,4 +72,4 @@ def test_the_check_bites_on_a_write_a_tool_the_list_does_not_name_and_a_plugin_i
         assert [line for line in not_reads(space(raw), plugins) if why in line], tool
     raw = copy.deepcopy(FILES)
     raw["watch"][0]["plugin"] = "registry-only"
-    assert not_reads(space(raw), plugins) == ["files/listing: registry-only is not a plugin of the checked list"]
+    assert not_reads(space(raw), plugins) == ["files/listing: registry-only is not a connector of the checked list"]
