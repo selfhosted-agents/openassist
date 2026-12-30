@@ -409,6 +409,13 @@ def test_a_port_named_in_the_environment_is_kept_in_env_for_every_later_command(
     assert settle("OPENASSIST_PORT=8123\nA=1\n", OPENASSIST_PORT="8080") == "A=1\n", "the default is the absence of the line"
     assert settle("A=1\n", OPENASSIST_PORT="8080") == "A=1\n"
     assert settle("OPENASSIST_PORT=8123\n") == "OPENASSIST_PORT=8123\n"
+    # Every assignment goes before the new one is written, an empty one too: two lines are two answers, and the first one is read by some.
+    assert settle("OPENASSIST_PORT=\nA=1\n", OPENASSIST_PORT="8123") == "A=1\nOPENASSIST_PORT=8123\n"
+    assert settle("OPENASSIST_PORT=\nA=1\n", OPENASSIST_PORT="8080") == "A=1\n"
+    assert settle("OPENASSIST_PORT=1\nOPENASSIST_PORT=\nA=1\n", OPENASSIST_PORT="8123") == "A=1\nOPENASSIST_PORT=8123\n"
+    assert settle("export OPENASSIST_PORT=8123\n  OPENASSIST_PORT=\n", OPENASSIST_PORT="8124") == "OPENASSIST_PORT=8124\n"
+    assert settle("OPENASSIST_PORT=8123 # a second stack\n", OPENASSIST_PORT="8124") == "OPENASSIST_PORT=8124\n"
+    assert settle("OPENASSIST_PORT=8123 # a second stack\n", OPENASSIST_PORT="8123") == "OPENASSIST_PORT=8123 # a second stack\n", "already what was asked"
 
 
 _BUSY = 'port_in_use() { case "$1" in 8080|8081|8082) return 0 ;; *) return 1 ;; esac; }; PORT=8080; check_port'
@@ -455,3 +462,118 @@ def test_logs_needs_an_install_and_help_lists_it_with_the_port(tmp_path):
     assert helped.returncode == 0, helped.stderr
     assert "./install.sh logs [service]" in helped.stdout and "OPENASSIST_PORT" in helped.stdout and "COMPOSE_PROJECT_NAME" in helped.stdout
     assert "set -euo pipefail" not in helped.stdout and "unknown argument" not in helped.stderr
+
+
+# ------------------------------------------------------------------------------------------------ `.env` read as compose reads it
+#: (a `.env`, what compose makes of `X`, None when it is not assigned). `install.sh` `env_value` and the doctor's `dotenv_value` are run on every row.
+_DOTENV_ROWS = [
+    ("X=1\n", "1"), ("X=1 # a second stack\n", "1"), ("X=1\t# tab\n", "1"), ("X=1#not a comment\n", "1#not a comment"),
+    ('X="1" # c\n', "1"), ("X='a b' # c\n", "a b"), ('X="a # b"\n', "a # b"), ("X= # nothing\n", ""), ("X=\n", ""),
+    ("export X=1\n", "1"), ("  X=1\n", "1"), ("X=1\nX=2\n", "2"), ("X=1\nX=\n", ""), ("X=  spaced  \n", "spaced"),
+    ("X=1\r\n", "1"), ("XY=1\n", None), ("# X=1\n", None), ("Y=1\n", None), ("", None),
+]
+
+
+@pytest.mark.parametrize("text, expected", _DOTENV_ROWS, ids=[repr(t) for t, _ in _DOTENV_ROWS])
+def test_install_and_the_doctor_read_a_dotenv_value_the_way_compose_does(tmp_path, text, expected):
+    done, _ = _sourced(tmp_path, 'printf "%s\\n" "$(env_value "$1/.env" X)"; env_assigns "$1/.env" X && echo assigned || true', text, {})
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split("\n")[:-1] == [expected or ""] + (["assigned"] if expected is not None else []), done.stdout
+    assert _doctor().dotenv_value(text, "X") == expected
+
+
+@pytest.mark.parametrize("line, port", [("OPENASSIST_PORT=8123 # second stack", "8123"), ("OPENASSIST_PORT='8123'", "8123"),
+                                        ('OPENASSIST_PORT="8123" # second stack', "8123"), ("export OPENASSIST_PORT=8123", "8123"),
+                                        ("OPENASSIST_PORT=\nOPENASSIST_PORT=8123", "8123"), ("OPENASSIST_PORT=8123\nOPENASSIST_PORT= # none", "8080")])
+def test_a_port_in_env_is_read_the_same_by_the_install_and_the_doctor(tmp_path, monkeypatch, line, port):
+    """An inline comment, quotes, `export` and a later line are compose's, so the port the install and the doctor probe is the one compose publishes."""
+    doctor = _doctor()
+    monkeypatch.delenv("OPENASSIST_PORT", raising=False)
+    done, _ = _sourced(tmp_path, 'resolve_port "$1"; printf %s "$PORT"', line + "\n", {})
+    assert done.returncode == 0 and done.stdout == port, (done.stdout, done.stderr)
+
+    class Quiet(doctor.Probe):
+        def http_get(self, url, timeout=5):
+            return None
+
+        def port_open(self, port):
+            return False
+
+    probe = Quiet(repo=tmp_path / "repo")
+    assert probe.port() == int(port) and doctor.check_port(probe).detail == f"nothing listens on {port}"
+
+
+def test_a_bad_port_in_env_is_named_without_its_comment(tmp_path, monkeypatch):
+    doctor = _doctor()
+    monkeypatch.delenv("OPENASSIST_PORT", raising=False)
+    done, _ = _sourced(tmp_path, 'resolve_port "$1"', "OPENASSIST_PORT=http # second stack\n", {})
+    assert done.returncode == 1 and "OPENASSIST_PORT=http is not a port number" in done.stderr
+    assert doctor.check_port(doctor.Probe(repo=tmp_path / "repo")).detail == "OPENASSIST_PORT=http is not a port number"
+
+
+# ------------------------------------------------------------------------------------------------ the project, as compose names it
+def test_the_default_project_is_the_compose_files_name():
+    import re
+
+    named = re.search(r"^name:\s*(\S+)\s*$", (REPO / "docker-compose.yml").read_text(encoding="utf-8"), re.M)
+    default = re.search(r"^DEFAULT_PROJECT=(\S+)", (REPO / "install.sh").read_text(encoding="utf-8"), re.M)
+    assert named and default and named.group(1) == default.group(1) == "openassist"
+
+
+@pytest.mark.parametrize("env_text, exported, project", [
+    ("", {}, "openassist"), ("A=1\n", {}, "openassist"), ("COMPOSE_PROJECT_NAME=oa2\n", {}, "oa2"),
+    ("COMPOSE_PROJECT_NAME=oa2 # a second stack\n", {}, "oa2"), ('COMPOSE_PROJECT_NAME="oa2"\n', {}, "oa2"),
+    ("COMPOSE_PROJECT_NAME=\n", {}, "openassist"),
+    ("COMPOSE_PROJECT_NAME=oa2\n", {"COMPOSE_PROJECT_NAME": "oa3"}, "oa3"),       # the environment is read first, as compose reads it
+    ("", {"COMPOSE_PROJECT_NAME": "oa3"}, "oa3")])
+def test_the_project_is_the_environments_then_envs_then_the_compose_files(tmp_path, env_text, exported, project):
+    done, _ = _sourced(tmp_path, 'compose_project "$1"', env_text, {}, **exported)
+    assert done.returncode == 0 and done.stdout == project, (done.stdout, done.stderr)
+
+
+_TWO_PROJECTS_RUN = {"docker": """case "$*" in
+  "image inspect --format {{.Id}} openassist:local") echo sha256:aaa ;;
+  "image inspect --format {{.Id}} "*) echo sha256:bbb ;;
+  "ps --filter ancestor=openassist:local"*) printf 'oa2-console-1 oa2\nother-console-1 other\n' ;;
+  *) exit 99 ;;
+esac"""}
+
+
+@pytest.mark.parametrize("env_text, exported, held", [
+    ("COMPOSE_PROJECT_NAME=oa2\n", {}, "other-console-1"),                            # named only in `.env`: oa2's own container is not another's
+    ("COMPOSE_PROJECT_NAME=oa2 # second stack\n", {}, "other-console-1"),
+    ("", {}, "oa2-console-1, other-console-1"),                                         # the default project: both are another's
+    ("COMPOSE_PROJECT_NAME=oa2\n", {"COMPOSE_PROJECT_NAME": "other"}, "oa2-console-1")])  # the environment outranks `.env`
+def test_the_guard_on_a_local_tag_asks_which_project_this_stack_is_the_way_compose_does(tmp_path, env_text, exported, held):
+    done, _ = _sourced(tmp_path, 'cd "$1"; local_tag_held_by openassist ghcr.io/selfhosted-agents/openassist@sha256:0', env_text, _TWO_PROJECTS_RUN, **exported)
+    assert done.returncode == 0 and done.stdout == held, (done.stdout, done.stderr)
+
+
+def test_a_project_named_only_in_env_is_the_project_of_the_closing_box_the_logs_and_the_tag_guard(tmp_path):
+    """No `COMPOSE_PROJECT_NAME` is exported: the stack `.env` names is the one compose targets, so the commands carry it and its own containers do not hold its tag."""
+    from tests.deploy.test_install_release import _installed
+
+    box = _installed(tmp_path)
+    (box.dir / ".env").write_text((box.dir / ".env").read_text(encoding="utf-8") + "COMPOSE_PROJECT_NAME=oa2 # a second stack\n", encoding="utf-8")
+    own = box.run(box.dir / "install.sh", cwd=box.dir, FAKE_LOCAL_ID="sha256:aaa", FAKE_RELEASE_ID="sha256:bbb", FAKE_PS="oa2-console-1 oa2")
+    assert own.returncode == 0, own.stdout + own.stderr
+    assert len([c for c in box.calls() if c.startswith("docker tag ghcr.io/selfhosted-agents/")]) == 3, "oa2's own container does not hold the tag"
+    assert "COMPOSE_PROJECT_NAME=oa2 ./install.sh doctor" in own.stdout and "docker compose -p oa2 down" in own.stdout
+    box.log.write_text("", encoding="utf-8")
+    other = box.run(box.dir / "install.sh", cwd=box.dir, FAKE_LOCAL_ID="sha256:aaa", FAKE_RELEASE_ID="sha256:bbb", FAKE_PS="openassist-console-1 openassist")
+    assert other.returncode == 0 and "another project (openassist-console-1)" in other.stderr
+    assert not [c for c in box.calls() if c.startswith("docker tag ghcr.io/selfhosted-agents/")], "the default stack's running container is another's"
+    assert box.run(box.dir / "install.sh", "logs", "console", cwd=box.dir).returncode == 0
+    assert "docker compose -p oa2 logs -f --tail 100 console" in box.calls()
+
+
+def test_the_doctor_names_the_project_env_names(tmp_path, monkeypatch):
+    doctor = _doctor()
+    (tmp_path / ".env").write_text("COMPOSE_PROJECT_NAME=oa2 # a second stack\n", encoding="utf-8")
+    monkeypatch.delenv("COMPOSE_PROJECT_NAME", raising=False)
+    assert doctor._project(doctor.Probe(repo=tmp_path)) == "oa2"
+    monkeypatch.setenv("COMPOSE_PROJECT_NAME", "oa3")
+    assert doctor._project(doctor.Probe(repo=tmp_path)) == "oa3"
+    monkeypatch.delenv("COMPOSE_PROJECT_NAME")
+    (tmp_path / ".env").unlink()
+    assert doctor._project(doctor.Probe(repo=tmp_path)) == "openassist"

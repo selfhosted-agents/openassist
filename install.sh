@@ -25,6 +25,8 @@ set -euo pipefail
 # tests/deploy/test_install_script.py holds the three together. OPENASSIST_PORT (the environment, else `.env`) replaces it.
 DEFAULT_PORT=8080
 PORT="$DEFAULT_PORT"
+# The compose project when nothing names one: the `name:` of docker-compose.yml (tests/deploy/test_install_script.py holds the two together).
+DEFAULT_PROJECT=openassist
 MEM_FAIL_GIB=4            # deploy/doctor.py holds the same floors
 MEM_WARN_GIB=6
 DISK_FAIL_GIB=4           # a cold build peaked at 2.4 GB of Docker's disk; the rest is room to run
@@ -44,6 +46,44 @@ die()  { { say FAIL "$1"; [ -z "${2:-}" ] || printf '        fix: %s\n' "$2"; } 
 warn() { { say WARN "$1"; [ -z "${2:-}" ] || printf '        fix: %s\n' "$2"; } >&2; }
 is_mac() { [ "$(uname -s)" = Darwin ]; }
 as_gib() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1073741824 }'; }
+
+# THE ONE READER OF A `.env` VALUE (the port, the project, the home, the host address...), reading a value as compose does: the last assignment of the
+# name wins (an `export ` before it is allowed), a quoted value is what lies between its quotes, and an unquoted one ends at a ` #` comment, trailing
+# blanks dropped. Nothing when the file or the name is not there; an empty assignment is the empty value. deploy/doctor.py `dotenv_value` is the same
+# reader, and tests/deploy/test_install_script.py runs both on one table of lines.
+env_value() {
+  [ -f "$1" ] || return 0
+  awk -v name="$2" -v q="'" '
+    { line = $0; sub(/\r$/, "", line); sub(/^[ \t]*(export[ \t]+)?/, "", line) }
+    index(line, name "=") == 1 { value = substr(line, length(name) + 2); seen = 1 }
+    END {
+      if (!seen) exit
+      sub(/^[ \t]+/, "", value)
+      first = substr(value, 1, 1)
+      if (first == "\"" || first == q) {
+        rest = substr(value, 2); end = index(rest, first)
+        value = end ? substr(rest, 1, end - 1) : rest
+      } else {
+        if (value ~ /^#/) value = ""
+        else if (match(value, /[ \t]#/)) value = substr(value, 1, RSTART - 1)
+        sub(/[ \t]+$/, "", value)
+      }
+      print value
+    }' "$1"
+}
+
+# Whether the file `$1` assigns `$2` at all, an empty value included (`env_value` says only what the value is).
+env_assigns() {
+  [ -f "$1" ] && awk -v name="$2" '{ sub(/^[ \t]*(export[ \t]+)?/, "") } index($0, name "=") == 1 { found = 1 } END { exit !found }' "$1"
+}
+
+# The compose project this run is, as compose names it: COMPOSE_PROJECT_NAME from the environment, else the one `.env` in `$1` (default: here) sets,
+# else the compose file's own name. A stack named only in `.env` is that stack, whether or not the variable is exported.
+compose_project() {
+  local name="${COMPOSE_PROJECT_NAME:-}"
+  [ -n "$name" ] || name="$(env_value "${1:-.}/.env" COMPOSE_PROJECT_NAME)"
+  printf '%s' "${name:-$DEFAULT_PROJECT}"
+}
 
 # ---------------------------------------------------------------- where the install is
 # A checkout, or a release's directory: both hold the compose file and the scripts.
@@ -180,7 +220,7 @@ release_fetch() {
 update_by_hand() {
   local base="$RELEASE_BASE/download/v$1" bundle="openassist-$1.tar.gz" check="sha256sum -c -"
   [ "$(uname -s)" = Darwin ] && check="shasum -a 256 -c -"
-  printf '%s' "OPENASSIST_PROJECT=${COMPOSE_PROJECT_NAME:-openassist} ./deploy/backup.sh < passphrase.txt "
+  printf '%s' "OPENASSIST_PROJECT=$(compose_project) ./deploy/backup.sh < passphrase.txt "
   printf '%s' "&& curl -fsSLO $base/$bundle && curl -fsSL $base/SHA256SUMS | grep ' $bundle\$' | $check "
   printf '%s' "&& tar -xzf $bundle --strip-components=1 && ./install.sh"
 }
@@ -312,7 +352,7 @@ local_tag_held_by() {
   want="$(docker image inspect --format '{{.Id}}' "$2" 2>/dev/null)" || return 0
   [ "$have" != "$want" ] || return 0
   docker ps --filter "ancestor=$1:local" --format '{{.Names}} {{.Label "com.docker.compose.project"}}' 2>/dev/null \
-    | awk -v me="${COMPOSE_PROJECT_NAME:-openassist}" 'NF && $2 != me { printf "%s%s", sep, $1; sep = ", " }' || true
+    | awk -v me="$(compose_project)" 'NF && $2 != me { printf "%s%s", sep, $1; sep = ", " }' || true
 }
 
 # ---------------------------------------------------------------- the checks
@@ -390,9 +430,9 @@ next_free_port() {
 }
 
 # The words that make a command the owner is told to run reach this stack and not the default one: `COMPOSE_PROJECT_NAME=<name> ` before
-# an install.sh command, `-p <name> ` after `docker compose`. Both are empty for the default project.
-project_env()  { [ -z "${COMPOSE_PROJECT_NAME:-}" ] || printf 'COMPOSE_PROJECT_NAME=%s ' "$COMPOSE_PROJECT_NAME"; }
-project_flag() { [ -z "${COMPOSE_PROJECT_NAME:-}" ] || printf -- '-p %s ' "$COMPOSE_PROJECT_NAME"; }
+# an install.sh command, `-p <name> ` after `docker compose`. Both are empty for the default project, which `.env` may name as well as the environment.
+project_env()  { local p; p="$(compose_project)"; [ "$p" = "$DEFAULT_PROJECT" ] || printf 'COMPOSE_PROJECT_NAME=%s ' "$p"; }
+project_flag() { local p; p="$(compose_project)"; [ "$p" = "$DEFAULT_PROJECT" ] || printf -- '-p %s ' "$p"; }
 
 # The console already running on this port is no conflict; one running on another is moving to this one, which must be free.
 check_port() {
@@ -420,12 +460,6 @@ check_port() {
 }
 
 # ---------------------------------------------------------------- the steps
-# The value of `NAME=` in the file `$1`, without quotes; nothing when the file or the line is not there.
-env_value() {
-  [ -f "$1" ] || return 0
-  grep -m1 "^$2=" "$1" | cut -d= -f2- | tr -d "\"'" || true
-}
-
 # Sets PORT, the console's published port: OPENASSIST_PORT from the environment, else the one a previous run kept in `.env`, else the
 # default. A value that is not a port number stops the install here, before compose is handed it.
 resolve_port() {
@@ -446,8 +480,9 @@ settle_port() {
   [ -n "${OPENASSIST_PORT:-}" ] || return 0
   have="$(env_value "$env_file" OPENASSIST_PORT)"
   [ "$have" != "$PORT" ] || return 0
-  if [ -n "$have" ]; then
-    drop_env_line "$env_file" OPENASSIST_PORT || die "could not replace OPENASSIST_PORT=$have in .env" "edit .env to say OPENASSIST_PORT=$PORT, then run this again"
+  # Every assignment goes before the new one is written, an empty `OPENASSIST_PORT=` too: two lines are two answers.
+  if env_assigns "$env_file" OPENASSIST_PORT; then
+    drop_env_line "$env_file" OPENASSIST_PORT || die "could not replace OPENASSIST_PORT in .env" "edit .env to say OPENASSIST_PORT=$PORT, then run this again"
   fi
   [ "$PORT" = "$DEFAULT_PORT" ] || { append_line "OPENASSIST_PORT=$PORT" "$env_file"; say OK "OPENASSIST_PORT=$PORT written to .env"; }
 }
@@ -457,7 +492,7 @@ settle_port() {
 settle_home() {
   local env_file="$1/.env" have=""
   [ -n "${OPENASSIST_HOME:-}" ] || return 0
-  [ -f "$env_file" ] && have="$(grep -m1 '^OPENASSIST_HOME=' "$env_file" | cut -d= -f2- || true)"
+  have="$(env_value "$env_file" OPENASSIST_HOME)"
   if [ -z "$have" ]; then
     append_line "OPENASSIST_HOME=$OPENASSIST_HOME" "$env_file"
     say OK "OPENASSIST_HOME=$OPENASSIST_HOME written to .env"
@@ -499,7 +534,7 @@ check_uv() {
 # is kept: it was set by hand.
 settle_host_ip() {
   local env_file="$1/.env" have ip
-  have="$(grep -m1 '^OPENASSIST_MACHINE_HOST_IP=' "$env_file" 2>/dev/null | cut -d= -f2- || true)"
+  have="$(env_value "$env_file" OPENASSIST_MACHINE_HOST_IP)"
   ip="$(docker run --rm --pull never --network none --add-host host.docker.internal:host-gateway \
         openassist:local python -c "import socket; print(socket.gethostbyname('host.docker.internal'))" 2>/dev/null \
         | tail -n 1 || true)"
@@ -529,13 +564,13 @@ append_line() {
   printf '%s\n' "$1" >> "$2"
 }
 
-# Removes every `$2=` line from the file `$1`, or leaves it byte for byte as it was and says so (status 1). The new file is written beside
+# Removes every `$2=` line (indented, or after `export`, too) from the file `$1`, or leaves it byte for byte as it was and says so (status 1). The new file is written beside
 # the old one as a copy of it (`cp -p`, so a 0600 `.env` stays 0600) and renamed over it only when grep finished: its exit 1 (no line left)
 # is success, anything else (a full disk, an unreadable file) is not, and neither is an empty result from a file that had other lines.
 drop_env_line() {
   local file="$1" name="$2" tmp="$1.tmp.$$" rc=0
   if cp -p "$file" "$tmp" 2>/dev/null; then
-    grep -v "^$name=" "$file" > "$tmp" 2>/dev/null || rc=$?
+    grep -v -e "^[[:space:]]*$name=" -e "^[[:space:]]*export[[:space:]]\{1,\}$name=" "$file" > "$tmp" 2>/dev/null || rc=$?
   else
     rc=2
   fi
@@ -561,10 +596,10 @@ remote_engine() {
 # Mac, Docker Desktop or a remote engine the line is removed, so no other address reaches the sentence. Rewritten each run, since it is derived.
 settle_bridge_ip() {
   local env_file="$1/.env" host="" gateways="" have want=""
-  have="$(grep -m1 '^OPENASSIST_OLLAMA_BIND_IP=' "$env_file" 2>/dev/null | cut -d= -f2- || true)"
+  have="$(env_value "$env_file" OPENASSIST_OLLAMA_BIND_IP)"
   if ! is_mac && ! remote_engine \
      && ! docker info --format '{{.OperatingSystem}}' 2>/dev/null | grep -q "Docker Desktop"; then
-    host="$(grep -m1 '^OPENASSIST_MACHINE_HOST_IP=' "$env_file" 2>/dev/null | cut -d= -f2- || true)"
+    host="$(env_value "$env_file" OPENASSIST_MACHINE_HOST_IP)"
     gateways="$(docker network inspect bridge --format '{{range .IPAM.Config}}{{.Gateway}} {{end}}' 2>/dev/null || true)"
     case " $gateways " in *" $host "*) [ -z "$host" ] || want="$host" ;; esac
   fi
@@ -591,7 +626,7 @@ settle_docker_gid() {
   fi
   case "$(docker info --format '{{.OperatingSystem}}' 2>/dev/null || true)" in *"Docker Desktop"*) return 0 ;; esac
   [ -e "$sock" ] || return 0
-  have="$(grep -m1 '^OPENASSIST_DOCKER_GID=' "$env_file" 2>/dev/null | cut -d= -f2- | tr -d "\"'" || true)"
+  have="$(env_value "$env_file" OPENASSIST_DOCKER_GID)"
   gid="$(stat -c %g "$sock" 2>/dev/null || true)"
   printf '%s' "$gid" | grep -Eq '^[0-9]+$' || gid=""
   if [ -n "$have" ]; then
@@ -729,7 +764,7 @@ update_back() {
     say OK "the database is back as it was before the update; ${carried:-0} approval(s) spent since were kept spent"
   fi
   # The failed version's logs, before the old version's `up` recreates its containers and drops them.
-  bash deploy/keep-logs.sh "${COMPOSE_PROJECT_NAME:-openassist}" || true
+  bash deploy/keep-logs.sh "$(compose_project)" || true
   docker compose up -d --remove-orphans --wait --wait-timeout 600 \
     || die "rolled back, but the old version did not come up healthy either" "docker compose $(project_flag)ps; then $(project_env)./install.sh logs <the unhealthy one>"
   die "the update failed at: $step. Rolled back to ${UPDATE_FROM:0:12}: its $kind, its images and its database" \
@@ -772,12 +807,13 @@ update_swap() {
 
 # `./install.sh logs [service]`: the stack's logs, followed, the last 100 lines first. The project is named, so a second stack's are not the default's.
 logs() {
-  local repo
+  local repo project
   command -v docker >/dev/null 2>&1 || die "Docker is not installed" "install Docker Desktop or Docker Engine, then run this again"
   repo="$(find_checkout)"
   cd "$repo"
-  if [ -n "${COMPOSE_PROJECT_NAME:-}" ]; then
-    exec docker compose -p "$COMPOSE_PROJECT_NAME" logs -f --tail 100 "$@"
+  project="$(compose_project)"
+  if [ "$project" != "$DEFAULT_PROJECT" ]; then
+    exec docker compose -p "$project" logs -f --tail 100 "$@"
   fi
   exec docker compose logs -f --tail 100 "$@"
 }
@@ -848,7 +884,7 @@ update() {
   digest="$(docker compose run --rm --no-deps -T console python -m core.cli update copy | tail -n 1)" || update_back "copying the database"
   printf '%s' "$digest" | grep -Eq '^[0-9a-f]{64}$' || update_back "copying the database"
   echo "  starting ${new:0:12} (it migrates the database; waits for every service to report healthy)"
-  bash deploy/keep-logs.sh "${COMPOSE_PROJECT_NAME:-openassist}" || true
+  bash deploy/keep-logs.sh "$(compose_project)" || true
   docker compose up -d --remove-orphans --wait --wait-timeout 600 || update_back "starting the new version" "$digest"
   say OK "updated ${UPDATE_FROM:0:12} -> ${new:0:12}; ./install.sh doctor checks it"
 }
@@ -930,7 +966,7 @@ main() {
   settle_docker_gid "$repo"
 
   echo "  starting (waits for every service to report healthy)"
-  bash deploy/keep-logs.sh "${COMPOSE_PROJECT_NAME:-openassist}"
+  bash deploy/keep-logs.sh "$(compose_project)"
   # --remove-orphans: an upgrade takes away the containers of services this compose file no longer has (a removed service's container crash-looped
   # on after one). It removes containers of this project only, never a volume or an image (tests/deploy/test_remove_orphans.py).
   docker compose up -d --remove-orphans --wait --wait-timeout 600 \

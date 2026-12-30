@@ -8,8 +8,8 @@ STDLIB ONLY, AND PYTHON 3.9 SYNTAX AT RUNTIME: it runs on the host before anythi
 whatever `python3` the machine has (macOS ships 3.9). Everything it learns from the outside world goes through
 `Probe`, so `tests/deploy/test_doctor.py` drives every check against a fake one.
 
-THE PROJECT is `docker compose`'s own answer: the file's `name:` unless `COMPOSE_PROJECT_NAME` or `--project`
-says otherwise, so a second stack on the same machine is diagnosed by naming it.
+THE PROJECT is `docker compose`'s own answer: the file's `name:` unless `COMPOSE_PROJECT_NAME` (in the environment or `.env`) or
+`--project` says otherwise, so a second stack on the same machine is diagnosed by naming it.
 """
 
 from __future__ import annotations
@@ -74,6 +74,27 @@ class Result:
     fix: str = ""
 
 
+def dotenv_value(text: str, name: str) -> str | None:
+    """`name`'s value in the text of a `.env`, read as compose reads it: the last assignment wins (an `export ` before it is allowed), a quoted value
+    is what lies between its quotes, and an unquoted one ends at a ` #` comment, trailing blanks dropped. None when the name is not assigned; an empty
+    assignment is the empty string. `install.sh` `env_value` is the same reader, and tests/deploy/test_install_script.py runs both on one table."""
+    found = None
+    for line in text.splitlines():
+        assigned = re.match(rf"[ \t]*(?:export[ \t]+)?{re.escape(name)}=(.*)", line)
+        if not assigned:
+            continue
+        value = assigned.group(1).lstrip(" \t")
+        if value[:1] in ("'", '"'):
+            end = value.find(value[0], 1)
+            found = value[1:] if end < 0 else value[1:end]
+        elif value.startswith("#"):
+            found = ""
+        else:
+            comment = re.search(r"[ \t]#", value)
+            found = (value[:comment.start()] if comment else value).rstrip(" \t")
+    return found
+
+
 class Probe:
     """The outside world: commands, the console's port, the disk, the platform and `.env`."""
 
@@ -108,10 +129,13 @@ class Probe:
             s.settimeout(1)
             return s.connect_ex(("127.0.0.1", port)) == 0
 
+    def port_setting(self) -> str:
+        """What `OPENASSIST_PORT` says (the environment, else `.env`, read as compose reads it); empty when it says nothing."""
+        return (self.dotenv("OPENASSIST_PORT") or "").strip()
+
     def port(self) -> int:
-        """The console's published port: `OPENASSIST_PORT` (the environment, else `.env`), else the default. One that is no port is the default here;
-        `check_port` says so."""
-        raw = (self.dotenv("OPENASSIST_PORT") or "").strip().strip("\"'")
+        """The console's published port: `OPENASSIST_PORT`, else the default. One that is no port is the default here; `check_port` says so."""
+        raw = self.port_setting()
         return int(raw) if re.fullmatch(r"[1-9][0-9]{0,4}", raw) and int(raw) <= 65535 else DEFAULT_PORT
 
     def health_url(self) -> str:
@@ -135,15 +159,14 @@ class Probe:
         return int(found.group(1)) * 1024 if found else None
 
     def dotenv(self, name: str) -> str | None:
-        """A variable as compose sees it: the environment first, then the checkout's `.env`."""
+        """A variable as compose sees it: the environment first, then the checkout's `.env` (`dotenv_value`)."""
         if os.environ.get(name):
             return os.environ[name]
         try:
             text = (self.repo / ".env").read_text(encoding="utf-8")
         except OSError:
             return None
-        found = re.search(rf"^{re.escape(name)}=(.*)$", text, re.M)
-        return found.group(1).strip() if found else None
+        return dotenv_value(text, name)
 
 
 def _version(text: str) -> tuple[int, ...]:
@@ -232,9 +255,9 @@ def _health(p: Probe) -> dict | None:
 
 
 def check_port(p: Probe) -> Result:
-    asked = (p.dotenv("OPENASSIST_PORT") or "").strip()
+    asked = p.port_setting()
     port = p.port()
-    if asked and str(port) != asked.strip("\"'"):
+    if asked and str(port) != asked:
         return Result(FAIL, "port", f"OPENASSIST_PORT={asked} is not a port number",
                       "set it to a number from 1 to 65535 in the environment or in .env (or remove it for 8080), then: docker compose up -d --wait")
     if _health(p) is not None:
@@ -541,11 +564,11 @@ _SERVICE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
 def _project(p: Probe) -> str:
-    """The compose project, as compose itself names it: `--project`, else `COMPOSE_PROJECT_NAME`, else the file's `name:`."""
+    """The compose project, as compose itself names it: `--project`, else `COMPOSE_PROJECT_NAME` (the environment's, else `.env`'s), else the file's `name:`."""
     if p.project:
         return p.project
-    if os.environ.get("COMPOSE_PROJECT_NAME"):
-        return os.environ["COMPOSE_PROJECT_NAME"]
+    if p.dotenv("COMPOSE_PROJECT_NAME"):
+        return p.dotenv("COMPOSE_PROJECT_NAME")
     try:
         found = re.search(r"^name:\s*([A-Za-z0-9_-]+)\s*$", (p.repo / "docker-compose.yml").read_text(), re.MULTILINE)
     except OSError:

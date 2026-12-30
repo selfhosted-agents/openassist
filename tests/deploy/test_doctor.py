@@ -171,7 +171,7 @@ def test_the_port_is_the_one_open_assist_port_names_and_every_check_asks_that_on
     assert held.level == doctor.FAIL and "iTCP:8123" in held.fix and "OPENASSIST_PORT" in held.fix
     down = doctor.check_port(FakeProbe(env={"OPENASSIST_PORT": "8123"}, health=None, port_open=False))
     assert down.level == doctor.FAIL and down.detail == "nothing listens on 8123"
-    assert FakeProbe().port() == doctor.DEFAULT_PORT == 8080 and FakeProbe(env={"OPENASSIST_PORT": '"8123"'}).port() == 8123
+    assert FakeProbe().port() == doctor.DEFAULT_PORT == 8080
 
 
 @pytest.mark.parametrize("value", ["abc", "0", "65536", "08080", "80 80", "8080/tcp"])

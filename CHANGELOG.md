@@ -25,6 +25,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - `.env.example` leaves `OPENASSIST_PORT` commented: compose reads the same `.env`, where it now means the published port.
 
 ### Fixed
+- The installer and the doctor read `.env` as compose does: an inline `# comment`, quotes and `export` no longer break
+  `OPENASSIST_PORT`, a second line of the same name wins, naming a port replaces an empty `OPENASSIST_PORT=` line, and a
+  stack named only by `COMPOSE_PROJECT_NAME` in `.env` is that stack for the logs, the closing box and the doctor.
 - A release install no longer moves `openassist*:local` under a running container of another project: the tag stays where
   it is, with a warning, when the release's image differs.
 
