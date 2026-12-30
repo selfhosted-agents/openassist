@@ -166,12 +166,16 @@ export default function Welcome() {
     if (!chosen || !model) return Promise.resolve();
     setTrying({ at: "asking" });
     const member = `${chosen.slug}/${model}`;
-    return api<{ said?: string; model?: string; window_short?: string | null }>(`/providers/${encodeURIComponent(chosen.slug)}/test`, { method: "POST", body: { model } })
-      .then((r) => {
+    const test = `/providers/${encodeURIComponent(chosen.slug)}/test`;
+    return api<{ said?: string; model?: string; window_short?: string | null }>(test, { method: "POST", body: { model } })
+      .then(async (r) => {
+        /* THE SECOND QUESTION, a call of its own so each keeps the client's wait: whether the model returns a call when offered one tool that does nothing. Nothing runs and no card
+           is filed (`core/inference/probe.py`). A failed ask is "could not check" (null), never "cannot". */
+        const tools = await api<{ tools?: boolean | null }>(test, { method: "POST", body: { model, tools: true } }).then((t) => (typeof t.tools === "boolean" ? t.tools : null), () => null);
         const most = typeof chainRow?.maximum === "number" ? chainRow.maximum : null;
         const next = nextChain(member, chain, setHere, most);
         return save("models.chain", next).then(
-          () => { setSetHere((was) => { const now = setHereAfter(member, was, before.current ?? []); keepHere(now); return now; }); setTrying({ at: "answered", reply: String(r.said ?? "").trim(), model, short: r.window_short ?? null }); },
+          () => { setSetHere((was) => { const now = setHereAfter(member, was, before.current ?? []); keepHere(now); return now; }); setTrying({ at: "answered", reply: String(r.said ?? "").trim(), model, short: r.window_short ?? null, tools }); },
           (e: unknown) => setTrying({ at: "failed", why: passwordRefusal(e) ?? { line: "It answered, but it could not be set as your chat model.", details: errorText(e) } }));
       }, (e: unknown) => {
         const plain = plainError(e, chosen);
