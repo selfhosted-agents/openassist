@@ -95,14 +95,15 @@ def test_a_vault_read_by_an_actor_no_hop_table_names_is_a_critical(conn):
 
 
 def test_a_job_run_started_past_its_catch_up_window_is_a_warning(conn):
-    def run(job, scheduled, started, tapped=0):
-        conn.execute("INSERT INTO job_runs (job, scheduled_for, started_ts, status, tapped) VALUES (?, ?, ?, 'ok', ?)",
-                     (job, scheduled, started, tapped))
+    def run(job, scheduled, started, tapped=0, status="ok"):
+        conn.execute("INSERT INTO job_runs (job, scheduled_for, started_ts, status, tapped) VALUES (?, ?, ?, ?, ?)",
+                     (job, scheduled, started, status, tapped))
         return conn.execute("SELECT MAX(id) FROM job_runs").fetchone()[0]
     late = run("curate", NOW - 5 * HOUR, NOW - 3 * HOUR)               # two hours late; the grace is sixty minutes
     run("curate", NOW - 4 * HOUR, NOW - 4 * HOUR + 60_000)             # a minute late: inside the window
     run("curate", NOW - 6 * HOUR, NOW - 3 * HOUR, tapped=1)            # pressed by hand: its own occurrence
     run("unscheduled", NOW - 5 * HOUR, NOW - 3 * HOUR)                 # not in the schedule: no window to be outside of
+    run("curate", NOW - 7 * HOUR, NOW - 3 * HOUR, status="skipped")    # the scheduler's own note of a missed slot, stamped when it was written
     _, found, _ = drive(conn)
     [f] = by_rule(found, "job-outside-window")
     assert f["tier"] == "warning" and f["evidence"] == [f"job_runs:{late}"]

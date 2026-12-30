@@ -2,7 +2,7 @@
  * one rule, so they cannot disagree (a count that is wrong anywhere is wrong everywhere the owner looks).
  *
  * It is the cards waiting (the night's parked cards counted from the sentinel's files, and none twice), the cards the owner denied whose run is still paused, the plans held for the owner's
- * yes (`GET /waiting/plans`: a plan files no card, and the Overview used to be the only page that said one waited) and the plugins that wait on a token. `null` is "not read yet": nothing is drawn rather than a zero that may be wrong. Today draws the same sum from the reads it already holds (`needsYou`); the shell reads them
+ * yes (`GET /waiting/plans`: a plan files no card, and the Overview used to be the only page that said one waited) and the plugins that wait on a token or on a folder (`needsAFolder`, the rule Today's list draws its folder rows by). `null` is "not read yet": nothing is drawn rather than a zero that may be wrong. Today draws the same sum from the reads it already holds (`needsYou`); the shell reads them
  * itself (`useNeedsYou`) so the badge is there on every page, and each read is asked again when the approvals revision moves.
  *
  * IT IS READ ONCE. The shell wraps the app in `NeedsYouProvider`, which makes the five reads one time and hands the number to every `useNeedsYou` below it (the rail, the phone's
@@ -22,7 +22,10 @@ import { useResource } from "./useResource";
 
 import type { HeldPlan, ParkedRead } from "../../contract/wire";
 
-type Row = { state?: string };
+type Row = { state?: string; needs_folder?: boolean };
+
+/** A plugin that reads folders and was given none: Today lists it under Needs you, so the number counts it. One that waits on a token is counted for that, once. */
+export const needsAFolder = (p: Row): boolean => p.needs_folder === true && p.state !== "needs_secret";
 
 /** The number, from the five reads, or null while one is not read. A parked read that failed leaves the night's cards in the queue and out of the count, so none disappears and none is counted twice. */
 export function needsYou(read: { approvals: Approval[] | null; paused: unknown; plans?: unknown; parked: ParkedRead | null; parkedFailed: boolean; plugins: Row[] | null; pluginsFailed?: boolean; held?: ReadonlySet<number> }): number | null {
@@ -37,7 +40,7 @@ export function needsYou(read: { approvals: Approval[] | null; paused: unknown; 
      for good, and the tray said its own fallback (the stream's card count) while Approvals said the cards and the plans, 2 against 1. Today's line passes no
      `pluginsFailed`, so it never claims that nothing needs you over a read it could not make. */
   if (!rows || (!read.plugins && !read.pluginsFailed) || (parkedN === null && !read.parkedFailed)) return null;
-  return rows.length + (read.plugins ?? []).filter((p) => p.state === "needs_secret").length + (parkedN ?? 0) + stuck;
+  return rows.length + (read.plugins ?? []).filter((p) => p.state === "needs_secret" || needsAFolder(p)).length + (parkedN ?? 0) + stuck;
 }
 
 type Read = { value: number | undefined };

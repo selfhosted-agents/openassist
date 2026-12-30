@@ -23,7 +23,7 @@ if the owner mounted it on the host first.
 - `folder.py`: every name is checked against a backup's shape; the walk opens each entry without following
   a link, relative to its listed folder, because the agent writes the notes and a name looked up twice can be a link.
 
-**Left out:** the vault (the console does not mount it; `make backup` on the machine includes it, and a file with no
+**Left out:** the vault (the console does not mount it; `bash deploy/backup.sh` on the machine includes it, and a file with no
 `secrets` leaves the vault as it is); the skill bundles (they return with the plugin); the file index (derived);
 client tokens and the job ledger (`NEVER` in `archive.py`): an older file would revive a revoked token or let
 the clock run a job twice, so neither is sealed, and `deploy/restore.sh` never writes them back.

@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -27,7 +27,7 @@ from core.tools import overlay as overlay_mod
 from core.clients import hostd as hostd_client
 
 __all__ = ["Job", "InvalidJob", "load_jobs", "refuse_broken_knobs", "running_jobs", "connected_slugs",
-           "connections", "schedule_path", "next_after", "previous_due", "occurrences_due", "ran_already"]
+           "connections", "schedule_path", "next_after", "previous_due", "occurrences_due", "ran_already", "born_at"]
 
 def _refuse_unknown_handlers(jobs: list[Job]) -> None:
     """A handler this build does not have is refused at LOAD, never at fire time.
@@ -235,6 +235,17 @@ def ran_already(job: Job, scheduled_for: int, newest_ms: int | None) -> bool:
     if scheduled_for < newest_ms:
         return True
     return _local(job, scheduled_for).date() == _local(job, newest_ms).date()
+
+
+def born_at(jobs: list[Job], first_boot_ms: int | None) -> list[Job]:
+    """The shipped jobs, each born at this install's first boot, so no slot from before it is owed.
+
+    `config/schedule.json` carries no `created_ms`: a job that says nothing about when it began owed every
+    slot back to the last one, and a fresh install showed last Sunday's weekly run as skipped. An authored
+    task keeps the `created_ms` it was stamped with."""
+    if first_boot_ms is None:
+        return list(jobs)
+    return [replace(job, created_ms=first_boot_ms) if job.created_ms is None else job for job in jobs]
 
 
 def previous_due(job: Job, now_ms_value: int) -> int | None:

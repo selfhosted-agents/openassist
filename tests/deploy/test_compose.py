@@ -808,6 +808,16 @@ def test_a_backup_cannot_land_inside_the_repo_by_default():
     assert match.group(1) == "$HOME/.openassist/backups", f"the default backup directory is {match.group(1)!r}"
 
 
+def test_the_console_writes_backups_to_the_folder_the_script_writes_and_the_install_makes():
+    """"Back up now" on Settings > Data needs a folder in the console: the compose file mounts `~/.openassist/backups`, which `deploy/backup.sh` fills by
+    default and `deploy/mint-secrets.sh` makes before the stack starts (a missing bind source would be made by Docker, as root)."""
+    services = _compose()["services"]
+    assert "${OPENASSIST_HOME}/backups:/backups" in _mounts(services, "console")
+    assert _env(services, "console").get("OPENASSIST_BACKUP_DIR") == "/backups"
+    assert [n for n in services if "/backups" in " ".join(_mounts(services, n))] == ["console"], "the folder of backups is the console's alone"
+    assert '"$OPENASSIST_HOME/backups"' in (REPO / "deploy" / "mint-secrets.sh").read_text(encoding="utf-8")
+
+
 def test_a_backup_from_the_machine_leaves_the_health_page_its_time_in_the_data_volume(tmp_path):
     """`make backup` writes to the machine, out of the console's sight: once its archive is whole it stamps the project's `state` volume
     with `core.db.backup.archive.LAST`, which `GET /health/checks` reads."""

@@ -161,7 +161,9 @@ def _outside_window(day: Day) -> list[Finding]:
     late = []
     for row in day.job_runs:
         job = day.jobs.get(row["job"])
-        if (job and not row.get("tapped") and row.get("started_ts")
+        # A skipped row is the scheduler doing what the warning asks (`queue.record_skip` stamps `started_ts` with
+        # the moment it wrote the note), so it is never a run that started late.
+        if (job and not row.get("tapped") and row.get("started_ts") and row.get("status") != "skipped"
                 and row["started_ts"] - row["scheduled_for"] > job["grace_min"] * 60_000):
             late.append(row)
     return [Finding("job-outside-window", f"{len(late)} job run(s) started past their catch-up window: "
