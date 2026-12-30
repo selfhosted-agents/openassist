@@ -87,7 +87,7 @@ def sealed_read(tool: str | None) -> bool:
 def held_at_ask(tool: str | None) -> bool:
     """Whether the plugin tool `tool` is one its plugin's accepted spec holds at Ask for good (`ask_only`: every tool that sends to people, and the
     ones the checked list holds): its card is Allow once and Deny, and no scope on it reaches past this call. The console's own store, which no room
-    writes; False for any other tool, and when the store cannot be read (the sentinel holds the same list itself and writes no grant for one)."""
+    writes; False for any other tool. A store that cannot be read holds it (True): the card then offers this call alone, the narrow side."""
     plugin = plugin_of(tool or "")
     prefix = f"mcp__{plugin}__"
     if not plugin or not (tool or "").startswith(prefix):
@@ -95,8 +95,8 @@ def held_at_ask(tool: str | None) -> bool:
     try:
         held = policystore.files().read(plugin)
         return held is not None and (tool or "")[len(prefix):] in (held.spec.ask_only or ())
-    except Exception:                                                     # noqa: BLE001 -- an unreadable store holds nothing
-        return False
+    except Exception:                                                     # noqa: BLE001 -- an unreadable store fails closed
+        return True
 
 
 def kept_room(tool: str | None) -> str | None:

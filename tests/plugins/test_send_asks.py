@@ -170,3 +170,16 @@ def test_set_posture_refuses_allow_on_a_send_after_the_migration_and_still_takes
     assert postures.set_posture(store, dict, "widgets", "create_issue", ASKED, confirm=False).posture is ASKED
     with pytest.raises(postures.Refusal):
         postures.set_posture(store, dict, "widgets", "create_issue", ALLOWED, confirm=True)
+
+
+def test_an_unreadable_store_holds_a_connector_tool_at_ask(monkeypatch):
+    """When the console cannot read a connector's accepted spec, its card offers this call alone: the narrow side, not the wide one."""
+    from core.plugins.adapters import policystore
+    from core.security import approval_kind
+
+    def broken():
+        raise OSError("the store will not open")
+
+    monkeypatch.setattr(policystore, "files", broken)
+    assert approval_kind.held_at_ask("mcp__mail__send_message") is True
+    assert approval_kind.held_at_ask("bash") is False, "a tool that is not a connector's is never held by this rule"
