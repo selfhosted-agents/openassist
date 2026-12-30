@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { needsYou } from "../src/kernel/lib/needsyou";
 import type { Approval } from "../src/kernel/lib/approvaltypes";
 import type { ParkedRead } from "../src/contract/wire";
+import { needsFolder, needsToken } from "../src/surfaces/today/words";
+import type { Plugin } from "../src/surfaces/today/types";
 
 const card = (id: number, over: Record<string, unknown> = {}) => ({ id, ...over }) as unknown as Approval;
 /* A parked card counts once it has its row in the queue (`approval_id`), as the badge does. */
@@ -12,6 +14,12 @@ describe("the one number", () => {
   it("is the cards waiting, the night's parked cards (once, not as queue rows too), the denied-but-paused runs and the plugins waiting on a token", () => {
     expect(needsYou({ approvals: [card(1), card(2), card(9, { parked: true })], paused: [card(3)], parked: NIGHT, parkedFailed: false,
                       plugins: [{ state: "installed" }, { state: "needs_secret" }] })).toBe(2 + 2 + 1 + 1);
+  });
+
+  it("counts a plugin that needs a folder, once, so Today's lede and its list agree; one that also needs a token is counted for the token alone", () => {
+    const plugins = [{ state: "installed", needs_folder: true }, { state: "needs_secret", needs_folder: true }, { state: "installed", needs_folder: false }, { state: "installed" }];
+    expect(needsYou({ approvals: [], paused: [], parked: NIGHT, parkedFailed: false, plugins })).toBe(2 + 2);
+    expect(needsYou({ approvals: [], paused: [], parked: NIGHT, parkedFailed: false, plugins })).toBe(2 + needsFolder(plugins as Plugin[]).length + needsToken(plugins as Plugin[]).length);
   });
 
   it("counts a plan held for the owner's yes, which files no card, and a plans read that failed counts none", () => {

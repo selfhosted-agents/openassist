@@ -93,7 +93,7 @@ networks:
 
 # ---------------------------------------------------------------- the eight volumes ----
 #
-# Named, never bind mounts (R6). See the header.
+# Named, never bind mounts (R6), but for the one folder of backups the console writes (`/backups`, below). See the header.
 #
 # EIGHT AND NOT THE SIX TWO STEPS AGO. 3.6c split the note write trail out of the
 # guard's ledger, because the cell needs one read-write and must never hold the
@@ -281,6 +281,8 @@ services:
       OPENASSIST_SKILLS_DIR: /skills
       # THE DOCUMENTS' VOLUME, on this container alone (see `documents:` above): `/documents/proposals` and `/documents/reports`.
       OPENASSIST_DOCUMENTS_DIR: /documents
+      # WHERE "Back up now" WRITES: the folder `deploy/backup.sh` writes to by default, mounted below. Sealed with the owner's passphrase and holding no vault.
+      OPENASSIST_BACKUP_DIR: /backups
       OPENASSIST_GATEWAY_URL: http://sentinel:8788
       OPENASSIST_HOST_ADAPTER_URL: http://vault:8787
       OPENASSIST_CELL_URL: http://agent:8081
@@ -324,6 +326,9 @@ services:
       - fileindex:/fileindex
       - skills:/skills
       - documents:/documents
+      # THE ONE BIND MOUNT: a folder of sealed backups, not a volume. `deploy/mint-secrets.sh` makes it and `deploy/backup.sh` writes the same place by default. On Linux Docker Engine it keeps
+      # the host folder's owner, so the console's uid must be able to write it; when it cannot, the Data page says so.
+      - ${OPENASSIST_HOME}/backups:/backups
       - hops:/run/hops
     configs:
       - {source: uid_table, target: /etc/openassist/uids.table}

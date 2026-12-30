@@ -11,6 +11,7 @@
 import { cost } from "../../kernel/lib/format";
 import { staysHere } from "../../kernel/lib/hostPlace";
 import { askTitle, readableSentence } from "../../kernel/lib/askTitle";
+import { needsAFolder } from "../../kernel/lib/needsyou";
 import { backgroundOf, inChat } from "../../kernel/lib/background";
 import { failedLine } from "../../kernel/lib/words";
 import { plainReason, runOutcome, UNFINISHED, type OutcomeTone } from "../../kernel/lib/runOutcome";
@@ -211,7 +212,7 @@ export const NEEDS = {
 export const folderTitle = (plugin: Plugin): string => `${plugin.title || plugin.name} needs a folder`;
 
 /** The plugins that read folders and were given none. */
-export const needsFolder = (plugins: Plugin[]): Plugin[] => plugins.filter((p) => p.needs_folder === true && p.state !== "needs_secret");
+export const needsFolder = (plugins: Plugin[]): Plugin[] => plugins.filter(needsAFolder);
 
 export const tokenTitle = (plugin: Plugin): string => `${plugin.title || plugin.name} needs its token`;
 

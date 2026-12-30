@@ -384,7 +384,7 @@ settle_home() {
   unset OPENASSIST_HOME
 }
 
-# 0 minted; 1 every file written but no exec public key yet (mint-secrets.sh exits 3: no uv and no image);
+# 0 minted; 1 every file written but no exec public key yet (mint-secrets.sh exits 3: no image yet to derive it, and in a release uv has no project to run in);
 # anything else stops the install.
 # The first attempt (`first`) runs before the build: on exit 3 its FAILED lines are expected, so they become one note.
 mint() {
@@ -393,7 +393,7 @@ mint() {
   if [ "$rc" -eq 3 ] && [ "${1:-}" = first ]; then
     out="$(printf '%s\n' "$out" | grep -v FAILED || true)"
     out="$out
-note     no uv here: the image derives the runner's key after the build"
+note     the image derives the runner's key, once its images are ready"
   fi
   printf '%s\n' "$out" | sed 's/^ */        /'
   [ "$rc" -eq 0 ] && return 0
@@ -804,7 +804,7 @@ main() {
     say OK "built in $((SECONDS - t0)) s"
   fi
 
-  # Without uv on this machine the first mint could not derive the exec public key; the image can now.
+  # The first mint could not derive the exec public key without the image; it can now.
   if [ "$minted" -eq 0 ]; then
     mint || die "could not derive OPENASSIST_EXEC_PUBLIC_KEY" "install uv (https://docs.astral.sh/uv/) and run this again"
   fi
@@ -832,8 +832,8 @@ OpenAssist is running at http://127.0.0.1:$PORT
 
   1. Open that address. The first screen makes your account (username and password) and signs you in;
      only the first account can be made that way.
-  2. Settings (the last item on the left) > add a model: paste a provider key, or pick Ollama on
-     this machine (no key).
+  2. Walk the setup steps it opens next. Step 3 adds a model: paste a provider key, or pick Ollama on
+     this machine (no key). Settings > Setup and data runs them again.
 
   Check it any time:  ./install.sh doctor
   Stop it:            docker compose down      (never add -v: it deletes the vault and its only key)

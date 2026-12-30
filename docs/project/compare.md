@@ -14,7 +14,7 @@ decide. It does not say how well any of them works: none was benchmarked or audi
 A self-hosted assistant for one person, built on the assumption that the model can be fooled by what it reads, so it
 takes away what a fooled model would need ([the approach](../how-it-works.md#the-approach)). Models: Anthropic, OpenAI,
 Ollama or an OpenAI-compatible endpoint. Channels: web UI, Discord and Telegram. Install: one `curl` line; three
-published images run as twelve containers. MIT. Pre-release, one maintainer, one user.
+published images run as 14 containers. MIT. Pre-release, one maintainer, one user.
 
 ## Open WebUI
 

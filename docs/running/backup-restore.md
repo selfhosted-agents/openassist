@@ -55,8 +55,9 @@ OPENASSIST_PROJECT=openassist bash deploy/backup.sh < passphrase.txt
 - The stack keeps running: the backup reads the volumes read-only, and copies each database through SQLite, so writes can go on.
 
 **From the browser**, Settings > Data makes the same file without the vault, because the console never mounts it. It
-needs a folder you mount into the console service and name with `OPENASSIST_BACKUP_DIR`. The browser can check that a
-file opens with its passphrase; the restore itself runs on the machine.
+writes to `~/.openassist/backups`, which the compose file mounts into the console, so a backup from the browser and one from
+the script land in one folder. The browser can check that a file opens with its passphrase; the restore itself runs on the
+machine (the page gives the command).
 
 ## Restore
 
