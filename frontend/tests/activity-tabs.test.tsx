@@ -352,6 +352,19 @@ describe("Usage", () => {
     await waitFor(() => expect(asked("/settings").filter(([, o]) => !(o as { method?: string } | undefined)?.method).length).toBeGreaterThan(1));
   });
 
+  it("writes a figure once: leaving the field while its write is on its way (the password sheet takes the focus) sends nothing more", async () => {
+    serve({ days: DAYS });
+    await open("/activity/usage");
+    const input = (await screen.findByLabelText("Daily cap in dollars")) as HTMLInputElement;
+    const puts = () => asked("/settings").filter(([, o]) => (o as { method?: string } | undefined)?.method === "PUT");
+    fireEvent.change(input, { target: { value: "7" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.blur(input);
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    await new Promise((done) => setTimeout(done, 900));
+    expect(puts()).toHaveLength(1);
+  });
+
   it("says what failed and draws nothing from it, and warns when the price book is old", async () => {
     serve({ ledger: LEDGER(0.41, { pricebook_stale: true, pricebook_age_days: 41 }), days: DAYS }, ["days"]);
     await open("/activity/usage");
