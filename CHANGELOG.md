@@ -8,7 +8,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ## [Unreleased]
 
-## [0.1.3] - 2026-12-30
+## [0.2.0] - 2026-12-30
 
 ### Added
 - The phone's tab bar is Today, Chat, History and Memory, with Tasks, Spaces and Plugins in More. A screen that needs a
@@ -27,7 +27,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   it (the environment's, else the checkout's `.env`), and `OPENASSIST_BACKUP_DIR` and `OPENASSIST_LOG_DIR` still win.
   `docs/reference/cli.md` lists all of them and says what a second stack needs.
 - The closing box of an install with `COMPOSE_PROJECT_NAME` set prints its commands with the project named.
-- `.env.example` leaves `OPENASSIST_PORT` commented: compose reads the same `.env`, where it now means the published port.
+- A `.env` carrying `OPENASSIST_PORT` now sets the port compose publishes the console on. A source checkout's `.env`
+  that set it to 8000 for a host run publishes the stack on 8000: remove the line, or set the port you want.
 - Memory says in one line what Add a fact and Tidy memory now do, and the curation job's text on the Tasks page is cut
   to what it does and when to read it.
 - The install and the first-run model step say whether an Ollama is already running on this machine ("found Ollama
@@ -107,8 +108,8 @@ The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.
 - Each release scans its images before pushing them: a fixable HIGH or CRITICAL CVE stops the release unless
   `deploy/trivyignore.yaml` accepts it, with a reason and an expiry date.
 
-[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.1.3...HEAD
-[0.1.3]: https://github.com/selfhosted-agents/openassist/compare/v0.1.2...v0.1.3
+[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/selfhosted-agents/openassist/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/selfhosted-agents/openassist/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/selfhosted-agents/openassist/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/selfhosted-agents/openassist/releases/tag/v0.1.0
