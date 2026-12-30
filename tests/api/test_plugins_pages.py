@@ -504,6 +504,15 @@ def test_the_checked_list_serves_an_entrys_blurb_and_so_do_the_rows_of_a_plugin_
     assert api.get("/api/v1/plugins/widgets").json()["blurb"] == "Files issues at widgets.example."
 
 
+def test_an_installed_plugin_the_list_vouches_for_serves_the_lists_example_asks_and_one_it_dropped_serves_none(api, world):
+    world.entry["examples"] = ["List the open issues in alice/widgets.", "Summarise the newest one."]
+    world.install()
+    assert api.get("/api/v1/plugins").json()[0]["examples"] == world.entry["examples"]
+    assert api.get("/api/v1/plugins/widgets").json()["examples"] == world.entry["examples"]
+    world.entry["name"] = "gadgets"
+    assert "examples" not in api.get("/api/v1/plugins").json()[0]
+
+
 def test_a_plugin_the_list_dropped_says_no_blurb_of_the_lists_and_that_the_list_no_longer_vouches(api, world):
     world.entry["blurb"] = "Files issues at widgets.example."
     world.install()

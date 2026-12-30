@@ -108,7 +108,8 @@ export function Stored() {
             </select>
           </label>
         ) : null}
-        <span className="ml-auto">
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+          <span className="text-meta text-fg-dimmer">{STORED.addWhat}</span>
           <Button line onClick={() => setAdding(true)}><span className="inline-flex items-center gap-1.5"><Icon name="plus" size={14} />{STORED.add}</span></Button>
         </span>
       </div>

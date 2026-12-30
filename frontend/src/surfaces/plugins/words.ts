@@ -26,6 +26,10 @@ export const STEP_WORDS: Record<string, string> = {
 /** An install whose card is filed and waits for the owner: what the row says, linking to the card, in place of the last step it ran. */
 export const WAITING_OK = "Waiting for your OK";
 
+/** What an installed plugin's card says before its example asks (the checked list's, at most `ASKS_SHOWN`): the "now try this" step. */
+export const TRY_ASKING = "Try asking";
+export const ASKS_SHOWN = 2;
+
 export const SENTINEL_SILENT = "the safety check did not answer, so this is what its files say";
 
 export const calls = (n: number) => `${n} call${n === 1 ? "" : "s"} today`;

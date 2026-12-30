@@ -16,17 +16,14 @@ __all__ = ["CARDS", "JOB_NAMES", "card_for"]
 #: proposals tab, a pure computation neither.
 CARDS: dict[str, dict] = {
     "curate": {
-        "writes": "Yesterday's conversation extracted into that day's note, then the day's "
-                  "claims — said, remembered, or extracted — promoted into MEMORY.md and a "
-                  "person's file, with a superseded claim struck through. It never deletes "
-                  "a line, and with no local model the run is blocked rather than silently "
-                  "doing nothing.",
+        "writes": "Each night it files yesterday's chat as that day's note, then moves what will still be true into "
+                  "MEMORY.md or a person's file, striking a line a newer one replaces. It never deletes a line, and "
+                  "with no local model the run is blocked, not skipped. Run it now after a long day to see the result sooner.",
         "produces": "notes"},
     "curation-agreement": {
-        "writes": "Nothing in memory. It reads the write trail and records one line in the "
-                  "job history: how many of curation's promotions you struck in the "
-                  "last week, and how many of your own additions curation had "
-                  "evidence for. No model is asked and nothing is sent anywhere.",
+        "writes": "Weekly, it writes nothing to memory: one line in the job history of how many promotions you struck "
+                  "and how many of your own additions curation had evidence for. Read it to judge whether to trust "
+                  "the nightly tidy-up. No model is asked.",
         "produces": "agreement-line"},
     "security-review": {
         "writes": "Verdict rows only, daily, so a verdict never reaches the seven-day staleness gate. It re-scans new or changed artefacts and stale MCP "

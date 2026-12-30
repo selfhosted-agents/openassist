@@ -22,20 +22,20 @@ curl -fsSL https://github.com/selfhosted-agents/openassist/releases/latest/downl
 ~/openassist/install.sh doctor
 ```
 
-It checks the download against the release's `SHA256SUMS`, pulls the published images and starts them in
-`~/openassist` (`OPENASSIST_DIR` moves it; `OPENASSIST_VERSION=X.Y.Z` picks another release). Open
-<http://127.0.0.1:8080>, make the account, add a model in Settings. The install needs no `python3`; the doctor (`install.sh doctor`) does.
+It checks the download against `SHA256SUMS`, pulls the published images and starts them in `~/openassist`
+(`OPENASSIST_DIR` moves it; `OPENASSIST_VERSION=X.Y.Z` picks another release). Open <http://127.0.0.1:8080>, make the
+account and add a model. The install needs no `python3`; the doctor does.
 
 ### What gets installed
 
-Three images, `openassist`, `openassist-gateway` and `openassist-smokescreen`, run as 14 containers (2 one-shot)
-([what each does](../how-it-works.md#the-containers)). Each is built from the tagged commit for amd64 and arm64,
+Three images (`openassist`, `openassist-gateway`, `openassist-smokescreen`) run as 14 containers, 2 one-shot
+([what each does](../how-it-works.md#the-containers)); each is built from the tagged commit for amd64 and arm64,
 CVE-scanned and attested.
 
 ### Verify a release
 
-`install.sh` checks the bundle against `SHA256SUMS` and refuses one that does not match. That catches a damaged or swapped download, not a release made by
-someone else. With a release's files downloaded, `gh` checks where they were built:
+`install.sh` refuses a bundle that does not match `SHA256SUMS`: that catches a damaged or swapped download, not a release
+made by someone else. With a release's files downloaded, `gh` checks where they were built:
 
 ```sh
 sha256sum -c SHA256SUMS        # macOS: shasum -a 256 -c SHA256SUMS
@@ -57,10 +57,10 @@ git clone https://github.com/selfhosted-agents/openassist.git && cd openassist
 
 - **Docker Engine:** `./install.sh` writes the socket's group to `.env`. By hand:
   `echo "OPENASSIST_DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> .env`.
-- **Ollama:** it listens on 127.0.0.1 alone by default, which the containers cannot reach. Set
-  `OLLAMA_HOST=<address>:11434` for the Ollama service and for the `ollama` command, using the Docker bridge address
-  `install.sh` printed: the containers reach it, other machines on your network do not. Also set
-  `OLLAMA_CONTEXT_LENGTH=32768`.
+- **Ollama:** `install.sh` says whether it found one running here; it never installs or starts one. Ollama listens on
+  127.0.0.1 alone by default, which the containers cannot reach. Set `OLLAMA_HOST=<address>:11434` for the Ollama service
+  and the `ollama` command, using the Docker bridge address `install.sh` printed: the containers reach it, other
+  machines do not. Also set `OLLAMA_CONTEXT_LENGTH=32768`.
 
 ## Stop, back up, update
 
@@ -72,4 +72,4 @@ git clone https://github.com/selfhosted-agents/openassist.git && cd openassist
 
 ## Next
 
-[First run](first-run.md): make the account, add a model, send a first chat and answer a first card.
+[First run](first-run.md): make the account and add a model. Then [Your first ten minutes](first-ten-minutes.md).

@@ -8,7 +8,7 @@ export const PATH = { stored: "/memory", held: "/memory/held", changes: "/memory
   persona: "/memory/persona", notes: "/memory/notes", import: "/memory/import", chat: "/chat", plugins: "/plugins" } as const;
 
 export const HEAD = {
-  sub: "What it knows, where each item came from, and what it was handed.",
+  sub: "What it knows, where each item came from, and what it was handed. Tidy memory now previews tonight's tidy-up (merge repeats, retire what is stale); nothing changes until you confirm.",
 } as const;
 
 /** The tiers of the Stored page, in the order the owner reads them. `view` is what `GET /memory/claims` takes. */
@@ -27,6 +27,8 @@ export const STORED = {
   search: "Search memory",
   scope: "Scope", allSpaces: "All spaces", noSpace: "No space",
   add: "Add a fact",
+  /** What Add a fact does, beside its button. */
+  addWhat: "Saves one line of yours in today's note; the nightly tidy-up files what lasts.",
   nothing: "Nothing matches.",
   first: { title: "Nothing is remembered yet.", hint: "Tell it something in a chat, or add a fact here." },
   showMore: "Show more",

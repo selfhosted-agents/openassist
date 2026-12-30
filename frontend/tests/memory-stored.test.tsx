@@ -256,6 +256,13 @@ describe("Memory › Stored", () => {
     await within(again).findByText("that reads like a secret");
   });
 
+  it("says in one line what Add a fact and Tidy memory now do, before either is tapped", async () => {
+    open({});
+    await screen.findByRole("button", { name: "Add a fact" });
+    expect(screen.getByText(/Saves one line of yours in today's note/)).toBeTruthy();
+    expect(screen.getByText(/Tidy memory now previews tonight's tidy-up .*nothing changes until you confirm/)).toBeTruthy();
+  });
+
   it("shows more of a tier by its cursor", async () => {
     const rows = Array.from({ length: 3 }, (_, i) => claim(`r${i}`, `Rent line ${i}`));
     open({ "view:head": { claims: rows.slice(0, 2), next: "cur1" }, "cursor:cur1": { claims: rows.slice(2), next: null } });

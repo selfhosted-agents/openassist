@@ -103,7 +103,11 @@
           "repository": "example/widgets",
           "last_release": "2026-10-01"
         },
-        "blurb": "Files issues in an example tracker."
+        "blurb": "Files issues in an example tracker.",
+        "examples": [
+          "List the open issues in an example tracker.",
+          "Summarise the newest one."
+        ]
       }
     },
     {
@@ -976,6 +980,183 @@
         "blurb": "one\ntwo"
       },
       "field": "entry.blurb"
+    },
+    {
+      "name": "three examples",
+      "document": {
+        "name": "example-widgets",
+        "tier": "medium",
+        "version": "1.0",
+        "block": {
+          "version": 1,
+          "servers": {
+            "widgets": {
+              "image": {
+                "kind": "oci",
+                "ref": "ghcr.io/example/widget-mcp-server",
+                "digest": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+              },
+              "hosts": [
+                "api.example.com"
+              ],
+              "secrets": [
+                {
+                  "name": "widgets-token",
+                  "kind": "token",
+                  "var": "WIDGETS_TOKEN"
+                }
+              ],
+              "tools": {
+                "create_issue": {
+                  "direction": "send"
+                }
+              }
+            }
+          }
+        },
+        "launch": {
+          "mcpServers": {
+            "widgets": {
+              "type": "stdio",
+              "command": "widgets-mcp",
+              "args": [
+                "--stdio"
+              ],
+              "env": {
+                "WIDGETS_REGION": "eu",
+                "WIDGETS_USER": "{{account}}"
+              }
+            }
+          }
+        },
+        "upstream": {
+          "repository": "example/widgets",
+          "last_release": "2026-10-01"
+        },
+        "blurb": "Files issues in an example tracker.",
+        "examples": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "field": "entry.examples"
+    },
+    {
+      "name": "an example over two lines",
+      "document": {
+        "name": "example-widgets",
+        "tier": "medium",
+        "version": "1.0",
+        "block": {
+          "version": 1,
+          "servers": {
+            "widgets": {
+              "image": {
+                "kind": "oci",
+                "ref": "ghcr.io/example/widget-mcp-server",
+                "digest": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+              },
+              "hosts": [
+                "api.example.com"
+              ],
+              "secrets": [
+                {
+                  "name": "widgets-token",
+                  "kind": "token",
+                  "var": "WIDGETS_TOKEN"
+                }
+              ],
+              "tools": {
+                "create_issue": {
+                  "direction": "send"
+                }
+              }
+            }
+          }
+        },
+        "launch": {
+          "mcpServers": {
+            "widgets": {
+              "type": "stdio",
+              "command": "widgets-mcp",
+              "args": [
+                "--stdio"
+              ],
+              "env": {
+                "WIDGETS_REGION": "eu",
+                "WIDGETS_USER": "{{account}}"
+              }
+            }
+          }
+        },
+        "upstream": {
+          "repository": "example/widgets",
+          "last_release": "2026-10-01"
+        },
+        "blurb": "Files issues in an example tracker.",
+        "examples": [
+          "one\ntwo"
+        ]
+      },
+      "field": "entry.examples"
+    },
+    {
+      "name": "no example at all",
+      "document": {
+        "name": "example-widgets",
+        "tier": "medium",
+        "version": "1.0",
+        "block": {
+          "version": 1,
+          "servers": {
+            "widgets": {
+              "image": {
+                "kind": "oci",
+                "ref": "ghcr.io/example/widget-mcp-server",
+                "digest": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+              },
+              "hosts": [
+                "api.example.com"
+              ],
+              "secrets": [
+                {
+                  "name": "widgets-token",
+                  "kind": "token",
+                  "var": "WIDGETS_TOKEN"
+                }
+              ],
+              "tools": {
+                "create_issue": {
+                  "direction": "send"
+                }
+              }
+            }
+          }
+        },
+        "launch": {
+          "mcpServers": {
+            "widgets": {
+              "type": "stdio",
+              "command": "widgets-mcp",
+              "args": [
+                "--stdio"
+              ],
+              "env": {
+                "WIDGETS_REGION": "eu",
+                "WIDGETS_USER": "{{account}}"
+              }
+            }
+          }
+        },
+        "upstream": {
+          "repository": "example/widgets",
+          "last_release": "2026-10-01"
+        },
+        "blurb": "Files issues in an example tracker.",
+        "examples": []
+      },
+      "field": "entry.examples"
     },
     {
       "name": "a block of version 2",

@@ -13,6 +13,7 @@ A field in bold is required.
 | **`name`** | string | The plugin's name, as `checked:<name>` and the file's own name say it. A few names are kept for the console's routes, which a schema cannot list; the reader refuses them. |
 | **`tier`** | one of `"low"`, `"medium"`, `"high"` | The tier the risk profile should compute; a card and a room use the computed one, and a test holds the two together. |
 | `blurb` | string | One sentence the Add cards and Plugins page show under the name, at most 160 characters with no control character. Not checked. |
+| `examples` | list of string | One or two things to ask once the plugin is installed, shown on its card: plain, generic and fictional lines of at most 100 characters. Not checked. |
 | `notes` | map of string | By tool, a line for the model alone on its description. Not checked. |
 | `load_with` | map of list of string | Tools loaded with it. |
 | `then` | map of string | A read run after it at Allow; its answer joins the tool's. |

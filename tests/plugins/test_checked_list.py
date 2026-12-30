@@ -101,6 +101,27 @@ def test_a_blurb_is_a_sentence_about_an_entry_and_not_part_of_what_was_checked(t
     assert reworded.source_digest == first.source_digest
 
 
+def test_every_entry_the_list_ships_has_one_or_two_example_asks_each_one_plain_line():
+    for name, listed in checked.load().items():
+        assert 1 <= len(listed.entry.examples) <= 2, name
+        assert all(1 <= len(ask) <= 100 and "\n" not in ask for ask in listed.entry.examples), name
+
+
+def test_examples_are_a_sentence_about_an_entry_and_not_part_of_what_was_checked(tmp_path):
+    """Like the blurb: adding or rewording them moves no pin, and the entry a staged source records is the entry without them."""
+    plain = widgets.entry_dict()
+    said = {**copy.deepcopy(plain), "examples": ["List the open issues in alice/widgets."]}
+    first, second = checked.load(write(tmp_path, plain))["widgets"], checked.load(write(tmp_path, said))["widgets"]
+    assert second.entry.examples == ("List the open issues in alice/widgets.",) and first.entry.examples == ()
+    assert first.source_digest == second.source_digest and "examples" not in second.raw
+
+
+@pytest.mark.parametrize("examples", [[], ["a", "b", "c"], ["two\nlines"], [""], ["x" * 101], "one ask", [7], None])
+def test_examples_that_are_not_one_or_two_plain_lines_refuse_the_list(tmp_path, examples):
+    with pytest.raises(StoreError, match="examples"):
+        checked.load(write(tmp_path, {**widgets.entry_dict(), "examples": examples}))
+
+
 @pytest.mark.parametrize("blurb", ["", "x" * 161, "two\nlines", "a\u2028b", "bell\x07", 7, None])
 def test_a_blurb_that_is_not_one_plain_line_of_at_most_160_characters_refuses_the_list(tmp_path, blurb):
     with pytest.raises(StoreError, match="blurb"):

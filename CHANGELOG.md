@@ -12,6 +12,16 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - The phone's tab bar is Today, Chat, History and Memory, with Tasks, Spaces and Plugins in More. A screen that needs a
   computer shows one "Set up on a computer" row with the console's address. The home-screen app's manifest has an `id`
   and `scope`, its bars keep clear of the notch and home indicator, and a repo test fails on any device sniffing.
+- An installed plugin's card shows one or two example asks ("Try asking"), from a new `examples` field of the checked
+  list's entries; it is not part of what a pin checks. A new docs page, Your first ten minutes, is linked from the
+  install's closing lines.
+
+### Changed
+- Memory says in one line what Add a fact and Tidy memory now do, and the curation job's text on the Tasks page is cut
+  to what it does and when to read it.
+- The install and the first-run model step say whether an Ollama is already running on this machine ("found Ollama
+  running on this machine at 127.0.0.1:11434", or "no Ollama found"), and that neither the install nor OpenAssist starts
+  Ollama or loads a model.
 
 ## [0.1.2] - 2026-12-30
 

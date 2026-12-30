@@ -22,7 +22,7 @@ export default function AddFact({ onAdd, onClose }: {
     if (said) setRefused(said); else onClose();
   }
   return (
-    <Sheet title="Add a fact" description="Saved as your own words." onClose={onClose} width="w-[min(30rem,92vw)]">
+    <Sheet title="Add a fact" description="Saved as your own words in today's note." onClose={onClose} width="w-[min(30rem,92vw)]">
       <form className="flex flex-col gap-4 p-4" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void add(); }}>
         <Field label="Fact" value={text} autoFocus onChange={(e) => setText(e.target.value)}
           placeholder="e.g. My favourite colour is green" error={refused} />

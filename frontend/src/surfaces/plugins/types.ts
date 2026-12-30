@@ -23,6 +23,8 @@ export type Plugin = {
   version?: string;
   /** The checked list's one line about it, for a plugin it vouches for. */
   blurb?: string;
+  /** One or two things to ask once it is installed, from the checked list; the card shows them. */
+  examples?: string[];
   /** Where it came from, as the install was asked for it: `checked:<name>`, `registry:<name>` or `package:<https url>#sha256=<hex>`. */
   source?: string;
   /** `checked` while the checked list vouches for the build installed. */

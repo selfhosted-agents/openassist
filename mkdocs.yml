@@ -130,6 +130,7 @@ nav:
       - What it is: index.md
       - Install: get-started/install.md
       - First run: get-started/first-run.md
+      - Your first ten minutes: get-started/first-ten-minutes.md
       - FAQ: project/faq.md
       - Compared with others: project/compare.md
       - Status: project/status.md

@@ -41,6 +41,9 @@ def test_every_rule_of_the_schema_is_the_parsers_constant():
         "/properties/name/pattern": anchored(NAME),
         "/properties/tier/enum": [t.value for t in Tier],
         "/properties/blurb/pattern": anchored(block.BLURB),
+        "/properties/examples/minItems": 1,
+        "/properties/examples/maxItems": block.MAX_EXAMPLES,
+        "/properties/examples/items/pattern": anchored(block.EXAMPLE),
         "/properties/notes/propertyNames/pattern": anchored(TOOL_PIN),
         "/properties/notes/additionalProperties/pattern": anchored(block.NOTE),
         "/properties/load_with/propertyNames/pattern": anchored(TOOL_PIN),
@@ -69,7 +72,7 @@ def test_every_rule_of_the_schema_is_the_parsers_constant():
 def test_the_schema_names_exactly_the_keys_the_parser_reads():
     schema = load(SCHEMA)
     assert schema["required"] == ["name", "tier", "block", "launch"]
-    assert set(schema["properties"]) == {"name", "tier", "block", "launch", "version", "digest", "upstream", "blurb", "notes", "load_with", "then"}
+    assert set(schema["properties"]) == {"name", "tier", "block", "launch", "version", "digest", "upstream", "blurb", "notes", "load_with", "then", "examples"}
     server = schema["$defs"]["server"]
     assert server["required"] == ["image"] and list(server["properties"]) == ["image", *block.SERVER_KEYS]
     assert list(schema["$defs"]["tool"]["properties"]) == list(block.CHECKED_TOOL_KEYS)

@@ -17,6 +17,9 @@ import type { Provider } from "./Steps";
  *  is the server's own and already says what to do, so no generic advice follows it. */
 export type Plain = { line: string; details?: string; unreachable?: boolean; fixed?: boolean };
 
+/** The catalog's slug for Ollama on this machine (`core/config/roles.LOCAL_PROVIDER_SLUG`): the one provider the step finds rather than sets up. */
+export const OLLAMA_SLUG = "ollama-local";
+
 /** The code the console answers a listing with when Ollama on this machine could not be reached (`core/inference/ollama_reach.CODE`): its sentence is the
  *  doctor's fix, shown whole. */
 export const OLLAMA_UNREACHABLE = "ollama_unreachable";
@@ -153,12 +156,17 @@ export function Trial({ provider, ids, listing, model, setModel, trying }: {
   if (ids === null) return <p role="status" className="m-0 text-center text-body text-fg-dim">Asking it which models it has…</p>;
   if (!ids.length) {
     return <p role="alert" className="m-0 text-center text-body text-stop">{provider.on_machine || provider.group === "local"
-      ? `It has no models yet. Download one that can use tools first (for Ollama: ${PULL_TOOL_MODEL}, about 9 GB), then press Check again.`
+      ? `It has no models yet, and OpenAssist does not download one. Pull one that can use tools first (for Ollama: ${PULL_TOOL_MODEL}, about 9 GB), then press Check again.`
       : "It lists no models. Check the account, then press Check again."}</p>;
   }
   const offered = chatModels(ids, [first.ids === ids ? first.model : model, model]);
   return (
     <div className="flex flex-col gap-3" data-testid="trial">
+      {provider.slug === OLLAMA_SLUG ? (
+        <p data-testid="found-ollama" className="m-0 text-body text-fg-dim">
+          {`Found Ollama running on this machine, with ${ids.length} model${ids.length === 1 ? "" : "s"} already pulled. OpenAssist did not start it or load a model.`}
+        </p>
+      ) : null}
       {offered.length > 1 ? (
         <Field as="select" label="Model" mono value={model} onChange={(e) => setModel(e.target.value)}
           hint="This model answers your chats. You can change it, or add a backup, in Models later.">

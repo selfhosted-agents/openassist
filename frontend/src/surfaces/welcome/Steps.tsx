@@ -18,7 +18,7 @@ import { TierMark } from "../../kernel/ui/Tier";
 import { Proactivity } from "../../kernel/ui/Proactivity";
 import type { Setting } from "../settings/parts";
 import { endpointLater } from "./resume";
-import { PlainError, Trial, modelWords, sameAddress, type Plain, type Trying } from "./Trial";
+import { OLLAMA_SLUG, PlainError, Trial, modelWords, sameAddress, type Plain, type Trying } from "./Trial";
 
 export type Provider = Standable & {
   slug: string; name?: string; group: string; on_machine?: boolean; needs_key?: boolean; has_key?: boolean; base_url?: string | null; suggest_chain_head?: string | null;
@@ -33,6 +33,7 @@ export function providerSays(p: Provider): string {
   /* A gateway the catalog names with what it is, in its own brackets ("FreeLLMAPI (free models, one endpoint)"), says that; the plain custom row says what any custom endpoint is. */
   const named = /[—(]\s*(.+?)\)?$/.exec(p.name ?? "")?.[1];
   if (p.group === "custom") return p.slug !== "custom" && named ? `${named.charAt(0).toUpperCase()}${named.slice(1)}.` : "Any service that works like OpenAI.";
+  if (p.slug === OLLAMA_SLUG) return "Uses an Ollama already running on this machine. OpenAssist does not install or start it.";
   if (p.on_machine) return "Runs on your machine or network.";
   return p.needs_key ? "Needs your API key" : "No key needed.";
 }

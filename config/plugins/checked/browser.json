@@ -2,6 +2,7 @@
   "name": "browser",
   "tier": "medium",
   "blurb": "A headless browser for the sites it lists.",
+  "examples": ["Open the-internet.herokuapp.com and list the example pages it links to."],
   "notes": {
     "browser_click": "target is the ref only, e.g. e39. If its answer holds no page, call browser_snapshot next to read the page.",
     "browser_drag": "Its answer holds no page: call browser_snapshot next to read the page.",
