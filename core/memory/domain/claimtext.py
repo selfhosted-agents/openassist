@@ -1,12 +1,15 @@
 """The text checks a model's claim goes through: was the quote said (`grounded`), does the claim say
 only what it says (`faithful`), does memory already say it (`containment`, `content_share`), can one claim
-supersede another (`related`), was the quote asked rather than said (`asked`). Pure string functions.
+supersede another (`related`), was the quote asked rather than said (`asked`), or a one-off task
+(`requested`). Pure string functions.
 """
 
 from __future__ import annotations
 
 import bisect
 import re
+import unicodedata
+from types import MappingProxyType
 
 #: A claim taking less than this share of its content words from its quote says more and is dropped
 #: (`faithful`). Measured on a 7B: grounded rewrites scored 0.75+, an injected one 0.5.
@@ -22,21 +25,39 @@ _WS = re.compile(r"\s+")
 _WORD = re.compile(r"[A-Za-z0-9]+")
 #: The letter an apostrophe leaves behind: Dana's, isn't, I'm, he'd.
 _CONTRACTION = re.compile(r"(?<=[A-Za-z])['\u2019][A-Za-z]\b")
+#: One spelling for the words two spellings of English split: -our/-or ("favourite"), -ise/-ize and -re/-er (`_spell`), so a fact and its other spelling are one fact. The endings are the ones a word that merely contains "our" or "ise" ("four", "hour", "rise") does not carry.
+_OUR = re.compile(r"(?<=[a-z]{3})our(?=(?:s|ed|ing|ite|ites|ful|able|less|ers?|hood|ist|y)?$)")
+_IZE = re.compile(r"(?<=[a-z]{3})is(?=(?:e|es|ed|ing|ation|ations)$)")
+_ER = re.compile(r"(?<=[a-z][bcdfghjklmnpqrstvwxz])re$")
+_US = MappingProxyType({"grey": "gray", "tyre": "tire", "licence": "license", "defence": "defense", "offence": "offense", "catalogue": "catalog", "programme": "program",
+       "judgement": "judgment", "ageing": "aging", "mum": "mom", "aluminium": "aluminum", "plough": "plow", "cosy": "cozy", "pyjamas": "pajamas",
+       "travelling": "traveling", "travelled": "traveled", "cancelled": "canceled"})
+
+
+def _spell(word: str) -> str:
+    """`word` (lower case) in one spelling: the American one for the pairs above."""
+    word = _US.get(word, word)
+    return _ER.sub("er", _IZE.sub("iz", _OUR.sub("or", word)))
+
+
+def _plain(text: str) -> str:
+    """`text` without accents ("café" is "cafe")."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text or "") if not unicodedata.combining(c))
 
 
 def _words(text: str) -> list[str]:
-    """The content words of `text` in order: stopwords out, rewrite words kept.
+    """The content words of `text` in order: stopwords out, rewrite words kept, each in one spelling (`_spell`).
 
     One-letter words and single digits count ("vitamin D", "plan b"), except i, a, a leading A and the
     letter an apostrophe leaves. Merging less is safe: a repeat beats a lost correction."""
     words = []
-    for i, token in enumerate(_WORD.findall(_CONTRACTION.sub("", text or ""))):
+    for i, token in enumerate(_WORD.findall(_CONTRACTION.sub("", _plain(text)))):
         w = token.lower()
         if len(token) == 1 and not token.isdigit():
             if w != "i" and token != "a" and not (token == "A" and i == 0):
                 words.append(w)
         elif w not in _STOPWORDS:
-            words.append(w)
+            words.append(_spell(w))
     return words
 
 

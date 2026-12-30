@@ -147,7 +147,7 @@ def memory_changes(conn: sqlite3.Connection, memory: memory_types.MemoryService,
     # the summary below counts none of them). A run that did not finish still has its row, since the owner may need to act on it, and so has a run that
     # held something back (`held-for-space` writes no file and no audit id, only a decision row; a head change held for the owner is `pending-head`): "so the owner sees what waited".
     runs = conn.execute(
-        "SELECT trace_id, started_ts, ended_ts, status, output FROM runs WHERE job = ? "
+        "SELECT trace_id, started_ts, ended_ts, status, output, source FROM runs WHERE job = ? "
         "AND (COALESCE(status, '') NOT LIKE 'ok%' OR EXISTS (SELECT 1 FROM memory_writes w WHERE w.trace_id = runs.trace_id "
         "AND w.committed_ms IS NOT NULL AND w.path NOT LIKE 'sources/%') "
         "OR EXISTS (SELECT 1 FROM memory_decisions d WHERE d.trace_id = runs.trace_id AND d.decision IN ('held-for-space', 'pending-head'))) "
@@ -171,7 +171,8 @@ def memory_changes(conn: sqlite3.Connection, memory: memory_types.MemoryService,
                 memory_types.run_sentence(r["status"] or "", wrote=wrote, output=r["output"] or ""))
         out.append({"when": r["ended_ts"] or r["started_ts"], "what": said, "run": r["trace_id"],
                     "status": r["status"], "decisions": decisions_of(conn, r["trace_id"]),
-                    "by": "curator", "added": [t for t, _ in edit.added],
+                    # A run the owner started by hand (`memory_types.BY_HAND_SOURCE`) is theirs; the rest is the clock's, called the overnight tidy-up.
+                    "by": "you" if r["source"] == memory_types.BY_HAND_SOURCE else "curator", "added": [t for t, _ in edit.added],
                     "removed": [t for t, _ in edit.removed],
                     "revertible": done["revertible"], "reverted": done["reverted"]})
     for trace in others:

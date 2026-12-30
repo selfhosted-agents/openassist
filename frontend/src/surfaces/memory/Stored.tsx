@@ -29,7 +29,7 @@ function Hero() {
   const t = totals.data;
   /* THE GROUPS ADD UP TO THE TOTAL: every fact carries one label, so the figures after "facts" are the labels the server counts, none left out. A label nothing carries is not drawn, except the three the legend names. */
   const facts: [string, number | undefined][] = [
-    ["facts", t?.claims], ["yours", t?.own], ["from others", t?.outside], ["from a web page", t?.tainted],
+    ["facts", t?.claims], ["yours", t?.own], ["from others", t?.outside], ["from a page or the assistant", t?.tainted],
     ...((t?.imported ?? 0) > 0 ? [["imported", t?.imported] as [string, number | undefined]] : []),
     ...((t?.unlabeled ?? 0) > 0 ? [["no label", t?.unlabeled] as [string, number | undefined]] : [])];
   return (

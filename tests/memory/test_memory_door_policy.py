@@ -177,6 +177,16 @@ def test_a_policy_nobody_can_read_leaves_every_hit_out(home, monkeypatch):
         "Nothing in the memory folder matches")
 
 
+def test_a_digest_row_says_when_the_question_was_searched_and_nothing_matched(home):
+    """The receipt reads it (`presenter.did_by_trace`): a turn that never searched, or found a claim, leaves it blank."""
+    door = door_for(home)
+    assert door.digest(Turn(run="r-none", words="quokka houseboat itinerary", depth=8), CLEAN).hits.startswith(rank.NO_MATCH)
+    assert door.digest(Turn(run="r-hit", words="lease renews March", depth=8), CLEAN).hits != rank.NO_MATCH
+    door.digest(Turn(run="r-quiet", words="", depth=8), CLEAN)
+    said = {run: [r["namespace"] for r in rows(home, run=run, kind="digest")] for run in ("r-none", "r-hit", "r-quiet")}
+    assert said == {"r-none": [door_mod.NO_MATCH_ROW], "r-hit": [""], "r-quiet": [""]}
+
+
 @pytest.mark.parametrize("posture, label", [(CLEAN, "[own]"), (WEB, "[tainted-derived]"),
                                             (Seen(memory=True), "[own]"), (None, "[tainted-derived]")])
 def test_a_write_to_an_always_namespace_is_labelled_by_the_posture_it_was_made_under(

@@ -265,7 +265,7 @@ def memory_curate(request: Request, body: dict = Body(default={})) -> dict:
     """Queue the curation job now, once (it runs in the room), or, given `day`, run extraction and
     curation SYNCHRONOUSLY for that day; the nightly run and the Run-now button never send `day`.
     "Tidy memory now" plans then acts, each step a job off the request (`core.jobs.tidyplan.start`), since a local model takes minutes:
-    `{preview: true}` starts the preview, writing nothing (`builtin.preview_tidy`); `{plan}` starts making exactly that plan, or 409s at
+    `{preview: true}` starts the preview of today's note, writing nothing (`builtin.preview_tidy`), and answers the `day` it read; `{plan}` starts making exactly that plan, or 409s at
     once when the preview is gone. Either answers the job at once; `GET /memory/curate/jobs/{job}` reads it back until it is done. While another
     step runs, a step of the other kind is a 409 `busy` and the plan stays confirmable: the page waits and sends it again."""
     db = request.app.state.openassist_db
@@ -273,7 +273,7 @@ def memory_curate(request: Request, body: dict = Body(default={})) -> dict:
         def look() -> dict:
             with contextlib.closing(migrations.connect(db)) as c:
                 outcome, plan, decisions = builtin_mod.preview_tidy(c)
-            return {"preview": True, "plan": plan, "status": outcome.status, "what": outcome.detail, "decisions": decisions}
+            return {"preview": True, "plan": plan, "day": tidyplan.day_of(plan), "status": outcome.status, "what": outcome.detail, "decisions": decisions}
         try:
             return tidyplan.start("preview", look).said()
         except tidyplan.Busy as exc:

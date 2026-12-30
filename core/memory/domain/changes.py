@@ -12,7 +12,12 @@ from dataclasses import dataclass, field
 from core.memory.domain import claimedit
 from core.util.plural import plural
 
-__all__ = ["Edit", "by_of", "parse", "sentence", "run_sentence"]
+__all__ = ["Edit", "BY_HAND_SOURCE", "by_of", "parse", "sentence", "run_sentence"]
+
+#: The `runs.source` of a memory upkeep run the owner started by hand (Run now, `openassist memory curate`, Tidy memory now): Changes names
+#: it theirs, not the overnight run's. Not one of `core.runs.states.HUMAN_SOURCES`: it is no turn, so nothing that counts a person's tasks
+#: or lets one be critiqued should count it.
+BY_HAND_SOURCE = "manual"
 
 #: `- text — source`, a live claim line.
 _CLAIM = re.compile(r"^- (?P<text>.+?) — (?P<source>.*?)\s*$")

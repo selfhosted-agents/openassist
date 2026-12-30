@@ -17,7 +17,7 @@ import { Loaded } from "../../kernel/ui/State";
 
 import { useMemory } from "./context";
 import { Plate, PlateRow, REACH } from "../../kernel/ui/claims/parts";
-import { SAID } from "./words";
+import { SAID, ranAsRun } from "./words";
 
 const PAGE = 30;
 const BY = { curator: "the overnight tidy-up", you: "you", assistant: "the assistant", system: "the system" } as const;
@@ -73,7 +73,7 @@ export default function ChangesTab() {
                       <Diff removed={row.removed} added={row.added} />
                       <p className="m-0 mt-2 flex flex-wrap items-center gap-x-2 text-meta text-fg-dimmer">
                         <span>{when(row.when)}</span><span>· {BY[row.by] ?? row.by}</span>
-                        {row.by === "curator" ? (
+                        {ranAsRun(row) ? (
                           <Link to={`/chat/run/${encodeURIComponent(row.run)}`} className={`text-fg-dim no-underline hover:text-brand ${REACH}`}>· See the run</Link>
                         ) : null}
                       </p>
