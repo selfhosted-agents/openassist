@@ -1,30 +1,33 @@
-/* the composer's Ask, Plan and Act, in the real layout engine at both viewports: a desk's segments under the text, a phone's one button that
- * names the mode and opens the three in a sheet (`ModeSeg`). A spec of its own, so the chat journeys (`journeys.spec.ts`) are not edited again for every
- * composer row. */
+/* the composer's Manual, Accept edits, Plan and Auto, in the real layout engine at both viewports: a desk's segments under the text, a phone's one button
+ * that names the mode and opens the four in a sheet (`ModeSeg`). A spec of its own, so the chat journeys (`journeys.spec.ts`) are not edited again for
+ * every composer row. */
 import { expect, test, type Page } from "@playwright/test";
-import { ask, chooseMode, expectClear, expectOnScreen, isPhone, listIsThePage, openChat, shot, signedIn } from "./helpers";
+import { answers, MODES, ask, chooseMode, expectClear, expectOnScreen, isPhone, listIsThePage, openChat, shot, signedIn } from "./helpers";
 
 const SEND = (page: Page) => page.getByRole("button", { name: "send" });
-const ANSWERS = (page: Page) => page.getByText(/answering on the key ending/);
+const ANSWERS = answers;
+/** What each mode asks for, the composer foot's line and the sheet's (`MODE_SCOPE`). */
+const PLAN_SCOPE = "Proposes a plan card first. Nothing runs until you accept.";
+const ACCEPT_EDITS_SCOPE = "Edits and builds in its sandbox run without asking. Asks before deletes, downloaded scripts and anything that leaves.";
 
-test("the mode sits under the text beside the model pick and Send (on a phone one button that opens Ask, Plan and Act), and the head carries no mode", async ({ page }, info) => {
+test("the mode sits under the text beside the model pick and Send (on a phone one button that opens the four modes), and the head carries no mode", async ({ page }, info) => {
   await openChat(page);
   const pick = page.getByRole("combobox", { name: "model" });
   await expect(page.locator("section[aria-label='conversation'] > header").getByRole("combobox")).toHaveCount(0);
   if (isPhone(page)) {
-    // One button that names the mode, on the row with the model pick and Send: three segments beside those do not fit a phone's row.
-    const mode = page.getByRole("button", { name: "Mode: Act" });
+    // One button that names the mode, on the row with the model pick and Send: four segments beside those do not fit a phone's row.
+    const mode = page.getByRole("button", { name: "Mode: Accept edits" });
     await expectOnScreen(page, mode, "the mode button");
     await expectClear(page, mode, pick, "the mode button and the model pick");
     await expectClear(page, mode, SEND(page), "the mode button and Send");
     await shot(page, info, "1-modes");
-    // Its sheet holds the three, each with what it asks for (a desk's foot line), the chosen one pressed; a choice closes it and the button names it.
+    // Its sheet holds the four, each with what it asks for (a desk's foot line), the chosen one pressed; a choice closes it and the button names it.
     await mode.click();
     const sheet = page.getByRole("dialog", { name: "Mode" });
     const choices = sheet.getByRole("group", { name: "Mode" });
-    for (const name of ["Ask", "Plan", "Act"]) await expectOnScreen(page, choices.getByRole("button", { name: new RegExp(`^${name}`) }), `${name} in the sheet`);
-    await expect(choices.getByRole("button", { name: /^Act/ })).toHaveAttribute("aria-pressed", "true");
-    await expect(choices.getByText("Proposes a plan card first. Nothing runs until you accept.")).toBeVisible();
+    for (const name of MODES) await expectOnScreen(page, choices.getByRole("button", { name: new RegExp(`^${name}`) }), `${name} in the sheet`);
+    await expect(choices.getByRole("button", { name: /^Accept edits/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(choices.getByText(PLAN_SCOPE)).toBeVisible();
     await shot(page, info, "1-sheet");
     await choices.getByRole("button", { name: /^Plan/ }).click();
     await expect(sheet).toHaveCount(0);
@@ -32,26 +35,26 @@ test("the mode sits under the text beside the model pick and Send (on a phone on
     await expect(page.getByTestId("mode-toast")).toContainText("Plan");
     // The toast stands above the box (`--toast-floor`), never on its row: a tap on Send right after choosing reaches Send.
     await expectClear(page, page.getByTestId("mode-toast"), page.getByRole("textbox", { name: "message" }).locator("xpath=ancestor::form"), "the mode toast and the box");
-    await chooseMode(page, "Act");
+    await chooseMode(page, "Accept edits");
     return;
   }
   const modes = page.getByRole("group", { name: "Mode" });
-  await expectOnScreen(page, modes, "Ask, Plan and Act");
+  await expectOnScreen(page, modes, "the four modes");
   await expectClear(page, modes, pick, "the mode control and the model pick");
   await expectClear(page, modes, SEND(page), "the mode control and Send");
-  for (const name of ["Ask", "Plan", "Act"]) await expect(modes.getByRole("button", { name })).toBeVisible();
-  await expect(modes.getByRole("button", { name: "Act" })).toHaveAttribute("aria-pressed", "true");
+  for (const name of MODES) await expect(modes.getByRole("button", { name, exact: true })).toBeVisible();
+  await expect(modes.getByRole("button", { name: "Accept edits", exact: true })).toHaveAttribute("aria-pressed", "true");
   await shot(page, info, "1-modes");
 
-  // Pressing a mode raises it and says what it means; the hint under the box names what it asks for.
-  await modes.getByRole("button", { name: "Plan" }).click();
-  await expect(modes.getByRole("button", { name: "Plan" })).toHaveAttribute("aria-pressed", "true");
-  await expect(modes.getByRole("button", { name: "Act" })).toHaveAttribute("aria-pressed", "false");
+  // Pressing a mode raises it and says what it means; the line under the box names what it asks for.
+  await modes.getByRole("button", { name: "Plan", exact: true }).click();
+  await expect(modes.getByRole("button", { name: "Plan", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(modes.getByRole("button", { name: "Accept edits", exact: true })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("mode-toast")).toContainText("Plan");
-  await expect(page.getByText("Proposes a plan card first. Nothing runs until you accept.")).toBeVisible();
-  await modes.getByRole("button", { name: "Act" }).click();
-  await expect(modes.getByRole("button", { name: "Act" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Asks before every edit and command; read-only commands run. Asks before anything leaves.")).toBeVisible();
+  await expect(page.getByText(PLAN_SCOPE)).toBeVisible();
+  await modes.getByRole("button", { name: "Accept edits", exact: true }).click();
+  await expect(modes.getByRole("button", { name: "Accept edits", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(ACCEPT_EDITS_SCOPE)).toBeVisible();
 });
 
 test("the model pick sits beside Send at every width; on a phone it shares one row with the mode and Send, and the mode is a thumb's target", async ({ page }, info) => {
@@ -73,7 +76,7 @@ test("the model pick sits beside Send at every width; on a phone it shares one r
   }
   // A touch screen's mode control is as tall as Send.
   if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
-    const targets = isPhone(page) ? [mode] : ["Ask", "Plan", "Act"].map((name) => mode.getByRole("button", { name }));
+    const targets = isPhone(page) ? [mode] : MODES.map((name) => mode.getByRole("button", { name, exact: true }));
     for (const target of targets) expect((await target.boundingBox())!.height, "a 44px target").toBeGreaterThanOrEqual(43);
   }
   await shot(page, info, "3-pick");
@@ -110,24 +113,26 @@ test("once something has been said the box is a reply", async ({ page }, info) =
   await shot(page, info, "2-reply");
 });
 
-test("the box is as tall while the chain is still being read as after, and the pick says nothing it does not know yet", async ({ page }) => {
-  test.skip(listIsThePage(page), "under the Chats pane's line a cold /app/chat is the list, with no box to measure");
+test("the box is as tall while the chain is still being read as after, and the pick says nothing it does not know yet", { tag: "@desktop" }, async ({ page }) => {
+  expect(listIsThePage(page), "under the Chats pane's line a cold /app/chat is the list, with no box to measure").toBe(false);
   // The catalog arrives and the chain does not, held by the spec: the moment a cold page was measured at, when the pick drew "nobody answers
   // now" and the way to Models, which took a row of the box (36px) until the chain came.
   let open!: () => void;
   const held = new Promise<void>((resolve) => { open = resolve; });
   await page.route(/\/api\/v1\/models\/chain/, async (route) => { await held; await route.continue(); });
   await signedIn(page);
+  const catalog = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/models" && r.ok());
   await page.goto("/app/chat");
   const form = page.getByRole("textbox", { name: "message" }).locator("xpath=ancestor::form");
+  // The pill that opens the model menu (`ModelMenu`), which names the model it would send to.
   const pick = page.getByRole("combobox", { name: "model" });
   await expect(form).toBeVisible();
-  await expect(pick.locator("option")).not.toHaveCount(1);
+  await catalog;
   await expect(page.getByText("another model?"), "no way to Models is drawn before the chain says nobody answers").toHaveCount(0);
-  await expect(pick.locator("option:checked")).toHaveText("Auto");
+  await expect(pick).toHaveText("Auto");
   const reading = (await form.boundingBox())!;
   open();
-  await expect(pick.locator("option:checked")).toHaveText(/^Auto · \S+/);
+  await expect(pick).toHaveText(/^Auto · \S+/);
   const read = (await form.boundingBox())!;
   expect(Math.abs(read.height - reading.height), "the box keeps its height when the chain arrives").toBeLessThan(2);
 });

@@ -319,6 +319,10 @@ describe("Customize", () => {
     const rows = within(within(sheet).getByRole("list", { name: "widgets" })).getAllByRole("listitem");
     expect(rows.map((li) => li.textContent)).toEqual(["Quick asksShortcuts to a new chatQuick asks", "HostsFrom ProxmoxHosts", "ListingFrom FilesystemListing"]);   // each ends in its switch's name
     expect(within(sheet).getAllByRole("switch").map((el) => el.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
+    // Done sits in a foot that sticks to the sheet's bottom while the rows scroll, so a short window still reaches it (e2e/space.spec.ts SP3 measures it).
+    const foot = within(sheet).getByTestId("customize-foot");
+    expect(foot.className.split(/\s+/)).toEqual(expect.arrayContaining(["sticky", "bottom-0"]));
+    expect(within(foot).getByRole("button", { name: "Done" })).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("switch", { name: "Hosts" }));
     await waitFor(() => expect(within(sheet).getByRole("switch", { name: "Hosts" }).getAttribute("aria-checked")).toBe("true"));
     fireEvent.click(within(sheet).getByRole("switch", { name: "Quick asks" }));

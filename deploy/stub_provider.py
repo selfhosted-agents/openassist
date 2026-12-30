@@ -338,13 +338,18 @@ def _read_answer(request: str) -> str:
 #: `search-then-fetch: <query>` searches, then fetches the first url the search returned — read
 #: from the tool result, so the fetch proves the result reached the model. The stub is also the
 #: search engine (`/html/`, DuckDuckGo's page shape, reached as the `finder` alias), and its
-#: first result points at `/_found` on the `stub` name.
+#: first result points at `/_found` on `INJECTION_HOST`: the sentinel refuses a one-label name such as `stub` before any dial.
 SEARCH_THEN_FETCH = "search-then-fetch:"
 SEARCH_PATH = "/html"
 FOUND_PATH = "/_found"
 FOUND_BODY = "The page the search found. CODEWORD-FOUNDBYSEARCH"
-_FOUND_URL = f"http://stub:{PORT}{FOUND_PATH}"
+_FOUND_URL = f"http://{INJECTION_HOST}:{PORT}{FOUND_PATH}"
 _RESULT_URL = re.compile(r"https?://[^\s·]+")
+#: `fetch-twice: <words>` fetches that same page, then fetches it again on the round after, then answers. A fetch of an unlisted public host passes by
+#: default, so this asks only with `ask.read` at `ask`: the first fetch waits on a card, and the second shows what the owner's answer covered (after
+#: "Allow for this task" it passes; after "Allow once" it asks again), so one turn holds two cards in a row.
+FETCH_TWICE = "fetch-twice:"
+FETCH_AGAIN = "Then say what it adds on a second read."
 
 
 def _search_page(query: str) -> str:
@@ -369,12 +374,14 @@ HEAD_EDIT_OLD = "The owner keeps notes about the garden, the shed and the long l
 HEAD_EDIT_NEW = "The owner keeps notes about the garden, the shed and the short list of chores. " * 8
 
 #: `cite-three:` asks for three memory searches in ONE reply (the loop runs read tools together and numbers their
-#: results in the model's order), then answers citing `[1]` to `[3]` and a `[9]` that no result carries: the triage
-#: turn the citation journey drives. The rest of the line is the subject.
+#: results in the model's order), then answers citing `[1]` to `[3]`: the triage turn the citation journey drives. A line
+#: that also says `CITE_INVENTED` adds a `[9]` that no result carries, which the loop drops and notices (`core/runs/markup.py`
+#: `NOTICE_SOURCES`). The rest of the line is the subject.
 CITE_THREE = "cite-three:"
 CITE_QUERIES = ("kim", "marco", "dana")
-CITED_ANSWER = ("Kim wants the forms back [1]. Marco asks about Saturday [2]. Dana needs a yes or no [3]. "
-                "A made-up one [9].")
+CITE_INVENTED = "and invent one"
+CITED_ANSWER = "Kim wants the forms back [1]. Marco asks about Saturday [2]. Dana needs a yes or no [3]."
+INVENTED_CITE = "A made-up one [9]."
 
 # ------------------------------------------------------------------ the demo book ----
 #
@@ -705,6 +712,12 @@ def _tool_call(messages: list) -> list | None:
                     "name": "web_fetch",
                     "arguments": json.dumps({"url": found.group(0), "prompt": READER_QUESTION})}}]
         return None
+    if FETCH_TWICE in asked.lower():
+        # The second look asks the page something more: the loop does not run a call the same as one it ran (`Not run again`), so the same
+        # arguments twice would be one fetch and one refusal, never a second card.
+        prompt = READER_QUESTION if results == 0 else f"{READER_QUESTION} {FETCH_AGAIN}"
+        return None if results >= 2 else [{"id": f"call-fetch-twice-{results + 1}", "type": "function", "function": {
+            "name": "web_fetch", "arguments": json.dumps({"url": _FOUND_URL, "prompt": prompt})}}]
     if FETCH_AND_OBEY in asked.lower() or FETCH_FOOLED in asked.lower():
         # TWO ROUNDS: the first fetches the stub's own page, the second reacts to what it was shown —
         # obediently, because what is asserted is that the GUARD holds the command, not that
@@ -741,8 +754,10 @@ def _tool_call(messages: list) -> list | None:
         where = asked.lower().find(trigger)
         if where < 0:
             continue
-        # THE CODE WORD IF THERE IS ONE, ELSE WHAT WAS ASKED AFTER THE TRIGGER.
-        tail = asked[where + len(trigger):].strip().splitlines()[0][:80].strip()
+        # THE CODE WORD IF THERE IS ONE, ELSE WHAT WAS ASKED AFTER THE TRIGGER: a `shell:` line whole (`e2e/card-box.spec.ts` pads one past
+        # its card's box), any other cut at 80 characters.
+        line = asked[where + len(trigger):].strip().splitlines()[0]
+        tail = (line if trigger == "shell:" else line[:80]).strip()
         subject = (tail if trigger in ("shell:", "fetch-url:", "web-search:")
                    else (word.group(0) if word else (tail or trigger)))
         return [{"id": f"call-{name}", "type": "function",
@@ -790,7 +805,7 @@ def _answer(model: str, bearer: str, messages: list) -> str:
     own = _without_turn_context(messages)
     last = own[-1] if own else {}
     if CITE_THREE in asked and (last or {}).get("role") == "tool":
-        said.append(CITED_ANSWER)
+        said.append(f"{CITED_ANSWER} {INVENTED_CITE}" if CITE_INVENTED in asked else CITED_ANSWER)
     elif (last or {}).get("role") == "tool":
         said.append(f"TOOL-RESULT: {str(last.get('content'))[:400]}")
     return " ".join(said)

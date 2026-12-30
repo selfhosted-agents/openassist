@@ -25,6 +25,8 @@ test("PG1 the Marketplace's GitHub filter says unchecked code installs at the hi
   await page.getByRole("textbox", { name: "SHA-256" }).fill("4a0b");
   await expect(page.getByText("A SHA-256 is 64 hex digits.")).toBeVisible();
   await page.getByRole("textbox", { name: "SHA-256" }).fill(SHA.toUpperCase());
+  // On a phone the form runs past the screen, so the owner scrolls to it; once there it is clear of the tab bar.
+  await check.scrollIntoViewIfNeeded();
   await expectOnScreen(page, check, "Check repository");
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);

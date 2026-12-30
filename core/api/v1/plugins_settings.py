@@ -22,6 +22,7 @@ from core.api.v1._base import guarded
 from core.api.v1.account import require_presence
 from core.security import presenceacts
 from core.api.v1 import plugins_pages
+from core.api.v1.spaces import rearm_rules_of
 from core.plugins.app import pages, postures, restart, switch, widening
 from core.plugins.app.overrides import set_overrides
 from core.plugins.domain import effects
@@ -182,7 +183,8 @@ def put_plugin_settings(name: str, request: Request, body: Any = Body(default=No
     wired = plugins_pages.collaborators(request.app.state.openassist_db)
     try:
         # LOOSENING ASKS FOR THE PASSWORD (rt-31): any override (a tier or a runtime can move either way), and folders that add or widen.
-        require_presence(request, high_stakes=overrides or widening.files_widen(wired["store"], name, body["files"]),
+        widens = not overrides and widening.files_widen(wired["store"], name, body["files"])
+        require_presence(request, high_stakes=overrides or widens,
                          act=presenceacts.overrides(name, body) if overrides else _files_act(wired["store"], name, body["files"]))
         if overrides:
             now = set_overrides(wired["store"], wired["changes"], name, body)
@@ -190,6 +192,8 @@ def put_plugin_settings(name: str, request: Request, body: Any = Body(default=No
         plugin = postures.set_files(wired["store"], name, body["files"], changes=wired["changes"])
     except postures.Refusal as exc:
         raise refused(exc) from None
+    if widens:
+        rearm_rules_of(request.app.state.openassist_db, name)    # a folder given mends a watch that failed for want of it (`rearm_rules_of`)
     return {"files": pages.folders(plugin.spec, plugin)}
 
 

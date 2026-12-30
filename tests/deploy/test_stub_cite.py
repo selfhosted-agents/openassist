@@ -1,4 +1,4 @@
-"""The stub's `cite-three:` ask is three memory searches in one reply, answered with `[1]` to `[3]` and a `[9]` nothing carries."""
+"""The stub's `cite-three:` ask is three memory searches in one reply, answered with `[1]` to `[3]`, and a `[9]` nothing carries when asked to invent one."""
 from __future__ import annotations
 
 import importlib.util
@@ -31,14 +31,22 @@ def test_cite_three_asks_for_three_read_tools_in_one_reply():
     assert "memory_search" in tools_mod.PARALLEL_SAFE, "the loop runs them together, which is the path this drives"
 
 
-def test_the_results_are_answered_with_marks_three_of_which_are_listed():
+def _results(ask):
+    return _asking(ask, *[{"role": "tool", "content": f"[Source {n}]\nno matches"} for n in (1, 2, 3)])
+
+
+def test_the_results_are_answered_with_the_three_marks_listed():
     stub = _stub()
-    done = _asking("cite-three: triage my mail", *[{"role": "tool", "content": f"[Source {n}]\nno matches"}
-                                                    for n in (1, 2, 3)])
+    done = _results("cite-three: triage my mail")
     assert stub._tool_call(done) is None
     said = stub._answer("stub-large", "key-12345", done)
     assert "answering on the key ending" in said
-    assert all(f"[{n}]" in said for n in (1, 2, 3, 9)) and "TOOL-RESULT" not in said
+    assert all(f"[{n}]" in said for n in (1, 2, 3)) and "[9]" not in said and "TOOL-RESULT" not in said
+
+
+def test_asked_to_invent_one_the_answer_also_cites_a_number_no_result_carries():
+    said = _stub()._answer("stub-large", "key-12345", _results("cite-three: triage my mail and invent one"))
+    assert all(f"[{n}]" in said for n in (1, 2, 3, 9))
 
 
 def test_each_call_of_a_reply_streams_at_its_own_index():

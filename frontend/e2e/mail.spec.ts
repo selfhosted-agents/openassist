@@ -19,6 +19,14 @@ function draftCard() {
       action: `to: ${DRAFT_ARGS.to}\nto ${DRAFT_ARGS.to} — ${DRAFT_ARGS.subject}: ${text(DRAFT_ARGS.body)}\nbcc: ${DRAFT_ARGS.bcc}\ncc: ${DRAFT_ARGS.cc}\nreply_to: ${DRAFT_ARGS.reply_to}` } };
 }
 
+/** What the approvals reads answer: the cards waiting, an empty history, and no run that is denied and still paused (`state=paused`, which the chat
+ *  reads to say a card the owner refused; a waiting card listed there would read as refused). */
+function approvalsRead(url: string, waiting: unknown[]): unknown {
+  const state = new URL(url).searchParams.get("state");
+  if (state === "history") return { items: [], total: 0, limit: 100, cursor: null };
+  return state === "paused" ? [] : waiting;
+}
+
 /** Scroll the email's box to its end, as the owner reading to the bottom does. */
 async function readToTheEnd(page: Page): Promise<void> {
   await page.getByTestId("mail-box").evaluate((el) => { el.scrollTop = el.scrollHeight; });
@@ -39,8 +47,7 @@ test("M1 a held draft is the email: it is edited through the amendment, approved
                  says: "Denied by policy [plugin-tool-off]: mcp__discord__send_message is off: you switched it off. A tool that is off is refused whatever the agent was offered and whatever is tapped, until it is switched on again." },
                { kind: "tool_call", tool: DRAFT_TOOL, status: "needs_approval", span_id: "call-draft", ts: Date.now() - 30_000 }] }] } });
   });
-  await page.route(/\/api\/v1\/approvals(\?.*)?$/, (route) => route.request().method() !== "GET" ? route.continue()
-    : route.fulfill({ json: new URL(route.request().url()).searchParams.get("state") === "history" ? { items: [], total: 0, limit: 100, cursor: null } : pending }));
+  await page.route(/\/api\/v1\/approvals(\?.*)?$/, (route) => route.request().method() !== "GET" ? route.continue() : route.fulfill({ json: approvalsRead(route.request().url(), pending) }));
   await page.route(/\/api\/v1\/approvals\/61\/decide$/, (route) => {
     decisions.push(route.request().postDataJSON());
     pending = [];
@@ -66,7 +73,7 @@ test("M1 a held draft is the email: it is edited through the amendment, approved
   const note = page.getByTestId("off-note");
   await note.scrollIntoViewIfNeeded();
   await expect(note).toContainText("discord's send_message is set to Off");
-  await expect(note.getByRole("link", { name: "Change in discord" })).toHaveAttribute("href", /\/plugins\/discord$/);
+  await expect(note.getByRole("link", { name: "Change in discord" })).toHaveAttribute("href", /\/plugins\/discord\?tools#plugin-tools$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "the card does not widen the page").toBe(true);
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
@@ -127,7 +134,7 @@ test("M1 a held draft is the email: it is edited through the amendment, approved
 
 /* THE EMAIL'S BOX, MEASURED BY THE BROWSER THAT DRAWS IT. `tests/mail-card-box.test.tsx` hands the box its metrics by hand; here nothing
  * is set. A box that did not really overflow would leave the gate open silently, since a box that does not overflow counts as read. Three sizes: a desktop, a phone
- * standing up and a phone on its side, where the sheet (45vh) is shortest and the sticky verbs take the most of it. */
+ * standing up and a phone on its side, where the sheet (55vh) is shortest and the card scrolls in it. */
 const SEND_TOOL = "mcp__google-workspace__send_gmail_message";
 const SIZES = [{ name: "desktop", width: 1366, height: 768 }, { name: "phone", width: 390, height: 844 }, { name: "landscape phone", width: 844, height: 390 }];
 
@@ -145,8 +152,7 @@ function holdMail(page: Page, args: Record<string, unknown>) {
       { id: 1, seq: 1, role: "user", content: "Send Marco the notes.", trace_id: "t-mailbox" },
       { id: 2, seq: 2, role: "assistant", content: "Paused: waiting for your approval", status: "needs_approval", trace_id: "t-mailbox", parent_id: 1,
         work: [{ kind: "tool_call", tool: SEND_TOOL, status: "needs_approval", span_id: "call-mailbox", ts: Date.now() - 30_000 }] }] } })),
-    page.route(/\/api\/v1\/approvals(\?.*)?$/, (route) => route.request().method() !== "GET" ? route.continue()
-      : route.fulfill({ json: new URL(route.request().url()).searchParams.get("state") === "history" ? { items: [], total: 0, limit: 100, cursor: null } : [card] })),
+    page.route(/\/api\/v1\/approvals(\?.*)?$/, (route) => route.request().method() !== "GET" ? route.continue() : route.fulfill({ json: approvalsRead(route.request().url(), [card]) })),
   ]);
 }
 
@@ -160,8 +166,8 @@ const PADDED: [string, Record<string, unknown>, string][] = [
 ];
 
 for (const [what, args, hidden] of PADDED) {
-  test(`M2 ${what}: the real box overflows, Send waits until its end, and the last row is clear of the verbs when Send enables`, async ({ page }, info) => {
-    test.skip(info.project.name !== "desktop", "the three sizes are set inside the test");
+  test(`M2 ${what}: the real box overflows, Send waits until its end, and the last row is clear of the verbs when Send enables`, { tag: "@desktop" }, async ({ page }, info) => {
+    expect(info.project.name, "the three sizes are set inside the test").toBe("desktop");
     await signedIn(page);
     await holdMail(page, args);
     for (const size of SIZES) {
@@ -180,12 +186,12 @@ for (const [what, args, hidden] of PADDED) {
       await shot(page, info, `m2-${size.name.replace(" ", "-")}-1-unread`);
 
       await readToTheEnd(page);
-      // Where the sheet is too short for the box beside the verbs, the box reaches under them until the sheet itself is scrolled to its end.
+      // Where the sheet is too short for the whole card, the box is seen whole and Send reached only once the sheet itself is scrolled to its end.
       await page.getByTestId("approval-sheet").evaluate((el) => { el.scrollTop = el.scrollHeight; });
       await expect(send, `${size.name}: Send is reachable once the end has been reached`).toBeEnabled();
-      // AT THE MOMENT SEND ENABLES nothing of the box may be under the sticky verbs, or its last rows were never in view.
+      // AT THE MOMENT SEND ENABLES nothing of the box may be under the verbs, or its last rows were never in view.
       const [boxNow, verbs, last] = [await box.boundingBox(), await page.getByTestId("approval-verbs").boundingBox(), await page.getByTestId("mail-body").boundingBox()];
-      expect(boxNow!.y + boxNow!.height, `${size.name}: the box ends above the sticky verbs (box ${JSON.stringify(boxNow)}, verbs ${JSON.stringify(verbs)})`).toBeLessThanOrEqual(verbs!.y + 0.5);
+      expect(boxNow!.y + boxNow!.height, `${size.name}: the box ends above the verbs (box ${JSON.stringify(boxNow)}, verbs ${JSON.stringify(verbs)})`).toBeLessThanOrEqual(verbs!.y + 0.5);
       expect(inside(last!, boxNow!), `${size.name}: the body, the last row, is inside the box`).toBe(true);
       await expectOnScreen(page, send, `${size.name}: Send`);
       await expect(row, `${size.name}: ${hidden} is in view at the end`).toBeVisible();
@@ -194,8 +200,8 @@ for (const [what, args, hidden] of PADDED) {
   });
 }
 
-test("M3 a short email draws no notice and Send is live where it fits; on a phone on its side Send waits until the box is read and clear of the verbs", async ({ page }, info) => {
-  test.skip(info.project.name !== "desktop", "the three sizes are set inside the test");
+test("M3 a short email draws no notice and Send is live where it fits; at every size, a phone on its side too, the box ends above the verbs and Send is on screen once the sheet is scrolled to it", { tag: "@desktop" }, async ({ page }, info) => {
+  expect(info.project.name, "the three sizes are set inside the test").toBe("desktop");
   await signedIn(page);
   await holdMail(page, { to: "marco@example.com", subject: "Lunch", body: "Noon?" });
   for (const size of SIZES) {
@@ -204,20 +210,16 @@ test("M3 a short email draws no notice and Send is live where it fits; on a phon
     const [box, send] = [page.getByTestId("mail-box"), page.getByRole("button", { name: /^Send/ })];
     await expect(box).toBeVisible();
     const under = async () => { const [b, v] = [await box.boundingBox(), await page.getByTestId("approval-verbs").boundingBox()]; return b!.y + b!.height > v!.y + 1; };
-    if (size.name !== "landscape phone") {
-      expect(await box.evaluate((el) => el.scrollHeight > el.clientHeight + 1), `${size.name}: a short email fits its box`).toBe(false);
-      await expect(page.getByTestId("approval-continues"), `${size.name}: no notice`).toHaveCount(0);
-      await expect(send, `${size.name}: Send is live`).toBeEnabled();
-    } else {
-      // On its side the sheet is about 175px and the head and the verbs take most of it: even three rows overflow the box and reach under the verbs, so Send waits for the box to be
-      // read to its end AND for the sheet to be scrolled until nothing is under the verbs. It is never live while a row is hidden.
-      expect(await under(), `${size.name}: the box reaches under the verbs at the top of the sheet`).toBe(true);
-      await expect(send, `${size.name}: Send waits`).toBeDisabled();
-      await readToTheEnd(page);
-      await page.getByTestId("approval-sheet").evaluate((el) => { el.scrollTop = el.scrollHeight; });
-      await expect(send, `${size.name}: Send is live once the box is read and nothing is under the verbs`).toBeEnabled();
-      expect(await under(), `${size.name}: nothing is under the verbs`).toBe(false);
-    }
+    // THE FOOT IS A BAND UNDER THE BOX (`MailCard.tsx`): the verbs are drawn over nothing, so even on a phone on its side, where the sheet is about 215px, no row of the
+    // box is ever under them. Three rows fit their box, so nothing is said and Send is live; where the sheet is too short for the card, its verbs are below the sheet's
+    // fold, and scrolling the sheet brings Send on screen with the whole box still above it.
+    expect(await box.evaluate((el) => el.scrollHeight > el.clientHeight + 1), `${size.name}: a short email fits its box`).toBe(false);
+    await expect(page.getByTestId("approval-continues"), `${size.name}: no notice`).toHaveCount(0);
+    expect(await under(), `${size.name}: nothing of the box is under the verbs`).toBe(false);
+    await expect(send, `${size.name}: Send is live`).toBeEnabled();
+    await page.getByTestId("approval-sheet").evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expectOnScreen(page, send, `${size.name}: Send`);
+    expect(await under(), `${size.name}: nothing of the box is under the verbs with the sheet at its end`).toBe(false);
     await shot(page, info, `m3-${size.name.replace(" ", "-")}`);
   }
 });

@@ -15,7 +15,7 @@
  * second viewport starts as the first did; the registry's plugins are removed at the end too. The image pull and the npm build are the slow steps. */
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 
-import { ask, expectOnScreen, newChat, openChat, passwordsTyped, receipt, shot, signedIn, withOwnersPassword } from "./helpers";
+import { answers, ask, details, expectOnScreen, newChat, openChat, passwordsTyped, pickTheFirstFolder, receipt, shot, signedIn, withOwnersPassword, toMarketplace } from "./helpers";
 
 /** The folder the guest made for the watch journey (`deploy/ui_journeys.py`, `seed_the_watch`), the file in it and what that file says. */
 const FOLDER = process.env.UI_JOURNEYS_WATCH_DIR ?? "";
@@ -29,7 +29,7 @@ const VAULTED = "journey-vaulted";
 const SECRET = "journey-api-token";
 const [FIRST, SECOND] = ["2025.8.4", "2025.9.25"];
 
-const ANSWER = (page: Page) => page.getByText(/answering on the key ending/).first();
+const ANSWER = (page: Page) => answers(page).first();
 const origin = () => new URL(process.env.UI_JOURNEYS_URL!).origin;
 
 /** The plugin is gone from the stack: a plugin that is not installed is a 404 and nothing to remove. A call of its that is running (the watch journey's
@@ -47,8 +47,11 @@ async function removed(page: Page, name: string): Promise<void> {
 /** The plugin as the stack seeded it, which `watch.spec.ts` reads: installed, with the guest's folder, read-only. A write test widens the folder and
  *  puts it back here; a plugin that is not installed is the failure the test already holds. */
 async function readOnlyAgain(page: Page): Promise<void> {
-  if ((await page.request.get("/api/v1/plugins/filesystem")).status() !== 200) return;
-  const put = await page.request.put("/api/v1/plugins/filesystem/settings", { data: withOwnersPassword({ files: [{ path: "/mnt", host_dir: FOLDER, mode: "ro" }] }), headers: { Origin: origin() } });
+  const read = await page.request.get("/api/v1/plugins/filesystem");
+  if (read.status() !== 200) return;
+  const given = ((await read.json()) as { files?: { path: string; host_dir: string | null }[] }).files?.find((f) => f.host_dir === FOLDER);
+  if (!given) return;
+  const put = await page.request.put("/api/v1/plugins/filesystem/settings", { data: withOwnersPassword({ files: [{ path: given.path, host_dir: FOLDER, mode: "ro" }] }), headers: { Origin: origin() } });
   expect(put.status(), await put.text()).toBe(200);
 }
 
@@ -69,21 +72,19 @@ async function toItsCard(page: Page, card: Locator, what: string, begin: () => P
   }
 }
 
-/** Filesystem, from the checked list, through the Add button and its card, given the guest's folder at `access`. */
-async function installFilesystem(page: Page, access: "read-only" | "read-write"): Promise<void> {
+/** Filesystem, from the checked list, through the Add button and its card, then given the guest's folder at `access` from the picker the card sends it to.
+ *  Answers where the room sees the folder (`/mnt/<its name>`: `/mnt` is a slot). */
+async function installFilesystem(page: Page, access: "read-only" | "read-write"): Promise<string> {
   await toItsCard(page, page.getByRole("heading", { level: 2, name: "Filesystem" }), "the install", async () => {
     await page.goto("/app/plugins");
     await expect(page.getByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
-    await page.getByRole("link", { name: "Add plugin", exact: true }).click();
+    await toMarketplace(page);
     await page.getByRole("button", { name: "Add filesystem" }).click();
   });
-  await page.getByRole("textbox", { name: "Folder for /mnt" }).fill(FOLDER);
-  if (access === "read-write") await page.getByRole("group", { name: "Access to /mnt" }).getByRole("button", { name: "read-write" }).click();
   const install = page.getByRole("button", { name: /^Install/ });
   await install.scrollIntoViewIfNeeded();
   await install.click();
-  await expect(page.getByText("Its room starts the first time a chat needs it.")).toBeVisible();
-  await expect(page.getByText(`${FOLDER} → /mnt · ${access}`)).toBeVisible();
+  return pickTheFirstFolder(page, "Filesystem", "/mnt", FOLDER, access);
 }
 
 /** A question in a conversation of its own, and the stub's answer to it. The first call of a plugin starts its room, so the wait is long. */
@@ -95,7 +96,7 @@ async function asked(page: Page, text: string): Promise<void> {
 
 /** History's rows for one tool, by the name a row is headed with: the sentinel's own `room_start` is a row too, and its line carries the
  *  turn's words, so a match on the text would count it with the call it started. */
-const callsOf = (page: Page, tool: string) => page.getByTestId("call").filter({ has: page.locator("p.font-mono", { hasText: new RegExp(`^${tool}$`) }) });
+const callsOf = (page: Page, tool: string) => page.getByTestId("call").filter({ has: page.locator("p > span.font-mono", { hasText: new RegExp(`^${tool}$`) }) });
 
 /** One tool of the filesystem plugin, called by the stub on the owner's question. */
 const call = (tool: string, args: Record<string, string>) => `mcp-call: ${FILES}${tool} ${JSON.stringify(args)}`;
@@ -107,7 +108,10 @@ async function publish(page: Page, version: string): Promise<void> {
 
 /** The open sections of a high-tier card, each once: the card keeps Install shut until the owner has looked at what it grants. */
 async function openEverySection(page: Page): Promise<void> {
-  for (const section of await page.getByRole("region", { name: "install card" }).getByRole("button", { expanded: false }).all()) await section.click();
+  // Read again after each tap: an opened section leaves the list, so a list read once points past its end and its last tap waits for nothing.
+  const closed = page.getByRole("region", { name: "install card" }).getByRole("button", { expanded: false });
+  for (let tap = 0; tap < 20 && (await closed.count()); tap++) await closed.first().click();
+  await expect(closed).toHaveCount(0);
 }
 
 test("RS1 an installed plugin is used for the first time: the turn calls a read tool, the room starts through the vault, the answer carries the file, the receipt names where it stayed and History lists the call", async ({ page }, info) => {
@@ -116,15 +120,17 @@ test("RS1 an installed plugin is used for the first time: the turn calls a read 
   await signedIn(page);
   await removed(page, "filesystem");
   try {
-    await installFilesystem(page, "read-only");
+    const room = await installFilesystem(page, "read-only");
     await shot(page, info, "1-installed");
 
     await page.goto("/app/activity");
     const rows = callsOf(page, "read_text_file");
     await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
+    // Counted once the read is in: the list of calls, or the page that says there are none (`activity/Log.tsx`).
+    await expect(page.getByRole("list", { name: "calls" }).or(page.getByText("No calls yet."))).toBeVisible();
     const before = await rows.count();
 
-    await asked(page, call("read_text_file", { path: `/mnt/${MARKER}` }));
+    await asked(page, call("read_text_file", { path: `${room}/${MARKER}` }));
     // A read starts at Allow: nothing stops on a card, and the answer holds the words only the folder had.
     await expect(page.getByTestId("approval-card")).toHaveCount(0);
     await expect(ANSWER(page)).toContainText(NOTE);
@@ -135,6 +141,11 @@ test("RS1 an installed plugin is used for the first time: the turn calls a read 
     await expect(page.getByTestId("receipt-calls").last()).toHaveText(/^1 call/);
     await expect(page.getByTestId("receipt-stayed").last()).toContainText("filesystem");
     await expect(page.getByTestId("receipt-left").last()).not.toContainText("filesystem");
+    // On a phone where the answer went is folded under Details (`Receipt.tsx`), so the owner opens it there to read the receipt.
+    if (info.project.name === "phone") {
+      await details(page).click();
+      await receipt(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    }
     await expectOnScreen(page, receipt(page), "the receipt");
     await shot(page, info, "3-receipt");
 
@@ -142,12 +153,20 @@ test("RS1 an installed plugin is used for the first time: the turn calls a read 
     await page.goto("/app/activity");
     await expect(rows).toHaveCount(before + 1);
     await expect(rows.first()).toContainText("Filesystem");
-    await expect(rows.first().locator(".badge")).toHaveText("allowed");
+    await expect(rows.first().locator(".badge")).toHaveText("Allowed");
     await shot(page, info, "4-activity");
   } finally {
     await readOnlyAgain(page);
   }
 });
+
+/** The card's action box naming `file` and the folder it goes in, in either of its two forms. The audit digest's path (`gateway/internal/digest`)
+ *  is a row of the box, `<folder>/<file>`, with the content under it; where the digest hides a stretch of segments that reads as no words, as a folder
+ *  with a random name can, the box says the card's own sentence instead (`plainOpener`), `write <file> in <folder>`. Either is a whole row. */
+function cardWrites(file: string, folder: string): RegExp {
+  const q = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|\n)(?:${q(folder)}/${q(file)}|write ${q(file)} in ${q(folder)})(?:\n|$)`);
+}
 
 test("RS2 a write tool asks on a card: Approve writes the file into the folder, Deny writes nothing, and a later turn reads back what is there", async ({ page }, info) => {
   test.setTimeout(900_000);
@@ -156,7 +175,7 @@ test("RS2 a write tool asks on a card: Approve writes the file into the folder, 
   await removed(page, "filesystem");
   try {
     const beforeInstall = passwordsTyped(page);
-    await installFilesystem(page, "read-write");
+    const room = await installFilesystem(page, "read-write");
     expect(passwordsTyped(page), "the install card asked for the password").toBeGreaterThan(beforeInstall);
     const verbs = page.getByTestId("approval-verbs");
     // Names and words of this run's own: the folder is the stack's for as long as it is up, and the second viewport must not read the first one's file.
@@ -164,10 +183,10 @@ test("RS2 a write tool asks on a card: Approve writes the file into the folder, 
     const [approved, denied] = [`approved-${stamp}.txt`, `denied-${stamp}.txt`];
     const [yes, no] = [`CODEWORD-APPROVED${Date.now()}`, `CODEWORD-DENIED${Date.now()}`];
 
-    // Approve: the call waits on its card with the path it would write, and runs only after the tap.
+    // Approve: the call waits on its card with the file it would write and the folder it goes in, and runs only after the tap (`cardWrites`).
     await openChat(page);
-    await ask(page, call("write_file", { path: `/mnt/${approved}`, content: `Written after Approve. ${yes}` }));
-    await expect(page.getByTestId("approval-action").first()).toContainText(`/mnt/${approved}`, { timeout: 180_000 });
+    await ask(page, call("write_file", { path: `${room}/${approved}`, content: `Written after Approve. ${yes}` }));
+    await expect(page.getByTestId("approval-action").first()).toContainText(cardWrites(approved, room), { timeout: 180_000 });
     await expect(page.getByTestId("approval-card")).toHaveCount(1);
     await expectOnScreen(page, verbs, "the card's verb row");
     await shot(page, info, "1-card");
@@ -180,17 +199,17 @@ test("RS2 a write tool asks on a card: Approve writes the file into the folder, 
     // Deny: a second question, a second card, and the tap that refuses it.
     await newChat(page);
     await expect(page.getByText("Nothing said yet.")).toBeVisible();
-    await ask(page, call("write_file", { path: `/mnt/${denied}`, content: `Written after Deny. ${no}` }));
-    await expect(page.getByTestId("approval-action").first()).toContainText(`/mnt/${denied}`, { timeout: 180_000 });
+    await ask(page, call("write_file", { path: `${room}/${denied}`, content: `Written after Deny. ${no}` }));
+    await expect(page.getByTestId("approval-action").first()).toContainText(cardWrites(denied, room), { timeout: 180_000 });
     await verbs.getByRole("button", { name: "Don't allow N", exact: true }).click();
     await expect(page.getByTestId("approval-card")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "send" })).toBeVisible();
     await shot(page, info, "2-denied");
 
     // The folder, read back by a room the turn starts afresh: the approved file is there with its words, the denied one is not.
-    await asked(page, call("read_text_file", { path: `/mnt/${approved}` }));
+    await asked(page, call("read_text_file", { path: `${room}/${approved}` }));
     await expect(ANSWER(page)).toContainText(yes);
-    await asked(page, call("read_text_file", { path: `/mnt/${denied}` }));
+    await asked(page, call("read_text_file", { path: `${room}/${denied}` }));
     await expect(ANSWER(page)).toContainText(/ENOENT|no such file/);
     await expect(ANSWER(page)).not.toContainText(no);
     await shot(page, info, "3-readback");
@@ -198,8 +217,9 @@ test("RS2 a write tool asks on a card: Approve writes the file into the folder, 
     // History keeps both cards: the one the owner allowed and the one the owner denied.
     await page.goto("/app/activity/asked");
     const writes = callsOf(page, "write_file");
-    await expect(writes.filter({ has: page.locator(".badge", { hasText: "allowed once" }) })).not.toHaveCount(0);
-    await expect(writes.filter({ has: page.locator(".badge", { hasText: "denied" }) })).not.toHaveCount(0);
+    // Each row's tag is the verdict and its chip the owner's tap (`activity/words.ts` `tagOf`, `ruleWords`).
+    await expect(writes.filter({ has: page.locator(".badge", { hasText: /^Approved$/ }) }).filter({ hasText: "You allowed it once" })).not.toHaveCount(0);
+    await expect(writes.filter({ has: page.locator(".badge", { hasText: /^Denied$/ }) }).filter({ hasText: "You said no" })).not.toHaveCount(0);
     await shot(page, info, "4-activity");
   } finally {
     await readOnlyAgain(page);
@@ -208,7 +228,8 @@ test("RS2 a write tool asks on a card: Approve writes the file into the folder, 
 
 /** A registry plugin, from its name to Installed: the record read through the edge, the package built, its tools listed in the install room and the
  *  card tapped. The stub's registry names `version` as the plain one's latest first. */
-async function installFromRegistry(page: Page, info: TestInfo, version: string, of = { name: REGISTRY_NAME, plugin: MEMORY, title: "Journey Memory" }): Promise<void> {
+async function installFromRegistry(page: Page, info: TestInfo, version: string, of = { name: REGISTRY_NAME, plugin: MEMORY, title: "Journey Memory" },
+                                   paste?: { name: string; value: string }): Promise<void> {
   await removed(page, of.plugin);
   await publish(page, version);
 
@@ -230,9 +251,18 @@ async function installFromRegistry(page: Page, info: TestInfo, version: string, 
 
   await openEverySection(page);
   const install = page.getByRole("button", { name: /^Install/ });
+  // A token the vault does not hold is pasted on the card, and Install waits for it (`InstallCard.tsx`); it goes to the vault once the install is taken.
+  if (paste) {
+    await expect(install).toBeDisabled();
+    await expect(page.getByRole("region", { name: "install card" })).toContainText("Paste the token.");
+    const field = page.getByRole("textbox", { name: paste.name });
+    await expect(field).toHaveAttribute("type", "password");
+    await field.fill(paste.value);
+  }
   await install.scrollIntoViewIfNeeded();
   await install.click();
-  await expect(page.getByText("Its room starts the first time a chat needs it.")).toBeVisible();
+  await expect(page.getByText("Its sandbox starts the first time a chat needs it.")).toBeVisible();
+  if (paste) await expect(page.getByText("Its token is in the Vault.")).toBeVisible();
 }
 
 test("RS3 a plugin installs by its registry name: the record is read through the edge, the package is built and its tools listed, the card is tapped and the plugin is listed", async ({ page }, info) => {
@@ -277,7 +307,7 @@ test("RS4 an installed plugin is updated to a new pin: the registry names the ne
       await shot(page, info, "1-update-card");
       await openEverySection(page);
       await page.getByRole("button", { name: /^Update/ }).click();
-      await expect(page.getByText("Updated · its room starts on the new pin on first use.")).toBeVisible();
+      await expect(page.getByText("Updated · its sandbox starts on the new pin on first use.")).toBeVisible();
     } else {
       await expectOnScreen(page, wrote, "the sentence that says what the update wrote");
     }
@@ -290,7 +320,7 @@ test("RS4 an installed plugin is updated to a new pin: the registry names the ne
   }
 });
 
-test("RS5 a plugin that holds a secret is used for the first time: the token is typed into the vault, the call asks, the room starts with the secret handed over on the live ticket and the answer comes back without it", async ({ page }, info) => {
+test("RS5 a plugin that holds a secret is used for the first time: the token is pasted on its card into the vault, the call asks, the room starts with the secret handed over on the live ticket and the answer comes back without it", async ({ page }, info) => {
   test.setTimeout(1_800_000);
   await signedIn(page);
   const token = `journey-secret-${info.project.name}-${Date.now()}-never-drawn`;
@@ -301,20 +331,20 @@ test("RS5 a plugin that holds a secret is used for the first time: the token is 
   };
   await forgotten();
   try {
-    await installFromRegistry(page, info, FIRST, vaulted);
+    await installFromRegistry(page, info, FIRST, vaulted, { name: SECRET, value: token });
+    expect(await page.content(), "no page carries the value").not.toContain(token);
 
-    // The card named the secret; the plugin's page leads with it, missing until the vault holds it.
+    // The card named the secret and took it: the vault holds it, and the plugin's page leads with it.
     const before = await page.request.get(`/api/v1/plugins/${VAULTED}`);
-    expect((await before.json()).secrets).toMatchObject([{ name: SECRET, kind: "token", held: false }]);
-    await page.goto(`/app/plugins/${VAULTED}`);
-    await expect(page.getByRole("list", { name: "account" })).toContainText(new RegExp(`${SECRET}.*Key missing`));
+    expect((await before.json()).secrets).toMatchObject([{ name: SECRET, kind: "token", held: true }]);
 
-    // The owner types the token once; the console relays it to hostd and keeps nothing.
+    // The plugin's own door takes it again; the console relays it to hostd and keeps nothing.
     const typed = await page.request.post(`/api/v1/plugins/${VAULTED}/secrets`, { data: withOwnersPassword({ name: SECRET, value: token }), headers: { Origin: origin() } });
     expect(typed.status(), await typed.text()).toBe(200);
     expect(await typed.json()).toEqual({ name: SECRET, held: true });
     await page.goto(`/app/plugins/${VAULTED}`);
-    await expect(page.getByRole("list", { name: "account" })).toContainText(new RegExp(`${SECRET}.*Key saved`));
+    // A plugin's one token is its "key" on the page (`Lead.tsx`), not the secret's file name.
+    await expect(page.getByRole("list", { name: "account" })).toContainText(new RegExp(`^${vaulted.title} key.*Key saved$`));
     await shot(page, info, "2-held");
 
     // The first call: a high-tier plugin asks for every tool, and the card shows the one argument. (`read_graph`, which takes none, raises a card

@@ -12,7 +12,7 @@
  * reason, and none of the listing, once the read is taken back. `UI_JOURNEYS_GREP=W1 make ui-journeys` runs it alone.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { shot, signedIn } from "./helpers";
+import { shot, signedIn, withOwnersPassword } from "./helpers";
 
 const DIR = process.env.UI_JOURNEYS_WATCH_DIR;
 const MARKER = process.env.UI_JOURNEYS_WATCH_MARKER;
@@ -77,7 +77,9 @@ test("W1 a watch rule on the filesystem plugin is read in a real room on the clo
     const card = await call(page, "GET", `/approvals/${job.card_id}`);
     const decided = await call(page, "POST", `/approvals/${job.card_id}/decide`, { decision: "approve", content_sha256: card.json.content_sha256 ?? undefined });
     expect(decided.status, JSON.stringify(decided.json)).toBe(200);
-    const folder = await call(page, "PUT", `/plugins/${NAME}/settings`, { files: [{ path: "/mnt", host_dir: DIR, mode: "ro" }] });
+    // `/mnt` is the plugin's slot: a folder goes under it, at the name the space's rule lists (`WATCH_SPACE` in `deploy/ui_journeys.py`). Giving a plugin a
+    // folder loosens it, so the write carries the owner's password as the page's sheet would send it.
+    const folder = await call(page, "PUT", `/plugins/${NAME}/settings`, withOwnersPassword({ files: [{ path: "/mnt/watched", host_dir: DIR, mode: "ro" }] }));
     expect(folder.status, JSON.stringify(folder.json)).toBe(200);
 
     // The clock reads the rule: the agent calls the room, the sentinel decides the call, and the folder's listing is the rule's result.
@@ -110,7 +112,8 @@ test("W1 a watch rule on the filesystem plugin is read in a real room on the clo
     // lets the clock drop it, so what comes back is a read made after the put-back and not that row. Were no second read made, the rule would stay
     // `waiting` for the 8 minutes `read` gives it and the journey would fail with the rule printed.
     await page.waitForTimeout(25_000);
-    const allowed = await call(page, "PUT", `/plugins/${NAME}/tools/list_directory`, { posture: "allow", confirm: true });
+    // Allow is a loosening, so it asks for the owner's password unless one was typed a moment ago (`presence_required`).
+    const allowed = await call(page, "PUT", `/plugins/${NAME}/tools/list_directory`, withOwnersPassword({ posture: "allow", confirm: true }));
     expect(allowed.status, JSON.stringify(allowed.json)).toBe(200);
     const again = await read(page, first.tried! + 1);
     expect(again.tried).toBeGreaterThan(first.tried!);

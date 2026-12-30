@@ -1,19 +1,19 @@
 /* CITATIONS AND THE THREAD'S SCROLL, in a real browser at both viewports, against the journey stub's `cite-three:` turn (three read tools in one
- * reply, then an answer citing `[1]` to `[3]` and a `[9]` no result carries): the marks become chips bound to the run's sources, the Sources
- * row and the receipt are on screen as the answer lands, each chip and button opens its own source, a reader pinned to the bottom is not
- * moved by a disclosure they opened, and a reader who scrolled up is not moved by content growing above them. In its own file so the
- * numbered journeys in `journeys.spec.ts` stay contiguous. */
+ * reply, then an answer citing `[1]` to `[3]`, and a `[9]` no result carries when the line says "and invent one"): the marks become chips bound to
+ * the run's sources, the Sources row and the receipt are on screen as the answer lands, each chip and button opens its own source, a number nobody
+ * listed is never a chip and the answer says so, a reader pinned to the bottom is not moved by a disclosure they opened, and a reader who scrolled
+ * up is not moved by content growing above them. In its own file so the numbered journeys in `journeys.spec.ts` stay contiguous. */
 import { expect, test, type Page } from "@playwright/test";
-import { ask, chooseMode, expectOnScreen, openChat, shot } from "./helpers";
+import { answers, ask, chooseMode, expectOnScreen, openChat, shot } from "./helpers";
 
-const ANSWERS = (page: Page) => page.getByText(/answering on the key ending/);
+const ANSWERS = answers;
 
-test("C1 the triage turn cites three sources, each chip and each Sources button opens its source, and a number nobody listed stays text", async ({ page }, info) => {
+test("C1 the triage turn cites three sources, and each chip and each Sources button opens its source", async ({ page }, info) => {
   await openChat(page);
   await ask(page, "cite-three: triage my mail");
   await expect(ANSWERS(page).first()).toBeVisible();
 
-  // Three marks became chips and three sources are listed once each; the [9] no result carried is still the words the model wrote.
+  // Three marks became chips and three sources are listed once each.
   const chips = page.getByTestId("cite");
   await expect(chips).toHaveCount(3);
   // The row and the receipt under it are on screen as the answer lands, with no scroll of ours: the sources arrive after the thread has
@@ -69,6 +69,22 @@ test("C1 the triage turn cites three sources, each chip and each Sources button 
   await expect(page.getByTestId("source")).toHaveCount(3);
 });
 
+test("C1b a number no result carries is never a chip: the loop drops it and asks once more, and an answer that cites one again opens on the notice over what it wrote", async ({ page }) => {
+  await openChat(page);
+  await ask(page, "cite-three: triage my mail and invent one");
+  // The stub cites [9] on both tries, so the second answer keeps the server's notice (`core/runs/markup.py` NOTICE_SOURCES) and the page folds the words under it.
+  await expect(page.getByText("This answer cites tool results that no step returned.")).toBeVisible();
+  const fold = page.getByTestId("unverified-fold");
+  await expect(fold).toHaveCount(1);
+  await expect(fold.locator("summary")).toHaveText("Show what it wrote");
+  await fold.locator("summary").click();
+  await expect(fold).toContainText("A made-up one");
+  // The three numbers the run handed out are chips bound to their sources; the one nobody listed was taken out, never drawn as a chip or as text.
+  await expect(fold.getByTestId("cite")).toHaveText(["1", "2", "3"]);
+  await expect(fold).not.toContainText("[9]");
+  await expect(page.getByTestId("source")).toHaveCount(3);
+});
+
 /** Two frames, so a layout the page just changed has been through the thread's observer. */
 const settle = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
@@ -110,19 +126,26 @@ test("C3 content that grows above a reader who scrolled up does not move what th
   await expect(ANSWERS(page).first()).toBeVisible();
   await expect(page.getByTestId("source")).toHaveCount(3);
 
-  // Make the thread tall and take the reader off the bottom (a scroll event is what unpins them), then put 600 px above them.
+  // Make the thread tall and take the reader off the bottom, then put 600 px above them. Only a move up lets go (`stickToBottom.ts`), so the
+  // reader presses Page Up from the answer's controls (a key, not the wheel, whose smooth scroll would still be settling under the measure),
+  // and the composer's jump to latest says they left. The blocks go in the column of turns, the element the thread
+  // watches (`scrollAnchor.ts`), not beside it where the handle that resizes the conversation sits.
   const box = page.getByRole("log");
   await box.evaluate((el) => {
+    const column = el.querySelector(".turn-row")!.parentElement!;
     const tall = document.createElement("div");
     tall.style.height = "1500px";
-    el.firstElementChild!.appendChild(tall);
-    el.scrollTop = 5;
+    column.appendChild(tall);
   });
+  await page.getByRole("button", { name: "Copy answer" }).last().focus();
+  await page.keyboard.press("PageUp");
+  await expect(page.getByRole("button", { name: "↓ jump to latest" })).toBeVisible();
   await page.waitForTimeout(300);
   await box.evaluate((el) => {
+    const column = el.querySelector(".turn-row")!.parentElement!;
     const above = document.createElement("div");
     above.style.height = "600px";
-    el.firstElementChild!.insertBefore(above, el.firstElementChild!.firstElementChild);
+    column.insertBefore(above, column.firstElementChild);
   });
   await settle(page);
 

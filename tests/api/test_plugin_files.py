@@ -89,6 +89,18 @@ def test_a_later_save_replaces_the_list_and_an_empty_list_clears_it(api, world):
     assert save(api).status_code == 200 and stored(world).settings.files == ()
 
 
+def test_a_folder_given_rearms_the_plugins_watches_and_one_taken_back_does_not(api, world, monkeypatch):  # noqa: F811
+    """A rule that failed for want of the folder (`ENOENT` on its path) is read at the next pass once the folder is given, not after its backoff."""
+    from core.api.v1 import plugins_settings
+
+    rearmed: list[str] = []
+    monkeypatch.setattr(plugins_settings, "rearm_rules_of", lambda db, plugin: rearmed.append(plugin))
+    assert save(api, {"path": "/data", "host_dir": "/srv/docs"}).status_code == 200
+    assert rearmed == ["widgets"]
+    assert save(api).status_code == 200                              # taking it back mends nothing
+    assert rearmed == ["widgets"]
+
+
 def refused(api, world, rows, *, status=400, error):  # noqa: F811
     before = settings_bytes(world)
     reply = save(api, *rows)

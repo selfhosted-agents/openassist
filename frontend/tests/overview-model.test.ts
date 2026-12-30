@@ -7,7 +7,7 @@ import { laneOf } from "../src/surfaces/overview/timeline/marks";
 import { stripOf } from "../src/surfaces/overview/strip";
 import { HEAD, costLine, runStateStatus, runStateWords, spanStatusWord } from "../src/surfaces/overview/words";
 import { LANES, LANES_PHONE, READERS_SHOWN, ROOMS_SHOWN, WALL_MARKS, AXIS_RECENT_MS, MIN_AXIS_MS } from "../src/surfaces/overview/scale";
-import { liveAxis, ticks, xOf } from "../src/surfaces/overview/timeline/axis";
+import { BREAK_CLEAR_PX, liveAxis, ticks, xOf } from "../src/surfaces/overview/timeline/axis";
 import { wideColumn, narrowColumn } from "../src/kernel/shell/column";
 import { fitPx, measure } from "../src/surfaces/overview/map/textfit";
 import { HOUR, MIN, NOW, bare, busy, card, crossed, decided, flying, idle, lan, multi, plugin, resetIds, run, span } from "./overview-fixtures";
@@ -383,11 +383,18 @@ describe("axis", () => {
       expect(liveAxis(NOW, HOUR, NOW - 4 * 60_000, NOW - 5 * 60_000, true).compressed).toBe(false);
     });
 
-    it("keeps every label 32 px or more from the break, whatever the width", () => {
-      const axis = liveAxis(NOW, HOUR, NOW - 4 * 60_000, NOW - 8 * HOUR, true);
-      for (const width of [400, 640, 900, 1100]) {
-        const brk = axis.segs[1]!.x0 * width;
-        expect(ticks(axis, width, NOW).every((t) => Math.abs(t.f * width - brk) >= 32), `${width}`).toBe(true);
+    it("keeps every label clear of the break, whatever the width and the time of day: 32 px for a clock time, 40 for one with seconds", () => {
+      expect(BREAK_CLEAR_PX).toEqual({ clock: 32, seconds: 40 });
+      // Every second of a minute, so the first label past the break falls at each distance from it that a live page meets.
+      for (let shift = 0; shift < 60_000; shift += 1_000) {
+        const now = NOW + shift;
+        const axis = liveAxis(now, HOUR, now - 4 * 60_000, now - 8 * HOUR, true);
+        for (const width of [400, 640, 900, 1100]) {
+          const brk = axis.segs[1]!.x0 * width;
+          for (const t of ticks(axis, width, now)) {
+            expect(Math.abs(t.f * width - brk), `${width} at +${shift} ms`).toBeGreaterThanOrEqual(t.seconds ? 40 : 32);
+          }
+        }
       }
     });
   });

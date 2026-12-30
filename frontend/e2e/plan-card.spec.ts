@@ -2,7 +2,7 @@
  * hint, in the real layout engine at both viewports and both themes. The stub model writes no numbered list, so the card is the
  * goal-only one and says so; the tools a step names are proved in unit tests, where the plan's text is the test's. */
 import { expect, test } from "@playwright/test";
-import { chooseMode, expectOnScreen, openChat, shot } from "./helpers";
+import { answers, chooseMode, expectOnScreen, openChat, shot } from "./helpers";
 
 test("TH5 Plan mode holds the turn on the prototype's plan card, and Accept plan lets it run", async ({ page }, info) => {
   await openChat(page);
@@ -25,6 +25,6 @@ test("TH5 Plan mode holds the turn on the prototype's plan card, and Accept plan
   }
 
   await accept.click();
-  await expect(page.getByText(/answering on the key ending/)).toBeVisible();
+  await expect(answers(page)).toBeVisible();
   await expect(page.getByRole("article", { name: "Plan" })).toHaveCount(0);
 });

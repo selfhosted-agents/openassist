@@ -1,11 +1,11 @@
-/* THE SETTINGS JOURNEYS: one long page with a side link to each of six sections, and three pages behind it by purpose: Privacy and asking, Data, Use from other apps.
+/* THE SETTINGS JOURNEYS: one long page with a side link to each of six sections, and four pages behind it by purpose: Privacy and asking, Data, Use from other apps, Health.
  * Its own file, so its name never collides with a numbered journey in journeys.spec.ts. Same projects, stack and helpers. */
 import { expect, test } from "@playwright/test";
 import { expectOnScreen, shot, signedIn } from "./helpers";
 
 const SECTIONS = [["You", "general"], ["Appearance", "appearance"], ["Assistant", "assistant"],
                   ["Safety", "safety"], ["Notifications", "notifications"], ["Setup and data", "setup"]] as const;
-const PAGES = ["Privacy and asking", "Data", "Use from other apps"];
+const PAGES = ["Privacy and asking", "Data", "Use from other apps", "Health"];
 
 test("S1 each side link lands on its section, and every section draws in both themes without widening the page", async ({ page }, info) => {
   await signedIn(page);
@@ -35,7 +35,7 @@ test("S1 each side link lands on its section, and every section draws in both th
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
 });
 
-test("S2 each section does what it says: text size, the single-key switch, Use case read-only, the five classes, Export, the password form and the agents", async ({ page }, info) => {
+test("S2 each section does what it says: text size, the single-key switch, Use case read-only, the five classes, Export, and the password form with no roster under it", async ({ page }, info) => {
   await signedIn(page);
   await page.goto("/app/settings");
 
@@ -67,7 +67,10 @@ test("S2 each section does what it says: text size, the single-key switch, Use c
   await expect(asks.getByRole("listitem")).toHaveCount(3);
   await expect(asks.getByRole("group")).toHaveCount(3);
   await page.getByRole("button", { name: "More situations" }).click();
-  await expectOnScreen(page, page.getByRole("group", { name: "Read a web page: what happens first" }), "the Read a web page control");
+  // The situations it opens grow under the button, past a phone's tab bar; the owner scrolls the first of them up to read it.
+  const read = page.getByRole("group", { name: "Read a web page: what happens first" });
+  await read.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expectOnScreen(page, read, "the Read a web page control");
 
   // Data: Export is offered and nothing is built until it is pressed.
   await page.goto("/app/settings/data");
@@ -75,7 +78,7 @@ test("S2 each section does what it says: text size, the single-key switch, Use c
   await exportRow.scrollIntoViewIfNeeded();
   await expectOnScreen(page, exportRow.getByRole("button", { name: "Export", exact: true }), "Export");
 
-  // Security: the password form opens and cancels, writing nothing; the roster is on the page.
+  // Security: the password form opens and cancels, writing nothing; the roster of agents is How it works' and Advanced's, not this page's foot.
   await page.goto("/app/settings/security");
   const password = page.getByRole("listitem").filter({ hasText: "Signs you in on this network" });
   await password.scrollIntoViewIfNeeded();
@@ -84,8 +87,7 @@ test("S2 each section does what it says: text size, the single-key switch, Use c
   await shot(page, info, "password-open");
   await password.getByRole("button", { name: "Cancel" }).click();
   await expect(password.getByLabel("current")).toHaveCount(0);
-  await page.getByRole("heading", { level: 3, name: /agents? works? for you\.$/ }).scrollIntoViewIfNeeded();
-  await expect(page.locator("[data-spec='agents.door']")).toBeVisible();
+  await expect(page.locator("[data-spec='agents.door']")).toHaveCount(0);
 });
 
 test("S3 an old panel's address opens the section that holds what it showed", async ({ page }) => {
@@ -123,7 +125,7 @@ test("S5 Assistant holds the mode new chats start in and background tasks at onc
   await page.goto("/app/settings/assistant");
   const mode = page.getByRole("radiogroup", { name: "New chats start in" });
   await expectOnScreen(page, mode, "the mode new chats start in");
-  await expect(mode.getByRole("radio")).toHaveText(["Ask", "Plan", "Act"]);
+  await expect(mode.getByRole("radio")).toHaveText(["Manual", "Accept edits", "Plan", "Auto"]);
   await expectOnScreen(page, page.getByRole("group", { name: "Background tasks at once" }), "background tasks at once");
 });
 

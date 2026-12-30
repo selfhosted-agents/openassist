@@ -1,13 +1,13 @@
 /* TH1, THE BAR UNDER AN ANSWER: Details, Copy and Regenerate beside the receipt, in the real layout engine at both viewports and
  * both themes. Copy is proved by reading the clipboard back; Regenerate by the answer being replaced by a fresh one. */
 import { expect, test } from "@playwright/test";
-import { ask, expectOnScreen, openChat, shot } from "./helpers";
+import { answers, ask, expectOnScreen, openChat, shot } from "./helpers";
 
 test("TH1 the answer bar opens the trace, copies the answer and asks it again", async ({ page }, info) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await openChat(page);
   await ask(page, "hello on the chain");
-  const answer = page.getByText(/answering on the key ending/);
+  const answer = answers(page);
   await expect(answer).toHaveCount(1);
 
   const bar = page.getByTestId("answer-bar").last();

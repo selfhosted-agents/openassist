@@ -27,6 +27,9 @@ export function PluginRow({ plugin, spaces, room }: { plugin: Plugin; spaces: re
   const used = spaces.filter((space) => space.plugins.includes(plugin.name));
   const offer = plugin.update ? updateTo(plugin.version, plugin.update.to) : null;
   const updateId = useId();
+  /* A SENTENCE FOR A STATE (off, drift) GOES UNDER THE NAME ON A PHONE: in the state column its width took the name's, and the name was drawn at no width
+     under it. From a tablet up the columns have the room. */
+  const says = !onItsWay && (plugin.state === "off" || plugin.state === "drift");
   return (
     <li className="relative grid min-h-[3.5rem] grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 border-t border-line px-4 py-3 first:border-0
       hover:bg-surface-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto]">
@@ -59,7 +62,8 @@ export function PluginRow({ plugin, spaces, room }: { plugin: Plugin; spaces: re
         {used.map((space) => <SpaceTag key={space.name} name={space.name} title={space.title} hue={space.hue} />)}
       </span>
       <span className="max-sm:hidden">{plugin.tier ? <TierMark tier={plugin.tier} reason={plugin.tier_reason} /> : null}</span>
-      <span className="flex flex-wrap items-center justify-end gap-2">
+      <span data-testid="plugin-state"
+        className={`flex flex-wrap items-center justify-end gap-2 ${says ? "max-sm:col-span-3 max-sm:col-start-2 max-sm:row-start-2 max-sm:justify-start" : ""}`}>
         <State plugin={plugin} room={room} />
         <span className="max-sm:hidden"><KeyRefusedTag plugin={plugin} /></span>
         {plugin.needs_folder ? (
@@ -68,7 +72,7 @@ export function PluginRow({ plugin, spaces, room }: { plugin: Plugin; spaces: re
         ) : null}
         {plugin.waiting ? <Link to={`/approvals?plugin=${encodeURIComponent(plugin.name)}`} className={`relative text-meta text-signal no-underline hover:underline ${TAP}`}>{plugin.waiting} waiting</Link> : null}
       </span>
-      {onItsWay ? <span /> : <Icon name="chevron-right" size={16} className="text-fg-dimmer" />}
+      {onItsWay ? <span /> : <Icon name="chevron-right" size={16} className={`text-fg-dimmer ${says ? "max-sm:col-start-4 max-sm:row-start-1" : ""}`} />}
     </li>
   );
 }
