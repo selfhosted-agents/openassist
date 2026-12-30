@@ -96,10 +96,10 @@ def test_the_probes_run_together_and_each_fits_inside_the_container_checks_patie
         return answered(url, headers, timeout)
 
     monkeypatch.setattr(ready_mod, "_answer", slow)
-    started = time.monotonic()
     door.get("/api/v1/health")
     assert len(door.asked) == 4 and max(door.asked) <= ready_mod.HEALTH_PROBE_TIMEOUT_S
-    assert most[0] == 4 and time.monotonic() - started < 0.7, "the four probes were asked one after the other"
+    # Four in flight at once proves they overlap; a wall-clock bound only measured how busy the runner was (#98).
+    assert most[0] == 4, "the four probes were asked one after the other"
 
 
 def test_every_health_call_runs_its_probes_on_the_one_shared_pool(door, monkeypatch):

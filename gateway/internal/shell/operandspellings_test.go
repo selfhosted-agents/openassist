@@ -239,15 +239,18 @@ func TestARepeatedWrapperIsReadQuickly(t *testing.T) {
 	if !paused(strings.Repeat("flock l ", 40)+"sh -c 'git push origin main'", patterns) {
 		t.Error("a line past the wrapper bound was not read")
 	}
-	for name, line := range map[string]string{
-		"xargs bash-5.2 x7000 -c ls (63 KB)": "xargs" + strings.Repeat(" bash-5.2", 7000) + " -c ls",
-		"xargs bash-5.2 x7000 ls":            "xargs" + strings.Repeat(" bash-5.2", 7000) + " ls",
-		"flock l bash5 x7000 x":              "flock l" + strings.Repeat(" bash5", 7000) + " x",
-		"sg g x3000 touch x":                 strings.Repeat("sg g ", 3000) + "touch x",
-		"nice cp x7000 /etc/x":               "nice" + strings.Repeat(" cp", 7000) + " /etc/x",
+	// Linear, not quadratic: a line four times longer takes under eight times as long (linear is about 4, quadratic about 16), whatever the runner's
+	// speed. The absolute bound is only a backstop; a fixed 500 ms flaked on a busy shared runner (#98).
+	for name, line := range map[string]func(n int) string{
+		"xargs bash-5.2 x7000 -c ls (63 KB)": func(n int) string { return "xargs" + strings.Repeat(" bash-5.2", n) + " -c ls" },
+		"xargs bash-5.2 x7000 ls":            func(n int) string { return "xargs" + strings.Repeat(" bash-5.2", n) + " ls" },
+		"flock l bash5 x7000 x":              func(n int) string { return "flock l" + strings.Repeat(" bash5", n) + " x" },
+		"sg g x3000 touch x":                 func(n int) string { return strings.Repeat("sg g ", n*3/7) + "touch x" },
+		"nice cp x7000 /etc/x":               func(n int) string { return "nice" + strings.Repeat(" cp", n) + " /etc/x" },
 	} {
-		if took := decideTime(line, patterns); took > wall(500*time.Millisecond) {
-			t.Errorf("%s: %v", name, took)
+		small, full := decideTime(line(1750), patterns), decideTime(line(7000), patterns)
+		if full > wall(3*time.Second) || full > 8*small+wall(20*time.Millisecond) {
+			t.Errorf("%s: %v at full length, %v at a quarter", name, full, small)
 		}
 	}
 }
