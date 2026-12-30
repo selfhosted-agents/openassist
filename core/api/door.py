@@ -365,7 +365,7 @@ def create_app(db: Path | str | None = None, *,
         def wake() -> None:
             loop.call_soon_threadsafe(filed.set)                              # from the filer's thread: only hand the news on
 
-        cardwake.listen(wake)
+        cardwake.subscribe(wake)
         try:
             while True:
                 filed.clear()
@@ -385,7 +385,7 @@ def create_app(db: Path | str | None = None, *,
                 except TimeoutError:
                     pass
         finally:
-            cardwake.forget(wake)
+            cardwake.unsubscribe(wake)
 
     async def _prepare_images(_app: FastAPI) -> None:
         """An installed plugin whose image is gone is made ready again (`core/plugins/app/prepare.py`): at boot, then every `PREPARE_EVERY_S`, so an image

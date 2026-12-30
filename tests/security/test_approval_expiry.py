@@ -540,15 +540,15 @@ def test_filing_a_card_tells_the_listeners_once_it_is_filed_and_not_when_it_was_
     from core.security import cardwake
 
     told = []
-    cardwake.listen(lambda: told.append(1))
-    cardwake.listen(boom := lambda: 1 / 0)                       # a listener that fails costs the others nothing, and the filing nothing
+    cardwake.subscribe(lambda: told.append(1))
+    cardwake.subscribe(boom := lambda: 1 / 0)                       # a listener that fails costs the others nothing, and the filing nothing
     try:
         install, _endpoint = _filed_at(conn, now_ms())
         assert install and told == [1, 1]
         _filed_at(conn, now_ms())
         assert told == [1, 1], "the same two cards were already waiting"
     finally:
-        cardwake.forget(boom)
+        cardwake.unsubscribe(boom)
         cardwake._listeners.clear()
 
 
