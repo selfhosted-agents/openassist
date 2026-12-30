@@ -68,7 +68,7 @@ class Facts:
     spaces: tuple[str, ...] = ()    # the titles of the spaces another space's plugin is in
     here: str = ""                  # the title of the chat's own space, "" for none
     said: str = ""                  # the queue's own words for a shell line read whole ("Create folder notes in work"), from the bound call
-    known_host: str = ""            # on a model address card: `another` when another provider already uses the host, `this` when this one does, "" for a host no provider uses
+    known_host: str = ""            # on a model address card: `another` when another provider already points at the host, `this` when only this one does, "" for a host none does
 
 
 def host_of(arguments: Mapping[str, object] | None) -> str:
@@ -155,7 +155,7 @@ def _unlisted(f: Facts) -> Lines:
 
 def _endpoint(f: Facts) -> Lines:
     """The card a model address files: the host is "new" only where no provider uses it, and the card names a host a provider already uses as that."""
-    why = {"another": "Another provider already uses this host", "this": "This provider already uses this host"}.get(f.known_host, "Questions would go to a host you haven't used")
+    why = {"another": "Another provider already points at this host", "this": "This provider already points at this host"}.get(f.known_host, "Questions would go to a host you haven't used")
     return Lines("Use a new model address", why, "Your questions and notes go to that host", "Allow if you added this address")
 
 

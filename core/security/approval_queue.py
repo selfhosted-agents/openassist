@@ -25,7 +25,7 @@ from core.security.approvals import (
     _safe_action_sentence, said_rule,
 )
 from core.security import audit as audit_mod
-from core.security import hoststore
+from core.security import admission
 from core.security import parks as parks_mod
 from core.security import modeverdict
 from core.security import presence
@@ -187,13 +187,11 @@ def _spaces_of(conn: sqlite3.Connection, plugin: str, trace_id: str | None) -> t
 
 
 def _known_host(conn: sqlite3.Connection, item: dict) -> str:
-    """For a model address card: `another` when another provider is already allowed this host, `this` when this provider is, else "" (also when the card or the store cannot be read)."""
+    """For a model address card: `another` when another provider already points at this host (an approved address, or the catalog's own for a provider it ships one for),
+    `this` when only this provider does, else "" (also when the card, the catalog or the store cannot be read)."""
     inputs = executor_inputs(conn, item)
-    try:
-        used = {str(row["slug"]) for row in hoststore.endpoints() if row["host"] == hoststore.host_of(inputs["url"])} if inputs else set()
-    except hoststore.StoreError:
-        return ""
-    return "" if not used else "this" if inputs["slug"] in used and len(used) == 1 else "another"
+    slugs = admission.providers_at_host(inputs["url"]) if inputs else []
+    return "" if not slugs else "this" if set(slugs) == {inputs["slug"]} else "another"
 
 
 def _card_lines(conn: sqlite3.Connection, item: dict, verdict: str | None, *, ordinary: bool, holds: bool) -> dict | None:

@@ -79,7 +79,8 @@ export default function Permissions() {
       <p className="m-0 text-ui text-fg-dim">{PERMS.intro}</p>
       {waiting ? <Skeleton lines={3} shape="row" /> : (
         <>
-          {standing.length === 0 && endpoints.length === 0 && !grants.error
+          {/* NOTHING IS ALLOWED is said only once both reads have answered: a read still loading or failed may hold what is. */}
+          {standing.length === 0 && endpoints.length === 0 && answered(grants) !== null && answered(providers) !== null
             ? <p className="m-0 card px-4 py-6 text-center text-body text-fg-dim">{PERMS.none}</p> : null}
           {standing.length > 0 || endpoints.length > 0 ? (
             <ul aria-label={PERMS.title} className="m-0 list-none overflow-hidden rounded-card bg-surface p-0 shadow-rest">

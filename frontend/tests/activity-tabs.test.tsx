@@ -301,10 +301,24 @@ describe("Permissions", () => {
       expect(screen.getAllByTestId("endpoint-grant")).toHaveLength(1);
     });
 
-    it("names a read of the addresses that failed", async () => {
+    it("names a read of the addresses that failed, and does not say nothing is allowed beside it", async () => {
       serve({}, ["providers"]);
       await open("/activity/permissions");
       expect(await screen.findByText("Could not read your model addresses: providers is down")).toBeTruthy();
+      expect(screen.queryByText(/Nothing is allowed right now/)).toBeNull();
+    });
+
+    it("does not say nothing is allowed while the addresses are still being read, and says it once both reads answered", async () => {
+      serve();
+      const answer = mocks.api.getMockImplementation()!;
+      let release: (v: unknown) => void = () => {};
+      mocks.api.mockImplementation((path: string, options?: { method?: string }) => path === "/providers" ? new Promise((resolve) => { release = resolve; }) : answer(path, options));
+      await open("/activity/permissions");
+      await act(async () => {});
+      expect(asked("/providers")).toHaveLength(1);
+      expect(screen.queryByText(/Nothing is allowed right now/)).toBeNull();
+      await act(async () => { release({ providers: [] }); });
+      expect(await screen.findByText(/Nothing is allowed right now/)).toBeTruthy();
     });
   });
 

@@ -66,6 +66,13 @@ function sentenceOf(body: unknown): string {
   return [detail, message, typeof error === "string" ? error : (error as { message?: unknown } | null)?.message].find((v): v is string => typeof v === "string") ?? "";
 }
 
+const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f" };
+
+/** The inside of a JSON string with its escapes undone; an escape it does not know is read as the character after the backslash. */
+function unescaped(inside: string): string {
+  return inside.replace(/\\(?:u([0-9a-fA-F]{4})|([\s\S]))/g, (_all, hex?: string, ch?: string) => (hex ? String.fromCharCode(parseInt(hex, 16)) : (ESCAPES[ch ?? ""] ?? ch ?? "")));
+}
+
 /** THE ENDPOINT'S OWN MESSAGE in "the provider answered 403: <body>": the sentence its JSON body holds (a body cut before it closed still gives its `message`), else the body's first line,
  *  cut at a word; "" for a body that holds none. Quoted as the endpoint's words, never as this product's, and drawn as plain text (`Shown`). */
 export function endpointSaid(error: string, limit = 160): string {
@@ -75,8 +82,9 @@ export function endpointSaid(error: string, limit = 160): string {
     try {
       said = sentenceOf(JSON.parse(body));
     } catch {
-      const cut = /"(?:detail|message|error)"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(body)?.[1];
-      said = cut ? String(JSON.parse(cut)) : "";
+      /* A body cut at the error cap, or not valid JSON: the text of the first detail/message/error string, closed or not, unescaped without a parser that can throw. */
+      const cut = /"(?:detail|message|error)"\s*:\s*"((?:[^"\\]|\\[\s\S])*)/.exec(body)?.[1];
+      said = cut ? unescaped(cut) : "";
     }
   }
   const line = said.split("\n").find((l) => l.trim())?.replace(/\s+/g, " ").trim() ?? "";

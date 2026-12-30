@@ -228,6 +228,24 @@ describe("small sentences held to what the product does", () => {
       expect(long.length).toBeLessThanOrEqual(161);
       expect(long.endsWith("word\u2026")).toBe(true);
     });
+
+    it("still gives its first line when the error was cut at the cap inside the detail, before the string closed", () => {
+      const cut = `the provider answered 403: {"detail":"${SHIM}.\\n${"more words ".repeat(80)}`.slice(0, 600);
+      expect(cut).toHaveLength(600);
+      expect(cut).not.toMatch(/"\}?$/);
+      expect(endpointSaid(cut)).toBe(`${SHIM}.`);
+      expect(listingWords(cut)).toBe(`The endpoint refused this machine (403). It said: \u201c${SHIM}.\u201d. If it only answers to localhost, give it an API key and paste it under Edit.`);
+      expect(endpointSaid(`the provider answered 403: {"detail":"cut mid-escape\\`)).toBe("cut mid-escape");
+      expect(endpointSaid(`the provider answered 403: {"detail":"cut mid-unicode \\u00`)).toBe("cut mid-unicode u00");
+    });
+
+    it("does not throw on a body that is not valid JSON: a bad escape or a raw newline inside the message", () => {
+      expect(() => endpointSaid(`the provider answered 500: {"detail":"bad \\q escape \\u00e9 and a raw\nnewline"}`)).not.toThrow();
+      expect(endpointSaid(`the provider answered 500: {"detail":"bad \\q escape \\u00e9 and a raw\nnewline"}`)).toBe("bad q escape \u00e9 and a raw");
+      expect(endpointSaid(`the provider answered 500: {"message":"tab\there,\nsecond", oops}`)).toBe("tab here,");
+      expect(endpointSaid(`the provider answered 500: {"detail":`)).toBe("");
+      expect(() => listingWords(`the provider answered 403: {"detail":"\\x \\u12 {{ \n"`)).not.toThrow();
+    });
   });
 
   describe("an address the owner did not allow", () => {

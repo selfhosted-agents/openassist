@@ -28,12 +28,17 @@ from core.inference import proxy_refusal
 from core.inference import refusal as refusal_mod
 from core.inference import resolve as resolve_mod
 from core.inference import window as window_mod
+from core.inference import model as model_mod
 from core.inference.model import ModelUnavailable
 from core.security import admission as admission_mod
 from core.security import audit as audit_mod
 from core.security import hoststore as hoststore_mod
 # NO `vault` IMPORT, and its absence is the rail: every provider-key write is a courier call to the
 # process that holds the secrets volume. A vault import reappearing here is the regression.
+
+
+#: A body that is a page (an HTML error from a proxy in front of the endpoint), whose words would not read as a sentence.
+_MARKUP_BODY = re.compile(r"<\s*(?:!doctype|html|head|body)\b", re.IGNORECASE)
 
 
 def _held() -> dict[str, dict]:
@@ -360,9 +365,12 @@ def providers_models(slug: str, request: Request) -> dict:
         # A 403 THAT NAMES THE HOST is the endpoint's word on this machine's address, not on the key: no key is marked refused for it.
         if exc.status in (401, 403) and not by_hostd and not refusal_mod.about_the_host(exc.status, str(exc)):
             _note_listing(request, slug, f"the provider answered {exc.status} to a listing")
-        # THE ENDPOINT'S OWN SERVER ERROR IS NOT THE OWNER'S MISTAKE: a 400 told the screen it had asked wrongly. A bad gateway, in a sentence of ours (the provider's body stays out).
+        # THE ENDPOINT'S OWN SERVER ERROR IS NOT THE OWNER'S MISTAKE: a 400 told the screen it had asked wrongly. A bad gateway, in a sentence of ours, and what the endpoint said
+        # after it, as `provider_said` redacts it (a body that is markup says nothing), quoted so the screen draws it as the endpoint's words and not ours.
         if exc.status >= 500 and not by_hostd:
-            raise HTTPException(502, f"{slug} answered {exc.status} when asked what it serves: the endpoint is failing, not your request.") from None
+            said = "" if _MARKUP_BODY.search(str(exc)) else model_mod.provider_said(str(exc))
+            raise HTTPException(502, f"{slug} answered {exc.status} when asked what it serves: the endpoint is failing, not your request."
+                                     + (f" It said: \u201c{said}\u201d." if said else "")) from None
         # hostd's own "could not be reached" (a daemon that is stopped) is a sentence too: the wire's line carries hostd's JSON body, which the screen drew as it came.
         if exc.status == 502 and by_hostd and (where := proxy_refusal.configured(exc.detail.get("unreached"), admission_mod.configured_urls())):
             raise HTTPException(503, proxy_refusal.says(**where)) from None
