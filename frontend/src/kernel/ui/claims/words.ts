@@ -14,11 +14,16 @@ export const LABELS: Record<string, { word: string; why: string }> = {
 
 /** WHAT A CLAIM'S LABEL SAYS OF IT. `tainted-derived` measures what the run that wrote the claim had read, not where its words came from: a web page is the usual cause, but a claim built on another fact, or
  *  one memory upkeep or a notes folder wrote, took the label from a note that carried text its owner did not write, and "from a web page" would be a name for the wrong thing. A claim written in a chat keeps the
- *  label's own words: the run read outside text there, and a page is the likeliest. */
+ *  label's own words: the run read outside text there, and a page is the likeliest. The one exception is a claim the server marked as the assistant's own reply in a chat that read none (`extract.ASSISTANT_WORDS`):
+ *  nothing from outside was read there, so no page is named. The label itself is the same: it is not the owner's word until they keep it. */
 export const NOTE_TAINT = { word: "from outside text", why: "Built from a note that held text you did not write" };
+/** How the extraction writes it: its own source form and nothing looser, so a line that merely says so elsewhere is still "from a web page". */
+const ASSISTANT_SOURCE = /^(?:\[[a-z-]+\]\s*)?(?:in area [a-z][a-z0-9_-]*,\s*)?extracted from conversation [\w-]+, assistant's reply\b/;
+export const ASSISTANT_SAID = { word: "assistant's words", why: "The assistant said it in a chat that read no outside text. It is not yours until you keep it" };
 export function labelWords(claim: Pick<Claim, "label" | "source" | "chat" | "parent">): { word: string; why: string } | undefined {
   const said = LABELS[claim.label];
   if (claim.label !== "tainted-derived") return said;
+  if (ASSISTANT_SOURCE.test(claim.source)) return ASSISTANT_SAID;
   return claim.parent || ["note", "folder"].includes(sourceLine(claim).icon) ? NOTE_TAINT : said;
 }
 

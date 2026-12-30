@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -12,6 +13,9 @@ from core.inference.router import route_words
 from core.tools.catalog import DID
 
 __all__ = ["Presented", "Chapter", "compose_run", "did_lines", "did_by_trace"]
+
+#: What the memory door writes in a digest row's namespace when the question was searched and nothing matched (`core.memory.door.NO_MATCH_ROW`; a test holds the two together).
+_NO_MATCH_ROW = "no-match"
 
 
 @dataclass
@@ -75,6 +79,7 @@ def did_by_trace(conn, traces: list[str]) -> dict[str, list[str]]:
         line = f"used the {row['skill']} skill" if row["skill"] else DID.get(row["tool"], f"used {row['tool']}")
         line = f"{line} ×{row['n']}" if row["n"] > 1 else line
         out.setdefault(row["trace_id"], []).append(f"{line}, {row['failed']} failed" if row["failed"] else line)
+    handed_a_hit: set[str] = set()
     for memory in conn.execute(
             f"SELECT trace_id, memory_used, model, route FROM runs WHERE trace_id IN ({marks}) AND memory_used IS NOT NULL",
             traces).fetchall():
@@ -84,7 +89,39 @@ def did_by_trace(conn, traces: list[str]) -> dict[str, list[str]]:
             notes = []
         if notes:
             out.setdefault(memory["trace_id"], []).insert(0, _memory_did_line(notes, _did_model(memory)))
+        if isinstance(notes, list) and any(isinstance(i, dict) and i.get("reason") == "hit" for i in notes):
+            handed_a_hit.add(memory["trace_id"])
+    for trace in _searched_for_nothing(conn, traces) - handed_a_hit:
+        lines = out.setdefault(trace, [])
+        searched = next((i for i, line in enumerate(lines) if line.startswith(DID["memory_search"])), None)
+        if searched is not None:
+            lines[searched] += ", nothing matched"
+        else:
+            lines.insert(1 if lines and lines[0].startswith("sent ") else 0, f"{DID['memory_search']}, nothing matched")
     return out
+
+
+def _searched_for_nothing(conn, traces: list[str]) -> set[str]:
+    """The runs that searched memory and were handed no note by any search, from the memory door's own log: the digest's row says its
+    question matched nothing (`_NO_MATCH_ROW`), and a search the model made is empty only when the door marked it so (an answer holding no note at all).
+    A search that failed said nothing, so it never reads as "nothing matched"."""
+    marks = ",".join("?" * len(traces))
+    try:
+        rows = conn.execute(f"SELECT run, kind, namespace, paths, bytes FROM memory_access WHERE run IN ({marks}) AND kind IN ('digest', 'search')",
+                            traces).fetchall()
+    except sqlite3.Error:
+        return set()
+    searched: set[str] = set()
+    unclear: set[str] = set()
+    for run, kind, namespace, paths, size in rows:
+        if kind == "digest":
+            if namespace == _NO_MATCH_ROW:
+                searched.add(run)
+        else:
+            searched.add(run)
+            if namespace != _NO_MATCH_ROW or paths or not size:
+                unclear.add(run)                              # only the door's own mark says a search found nothing
+    return searched - unclear
 
 
 def _did_model(row: Any) -> str:

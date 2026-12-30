@@ -28,7 +28,7 @@ from core.memory.domain import when as when_mod
 from core.memory.adapters import registry as registry_mod
 
 __all__ = ["Semantic", "Pools", "keys_wanted", "asked", "fate", "may_show", "memory_block", "memory_parts", "pools", "search", "dated", "provenance", "defuse",
-           "closed_paths", "UNTRUSTED_BANNER", "EMPTY_MEMORY", "MEMORY_HEAD_BYTES", "HITS_LIMIT",
+           "closed_paths", "found_nothing", "UNTRUSTED_BANNER", "EMPTY_MEMORY", "MEMORY_HEAD_BYTES", "HITS_LIMIT",
            "CLAIMS_LIMIT", "CLAIM_BYTES", "RETRIEVED_HEADING", "PAST_CHATS"]
 
 #: How much of `MEMORY.md` rides with every turn; `caps.caps()["head_bytes"]` overrides it.
@@ -119,6 +119,11 @@ def pools(conn: sqlite3.Connection, query: str, *, depth: int, include_memory_fi
     held = {(hit.path, hit.line_no) for hit in keyword}
     keyword += [hit for hit in keyword_claims(when.window) if (hit.path, hit.line_no) not in held]
     return Pools(keyword, nearest(), nearest(when.window))
+
+
+def found_nothing(hits: str) -> bool:
+    """Whether `memory_parts`' hits say the question was searched and nothing matched (`rank.NO_MATCH` leads them then)."""
+    return hits.startswith(rank_mod.NO_MATCH)
 
 
 def keys_wanted(query: str, keyword: Sequence[index_mod.ClaimHit]) -> bool:

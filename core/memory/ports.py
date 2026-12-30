@@ -23,13 +23,13 @@ from core.memory.domain.shapes import (
 )
 from core.memory.domain.cut import cut_on_line
 from core.memory.domain.asks import told as asks_told
-from core.memory.domain.changes import Edit as ChangeEdit, by_of as change_by, parse as parse_change, run_sentence, sentence as change_sentence
+from core.memory.domain.changes import Edit as ChangeEdit, BY_HAND_SOURCE, by_of as change_by, parse as parse_change, run_sentence, sentence as change_sentence
 from core.memory.domain.claimview import ClaimPage, ClaimView, RosterEntry, Scope, Totals
 
 __all__ = [
     "MemoryServiceError", "OutsideFolder", "WriteConflict", "NotUTF8", "RevertRefused",
     "SensitiveClaimRefused", "MemoryFileRefused", "SnapshotFailed", "InvalidInput", "HeldNotLive",
-    "HeldNoRoom", "ImportRefused", "BadClaimQuery", "ClaimPage", "ClaimView", "RosterEntry", "Scope", "Totals", "ChangeEdit", "change_by", "parse_change",
+    "HeldNoRoom", "ImportRefused", "BadClaimQuery", "ClaimPage", "ClaimView", "RosterEntry", "Scope", "Totals", "ChangeEdit", "BY_HAND_SOURCE", "change_by", "parse_change",
     "run_sentence", "change_sentence", "cut_on_line", "asks_told",
     "NoteHit", "ClaimHit", "Claim", "WriteReceipt", "Written",
     "Reverted", "ExtractionSummary", "CurationSummary", "HeldClaim", "HeldDecided",
@@ -257,9 +257,10 @@ class MemoryService(Protocol):
         """An asker for curation's model asks on `client`, metered under `trace_id`."""
 
     def extract(self, *, day: str, trace_id: str, asker: Any = None, session_id: str = "",
-                since_ms: int = 0, tainted: bool = False) -> ExtractionSummary:
+                since_ms: int = 0, tainted: bool | Callable[[str], bool] = False) -> ExtractionSummary:
         """Extract a day's facts into its note. `asker` None is no local model; `session_id` reads one
-        conversation after `since_ms`; `tainted` says its runs read outside content."""
+        conversation after `since_ms`; `tainted` says its runs read outside content: a bool for that
+        conversation, or a function of a conversation's id for a day's."""
 
     def curate(self, *, trace_id: str, day: str | None = None, asker: Any = None, attended: bool = True, snapshot: bool = True, preview: bool = False) -> CurationSummary:
         """Promote a day's claims into `MEMORY.md`. `attended` gates every head write; `snapshot=False` when

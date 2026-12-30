@@ -23,7 +23,7 @@ from typing import Any
 from core.types import now_ms
 from core.util.fingerprint import sha256_hex
 
-__all__ = ["CHANGED", "MAX_PLANS", "TTL_MS", "Busy", "Job", "Plan", "Recording", "Replay", "confirm", "keep", "running", "seen", "start"]
+__all__ = ["CHANGED", "MAX_PLANS", "TTL_MS", "Busy", "Job", "Plan", "Recording", "Replay", "confirm", "day_of", "keep", "running", "seen", "start"]
 
 #: What a confirmed run says when its memory is no longer the memory the preview read.
 CHANGED = "memory changed since the preview: tidy again to see what it would do now"
@@ -79,6 +79,13 @@ def keep(day: str, answers: dict) -> str:
             del _PLANS[min(_PLANS, key=lambda k: _PLANS[k].at)]
         _PLANS[plan_id] = Plan(day, now, dict(answers))
     return plan_id
+
+
+def day_of(plan_id: str) -> str:
+    """The day a kept plan read, which the page says; "" for a plan not kept."""
+    with _LOCK:
+        plan = _PLANS.get(str(plan_id or ""))
+    return plan.day if plan else ""
 
 
 @dataclass

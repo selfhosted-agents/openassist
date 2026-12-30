@@ -55,7 +55,7 @@ class Scripted:
 
 
 def _world(api, monkeypatch) -> Scripted:
-    day = clock.memory_day()
+    day = clock.memory_day(days_ago=0)
     lines = "\n".join(f"- {c} — [own] you, chat, {day}" for c in (KEEP, PASSPORT))
     assert api.put(f"/api/v1/memory/notes/memory/{day}.md", json={"text": f"# {day}\n{lines}\n"}).status_code == 200
     head = f"# Memory\n\n## Pinned\n- {PIN} — [own] pin of a1, you, {day}\n- {PIN} — [own] pin of a2, you, {day}\n\n## Facts\n"
@@ -87,10 +87,41 @@ def test_the_preview_says_what_it_would_do_and_writes_nothing(api, monkeypatch):
     before = _files()
     body = _tidy(api, {"preview": True})
     assert body["status"] == "ok" and body["plan"], body
+    assert body["day"] == clock.memory_day(days_ago=0), "it reads today's note, where the flush files what was said since 03:00, and says so"
     said = {(d["decision"], d["claim"]) for d in body["decisions"]}
     assert {("promoted", KEEP), ("pending-head", PASSPORT), ("struck", PIN)} <= said
     assert _files() == before, "the preview wrote to memory"
     assert [r for r in api.get("/api/v1/memory/changes").json() if r["by"] == "curator"] == []
+
+
+def test_a_day_with_nothing_in_its_note_is_named_so_the_page_can_say_what_it_read(api, monkeypatch):
+    """A fact added yesterday is the night's, so "Nothing needs tidying" has to say which notes it looked at."""
+    model = Scripted()
+    use_job_model(monkeypatch, model)
+    body = _tidy(api, {"preview": True})
+    assert body["status"] == "ok" and not [d for d in body["decisions"] if d["decision"] == "promoted"], body
+    assert body["day"] == clock.memory_day(days_ago=0) and model.calls == 0
+
+
+def test_changes_names_a_tidy_you_ran_yours_and_a_scheduled_run_overnight(api, monkeypatch, tmp_path):
+    from contextlib import closing
+    from types import SimpleNamespace
+
+    from core.db import migrate as migrations
+    from core.jobs import builtin
+
+    _world(api, monkeypatch)
+    made = _tidy(api, {"plan": _tidy(api, {"preview": True})["plan"]})
+    job = SimpleNamespace(name="curate", tier="cheap", task="extract yesterday and curate")
+    with closing(migrations.connect(tmp_path / "openassist.db")) as conn:
+        runs = {"night": builtin.run_curate_job(conn, job, tapped=False).trace_id, "run now": builtin.run_curate_job(conn, job, tapped=True).trace_id}
+        # A run that kept nothing is no change; one that did not finish has its row, which is how the feed shows who started it.
+        with conn:
+            conn.execute("UPDATE runs SET status = 'failed' WHERE trace_id IN (?, ?)", tuple(runs.values()))
+    by = {r["run"]: r["by"] for r in api.get("/api/v1/memory/changes").json()}
+    assert by[made["trace_id"]] == "you"
+    assert by[runs["run now"]] == "you", "Run now is the owner's press"
+    assert by[runs["night"]] == "curator", "the clock's own run is the overnight tidy-up"
 
 
 def test_the_confirm_makes_the_plan_once_with_no_second_ask_and_one_undo_takes_it_back(api, monkeypatch):
@@ -112,7 +143,7 @@ def test_the_confirm_makes_the_plan_once_with_no_second_ask_and_one_undo_takes_i
 def test_memory_that_changed_since_the_preview_makes_nothing(api, monkeypatch):
     _world(api, monkeypatch)
     plan = _tidy(api, {"preview": True})["plan"]
-    day = clock.memory_day()
+    day = clock.memory_day(days_ago=0)
     text = folder.read(folder.daily_path(day)) + f"- I moved to Dunmore — [own] you, chat, {day}\n"
     assert api.put(f"/api/v1/memory/notes/memory/{day}.md", json={"text": text}).status_code == 200
     head = folder.read(folder.MEMORY_FILE)
@@ -145,7 +176,7 @@ def test_a_confirm_on_a_full_memory_makes_the_previews_merges_after_its_own_stri
     _world(api, monkeypatch)
     model = Consolidating()
     use_job_model(monkeypatch, model)
-    day = clock.memory_day()
+    day = clock.memory_day(days_ago=0)
     held = f"# Pending\n- promote: {BOAT} again — [own] you, chat, {day}\n"
     note = folder.read(folder.daily_path(day)) + f"- ~~{BOAT} again — [own] you, chat, {day}~~ superseded {day}\n"
     head = folder.read(folder.MEMORY_FILE) + "".join(f"- {c} — [own] you, chat, {day}\n" for c in (BOAT, BOAT_TOO))

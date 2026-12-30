@@ -1,6 +1,7 @@
 /* Memory's words, in one place: the tabs, the labels and what each means, the tiers of the Stored page. The prototype's sentences where the
  * product can keep the promise they make; a sentence the product cannot keep is not here. */
 export { LABELS, SOURCE_ICON, FORGET, SAID, dayWords, sourceLine } from "../../kernel/ui/claims/words";
+import type { MemoryChange } from "../../contract/wire";
 import { notSaved } from "../../kernel/ui/feedback";
 
 export const PATH = { stored: "/memory", held: "/memory/held", changes: "/memory/changes", read: "/memory/read",
@@ -34,8 +35,11 @@ export const STORED = {
 export const LEGEND = [
   ["yours", "you said it or it's in your files"],
   ["from others", "someone else's words"],
-  ["from a web page", "built from a web page or other text you did not write"],
+  ["from a page or the assistant", "built from a web page or other text you did not write, or the assistant's own words"],
 ] as const;
+
+/** Whether a Changes row is a run with a page of its own: the overnight tidy-up, or one the owner started by hand (it decided something or did not finish, which the owner's other rows never do). */
+export const ranAsRun = (row: MemoryChange) => row.by === "curator" || row.decisions.length > 0 || row.status !== "ok";
 
 export const NOT_FOUND = (path: string) => `There is nothing at ${path}.`;
 
