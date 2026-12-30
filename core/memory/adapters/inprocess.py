@@ -388,7 +388,7 @@ class InProcessMemoryService:
 
     @_translated()
     def extract(self, *, day: str, trace_id: str, asker: Any = None, session_id: str = "",
-                since_ms: int = 0, tainted: bool = False) -> t.ExtractionSummary:
+                since_ms: int = 0, tainted: bool | Callable[[str], bool] = False) -> t.ExtractionSummary:
         extracted = extract_mod.extract(self._db(), day=day, trace_id=trace_id, asker=asker,
                                         session_id=session_id, since_ms=since_ms,
                                         tainted=tainted)

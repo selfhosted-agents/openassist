@@ -28,7 +28,7 @@ from core.memory.domain import caps as caps_mod
 from core.memory.domain import claimtext
 from core.memory.domain import lineage as lineage_mod
 from core.memory.domain.cut import cut_on_line
-from core.memory.door import TEXT_NOT_A_STRING, Digest, Persona, Posture, Turn, not_a_string
+from core.memory.door import NO_MATCH_ROW, TEXT_NOT_A_STRING, Digest, Persona, Posture, Turn, not_a_string
 from core.memory.ports import MEMORY_FILE, PERSONA_FILE, MemoryService
 from core.plugins.domain.workload_spec import WriteMode
 from core.security import rails
@@ -111,8 +111,9 @@ class MemoryDoorAdapter:
         head, hits, used, hinted = self._block(turn, persona, posture) if turn.memory else ("", "", [], ())
         digest = Digest(persona, head, hits, tuple(used), lede=f"{retrieval.RETRIEVED_HEADING}\n\n{retrieval.UNTRUSTED_BANNER}", hinted=hinted)
         text = persona + digest.block
+        # The row says when the question was searched and nothing matched, so the receipt can (`retrieval.found_nothing`).
         self._record(turn, "digest", posture, text, len(text.encode("utf-8")),
-                     paths=_paths(u["path"] for u in used))
+                     paths=_paths(u["path"] for u in used), namespace=NO_MATCH_ROW if retrieval.found_nothing(hits) else "")
         return digest
 
     def _block(self, turn: Turn, persona: str,

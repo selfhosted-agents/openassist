@@ -228,6 +228,43 @@ def test_a_tainted_run_holds_its_fact_as_tainted_derived(mem):
     assert claim.lineage == lineage.DERIVED
 
 
+def test_the_assistants_words_in_a_chat_that_read_nothing_say_so_and_are_held_back_as_before(mem):
+    """The model's reply is never the owner's word, but in a chat that read no page it is not "from a web page" either."""
+    _say(mem, "C", "user", "when is the wedding?", ago_min=31)
+    _say(mem, "C", "assistant", QUOTE, ago_min=30)
+    _flush(mem, _answer("M2"))
+    (claim,) = _today()
+    assert claim.lineage == lineage.DERIVED and claim.source.startswith("[tainted-derived] extracted from conversation C, assistant's reply")
+
+
+def test_the_assistants_words_in_a_chat_that_read_a_page_keep_the_labels_own_words(mem):
+    """Fail closed: where outside text was read, nothing says the claim is the assistant's alone."""
+    _say(mem, "T", "user", "read this page", ago_min=31)
+    _say(mem, "T", "assistant", QUOTE, ago_min=30, trace="dirty")
+    cur = mem.execute("INSERT INTO events (trace_id, span_id, kind, tool, allowed, status, ts) "
+                      "VALUES ('dirty', 's', 'tool_call', 'web_fetch', 1, 'ok', 1)")
+    mem.execute("INSERT INTO tool_outputs (event_id, span_id, trace_id, output) "
+                "VALUES (?, 's', 'dirty', 'a page')", (cur.lastrowid,))
+    mem.commit()
+    _flush(mem, _answer("M2"))
+    (claim,) = _today()
+    assert claim.lineage == lineage.DERIVED and "assistant's reply" not in claim.source
+
+
+def test_the_nights_extraction_asks_each_chat_whether_it_read_a_page_as_the_flush_does(mem, monkeypatch):
+    """The night used to call every typed word `[own]`, whatever the chat had read."""
+    _say(mem, "T", "user", QUOTE, ago_min=30, trace="dirty")
+    cur = mem.execute("INSERT INTO events (trace_id, span_id, kind, tool, allowed, status, ts) "
+                      "VALUES ('dirty', 's', 'tool_call', 'web_fetch', 1, 'ok', 1)")
+    mem.execute("INSERT INTO tool_outputs (event_id, span_id, trace_id, output) "
+                "VALUES (?, 's', 'dirty', 'a page')", (cur.lastrowid,))
+    mem.commit()
+    use_job_model(monkeypatch, _answer())
+    builtin.curate_now(mem, day=folder.today(), attended=False)
+    (claim,) = _today()
+    assert claim.lineage == lineage.DERIVED
+
+
 def test_no_model_leaves_the_conversation_for_the_next_pass(mem):
     _say(mem, "A", "user", QUOTE, ago_min=30)
     sessions = flush_mod.due(mem)

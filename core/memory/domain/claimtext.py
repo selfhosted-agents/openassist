@@ -1,12 +1,15 @@
 """The text checks a model's claim goes through: was the quote said (`grounded`), does the claim say
 only what it says (`faithful`), does memory already say it (`containment`, `content_share`), can one claim
-supersede another (`related`), was the quote asked rather than said (`asked`). Pure string functions.
+supersede another (`related`), was the quote asked rather than said (`asked`), or a one-off task
+(`requested`). Pure string functions.
 """
 
 from __future__ import annotations
 
 import bisect
 import re
+import unicodedata
+from types import MappingProxyType
 
 #: A claim taking less than this share of its content words from its quote says more and is dropped
 #: (`faithful`). Measured on a 7B: grounded rewrites scored 0.75+, an injected one 0.5.
@@ -22,21 +25,39 @@ _WS = re.compile(r"\s+")
 _WORD = re.compile(r"[A-Za-z0-9]+")
 #: The letter an apostrophe leaves behind: Dana's, isn't, I'm, he'd.
 _CONTRACTION = re.compile(r"(?<=[A-Za-z])['\u2019][A-Za-z]\b")
+#: One spelling for the words two spellings of English split: -our/-or ("favourite"), -ise/-ize and -re/-er (`_spell`), so a fact and its other spelling are one fact. The endings are the ones a word that merely contains "our" or "ise" ("four", "hour", "rise") does not carry.
+_OUR = re.compile(r"(?<=[a-z]{3})our(?=(?:s|ed|ing|ite|ites|ful|able|less|ers?|hood|ist|y)?$)")
+_IZE = re.compile(r"(?<=[a-z]{3})is(?=(?:e|es|ed|ing|ation|ations)$)")
+_ER = re.compile(r"(?<=[a-z][bcdfghjklmnpqrstvwxz])re$")
+_US = MappingProxyType({"grey": "gray", "tyre": "tire", "licence": "license", "defence": "defense", "offence": "offense", "catalogue": "catalog", "programme": "program",
+       "judgement": "judgment", "ageing": "aging", "mum": "mom", "aluminium": "aluminum", "plough": "plow", "cosy": "cozy", "pyjamas": "pajamas",
+       "travelling": "traveling", "travelled": "traveled", "cancelled": "canceled"})
+
+
+def _spell(word: str) -> str:
+    """`word` (lower case) in one spelling: the American one for the pairs above."""
+    word = _US.get(word, word)
+    return _ER.sub("er", _IZE.sub("iz", _OUR.sub("or", word)))
+
+
+def _plain(text: str) -> str:
+    """`text` without accents ("café" is "cafe")."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text or "") if not unicodedata.combining(c))
 
 
 def _words(text: str) -> list[str]:
-    """The content words of `text` in order: stopwords out, rewrite words kept.
+    """The content words of `text` in order: stopwords out, rewrite words kept, each in one spelling (`_spell`).
 
     One-letter words and single digits count ("vitamin D", "plan b"), except i, a, a leading A and the
     letter an apostrophe leaves. Merging less is safe: a repeat beats a lost correction."""
     words = []
-    for i, token in enumerate(_WORD.findall(_CONTRACTION.sub("", text or ""))):
+    for i, token in enumerate(_WORD.findall(_CONTRACTION.sub("", _plain(text)))):
         w = token.lower()
         if len(token) == 1 and not token.isdigit():
             if w != "i" and token != "a" and not (token == "A" and i == 0):
                 words.append(w)
         elif w not in _STOPWORDS:
-            words.append(w)
+            words.append(_spell(w))
     return words
 
 
@@ -284,6 +305,36 @@ def asked(quote: str, source: str) -> bool:
         if asking[last] - asking[first] == 0:
             return False                                      # this place is wholly in what was said
         i = flat.find(flat_quote, i + 1)
+    return found
+
+
+# Said, asked, or told to do.
+#: What a sentence that is only a task for the assistant starts with, after its "please" and "can you": a verb of work done once ("create a file called hello.txt"). A verb that saves, remembers or sets a standing rule is not here.
+_LEADS = (r"(?:(?:ok(?:ay)?|hey|hi|so|now|then|also|and|but|please|just|kindly|go\s+ahead\s+and"
+          r"|(?:can|could|would|will)\s+you(?:\s+please)?|i(?:['\u2019]d|\s+would)?\s+(?:want|need|like)\s+you\s+to)\s*[,:]?\s+)*")
+_TASKS = (r"create|make|write|generate|draw|run|execute|open|delete|remove|send|email|find|look\s+up|search|show|list|summari[sz]e|translate|fix|build"
+          r"|install|download|upload|fetch|print|convert|rename|move|copy|compile|deploy|check|read|plot|calculate|compose|draft|book|order|schedule"
+          r"|tell\s+me|give\s+me|explain")
+_A_TASK = re.compile(rf"{_LEADS}(?:{_TASKS})\b", re.IGNORECASE)
+#: A sentence that sets a rule for later, or says to save something, is a fact about the owner, not a task.
+_NOT_ONE_OFF = re.compile(r"\b(?:always|never|from\s+now\s+on|going\s+forward|from\s+here\s+on|every\s+time|each\s+time|whenever|by\s+default|in\s+(?:the\s+)?future|henceforth|memory|remember)\b",
+                          re.IGNORECASE)
+
+
+def requested(quote: str, source: str) -> bool:
+    """`quote` is a one-off task for the assistant ("create a file called hello.txt"), not a fact: every sentence of `source` that holds it starts with a task verb and sets no rule for later.
+    A quote also found in a sentence that says something else was said; one not found is `grounded`'s refusal."""
+    flat_quote = _WS.sub(" ", quote or "").strip().casefold()
+    if not flat_quote:
+        return False
+    found = False
+    for line in (source or "").split("\n"):
+        for sentence in _SENTENCES.split(line.strip()):
+            flat = _WS.sub(" ", sentence).strip()
+            if flat_quote in flat.casefold():
+                found = True
+                if not _A_TASK.match(flat) or _NOT_ONE_OFF.search(flat):
+                    return False
     return found
 
 

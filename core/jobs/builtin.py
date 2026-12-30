@@ -134,13 +134,14 @@ def _job_ttl_s(job, manifest: dict) -> float:
     return float(manifest[job.name].get("ttl_secs_max") or 0)
 
 
-def _run_maintenance_job(conn: sqlite3.Connection, job, *, work) -> BuiltinOutcome:
-    """The shared shell every builtin runs inside, giving each a real run row in the ledger."""
+def _run_maintenance_job(conn: sqlite3.Connection, job, *, work, by_hand: bool = False) -> BuiltinOutcome:
+    """The shared shell every builtin runs inside, giving each a real run row in the ledger. `by_hand` marks the row the owner's
+    (`BY_HAND_SOURCE`), which Changes reads: the owner's press, never a claim of a run's own."""
     trace_id = new_id()
     sink = SqliteEventSink(conn)
     started = now_ms()
     sink.start_run(trace_id, f"[job] {job.name}", MEMORY_NS, job.tier or "cheap", "builtin",
-                   Caps(), started, raw_prompt=job.task)
+                   Caps(), started, raw_prompt=job.task, source=memory_types.BY_HAND_SOURCE if by_hand else None)
     with conn:
         conn.execute("UPDATE runs SET job = ? WHERE trace_id = ?", (job.name, trace_id))
 
@@ -201,8 +202,10 @@ def _extract_then_curate(conn: sqlite3.Connection, trace_id: str, *, day: str | 
     # No asker: the passes that need no model still run, and the run is `blocked` with `why_not` below.
     asker, why_not = asker_mod.for_run(conn, trace_id)
     try:
+        # Each conversation of the day is asked whether it read outside text, as the flush asks it: a word typed in one that did is not `[own]`.
         extracted = (memory_types.ExtractionSummary(day=the_day, why=TIDY_NO_EXTRACT) if plan is not None
-                     else memory.extract(day=the_day, trace_id=trace_id, asker=asker))
+                     else memory.extract(day=the_day, trace_id=trace_id, asker=asker,
+                                         tainted=lambda session_id: flush_mod.tainted(conn, session_id)))
     except Exception as exc:                                              # noqa: BLE001
         said = _said_of(exc)
         extracted = memory_types.ExtractionSummary(
@@ -278,7 +281,7 @@ def run_curate_job(conn: sqlite3.Connection, job, *,
     return _run_maintenance_job(
         conn, job,
         work=lambda conn, trace_id: _extract_then_curate(conn, trace_id, day=None,
-                                                          attended=tapped))
+                                                          attended=tapped), by_hand=tapped)
 
 
 def curate_now(conn: sqlite3.Connection, *, day: str | None = None,
@@ -295,18 +298,19 @@ def curate_now(conn: sqlite3.Connection, *, day: str | None = None,
         conn, job,
         work=lambda conn, trace_id: _extract_then_curate(conn, trace_id, day=day,
                                                           attended=attended,
-                                                          snapshot_reason="manual curate"))
+                                                          snapshot_reason="manual curate"), by_hand=attended)
 
 
 def preview_tidy(conn: sqlite3.Connection) -> tuple[BuiltinOutcome, str, list[dict]]:
-    """"Tidy memory now", first step: `(outcome, plan id, decisions)` for what curating yesterday would do,
-    booked by `curate(preview=True)` under its own run row and written nowhere. The plan id names the model's
-    answers (`core.jobs.tidyplan`) for `apply_tidy`; "" when the preview did not finish."""
+    """"Tidy memory now", first step: `(outcome, plan id, decisions)` for what curating TODAY's note would do (the flush files what
+    was said since 03:00 there, and the nightly run takes it tomorrow), booked by `curate(preview=True)` under its own run row and
+    written nowhere. The plan id names the model's answers (`core.jobs.tidyplan`) and the day it read for `apply_tidy`; "" when the
+    preview did not finish."""
     seen: dict = {"plan": "", "decisions": []}
 
     def work(conn: sqlite3.Connection, trace_id: str) -> str:
         memory = memory_service(conn)
-        day = memory.memory_day(days_ago=1)
+        day = memory.memory_day(days_ago=0)
         asker, why_not = asker_mod.for_run(conn, trace_id)
         recording = tidyplan.Recording(asker) if asker is not None else None
         curated = memory.curate(trace_id=trace_id, day=day, attended=True, asker=recording, snapshot=False, preview=True)
@@ -318,7 +322,7 @@ def preview_tidy(conn: sqlite3.Connection) -> tuple[BuiltinOutcome, str, list[di
         return f"preview: {curated.summary()}"
 
     job = SimpleNamespace(name=CURATE_JOB, tier="cheap", task="preview what curating a day's claims into MEMORY.md would do")
-    outcome = _run_maintenance_job(conn, job, work=work)
+    outcome = _run_maintenance_job(conn, job, work=work, by_hand=True)
     return outcome, seen["plan"] if outcome.status == "ok" else "", seen["decisions"]
 
 
@@ -327,7 +331,7 @@ def apply_tidy(conn: sqlite3.Connection, plan: tidyplan.Plan) -> BuiltinOutcome:
     The door takes `plan` (`tidyplan.confirm`) as it starts the run, so an unknown or expired one is refused at once."""
     job = SimpleNamespace(name=CURATE_JOB, tier="cheap", task="curate a day's claims into MEMORY.md as previewed")
     return _run_maintenance_job(conn, job, work=lambda conn, trace_id: _extract_then_curate(
-        conn, trace_id, day=plan.day, attended=True, snapshot_reason="tidy memory now", plan=plan))
+        conn, trace_id, day=plan.day, attended=True, snapshot_reason="tidy memory now", plan=plan), by_hand=True)
 
 
 def flush_idle(conn: sqlite3.Connection) -> BuiltinOutcome | None:
