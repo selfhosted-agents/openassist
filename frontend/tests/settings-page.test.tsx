@@ -551,7 +551,7 @@ describe("approvals", () => {
 describe("backup", () => {
   const NAME = "demo-20261106T123005Z.tar.enc";
   const PASS = "a long enough passphrase";
-  const STATE = { folder: { ready: true, says: null }, holds: ["memory", "memwrite", "policy"], left_out: ["The vault: its credentials never leave it. Backing up from the machine (make backup) includes them.", "Plugin skills: they come back when the plugin is installed again (after a restore, remove it and add it).", "Conversations, approvals and spend: a reset is meant to drop those."], files: [{ name: NAME, bytes: 3_200_000, at_ms: Date.now() - 3_600_000 }] };
+  const STATE = { folder: { ready: true, says: null }, holds: ["memory", "memwrite", "policy"], left_out: ["The vault: its credentials never leave it. Backing up from the machine (bash deploy/backup.sh) includes them.", "Plugin skills: they come back when the plugin is installed again (after a restore, remove it and add it).", "Conversations, approvals and spend: a reset is meant to drop those."], files: [{ name: NAME, bytes: 3_200_000, at_ms: Date.now() - 3_600_000 }] };
   const STAGED = { staged: { name: NAME, at_ms: 1, volumes: { memory: { files: 128, bytes: 1 }, memwrite: { files: 12, bytes: 1 }, policy: { files: 3, bytes: 1 } } }, restarted: false, compared: { checked: 128, matched: 0, missing: 0, differ: 128, already: 0 } };
 
   let state: unknown;
@@ -647,7 +647,7 @@ describe("backup", () => {
       expect(calls("POST", "/backup/restore")[0]![1].body).toEqual({ file: NAME, passphrase: PASS });
       expect(screen.getByText(/It holds 128 notes · 12 write trail · 3 approved rules\./)).toBeTruthy();
       expect(screen.getByText(/Client tokens and the job ledger are never put back, so a token you revoked stays revoked\./)).toBeTruthy();
-      expect(screen.getByTestId("restore-command").textContent).toBe(`OPENASSIST_PROJECT=demo make restore FILE=<your backup folder>/${NAME} < passphrase.txt`);
+      expect(screen.getByTestId("restore-command").textContent).toBe(`cd "\${OPENASSIST_DIR:-$HOME/openassist}" && OPENASSIST_PROJECT=demo bash deploy/restore.sh "\${OPENASSIST_HOME:-$HOME/.openassist}/backups/${NAME}" < passphrase.txt`);
       expect(screen.getByText(/The passphrase goes in on standard input and is not in that command\./)).toBeTruthy();
       expect(document.body.textContent).not.toContain(PASS);
     });
@@ -710,7 +710,7 @@ describe("backup", () => {
 
   describe("the command", () => {
     it("names the project from the file's own name, and the folder as the owner's to fill in", () => {
-      expect(restoreCommand("demo-20261106T123005Z.tar.enc")).toBe("OPENASSIST_PROJECT=demo make restore FILE=<your backup folder>/demo-20261106T123005Z.tar.enc < passphrase.txt");
+      expect(restoreCommand("demo-20261106T123005Z.tar.enc")).toBe('cd "${OPENASSIST_DIR:-$HOME/openassist}" && OPENASSIST_PROJECT=demo bash deploy/restore.sh "${OPENASSIST_HOME:-$HOME/.openassist}/backups/demo-20261106T123005Z.tar.enc" < passphrase.txt');
       expect(restoreCommand("openassist-20260101T000000Z.tar.enc")).toContain("OPENASSIST_PROJECT=openassist ");
     });
   });

@@ -28,9 +28,9 @@ It checks the download against the release's `SHA256SUMS`, pulls the published i
 
 ### What gets installed
 
-Three images, `openassist`, `openassist-gateway` and `openassist-smokescreen`, run together as 12 containers
+Three images, `openassist`, `openassist-gateway` and `openassist-smokescreen`, run as 14 containers (2 one-shot)
 ([what each does](../how-it-works.md#the-containers)). Each is built from the tagged commit for amd64 and arm64,
-scanned for CVEs, and attested.
+CVE-scanned and attested.
 
 ### Verify a release
 

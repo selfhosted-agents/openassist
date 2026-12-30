@@ -155,7 +155,7 @@ def test_the_first_key_derivation_waits_for_the_pull_and_the_second_succeeds(tmp
     box = Box(tmp_path, _publish(tmp_path, "0.2.0"))
     done = box.run(_asset(tmp_path, "0.2.0"), piped=True)
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "no uv here: the image derives the runner's key after the build" in done.stdout
+    assert "the image derives the runner's key, once its images are ready" in done.stdout and "no uv here" not in done.stdout
     env = (box.dir / ".env").read_text(encoding="utf-8")
     assert f"OPENASSIST_HOME={box.home}/.openassist" in env and "OPENASSIST_EXEC_PUBLIC_KEY=public-half" in env
     assert sorted(p.name for p in (box.home / ".openassist" / "env").iterdir()) == ["agent.env", "console.env", "sentinel.env", "vault.env"]

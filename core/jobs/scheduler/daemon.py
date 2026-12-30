@@ -37,7 +37,7 @@ from core.jobs.scheduler import liveness
 from core.jobs.scheduler import queue as queue_mod
 from core.jobs.scheduler import reminder as reminder_mod
 from core.jobs.scheduler import script as script_mod
-from core.jobs.scheduler.schedule import Job, load_jobs, occurrences_due, ran_already, refuse_broken_knobs, running_jobs
+from core.jobs.scheduler.schedule import Job, born_at, load_jobs, occurrences_due, ran_already, refuse_broken_knobs, running_jobs
 
 #: "the caller said nothing", told apart from an explicit `None` ("no anchor exists"): say nothing and the
 #: stored pulse is read, say `None` and the grace stands alone.
@@ -716,7 +716,7 @@ class Daemon:
                 self._pulse(len(jobs), started_ms)                            # the beat that goes on to run a tick
             due_results: list[JobResult] = []
             try:
-                due_results = await tick(self.conn, running_jobs(), log=self.log,
+                due_results = await tick(self.conn, born_at(running_jobs(), migrations.first_applied_ms(self.conn), not_after=started_ms), log=self.log,
                                          last_beat_ms=woke_from if ticks == 0 else anchored,
                                          pulse=lambda: self._pulse(len(jobs), started_ms, anchor=False), loop=self.loop)
                 self._record_tick(None)

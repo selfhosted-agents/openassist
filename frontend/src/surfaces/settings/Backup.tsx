@@ -69,7 +69,7 @@ function BackUp({ onClose, onMade }: { onClose: () => void; onMade: () => void }
       <form className="flex flex-col gap-3 p-4" onSubmit={(e) => { e.preventDefault(); if (!busy && pass && again) go(); }}>
         <Field label="Passphrase" type="password" autoComplete="new-password" value={pass} hint="8 characters or more. It is kept nowhere." onChange={(e) => setPass(e.target.value)} />
         <Field label="Passphrase again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
-        <p className={NOTE}>The vault is not in it: its credentials never leave it. Backing up from the machine (make backup) includes them.</p>
+        <p className={NOTE}>The vault is not in it: its credentials never leave it. Backing up from the machine (bash deploy/backup.sh) includes them.</p>
         <Said text={refused} bad />
         <div className="flex justify-end gap-2">
           <Button ghost size="xs" onClick={onClose}>Cancel</Button>
@@ -80,8 +80,8 @@ function BackUp({ onClose, onMade }: { onClose: () => void; onMade: () => void }
   );
 }
 
-/** The command, with the file's own name in it. The project is the part of the name before its stamp (`make backup` and this page both name a file that way). */
-export const restoreCommand = (file: string): string => `OPENASSIST_PROJECT=${file.replace(/-\d{8}T\d{6}Z\.tar\.enc$/, "")} make restore FILE=<your backup folder>/${file} < passphrase.txt`;
+/** The command, with the file's own name in it: the script every install has (a release has no `make`), run from the install folder, on the folder the compose file mounts; both paths follow `OPENASSIST_DIR` and `OPENASSIST_HOME` when the owner set them. The project is the part of the name before its stamp (`deploy/backup.sh` and this page both name a file that way). */
+export const restoreCommand = (file: string): string => `cd "\${OPENASSIST_DIR:-$HOME/openassist}" && OPENASSIST_PROJECT=${file.replace(/-\d{8}T\d{6}Z\.tar\.enc$/, "")} bash deploy/restore.sh "\${OPENASSIST_HOME:-$HOME/.openassist}/backups/${file}" < passphrase.txt`;
 
 function Finish({ staged, onClose, onAgain, onForget }: { staged: Staged; onClose: () => void; onAgain: () => void; onForget: () => void }) {
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -196,7 +196,7 @@ export function BackupRows() {
         below={data ? <>{data.left_out.slice(0, 2).map((line) => <p key={line} className="m-0 mt-1 text-meta text-fg-dimmer">{line}</p>)}</> : null}>
         <Button size="xs" line disabled={!ready} title={ready ? undefined : "No backup folder to write to"} onClick={() => setAsking("backup")}>Back up now</Button>
       </Item>
-      <Item id="set-restore" title="Restore" desc="From a backup made here or with make backup. Checks the file, then gives the command to run from the machine." below={<Said text={said} bad />}>
+      <Item id="set-restore" title="Restore" desc="From a backup made here or with deploy/backup.sh. Checks the file, then gives the command to run from the machine." below={<Said text={said} bad />}>
         <Button size="xs" ghost disabled={!ready || !data?.files.length} title={!ready ? "No backup folder to read" : data?.files.length ? undefined : "No backup file in the folder yet"} onClick={openRestore}>Restore…</Button>
       </Item>
       {asking === "backup" ? <BackUp onClose={() => setAsking(null)} onMade={state.reload} /> : null}
