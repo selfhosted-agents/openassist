@@ -77,6 +77,24 @@ describe("a plugin whose tools alone would fill the default local model's window
   });
 });
 
+describe("an install card's deadline", () => {
+  const plain = () => card({ files: [] });
+
+  it("is said on the card in the words every approval card uses, as the console gave it", async () => {
+    serve(mocks.api, { plugin: plain(), row: () => Promise.resolve(row(plain(), { expires_at: Date.now() + 6 * 3600_000 })) });
+    open();
+    expect((await screen.findByTestId("approval-expires")).textContent).toBe("expires in 6 h");
+    expect(install().disabled).toBe(false);
+  });
+
+  it("is not made up when the console gave none", async () => {
+    serve(mocks.api, { plugin: plain() });
+    open();
+    await screen.findByRole("heading", { name: "Folder Reader" });
+    expect(screen.queryByTestId("approval-expires")).toBeNull();
+  });
+});
+
 describe("a plugin that declares a folder slot", () => {
   const slotted = () => card({
     files: [{ path: "/mnt", mode: "rw", host_dir: null, many: true }],

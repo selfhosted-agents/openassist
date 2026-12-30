@@ -10,6 +10,7 @@ import type { Approval, DecideResult } from "../../kernel/lib/approvaltypes";
 import type { CardTool, PluginCard } from "../../contract/wire";
 import { api, ApiError, endAction, oneAction, type OneAction } from "../../kernel/lib/api";
 import { AllowWarning } from "../../kernel/ui/AllowWarning";
+import { Expires } from "../../kernel/ui/Expires";
 import { Button, Card, Kbd } from "../../kernel/ui/kit";
 import { PluginAvatar } from "../../kernel/ui/PluginAvatar";
 import { Shown } from "../../kernel/ui/Shown";
@@ -268,6 +269,8 @@ function Waiting({ row, card, job, reload, alongside }: { row: Approval; card: P
           eyebrow={!out ? words.waiting : `${words.verb} · ${words.no}`}>
           {/* ONE LINE, before the tap: the tools alone would fill the default local model's window, so its first chat is refused until the owner picks a way out. */}
           {!out && job?.fit ? <p role="note" data-testid="fit-note" className="m-0 text-meta text-fg-dim break-words">{fitWords(card, job.fit.model)}</p> : null}
+          {/* WHEN IT CLOSES UNANSWERED, as on every approval card (`Expires`): the console closes it then, and a tap after it is refused. */}
+          {!out && row.expires_at ? <p className="m-0 text-meta text-fg-dimmer"><Expires at={row.expires_at} className="tnum" /></p> : null}
           {!out ? (
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
               <span className={`mr-auto min-w-0 text-meta ${reason ? "text-fg-dim" : "text-fg-dimmer"}`}>
