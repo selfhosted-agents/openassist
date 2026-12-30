@@ -18,7 +18,7 @@ For people changing the code: each spec is the rule a part holds to, close to th
 - [Skills](specs/skills.md), [spaces](specs/spaces.md), [channels](specs/channels.md) and the
   [browser](specs/browser.md).
 - [Park and resume](specs/park-resume.md): a task's call that waits for the owner.
-- [Phone](specs/phone.md): the console on the home screen.
+- [Phone](specs/phone.md): the home-screen console.
 - [Compaction and the run budget](specs/compaction-v2.md): a long chat inside the model's window.
 - [Catching what a session read as it leaves](specs/read-leak.md) and the [shell reader](specs/shell-allowlist.md).
 - [The analyst](specs/analyst.md): the security agent reading the logs.
