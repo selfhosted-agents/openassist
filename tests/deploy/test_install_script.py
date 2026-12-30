@@ -338,6 +338,7 @@ def test_a_credential_helper_docker_names_but_cannot_find_stops_the_install_befo
     missing = _cred_check(tmp_path / "a", '{\n  "auths": {},\n  "credsStore": "desktop"\n}\n', helper=False)
     assert missing.returncode == 1
     assert "docker-credential-desktop, which is not on PATH" in missing.stderr and "Docker.app/Contents/Resources/bin" in missing.stderr
+    assert _cred_check(tmp_path / "w", '{\n  "credsStore":\n    "desktop"\n}\n', helper=False).returncode == 1
     assert _cred_check(tmp_path / "b", '{"credsStore": "desktop"}', helper=True).returncode == 0
     assert _cred_check(tmp_path / "c", '{"auths": {}}', helper=False).returncode == 0
     assert _cred_check(tmp_path / "d", None, helper=False).returncode == 0

@@ -549,10 +549,11 @@ pull_images() {
 cred_helper_ok() {
   local cfg="${DOCKER_CONFIG:-$HOME/.docker}/config.json" name
   [ -f "$cfg" ] || return 0
-  name="$(sed -n 's/.*"credsStore"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$cfg" | head -n 1)"
+  # Joined onto one line first, so a value on the line after its key is read too.
+  name="$(tr -d '\n\r' < "$cfg" | sed -n 's/.*"credsStore"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
   if [ -n "$name" ] && ! command -v "docker-credential-$name" >/dev/null 2>&1; then
     die "Docker's config names the credential helper docker-credential-$name, which is not on PATH, so every pull fails" \
-      "add Docker Desktop's tools to PATH (export PATH=\"\$PATH:/Applications/Docker.app/Contents/Resources/bin\"), or delete the \"credsStore\" line from $cfg if Docker Desktop is not what runs Docker here; then run this again"
+      "add Docker Desktop's tools to PATH (export PATH=\"\$PATH:/Applications/Docker.app/Contents/Resources/bin\"), or, if Docker Desktop is not what runs Docker here, remove the \"credsStore\" entry from $cfg (and the comma that joins it, so the file stays valid JSON); then run this again"
   fi
 }
 
