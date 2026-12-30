@@ -31,13 +31,25 @@ def _text_files(root: Path):
     return sorted(p for p in root.rglob("*") if p.is_file() and p.suffix in TEXT and "__pycache__" not in p.parts and "node_modules" not in p.parts)
 
 
+ROUTERS = {"APIRouter", "include_router"}
+
+
+def _is_str(node) -> bool:
+    return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
 def python_route_paths(source: str) -> list[str]:
-    """The first string argument of every call named for an HTTP verb or a route mount: `@router.get("/x")`, `app.add_api_route("/x", ...)`."""
+    """Every literal path a route is declared at: the first string argument of a call named for an HTTP verb or a mount (`@router.get("/x")`,
+    `app.add_api_route("/x", ...)`), and any `path=` or `prefix=` keyword on those calls, on `APIRouter(...)` and on `include_router(...)`."""
     found = []
     for node in ast.walk(ast.parse(source)):
-        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in VERBS
-                and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)):
+        if not isinstance(node, ast.Call):
+            continue
+        name = node.func.attr if isinstance(node.func, ast.Attribute) else node.func.id if isinstance(node.func, ast.Name) else ""
+        if name in VERBS and node.args and _is_str(node.args[0]):
             found.append(node.args[0].value)
+        if name in VERBS | ROUTERS:
+            found += [kw.value.value for kw in node.keywords if kw.arg in {"path", "prefix"} and _is_str(kw.value)]
     return found
 
 
@@ -84,6 +96,9 @@ def test_the_checks_fire_on_each_shape_they_exist_for():
         assert sniffs(code) == [], code
     assert python_route_paths('@router.get("/v1/phone/push")\ndef f(): ...') == ["/v1/phone/push"]
     assert python_route_paths('app.add_api_route("/mobile", f)') == ["/mobile"]
+    assert python_route_paths('router = APIRouter(prefix="/phone")') == ["/phone"]
+    assert python_route_paths('app.include_router(r, prefix="/v1/mobile")') == ["/v1/mobile"]
+    assert python_route_paths('@router.get(path="/mobile")\ndef f(): ...') == ["/mobile"]
     assert python_route_paths('x = d.get("key")\nrouter.post("/v1/notes")') == ["key", "/v1/notes"]
     assert frontend_route_paths('{ id: "p", path: "/mobile", order: 1 }') == ["/mobile"]
     assert frontend_route_paths('<Route path="phone" element={x} />') == ["phone"]

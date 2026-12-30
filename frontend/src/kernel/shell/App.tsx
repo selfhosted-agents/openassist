@@ -201,7 +201,8 @@ function Shell() {
       <Rail views={VIEWS} spaces={spaces} />
       <Splitter label="Resize navigation" controls="rail-nav" value={layout.rail || widths.rail} min={RAIL_MIN} max={RAIL_MAX}
         reset={PANE_LIMITS.rail.default} onChange={(width, done) => setPaneWidth("rail", width, done)} />
-      <div className="flex-1 min-w-0 flex flex-col h-full">
+      {/* The right edge clears a notch in landscape (`viewport-fit=cover`); the rail clears the left. */}
+      <div className="flex-1 min-w-0 flex flex-col h-full pr-[env(safe-area-inset-right)]">
         <TopBar />
         {/* THE ROOM, in two shapes.
 

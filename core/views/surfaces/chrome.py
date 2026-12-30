@@ -26,7 +26,9 @@ THEME_KEY = "oa.theme"
 #: The line both pages carry in their head, before the stylesheet: the browser's saved theme on `<html>` before first paint, so there is no flash and no round trip.
 #: The body is its own constant because the console's Content-Security-Policy allows this inline script by its hash (`core/views/surfaces/ui.SCRIPT_HASHES`).
 THEME_JS = ('try{var t=localStorage.getItem("' + THEME_KEY + '");'
-            'if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}')
+            'if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);'
+            'var c=t==="dark"?"#0C0C0E":"#F5F5F7",m=document.querySelectorAll("meta[name=theme-color]");'
+            'for(var i=0;i<m.length;i++)m[i].content=c}}catch(e){}')
 THEME_SCRIPT = "<script>" + THEME_JS + "</script>"
 
 

@@ -200,7 +200,7 @@ def test_the_shell_runs_as_a_home_screen_app_and_the_manifest_scopes_it():
     from core.views.surfaces import ui as ui
 
     for rendered in (ui.page(env="dev"), ui.sign_in_page(env="dev")):
-        assert rendered.count('name=theme-color') == 2 and 'media="(prefers-color-scheme: dark)"' in rendered
+        assert rendered.count('<meta name=theme-color') == 2 and 'media="(prefers-color-scheme: dark)"' in rendered
         for meta in ("mobile-web-app-capable content=yes", "apple-mobile-web-app-capable content=yes", "apple-mobile-web-app-status-bar-style content=default"):
             assert meta in rendered, meta
     assert "viewport-fit=cover" in ui.page(env="dev"), "without it `env(safe-area-inset-*)` is zero and the bars sit under the notch"

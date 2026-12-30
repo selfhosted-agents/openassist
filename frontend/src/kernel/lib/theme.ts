@@ -16,11 +16,20 @@ export function storedTheme(): Theme | null {
   } catch { return null; }
 }
 
+/** The browser's own bar matches the console's theme: a choice paints both `theme-color` metas its colour; "System" gives each back its own (`--bg`, light and dark). */
+const BAR: Record<Theme, string> = { light: "#F5F5F7", dark: "#0C0C0E" };
+function paintBar(theme: Theme | null) {
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+    meta.content = theme ? BAR[theme] : BAR[(meta.media ?? "").includes("dark") ? "dark" : "light"];
+  });
+}
+
 /** Put a choice on `<html>` at once, and keep it in this browser; null takes the attribute off and forgets the choice, so the system's theme shows. */
 export function applyTheme(value: string | null) {
   const theme = isTheme(value) ? value : null;
   if (theme) document.documentElement.dataset.theme = theme;
   else delete document.documentElement.dataset.theme;
+  paintBar(theme);
   try {
     if (theme) localStorage.setItem(THEME_KEY, theme);
     else localStorage.removeItem(THEME_KEY);
@@ -32,6 +41,7 @@ export function applyStoredTheme() {
   const theme = storedTheme();
   if (theme) document.documentElement.dataset.theme = theme;
   else delete document.documentElement.dataset.theme;
+  paintBar(theme);
 }
 
 /** Follow another tab: its choice is this tab's too. Returns the way to stop. */

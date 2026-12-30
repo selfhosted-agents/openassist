@@ -90,7 +90,7 @@ export function Rail({ views, spaces = { rows: null, error: null } }: { views: V
   return (
     <nav id="rail-nav" aria-label="mission control views"
       className="flex h-full w-[var(--rail-w)] shrink-0 flex-col gap-px overflow-y-auto border-r
-                 border-line bg-rail px-2.5 py-3.5 max-nav:hidden">
+                 border-line bg-rail pl-[calc(0.625rem+env(safe-area-inset-left))] pr-2.5 py-3.5 max-nav:hidden">
       <Brand className="px-2.5 pb-4 pt-1.5" />
       {railDoors(views).map((door) => (
         <Fragment key={door.id}>
