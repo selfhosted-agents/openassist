@@ -316,3 +316,30 @@ def test_the_mint_appends_after_a_last_line_with_no_newline(tmp_path):
     assert again.returncode == 0, again.stdout + again.stderr
     assert agent.read_text(encoding="utf-8").splitlines()[:2] == ["# kept", "OTHER=1"]
     assert agent.read_text(encoding="utf-8").splitlines()[2].startswith("OPENASSIST_CELL_TOKEN=")
+
+
+def _cred_check(tmp_path: Path, config: str | None, helper: bool) -> subprocess.CompletedProcess:
+    """`cred_helper_ok` alone, sourced, with a Docker config and, when `helper`, a `docker-credential-desktop` on PATH."""
+    home, bin_dir = tmp_path / "home", tmp_path / "bin"
+    (home / ".docker").mkdir(parents=True)
+    bin_dir.mkdir()
+    if config is not None:
+        (home / ".docker" / "config.json").write_text(config)
+    if helper:
+        shim = bin_dir / "docker-credential-desktop"
+        shim.write_text("#!/bin/sh\nexit 0\n")
+        shim.chmod(0o755)
+    env = {"HOME": str(home), "PATH": f"{bin_dir}:/usr/bin:/bin"}
+    return subprocess.run(["bash", "-c", 'source "$1"; cred_helper_ok', "oa-test", str(REPO / "install.sh")],
+                          capture_output=True, text=True, check=False, env=env)
+
+
+def test_a_credential_helper_docker_names_but_cannot_find_stops_the_install_before_any_pull_with_its_fix(tmp_path):
+    missing = _cred_check(tmp_path / "a", '{\n  "auths": {},\n  "credsStore": "desktop"\n}\n', helper=False)
+    assert missing.returncode == 1
+    assert "docker-credential-desktop, which is not on PATH" in missing.stderr and "Docker.app/Contents/Resources/bin" in missing.stderr
+    assert _cred_check(tmp_path / "w", '{\n  "credsStore":\n    "desktop"\n}\n', helper=False).returncode == 1
+    assert _cred_check(tmp_path / "b", '{"credsStore": "desktop"}', helper=True).returncode == 0
+    assert _cred_check(tmp_path / "c", '{"auths": {}}', helper=False).returncode == 0
+    assert _cred_check(tmp_path / "d", None, helper=False).returncode == 0
+

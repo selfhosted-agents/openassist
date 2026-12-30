@@ -543,6 +543,20 @@ pull_images() {
   alias_images || return 1
 }
 
+# Docker runs the credential helper its config names (`"credsStore"`) before every pull, a public image's too: one that is not on PATH
+# (Docker Desktop's tools folder missing from it, or a switch to OrbStack or Colima that left the setting) fails every pull with
+# `docker-credential-<name>: executable file not found`. Said here, before any pull, with its fix.
+cred_helper_ok() {
+  local cfg="${DOCKER_CONFIG:-$HOME/.docker}/config.json" name
+  [ -f "$cfg" ] || return 0
+  # Joined onto one line first, so a value on the line after its key is read too.
+  name="$(tr -d '\n\r' < "$cfg" | sed -n 's/.*"credsStore"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+  if [ -n "$name" ] && ! command -v "docker-credential-$name" >/dev/null 2>&1; then
+    die "Docker's config names the credential helper docker-credential-$name, which is not on PATH, so every pull fails" \
+      "add Docker Desktop's tools to PATH (export PATH=\"\$PATH:/Applications/Docker.app/Contents/Resources/bin\"), or, if Docker Desktop is not what runs Docker here, remove the \"credsStore\" entry from $cfg (and the comma that joins it, so the file stays valid JSON); then run this again"
+  fi
+}
+
 # ---------------------------------------------------------------- update
 # `./install.sh update [--now]`, in this order (docs/specs/basics-1.md, A): record the commit and tag the running images
 # `:previous`; pull and build while the stack serves; wait until no turn or task runs, at most UPDATE_IDLE_MAX_S, then go on anyway
@@ -793,10 +807,11 @@ main() {
   local t0=$SECONDS
   local quiet=""
   [ "$minted" -eq 1 ] || quiet="OPENASSIST_EXEC_PUBLIC_KEY="
+  cred_helper_ok
   if [ "$release" -eq 1 ]; then
     echo "  pulling the release's images (the first pull takes a few minutes)"
     pull_images $quiet || die "the images could not be pulled" \
-      "check your network; docker compose pull shows the error (a pre-release's images may need: docker login ghcr.io)"
+      "the lines above name the cause; the images are public, so no login is needed. Check your network, then run this again"
     say OK "pulled in $((SECONDS - t0)) s"
   else
     echo "  building the images from source (the first build takes a few minutes)"

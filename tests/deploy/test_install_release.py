@@ -308,9 +308,18 @@ def test_a_directory_in_the_way_is_not_touched(tmp_path):
 def test_images_that_cannot_be_pulled_stop_the_install_before_anything_starts(tmp_path):
     box = Box(tmp_path, _publish(tmp_path, "0.2.0"))
     done = box.run(_asset(tmp_path, "0.2.0"), FAKE_PULL_RC="1")
-    assert done.returncode == 1 and "the images could not be pulled" in done.stderr and "docker login ghcr.io" in done.stderr
+    assert done.returncode == 1 and "the images could not be pulled" in done.stderr and "no login is needed" in done.stderr
     assert not any(line.startswith(("docker compose up", "docker tag")) for line in box.calls())
 
+
+
+def test_a_credential_helper_docker_cannot_find_stops_the_install_before_any_pull(tmp_path):
+    box = Box(tmp_path, _publish(tmp_path, "0.2.0"))
+    (box.home / ".docker").mkdir(parents=True, exist_ok=True)
+    (box.home / ".docker" / "config.json").write_text('{"credsStore": "desktop"}\n', encoding="utf-8")
+    done = box.run(_asset(tmp_path, "0.2.0"))
+    assert done.returncode == 1 and "docker-credential-desktop, which is not on PATH" in done.stderr
+    assert not any(line.startswith(("docker compose pull", "docker compose build", "docker compose up")) for line in box.calls())
 
 # ------------------------------------------------------------------------------------------------- update
 def _installed(tmp_path: Path, versions=("0.1.0", "0.2.0"), at="0.1.0", latest=None, **publish) -> Box:
