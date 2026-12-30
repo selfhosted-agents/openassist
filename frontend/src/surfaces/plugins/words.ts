@@ -54,6 +54,10 @@ export const POSITIONS: { key: Posture; label: string; hint: string }[] = [
   { key: "off", label: "Off", hint: "turned off" },
 ];
 export const POSITIONS_LEGEND = "Allow runs it · Ask asks you first · Off turns it off";
+/** A tool held at Ask for good (`ask_only`) has no Allow: it is Ask or Off. */
+export const POSITIONS_ASK_OR_OFF = POSITIONS.filter(({ key }) => key !== "allow");
+/** What a tool held at Ask for good says under its switch: a send to people, or (the checked list's own hold) any other tool. */
+export const askOnlyLine = (tool: { direction: string; does?: string }) => (tool.direction === "send" || tool.does === "send" ? "Sends to people: always asks." : "Always asks.");
 
 export { cap } from "../../kernel/ui/AllowWarning";
 

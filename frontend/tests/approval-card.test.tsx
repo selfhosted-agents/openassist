@@ -827,6 +827,16 @@ describe("the four lines and the buttons", () => {
       expect(taps()).toEqual(["Allow once Y", "Don't allow N"]);
     });
 
+    it("draws a send to people, which its connector holds at Ask for good, as Allow once and Deny: no task, chat or Always verb", () => {
+      const send = read({ rule: "plugin-ask", tool: "mcp__google-workspace__send_gmail_message", plugin: "google-workspace", effect: "send", scopes: ["once"], lines: null,
+                          preview: { kind: "tool_call", tool: "mcp__google-workspace__send_gmail_message", action: "send_gmail_message(to)", arguments: JSON.stringify({ to: "bob@example.test" }) } });
+      render(<MemoryRouter><ApprovalCard row={send} /></MemoryRouter>);
+      expect(taps()).toEqual(["Allow once Y", "Don't allow N"]);
+      expect(screen.queryByText(/for this task|in this chat|Always allow/)).toBeNull();
+      fireEvent.keyDown(screen.getByTestId("approval-card"), { key: "t" });
+      expect(mocks.api).not.toHaveBeenCalled();
+    });
+
     it("never shows more than three deciding buttons outside More, on any card shape", () => {
       const shapes = [
         read(),

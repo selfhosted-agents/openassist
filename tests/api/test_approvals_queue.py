@@ -313,6 +313,34 @@ def test_always_is_for_a_plugin_tools_card_and_an_approval_only(api, db):
     assert api.post("/api/v1/approvals/999999/decide", json={"decision": "approve", "scope": "always"}).status_code == 409
 
 
+def test_a_send_to_people_has_a_card_that_takes_this_call_alone_and_the_door_signs_nothing_wider(api, db, world):
+    """#102: its connector holds it at Ask for good, so a card for it offers Allow once and Deny; a client that asks for more is told so and nothing is decided."""
+    world.install(ask_only=["create_issue"])
+    send, plain = card(db, wire("create_issue")), card(db, wire("get_me"))
+    by_id = {row["id"]: row for row in listed(api, state="pending")}
+    assert by_id[send]["scopes"] == ["once"], "no task, chat or Always verb"
+    assert "always" in by_id[plain]["scopes"] and "run" in by_id[plain]["scopes"], "a tool that is not held keeps its verbs"
+    before = snapshot()
+    for scope in ("run", "chat", "chat-prefix", "always"):
+        reply = decide(api, send, scope=scope)
+        assert reply.status_code == 400 and reply.json()["error"] == "bad_scope", (scope, reply.text)
+        assert "sends to people" in reply.json()["detail"] and pending(db, send)
+    assert snapshot() == before and postures()["create_issue"] == "ask"
+    assert decide(api, send, scope="once").status_code == 200 and not pending(db, send)
+    assert decide(api, send, scope="once").status_code == 409, "an answered card stays answered"
+
+
+def test_the_store_refuses_a_wider_scope_for_a_send_to_people_whatever_route_asked(api, db, world):
+    world.install(ask_only=["create_issue"])
+    approval_id = card(db, wire("create_issue"))
+    shown_sha = shown(api, approval_id)
+    for scope in ("run", "chat", "always"):
+        with pytest.raises(ValueError, match="sends to people"):
+            approvals_store.decide(db, approval_id, "approved", by="owner", scope=scope, shown=shown_sha)
+    assert pending(db, approval_id)
+    assert approvals_store.decide(db, approval_id, "approved", by="owner", scope="once", shown=shown_sha) is True
+
+
 def test_a_decision_whose_effect_raises_is_not_recorded_even_on_a_connection_that_goes_on(db):
     """`decide` rolls its own stamp back, so a caller that catches the refusal and commits later cannot record the half."""
     approval_id = card(db, wire("get_me"))

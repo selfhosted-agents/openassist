@@ -1200,6 +1200,20 @@ describe("switches", () => {
       expect(screen.queryByTitle("Where it starts. You change it on the connector's page after you install.")).toBeNull();
     });
 
+    it("offers a tool that sends to people Ask and Off only, with the line that it always asks, and carries Off but never an Allow", async () => {
+      const sends = tool("send_mail", { direction: "send", default_posture: "ask", source: "server: unlabelled", ask_only: true });
+      serve(mocks.api, { plugin: lowCard({ tools: [tool("search_mail"), sends] }) });
+      open();
+      await screen.findByRole("heading", { name: "Mail Bridge" });
+      expect(switchOf("send_mail").getAllByRole("radio", { hidden: true }).map((b) => b.textContent)).toEqual(["Ask", "Off"]);
+      expect(switchOf("search_mail").getAllByRole("radio", { hidden: true }).map((b) => b.textContent)).toEqual(["Allow", "Ask", "Off"]);
+      expect(screen.getByTestId("asks-always").textContent).toBe("Sends to people: always asks.");
+      expect(switchOf("send_mail").getByRole("radio", { name: "Ask", hidden: true }).getAttribute("aria-checked")).toBe("true");
+      choose("send_mail", "Off");
+      await tap(install());
+      expect(decides()[0]!.postures).toEqual({ send_mail: { posture: "off" } });
+    });
+
     it("starts every tool of a high-tier card at Ask, reads included", async () => {
       serve(mocks.api, { plugin: lowCard({ tier: "high", tools: [tool("search_mail", { default_posture: "ask" })] }) });
       open();

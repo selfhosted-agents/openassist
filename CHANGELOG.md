@@ -11,6 +11,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 ### Changed
 - Plugins are now called Connectors, and History is now Activity, everywhere you read them. What was called a connector
   (the sign-in to an account such as Google) is now an Account. Paths, API routes and config folders are unchanged.
+- Tools that send to people (email, messages, comments) always ask now; an Allow you set on one returns to Ask. A draft
+  is a write, not a send, so you can still set it to Allow.
 
 ## [0.2.0] - 2026-12-30
 

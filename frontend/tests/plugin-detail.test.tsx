@@ -51,6 +51,30 @@ describe("a tool the checked list holds off", () => {
   });
 });
 
+describe("a tool that sends to people", () => {
+  it("is offered Ask and Off and no Allow, with a line saying it always asks; the other tools keep all three", async () => {
+    serve(mocks.api, { ...GOOGLE, tools: GOOGLE.tools.map((t) => (t.name === "send_gmail_message" ? { ...t, ask_only: true, does: "send" } : t)) } as never);
+    open("google-workspace");
+    await screen.findByRole("listitem", { name: "send_gmail_message" });
+    const labels = (name: string) => switchOf(name).getAllByRole("radio").map((r) => r.getAttribute("aria-label") ?? r.textContent);
+    expect(labels("send_gmail_message")).toEqual(["Ask", "Off"]);
+    expect(labels("search_gmail_messages")).toEqual(["Allow", "Ask", "Off"]);
+    expect(switchOf("send_gmail_message").queryByRole("radio", { name: "Allow" })).toBeNull();
+    expect(switchOf("send_gmail_message").getByRole("radio", { name: "Ask" }).getAttribute("aria-checked")).toBe("true");
+    expect(within(row("send_gmail_message")).getByTestId("asks-always").textContent).toBe("Sends to people: always asks.");
+    expect(within(row("search_gmail_messages")).queryByTestId("asks-always")).toBeNull();
+  });
+
+  it("can still be turned Off and back to Ask from its two buttons", async () => {
+    serve(mocks.api, { ...GOOGLE, tools: GOOGLE.tools.map((t) => (t.name === "send_gmail_message" ? { ...t, ask_only: true, does: "send" } : t)) } as never);
+    open("google-workspace");
+    await screen.findByRole("listitem", { name: "send_gmail_message" });
+    tap("send_gmail_message", "Off");
+    await waitFor(() => expect(puts(mocks.api).at(-1)).toBeDefined());
+    expect(bodyOf(puts(mocks.api).at(-1) as unknown[])).toEqual({ posture: "off" });
+  });
+});
+
 describe("a link from a chat's notice", () => {
   const landed = async (at: string, id: string) => {
     const seen: string[] = [];
