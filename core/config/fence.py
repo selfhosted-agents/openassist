@@ -222,6 +222,12 @@ def plugin_label(name: str) -> str:
     plugin, _, tool = name.removeprefix("mcp__").partition("__")
     return f"Output of {tool} from the {plugin} connector."
 
+
+def plugin_labels(name: str) -> tuple[str, str]:
+    """`plugin_label` as written now, then as written before 0.3 ("... plugin."), which stored answers and checkpoints still carry."""
+    label = plugin_label(name)
+    return label, label.removesuffix(" connector.") + " plugin."
+
 _DATAMARK_LINE = re.compile(r"\nEach space below is written as \S; read it as a space\.")
 
 

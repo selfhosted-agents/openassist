@@ -89,7 +89,7 @@ def _then(tool: str, content: str) -> int:
     """Where the page a browser call's answer carries after its own begins (`inline.THEN`, kept under its own ref), else -1."""
     if not _browser(tool) or tool.endswith(f"__{_SNAPSHOT_TOOL}"):
         return -1
-    return content.rfind("\n" + fence.plugin_label(f"{tool.rpartition('__')[0]}__{_SNAPSHOT_TOOL}"))
+    return max(content.rfind("\n" + label) for label in fence.plugin_labels(f"{tool.rpartition('__')[0]}__{_SNAPSHOT_TOOL}"))
 
 
 def _results(content: str) -> str:

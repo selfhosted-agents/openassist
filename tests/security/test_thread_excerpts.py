@@ -287,6 +287,16 @@ def test_a_long_title_cannot_strip_a_body_line_spelled_like_the_readers_label():
     assert REPORT in provenance.report_words(reader, title) and "Report of the reader" not in provenance.report_words(reader, title)
 
 
+def test_a_reader_report_stored_before_0_3_still_has_its_label_stripped():
+    """Reports replayed from before 0.3 say "read a plugin for"; that label is the console's too, so the title in it is not the report's words."""
+    from core.agent.subagents import delivery
+
+    title = "Kettle Descaling Common Mistakes and Recommendations"
+    old = delivery.report_text(title, "ok", REPORT, "task-1", reader=True).replace("read a connector for: ", "read a plugin for: ")
+    assert "read a plugin for: " in old
+    assert title not in provenance.report_words(old, title) and REPORT in provenance.report_words(old, title)
+
+
 def test_the_stuck_statuses_are_the_ones_escalation_writes_a_stuck_line_for():
     from core.agent.subagents import escalate
 
