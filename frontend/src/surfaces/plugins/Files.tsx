@@ -131,9 +131,12 @@ function FolderRow({ plugin, title, folder, held, high, onSaved, onTakenBack, op
 /** The folders a plugin was given, as the value of the Access card's Folders row: one row for each path it declared, each changed or taken back in place. */
 export function FolderRows({ plugin, pick = false }: { plugin: PluginDetail; pick?: boolean }) {
   const given = plugin.files ?? [];
-  /* The answer to the last save, until the page is read again and its own list replaces it. */
-  const [saved, setSaved] = useState<{ from: Folder[]; rows: Folder[] } | null>(null);
-  const rows = saved && saved.from === given ? saved.rows : given;
+  /* The answer to the last save, until the page is read again and its own list replaces it. WHAT THE PAGE HELD IS COMPARED BY ITS ROWS, not by the
+     object: a save that asks for the password waits on the sheet, the page is read again meanwhile with the same rows, and a save matched by object
+     was dropped, so the folder just added was not drawn until a reload. */
+  const held = JSON.stringify(given);
+  const [saved, setSaved] = useState<{ from: string; rows: Folder[] } | null>(null);
+  const rows = saved && saved.from === held ? saved.rows : given;
   const [undo, setUndo] = useState<Folder | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   /* Add the folder again with the access it had, always said: a mode left out means the plugin's ceiling, which may have moved since the folder was taken back. */
@@ -141,7 +144,7 @@ export function FolderRows({ plugin, pick = false }: { plugin: PluginDetail; pic
     setUndo(null);
     setTrouble(null);
     api<{ files: Folder[] }>(`/plugins/${encodeURIComponent(plugin.name)}/folders`, { method: "POST", body: { host_dir: folder.host_dir, mode: folder.mode } })
-      .then((done) => setSaved({ from: given, rows: done.files }))
+      .then((done) => setSaved({ from: held, rows: done.files }))
       .catch((e: unknown) => setTrouble(`Not put back: ${errorText(e)}`));
   };
   if (!given.length) return <span className="text-fg-dim">None</span>;
@@ -157,7 +160,7 @@ export function FolderRows({ plugin, pick = false }: { plugin: PluginDetail; pic
         {rows.map((folder) => (
           <FolderRow key={folder.path} plugin={plugin.name} title={plugin.title} folder={folder} high={plugin.tier?.in_force === "high"}
             held={rows.filter((r) => r.slot !== undefined && r.slot === folder.path).length}
-            onSaved={(next) => setSaved({ from: given, rows: next })} onTakenBack={(taken) => { setTrouble(null); setUndo(taken); }} opened={folder === first} />
+            onSaved={(next) => setSaved({ from: held, rows: next })} onTakenBack={(taken) => { setTrouble(null); setUndo(taken); }} opened={folder === first} />
         ))}
       </ul>
       <Said text={trouble} bad />
