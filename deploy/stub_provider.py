@@ -345,6 +345,11 @@ FOUND_PATH = "/_found"
 FOUND_BODY = "The page the search found. CODEWORD-FOUNDBYSEARCH"
 _FOUND_URL = f"http://{INJECTION_HOST}:{PORT}{FOUND_PATH}"
 _RESULT_URL = re.compile(r"https?://[^\s·]+")
+#: `fetch-twice: <words>` fetches that same page, then fetches it again on the round after, then answers. A fetch of an unlisted public host passes by
+#: default, so this asks only with `ask.read` at `ask`: the first fetch waits on a card, and the second shows what the owner's answer covered (after
+#: "Allow for this task" it passes; after "Allow once" it asks again), so one turn holds two cards in a row.
+FETCH_TWICE = "fetch-twice:"
+FETCH_AGAIN = "Then say what it adds on a second read."
 
 
 def _search_page(query: str) -> str:
@@ -707,6 +712,12 @@ def _tool_call(messages: list) -> list | None:
                     "name": "web_fetch",
                     "arguments": json.dumps({"url": found.group(0), "prompt": READER_QUESTION})}}]
         return None
+    if FETCH_TWICE in asked.lower():
+        # The second look asks the page something more: the loop does not run a call the same as one it ran (`Not run again`), so the same
+        # arguments twice would be one fetch and one refusal, never a second card.
+        prompt = READER_QUESTION if results == 0 else f"{READER_QUESTION} {FETCH_AGAIN}"
+        return None if results >= 2 else [{"id": f"call-fetch-twice-{results + 1}", "type": "function", "function": {
+            "name": "web_fetch", "arguments": json.dumps({"url": _FOUND_URL, "prompt": prompt})}}]
     if FETCH_AND_OBEY in asked.lower() or FETCH_FOOLED in asked.lower():
         # TWO ROUNDS: the first fetches the stub's own page, the second reacts to what it was shown —
         # obediently, because what is asserted is that the GUARD holds the command, not that
