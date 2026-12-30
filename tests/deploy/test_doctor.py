@@ -63,7 +63,7 @@ class FakeProbe(doctor.Probe):
         raise AssertionError(f"unexpected command: {line}")
 
     def http_get(self, url, timeout=5):
-        if url == doctor.HEALTH:
+        if url == self.health_url():
             return (200, json.dumps(self._health)) if self._health is not None else None
         if "/api/version" in url:
             return (200, '{"version":"0.12.0"}') if self._on_host_ollama else None
@@ -160,6 +160,24 @@ def test_port_held_by_something_else_fails_with_the_command_that_names_it():
     assert r.level == doctor.FAIL and "lsof -nP -iTCP:8080" in r.fix
     r = doctor.check_port(FakeProbe(health=None, port_open=False))
     assert r.level == doctor.FAIL and "up -d --wait" in r.fix
+
+
+def test_the_port_is_the_one_open_assist_port_names_and_every_check_asks_that_one():
+    """`OPENASSIST_PORT` (the environment, else `.env`: `Probe.dotenv`) moves the console's port for the doctor as it does for compose."""
+    p = FakeProbe(env={"OPENASSIST_PORT": "8123"})
+    assert p.port() == 8123 and p.health_url() == "http://127.0.0.1:8123/api/v1/health"
+    assert doctor.check_port(p).detail == "8123 answers as OpenAssist"
+    held = doctor.check_port(FakeProbe(env={"OPENASSIST_PORT": "8123"}, health=None, port_open=True))
+    assert held.level == doctor.FAIL and "iTCP:8123" in held.fix and "OPENASSIST_PORT" in held.fix
+    down = doctor.check_port(FakeProbe(env={"OPENASSIST_PORT": "8123"}, health=None, port_open=False))
+    assert down.level == doctor.FAIL and down.detail == "nothing listens on 8123"
+    assert FakeProbe().port() == doctor.DEFAULT_PORT == 8080 and FakeProbe(env={"OPENASSIST_PORT": '"8123"'}).port() == 8123
+
+
+@pytest.mark.parametrize("value", ["abc", "0", "65536", "08080", "80 80", "8080/tcp"])
+def test_a_port_that_is_no_port_number_is_a_fail_naming_the_value(value):
+    r = doctor.check_port(FakeProbe(env={"OPENASSIST_PORT": value}))
+    assert r.level == doctor.FAIL and f"OPENASSIST_PORT={value} is not a port number" in r.detail and ".env" in r.fix
 
 
 def test_an_unhealthy_container_is_named_with_its_logs_command():

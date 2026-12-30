@@ -206,13 +206,14 @@ def test_negative_control_a_second_publisher_or_a_wildcard_bind_is_caught():
     assert any("console" in v and "network_mode" in v for v in violations)
 
 
-def test_the_published_port_is_a_literal_and_not_an_interpolation():
-    """A `${OPENASSIST_BIND_ADDR}` publish host would put the door on every interface from a `.env` convenience."""
+def test_the_published_address_is_a_literal_and_only_its_port_is_a_variable():
+    """A `${OPENASSIST_BIND_ADDR}` publish host would put the door on every interface from a `.env` convenience; the host PORT is `OPENASSIST_PORT`'s."""
     ports_lines = [ln for ln in COMPOSE.read_text(encoding="utf-8").splitlines()
                    if re.match(r"\s*ports:", ln)]
     assert ports_lines, "no ports line at all — has the door stopped being published?"
     for line in ports_lines:
-        assert "${" not in line, f"the publish spec interpolates a variable: {line.strip()}"
+        assert "${" not in line.replace("${OPENASSIST_PORT:-8080}", ""), f"the publish spec interpolates more than the port: {line.strip()}"
+    assert '["127.0.0.1:${OPENASSIST_PORT:-8080}:8080"]' in COMPOSE.read_text(encoding="utf-8"), "the console's publish spec changed shape"
 
 
 def test_the_room_is_on_an_internal_network_and_the_door_is_not_on_it():
@@ -803,9 +804,9 @@ def test_a_stack_script_refuses_to_guess_which_stack_it_is_pointed_at(script):
 def test_a_backup_cannot_land_inside_the_repo_by_default():
     """The default backup directory is under the owner's home, so an encrypted vault copy never lands in the checkout."""
     script = (REPO / "deploy" / "backup.sh").read_text(encoding="utf-8")
-    match = re.search(r'OUT_DIR="\$\{OPENASSIST_BACKUP_DIR:-([^}]+)\}"', script)
+    match = re.search(r'OUT_DIR="\$\{OPENASSIST_BACKUP_DIR:-\$\{STATE_HOME:-([^}]+)\}/backups\}"', script)
     assert match, "backup.sh's default OUT_DIR expression changed shape"
-    assert match.group(1) == "$HOME/.openassist/backups", f"the default backup directory is {match.group(1)!r}"
+    assert match.group(1) == "$HOME/.openassist", f"the default state folder is {match.group(1)!r}"
 
 
 def test_the_console_writes_backups_to_the_folder_the_script_writes_and_the_install_makes():
@@ -836,6 +837,33 @@ def test_a_backup_from_the_machine_leaves_the_health_page_its_time_in_the_data_v
     runs = [line for line in log.read_text().splitlines() if line.startswith("run ")]
     assert len(runs) == 2 and "--entrypoint python" in runs[0] and "-m core.db.backup.snapshot /v" in runs[0], runs
     assert "-v oa_state:/data " in runs[1] and f"/data/{LAST}" in runs[1] and "--network none" in runs[1], runs[1]
+
+
+def _written_backup(tmp_path: Path, *, home: str | None = None, dot_env: str | None = None, folder: str | None = None) -> Path:
+    """Where `deploy/backup.sh` (a copy in a checkout of its own, so only this `.env` is read) writes, with fake `docker` and `openssl`."""
+    checkout, fake = tmp_path / "checkout", tmp_path / "bin"
+    (checkout / "deploy").mkdir(parents=True)
+    fake.mkdir()
+    shutil.copy(REPO / "deploy" / "backup.sh", checkout / "deploy" / "backup.sh")
+    if dot_env is not None:
+        (checkout / ".env").write_text(dot_env, encoding="utf-8")
+    (fake / "docker").write_text("#!/bin/sh\nexit 0\n")
+    (fake / "openssl").write_text('#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -out ] && out=$2; shift; done\ncat > "$out"\n')
+    for tool in ("docker", "openssl"):
+        (fake / tool).chmod(0o755)
+    env = {"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "OPENASSIST_PROJECT": "oa",
+           **({"OPENASSIST_HOME": home} if home else {}), **({"OPENASSIST_BACKUP_DIR": folder} if folder else {})}
+    done = subprocess.run(["bash", str(checkout / "deploy" / "backup.sh")], input="a passphrase\n", env=env, capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    return Path(re.search(r"backup: wrote (\S+) ", done.stdout).group(1))
+
+
+def test_a_backup_goes_under_the_installs_home_and_a_named_folder_still_wins(tmp_path):
+    """`OPENASSIST_HOME` is the one root (the console mounts its `backups`): the environment's, else the checkout's `.env`'s, else `~/.openassist`."""
+    assert _written_backup(tmp_path / "a").parent == tmp_path / "a" / "home" / ".openassist" / "backups"
+    assert _written_backup(tmp_path / "b", dot_env=f"OPENASSIST_HOME={tmp_path}/kept\n").parent == tmp_path / "kept" / "backups"
+    assert _written_backup(tmp_path / "c", home=str(tmp_path / "given"), dot_env=f"OPENASSIST_HOME={tmp_path}/kept\n").parent == tmp_path / "given" / "backups"
+    assert _written_backup(tmp_path / "d", home=str(tmp_path / "given"), folder=str(tmp_path / "out")).parent == tmp_path / "out"
 
 
 def test_neither_secret_taking_script_puts_the_passphrase_where_a_process_can_read_it():

@@ -36,6 +36,10 @@ case "$*" in
   "compose version --short") echo v2.32.1 ;;
   "compose ps --status running -q console") echo abc123 ;;
   "compose pull"*) [ "${FAKE_PULL_RC:-0}" -eq 0 ] && : > "$FAKE_STATE/pulled"; exit "${FAKE_PULL_RC:-0}" ;;
+  "image inspect --format {{.Id}} "*) case "$5" in *:local) echo "${FAKE_LOCAL_ID-}" ;; *) echo "${FAKE_RELEASE_ID-}" ;; esac ;;
+  "ps --filter ancestor="*) printf '%s\n' "${FAKE_PS-}" ;;
+  "compose port console 8080") [ -z "${FAKE_PUBLISHED-}" ] || echo "127.0.0.1:$FAKE_PUBLISHED" ;;
+  "compose logs"*|"compose -p "*" logs"*) ;;
   "image inspect"*|"tag "*) ;;
   "run --rm -i --pull never --network none openassist:local python -c"*) [ -f "$FAKE_STATE/pulled" ] || exit 1; cat >/dev/null; echo public-half ;;
   "run --rm --pull never --network none --add-host"*) echo 192.168.65.254 ;;
@@ -495,3 +499,81 @@ def test_doctor_runs_the_release_directorys_own_script(tmp_path):
     done = box.run(box.dir / "install.sh", "doctor", cwd=box.dir)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "python3 deploy/doctor.py" in box.calls()
+
+
+# --------------------------------------------------------------------------------------- a second stack, its port and its logs
+def test_a_port_named_for_the_install_is_published_kept_and_shown_on_every_run(tmp_path):
+    box = Box(tmp_path, _publish(tmp_path, "0.2.0"))
+    first = box.run(_asset(tmp_path, "0.2.0"), OPENASSIST_PORT="8123")
+    assert first.returncode == 0, first.stdout + first.stderr
+    assert "port 8123 is this install's console" in first.stdout and "OPENASSIST_PORT=8123 written to .env" in first.stdout
+    assert "OpenAssist is running at http://127.0.0.1:8123" in first.stdout
+    lines = (box.dir / ".env").read_text(encoding="utf-8").splitlines()
+    assert "OPENASSIST_PORT=8123" in lines and any(ln.startswith("OPENASSIST_HOME=") for ln in lines)
+    again = box.run(box.dir / "install.sh", cwd=box.dir)     # no variable now: `.env` remembers
+    assert again.returncode == 0 and "http://127.0.0.1:8123" in again.stdout
+    assert (box.dir / ".env").read_text(encoding="utf-8").count("OPENASSIST_PORT=") == 1
+    moved = box.run(box.dir / "install.sh", cwd=box.dir, OPENASSIST_PORT="8124")
+    assert "http://127.0.0.1:8124" in moved.stdout and "OPENASSIST_PORT=8124" in (box.dir / ".env").read_text(encoding="utf-8")
+    assert "OPENASSIST_PORT=8123" not in (box.dir / ".env").read_text(encoding="utf-8")
+    back = box.run(box.dir / "install.sh", cwd=box.dir, OPENASSIST_PORT="8080")
+    assert "http://127.0.0.1:8080" in back.stdout and "OPENASSIST_PORT" not in (box.dir / ".env").read_text(encoding="utf-8")
+
+
+def test_a_value_that_is_no_port_stops_the_install_before_it_changes_anything(tmp_path):
+    box = Box(tmp_path, _publish(tmp_path, "0.2.0"))
+    done = box.run(_asset(tmp_path, "0.2.0"), OPENASSIST_PORT="http")
+    assert done.returncode == 1 and "OPENASSIST_PORT=http is not a port number" in done.stderr
+    assert not any(line.startswith(("docker compose pull", "docker compose up")) for line in box.calls())
+
+
+def test_the_closing_box_of_a_second_stack_carries_its_project_name(tmp_path):
+    (tmp_path / "second").mkdir()
+    box = Box(tmp_path / "second", _publish(tmp_path / "second", "0.2.0"))
+    done = box.run(_asset(tmp_path / "second", "0.2.0"), COMPOSE_PROJECT_NAME="oa2", OPENASSIST_PORT="8124")
+    assert done.returncode == 0, done.stdout + done.stderr
+    for line in ("COMPOSE_PROJECT_NAME=oa2 ./install.sh doctor", "COMPOSE_PROJECT_NAME=oa2 ./install.sh logs [service]",
+                 "docker compose -p oa2 down", "COMPOSE_PROJECT_NAME=oa2 ./install.sh update"):
+        assert line in done.stdout, done.stdout
+    assert "docker compose down" not in done.stdout
+
+
+def test_the_closing_box_of_the_default_stack_lists_logs_beside_check_and_stop_with_no_project(tmp_path):
+    box = Box(tmp_path, _publish(tmp_path, "0.2.0"))
+    done = box.run(_asset(tmp_path, "0.2.0"))
+    assert done.returncode == 0, done.stdout + done.stderr
+    box_text = done.stdout[done.stdout.index("Check it any time:"):]
+    assert "Check it any time:  ./install.sh doctor\n" in box_text and "Watch its logs:     ./install.sh logs [service]" in box_text
+    assert "Stop it:            docker compose down  " in box_text and "COMPOSE_PROJECT_NAME" not in box_text and " -p " not in box_text
+    assert box_text.index("Check it any time") < box_text.index("Watch its logs") < box_text.index("Stop it")
+
+
+def test_logs_follows_the_stack_with_the_last_hundred_lines_and_names_the_project(tmp_path):
+    box = _installed(tmp_path)
+    plain = box.run(box.dir / "install.sh", "logs", cwd=box.dir)
+    assert plain.returncode == 0, plain.stdout + plain.stderr
+    assert "docker compose logs -f --tail 100" in box.calls()
+    named = box.run(box.dir / "install.sh", "logs", "console", "vault", cwd=box.dir, COMPOSE_PROJECT_NAME="oa2")
+    assert named.returncode == 0, named.stdout + named.stderr
+    assert "docker compose -p oa2 logs -f --tail 100 console vault" in box.calls()
+
+
+@pytest.mark.parametrize("local, release, running, project, moved", [
+    ("sha256:aaa", "sha256:bbb", "other-console-1 other", "", False),            # another project runs the tag's image, and the release's is another
+    ("sha256:aaa", "sha256:bbb", "stray-console-1", "", False),                  # a container no compose project made counts as another's
+    ("sha256:aaa", "sha256:bbb", "openassist-console-1 openassist", "oa2", False),   # as a second stack, the default stack's containers are another's
+    ("sha256:aaa", "sha256:bbb", "openassist-console-1 openassist", "", True),   # this project's own containers are recreated by the install
+    ("sha256:aaa", "sha256:bbb", "", "", True),                                  # nothing runs the tag
+    ("sha256:aaa", "sha256:aaa", "other-console-1 other", "", True),             # the tag already is the release's image: moving it changes nothing
+    ("", "", "other-console-1 other", "", True),                                 # no such tag yet
+])
+def test_a_local_tag_another_project_runs_is_not_moved_under_it(tmp_path, local, release, running, project, moved):
+    box = Box(tmp_path, _publish(tmp_path, "0.2.0"))
+    done = box.run(_asset(tmp_path, "0.2.0"), FAKE_LOCAL_ID=local, FAKE_RELEASE_ID=release, FAKE_PS=running,
+                   **({"COMPOSE_PROJECT_NAME": project} if project else {}))
+    assert done.returncode == 0, done.stdout + done.stderr
+    tagged = [line for line in box.calls() if line.startswith("docker tag ghcr.io/selfhosted-agents/")]
+    assert len(tagged) == (3 if moved else 0), tagged
+    assert ("another project" in done.stderr) == (not moved)
+    if not moved:
+        assert "so the tag was not moved" in done.stderr and "stop it, then run this again" in done.stderr

@@ -5,7 +5,7 @@ description: Reach the console from a phone or another machine over Tailscale, a
 
 # Remote access
 
-The console is published on `127.0.0.1:8080` only, so by default just the machine it runs on can open it. This page
+The console is published on `127.0.0.1` only (port 8080, or your `OPENASSIST_PORT`), so just the machine it runs on can open it. This page
 puts it on your phone or laptop without putting it on your network. Pick one path:
 
 | Path | Best for | Needs |
@@ -19,7 +19,7 @@ the console can create it.
 
 !!! danger "Do not publish the port wider"
 
-    Leave `ports: ["127.0.0.1:8080:8080"]` in `docker-compose.yml` as it is. Changing it to `8080:8080` or
+    Leave `127.0.0.1:` at the start of the `ports:` line in `docker-compose.yml`. Changing it to `8080:8080` or
     `0.0.0.0:8080`, or forwarding the port on your router, puts a console that can spend your money and decide
     approvals on every network the host is on. Never use `tailscale funnel`: it publishes to the open internet.
 

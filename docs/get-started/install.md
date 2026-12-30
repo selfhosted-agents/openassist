@@ -13,7 +13,7 @@ Docker Desktop) and from source on a clean Linux VM; not tried on Windows.
 - Docker with Compose 2.20+, `curl` and `tar`
 - 4 GiB of Docker memory (6 is comfortable)
 - 4 GiB of free disk (10 is comfortable, plus any local model)
-- port 8080 free
+- port 8080 free (or set `OPENASSIST_PORT`)
 
 ## Install from a release
 
@@ -24,7 +24,7 @@ curl -fsSL https://github.com/selfhosted-agents/openassist/releases/latest/downl
 
 It checks the download against the release's `SHA256SUMS`, pulls the published images and starts them in
 `~/openassist` (`OPENASSIST_DIR` moves it; `OPENASSIST_VERSION=X.Y.Z` picks another release). Open
-<http://127.0.0.1:8080>, make the account, add a model in Settings. The install needs no `python3`; the doctor (`install.sh doctor`) does.
+<http://127.0.0.1:8080>, make the account, add a model in Settings. Only the doctor needs `python3`.
 
 ### What gets installed
 
@@ -34,8 +34,8 @@ CVE-scanned and attested.
 
 ### Verify a release
 
-`install.sh` checks the bundle against `SHA256SUMS` and refuses one that does not match. That catches a damaged or swapped download, not a release made by
-someone else. With a release's files downloaded, `gh` checks where they were built:
+`install.sh` refuses a bundle that does not match `SHA256SUMS`, which catches a damaged or swapped download, not a release
+made by someone else. `gh` checks where a release's files were built:
 
 ```sh
 sha256sum -c SHA256SUMS        # macOS: shasum -a 256 -c SHA256SUMS
@@ -62,13 +62,16 @@ git clone https://github.com/selfhosted-agents/openassist.git && cd openassist
   `install.sh` printed: the containers reach it, other machines on your network do not. Also set
   `OLLAMA_CONTEXT_LENGTH=32768`.
 
-## Stop, back up, update
+## Check, watch, stop, update
+
+- **Check it:** `./install.sh doctor`
+- **Watch its logs:** `./install.sh logs [service]`; Ctrl-C stops watching, not the stack.
+- **Stop it:** `docker compose down`
 
 !!! danger "Never add `-v` to `docker compose down`"
 
-    `docker compose down` stops it. With `-v` it deletes the vault and its only key. To
-    [back up](../running/backup-restore.md), [update](update.md) or [reset](../running/README.md#reset), read
-    [Running it](../running/README.md).
+    With `-v` it deletes the vault and its only key. To [back up](../running/backup-restore.md), [update](update.md) or
+    [reset](../running/README.md#reset), read [Running it](../running/README.md).
 
 ## Next
 

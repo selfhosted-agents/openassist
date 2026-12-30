@@ -1,10 +1,9 @@
 # The data map
 
-Every place the product keeps state: the volume or directory, the file or table, its owner, what it holds, its
-shape, how long it is kept and what it costs on disk. When a row and the tree disagree, the tree wins.
-`tests/architecture/test_data_map.py` holds them together for the homes the code enumerates (compose volumes,
-`datadir.derived` paths, databases, the schema directory, the gateway's ledgers, the config overlays), so a new
-home without a row fails. Owners are services, with the uid `deploy/uids.table` gives them.
+Every place the product keeps state: the volume or directory, the file or table, its owner, contents, shape, retention
+and disk cost. When a row and the tree disagree, the tree wins. `tests/architecture/test_data_map.py` fails a home the
+code enumerates (compose volume, `datadir.derived` path, database, schema directory, gateway ledger, config overlay)
+that has no row. Owners are services, with the uid `deploy/uids.table` gives them.
 
 ## The write rule
 

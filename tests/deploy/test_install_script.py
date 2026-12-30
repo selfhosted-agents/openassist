@@ -343,3 +343,115 @@ def test_a_credential_helper_docker_names_but_cannot_find_stops_the_install_befo
     assert _cred_check(tmp_path / "c", '{"auths": {}}', helper=False).returncode == 0
     assert _cred_check(tmp_path / "d", None, helper=False).returncode == 0
 
+
+# ------------------------------------------------------------------------------------------------ the published port
+def _doctor():
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location("oa_doctor_port", REPO / "deploy" / "doctor.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["oa_doctor_port"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_compose_install_and_the_doctor_publish_the_same_port_from_one_variable():
+    """`OPENASSIST_PORT` sets the host port in all three, each defaults it to 8080, and the port inside the container stays 8080."""
+    import re
+
+    published = re.search(r'ports: \["127\.0\.0\.1:\$\{OPENASSIST_PORT:-(\d+)\}:8080"\]', (REPO / "docker-compose.yml").read_text(encoding="utf-8"))
+    assert published, "docker-compose.yml no longer publishes the console on ${OPENASSIST_PORT:-<default>}"
+    install = (REPO / "install.sh").read_text(encoding="utf-8")
+    default = re.search(r"^DEFAULT_PORT=(\d+)$", install, re.M)
+    assert default and 'PORT="$DEFAULT_PORT"' in install and "OPENASSIST_PORT" in install.split("main() {")[0]
+    doctor_source = (REPO / "deploy" / "doctor.py").read_text(encoding="utf-8")
+    assert 'dotenv("OPENASSIST_PORT")' in doctor_source
+    assert int(published.group(1)) == int(default.group(1)) == _doctor().DEFAULT_PORT == 8080
+
+
+@pytest.mark.parametrize("value", ["8081", "65535", "1", "65536", "0", "080", "abc", "8 0", "99999", "123456", "-1"])
+def test_install_and_the_doctor_accept_the_same_port_numbers(tmp_path, monkeypatch, value):
+    """A value is a port to both or to neither: `install.sh` stops on one that is not, and the doctor names it instead of probing the default."""
+    doctor = _doctor()
+    monkeypatch.setenv("OPENASSIST_PORT", value)
+    done, _ = _sourced(tmp_path, 'resolve_port "$1"; printf %s "$PORT"', "", {}, OPENASSIST_PORT=value)
+    probe = doctor.Probe(repo=tmp_path)
+    if done.returncode == 0:
+        assert done.stdout == value and probe.port() == int(value) and doctor.check_port(probe).detail != f"OPENASSIST_PORT={value} is not a port number"
+    else:
+        assert f"OPENASSIST_PORT={value} is not a port number" in done.stderr
+        assert probe.port() == doctor.DEFAULT_PORT and "is not a port number" in doctor.check_port(probe).detail
+
+
+def test_the_port_is_the_environments_then_envs_then_8080(tmp_path):
+    def resolved(env: str, **extra: str):
+        done, _ = _sourced(tmp_path, 'resolve_port "$1"; printf %s "$PORT"', env, {}, **extra)
+        assert done.returncode == 0, done.stderr
+        return done.stdout
+
+    assert resolved("") == "8080"
+    assert resolved("OTHER=1\nOPENASSIST_PORT=8124\n") == "8124"
+    assert resolved('OPENASSIST_PORT="8124"\n') == "8124", "quotes around the value are no part of it"
+    assert resolved("OPENASSIST_PORT=8124\n", OPENASSIST_PORT="8123") == "8123", "the environment is read first, as compose reads it"
+
+
+def test_a_port_named_in_the_environment_is_kept_in_env_for_every_later_command(tmp_path):
+    """Written once, replaced when another is named, never written for the default; an unnamed run leaves `.env` alone."""
+    def settle(env: str, **extra: str) -> str:
+        done, dot_env = _sourced(tmp_path, 'resolve_port "$1"; settle_port "$1"', env, {}, **extra)
+        assert done.returncode == 0, done.stderr
+        return dot_env.read_text(encoding="utf-8")
+
+    assert settle("OPENASSIST_HOME=/h\n", OPENASSIST_PORT="8123") == "OPENASSIST_HOME=/h\nOPENASSIST_PORT=8123\n"
+    assert settle("OPENASSIST_PORT=8123\n", OPENASSIST_PORT="8123") == "OPENASSIST_PORT=8123\n"
+    assert settle("OPENASSIST_PORT=8123\nA=1\n", OPENASSIST_PORT="8124") == "A=1\nOPENASSIST_PORT=8124\n"
+    assert settle("OPENASSIST_PORT=8123\nA=1\n", OPENASSIST_PORT="8080") == "A=1\n", "the default is the absence of the line"
+    assert settle("A=1\n", OPENASSIST_PORT="8080") == "A=1\n"
+    assert settle("OPENASSIST_PORT=8123\n") == "OPENASSIST_PORT=8123\n"
+
+
+_BUSY = 'port_in_use() { case "$1" in 8080|8081|8082) return 0 ;; *) return 1 ;; esac; }; PORT=8080; check_port'
+
+
+def test_a_port_another_program_holds_names_the_next_free_one_and_how_to_use_it(tmp_path):
+    """No socket is bound: `port_in_use` is replaced, and the docker shim says no console of this project runs."""
+    done, _ = _sourced(tmp_path, _BUSY, "", {"docker": "exit 0"})
+    assert done.returncode == 1
+    assert "port 8080 is in use by another program" in done.stderr and "lsof -nP -iTCP:8080" in done.stderr
+    assert "publish the console on 8083: OPENASSIST_PORT=8083 ./install.sh" in done.stderr and "COMPOSE_PROJECT_NAME" not in done.stderr
+    second, _ = _sourced(tmp_path, _BUSY, "", {"docker": "exit 0"}, COMPOSE_PROJECT_NAME="oa2")
+    assert "COMPOSE_PROJECT_NAME=oa2 OPENASSIST_PORT=8083 ./install.sh" in second.stderr
+    nowhere, _ = _sourced(tmp_path, _BUSY.replace("8080|8081|8082", "*"), "", {"docker": "exit 0"})
+    assert "OPENASSIST_PORT=<port> ./install.sh" in nowhere.stderr
+
+
+
+
+_RUNNING_ON_8080 = {"docker": 'case "$*" in "compose ps"*) echo abc123 ;; "compose port console 8080") echo 127.0.0.1:8080 ;; *) exit 0 ;; esac'}
+
+
+@pytest.mark.parametrize("port, level, line", [("8080", 0, "port 8080 is this install's console, already running"),
+                                               ("8082", 0, "port 8082 is free"), ("8081", 1, "port 8081 is in use by another program")])
+def test_a_running_console_moving_to_another_port_needs_that_port_free(tmp_path, port, level, line):
+    """The console on 8080 is no conflict for 8080; moving it to 8082 (free) or 8081 (held by something else) is judged on the new port."""
+    busy = 'port_in_use() { [ "$1" = 8081 ]; }'
+    done, _ = _sourced(tmp_path, f'{busy}; PORT={port}; check_port', "", _RUNNING_ON_8080)
+    assert done.returncode == level and line in done.stdout + done.stderr, (done.stdout, done.stderr)
+
+
+def test_a_running_console_whose_port_compose_cannot_say_is_taken_to_hold_it(tmp_path):
+    """The old reading, kept when `docker compose port` says nothing: a rerun on a busy port is not refused."""
+    shims = {"docker": 'case "$*" in "compose ps"*) echo abc123 ;; *) exit 1 ;; esac'}
+    done, _ = _sourced(tmp_path, 'port_in_use() { return 0; }; PORT=8080; check_port', "", shims)
+    assert done.returncode == 0 and "already running" in done.stdout
+
+
+def test_logs_needs_an_install_and_help_lists_it_with_the_port(tmp_path):
+    _fake_docker(tmp_path / "bin")
+    done = _install(tmp_path, "logs")
+    assert done.returncode == 1 and "not inside an OpenAssist checkout" in done.stderr
+    helped = _install(tmp_path, "--help")
+    assert helped.returncode == 0, helped.stderr
+    assert "./install.sh logs [service]" in helped.stdout and "OPENASSIST_PORT" in helped.stdout and "COMPOSE_PROJECT_NAME" in helped.stdout
+    assert "set -euo pipefail" not in helped.stdout and "unknown argument" not in helped.stderr

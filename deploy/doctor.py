@@ -44,9 +44,10 @@ def _load_reach():
 
 ollama_reach = _load_reach()
 
-#: The console's published port: a literal in docker-compose.yml (`tests/deploy/test_compose.py` holds it there).
-PORT = 8080
-HEALTH = f"http://127.0.0.1:{PORT}/api/v1/health"
+#: The console's published port when `OPENASSIST_PORT` names none: the default of `${OPENASSIST_PORT:-8080}` in docker-compose.yml and in
+#: `install.sh` (`tests/deploy/test_install_script.py` holds the three together). `Probe.port()` reads the one in force.
+DEFAULT_PORT = 8080
+HEALTH = f"http://127.0.0.1:{DEFAULT_PORT}/api/v1/health"
 #: What `/api/v1/health` lists under `reachable` when the whole stack answers.
 REACHABLE = ("sentinel", "vault", "agent", "runner", "rooms")
 #: Below these, the stack does not fit or barely fits. The long-running services' `mem_limit`s add to 6,528 MiB (about 6.4 GiB);
@@ -106,6 +107,15 @@ class Probe:
         with socket.socket() as s:
             s.settimeout(1)
             return s.connect_ex(("127.0.0.1", port)) == 0
+
+    def port(self) -> int:
+        """The console's published port: `OPENASSIST_PORT` (the environment, else `.env`), else the default. One that is no port is the default here;
+        `check_port` says so."""
+        raw = (self.dotenv("OPENASSIST_PORT") or "").strip().strip("\"'")
+        return int(raw) if re.fullmatch(r"[1-9][0-9]{0,4}", raw) and int(raw) <= 65535 else DEFAULT_PORT
+
+    def health_url(self) -> str:
+        return f"http://127.0.0.1:{self.port()}/api/v1/health"
 
     def disk_free(self, path: str) -> int | None:
         try:
@@ -211,7 +221,7 @@ def check_disk(p: Probe) -> Result:
 
 
 def _health(p: Probe) -> dict | None:
-    got = p.http_get(HEALTH)
+    got = p.http_get(p.health_url())
     if not got or got[0] != 200:
         return None
     try:
@@ -222,12 +232,18 @@ def _health(p: Probe) -> dict | None:
 
 
 def check_port(p: Probe) -> Result:
+    asked = (p.dotenv("OPENASSIST_PORT") or "").strip()
+    port = p.port()
+    if asked and str(port) != asked.strip("\"'"):
+        return Result(FAIL, "port", f"OPENASSIST_PORT={asked} is not a port number",
+                      "set it to a number from 1 to 65535 in the environment or in .env (or remove it for 8080), then: docker compose up -d --wait")
     if _health(p) is not None:
-        return Result(OK, "port", f"{PORT} answers as OpenAssist")
-    if p.port_open(PORT):
-        return Result(FAIL, "port", f"something else holds {PORT}",
-                      f"stop it (lsof -nP -iTCP:{PORT} -sTCP:LISTEN names it), then: docker compose up -d --wait")
-    return Result(FAIL, "port", f"nothing listens on {PORT}", "docker compose up -d --wait (or ./install.sh)")
+        return Result(OK, "port", f"{port} answers as OpenAssist")
+    if p.port_open(port):
+        return Result(FAIL, "port", f"something else holds {port}",
+                      f"stop it (lsof -nP -iTCP:{port} -sTCP:LISTEN names it), then: docker compose up -d --wait; "
+                      "or publish the console elsewhere: set OPENASSIST_PORT in .env, then docker compose up -d --wait")
+    return Result(FAIL, "port", f"nothing listens on {port}", "docker compose up -d --wait (or ./install.sh)")
 
 
 def _ps(p: Probe) -> list[dict]:
@@ -270,7 +286,7 @@ def check_containers(p: Probe) -> Result:
         return Result(FAIL, "containers", "; ".join(sick), f"docker compose logs --tail 50 {first}")
     health = _health(p)
     if health is None:
-        return Result(FAIL, "containers", f"running, but /api/v1/health on {PORT} does not answer",
+        return Result(FAIL, "containers", f"running, but /api/v1/health on {p.port()} does not answer",
                       "docker compose logs --tail 50 console")
     reachable = health.get("reachable") or {}
     down = [name for name in REACHABLE if not reachable.get(name)]

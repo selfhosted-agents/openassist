@@ -31,8 +31,8 @@
 # descriptor opened from a shell builtin, and never written anywhere else. The tar stream
 # occupies stdin by the time openssl runs, which is why the passphrase needs fd 3.
 #
-# `OPENASSIST_BACKUP_DIR` overrides where the file lands; `deploy/journey.py` sets it so a
-# gate run does not accumulate archives beside the owner's.
+# The file lands in `<OPENASSIST_HOME>/backups` (the environment's OPENASSIST_HOME, else the checkout's `.env`'s, else ~/.openassist), the folder the
+# console mounts. `OPENASSIST_BACKUP_DIR` overrides it; `deploy/journey.py` sets it so a gate run does not accumulate archives beside the owner's.
 #
 # It refuses without `OPENASSIST_PROJECT` for `deploy/reset.sh`'s reason — that file's
 # header is the canonical statement. Backing up is not destructive, but a backup of the
@@ -64,10 +64,14 @@ if [ ${#missing[@]} -gt 0 ]; then
   exit 2
 fi
 
-# ~/.openassist, NOT the repo folder (step 2b, ruling 9): the checkout is source only, and
+# OPENASSIST_HOME (~/.openassist by default), NOT the repo folder (step 2b, ruling 9): the checkout is source only, and
 # an encrypted copy of the vault sitting beside a working tree this project stages with
 # `git add -A` is one keystroke from being committed even encrypted.
-OUT_DIR="${OPENASSIST_BACKUP_DIR:-$HOME/.openassist/backups}"
+STATE_HOME="${OPENASSIST_HOME:-}"
+if [ -z "$STATE_HOME" ] && [ -f "$(dirname "${BASH_SOURCE[0]}")/../.env" ]; then
+  STATE_HOME="$(grep -m1 '^OPENASSIST_HOME=' "$(dirname "${BASH_SOURCE[0]}")/../.env" | cut -d= -f2- || true)"
+fi
+OUT_DIR="${OPENASSIST_BACKUP_DIR:-${STATE_HOME:-$HOME/.openassist}/backups}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="$OUT_DIR/$PROJECT-$STAMP.tar.enc"
 

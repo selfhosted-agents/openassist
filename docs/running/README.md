@@ -1,8 +1,7 @@
 # Running it
 
-For the owner running OpenAssist on their own machine: every command that keeps it alive, where each is explained, and
-the recovery steps that have no page of their own. What is proven where: [`STATUS.md`](../../STATUS.md). Why the pieces
-are split the way they are: [security](../security.md).
+Every command that keeps OpenAssist alive on your own machine, where each is explained, and the recovery steps with no
+page of their own. What is proven where: [`STATUS.md`](../../STATUS.md). Why the pieces are split: [security](../security.md).
 
 You run it yourself, so there is nobody to call. Your notes and the only copy of your keys live on your machine, and a
 careless command can delete them. Every command that could hit the wrong stack refuses until you name the project
@@ -19,6 +18,7 @@ careless command can delete them. Every command that could hit the wrong stack r
 |---|---|---|
 | Install | the `curl` line (a release), or `./install.sh` (a checkout) | [Install](../get-started/install.md) |
 | Check it | `./install.sh doctor` | [Doctor and troubleshooting](troubleshooting.md) |
+| Watch its logs | `./install.sh logs [service]` | [Logs](troubleshooting.md#logs) |
 | Update, roll back | `./install.sh update` | [Update and uninstall](../get-started/update.md) |
 | Back up, restore | `bash deploy/backup.sh`, `bash deploy/restore.sh` | [Backup and restore](backup-restore.md) |
 | Reach it from a phone | `tailscale serve`, an SSH tunnel | [Remote access](remote-access.md) |

@@ -12,6 +12,21 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - The phone's tab bar is Today, Chat, History and Memory, with Tasks, Spaces and Plugins in More. A screen that needs a
   computer shows one "Set up on a computer" row with the console's address. The home-screen app's manifest has an `id`
   and `scope`, its bars keep clear of the notch and home indicator, and a repo test fails on any device sniffing.
+- `./install.sh logs [service]` follows the stack's logs (`docker compose logs -f --tail 100`, with the project name), and the
+  closing box lists it beside "Check it" and "Stop it". Troubleshooting says Docker's logging drivers can ship them elsewhere.
+- `OPENASSIST_PORT` sets the port the console is published on, in the compose file, `install.sh` and the doctor (default
+  8080). The installer keeps it in `.env`, and when 8080 is taken it names a free port to use.
+
+### Changed
+- `OPENASSIST_HOME` is the one root of `env/`, `backups/` and `logs/`: `deploy/backup.sh` and `deploy/keep-logs.sh` follow
+  it (the environment's, else the checkout's `.env`), and `OPENASSIST_BACKUP_DIR` and `OPENASSIST_LOG_DIR` still win.
+  `docs/reference/cli.md` lists all of them and says what a second stack needs.
+- The closing box of an install with `COMPOSE_PROJECT_NAME` set prints its commands with the project named.
+- `.env.example` leaves `OPENASSIST_PORT` commented: compose reads the same `.env`, where it now means the published port.
+
+### Fixed
+- A release install no longer moves `openassist*:local` under a running container of another project: the tag stays where
+  it is, with a warning, when the release's image differs.
 
 ## [0.1.2] - 2026-12-30
 

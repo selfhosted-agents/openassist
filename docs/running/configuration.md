@@ -14,7 +14,7 @@ listed here with their defaults. The rest of that file is security rails.
 |---|---|---|
 | **Settings and Models** (the web UI) | models and their order, the daily ceiling, chat mode, time zone, per-tool Allow/Ask/Off, channels | in the UI; most changes apply at once |
 | **`config/policy.json`** (a source install) | rails and limits the sentinel and the services enforce | edit the file, then `./install.sh` |
-| **Environment** | where things sit: `OPENASSIST_HOME` (default `~/.openassist`) and `OPENASSIST_DOCKER_GID` in the install folder's `.env`; a variable such as `OPENASSIST_TRUSTED_HOSTS` ([Remote access](remote-access.md)) or `OPENASSIST_BACKUP_DIR` ([Backup](backup-restore.md)) under a service's `environment:` in `docker-compose.override.yml` | those files, then `docker compose up -d` |
+| **Environment** | where things sit: `OPENASSIST_HOME` (default `~/.openassist`), `OPENASSIST_PORT` and `OPENASSIST_DOCKER_GID` in the install folder's `.env`; a variable such as `OPENASSIST_TRUSTED_HOSTS` ([Remote access](remote-access.md)) or `OPENASSIST_BACKUP_DIR` ([Backup](backup-restore.md)) under a service's `environment:` in `docker-compose.override.yml` | those files, then `docker compose up -d` |
 
 The services' own credentials are minted by the installer under `~/.openassist/env`. Do not edit them. Which values
 are in force right now: **Settings > Limits** (read-only, each row naming the file that sets it) and

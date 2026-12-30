@@ -1,12 +1,12 @@
 # The journey's own published port, and nothing else.
 #
-# `docker-compose.yml` publishes a LITERAL `127.0.0.1:8080:8080`, deliberately: the old
-# file interpolated the publish host from the very variable the containers must set to
-# `0.0.0.0`, so a `.env` convenience would have published the door on every interface of
-# the Mac. `tests/deploy/test_compose.py` pins that literal.
+# `docker-compose.yml` publishes `127.0.0.1:${OPENASSIST_PORT:-8080}:8080`: the ADDRESS is a
+# literal, deliberately, since the old file interpolated the publish host from the very
+# variable the containers must set to `0.0.0.0`, so a `.env` convenience would have
+# published the door on every interface of the Mac. `tests/deploy/test_compose.py` pins it.
 #
-# So the journey does not parameterise that file — it layers this one over it, which is
-# what an override file is for. The effect is that `make journey` can run while a developer
+# So the journey does not take the owner's `OPENASSIST_PORT` — it layers this file over
+# that one, which is what an override file is for. The effect is that `make journey` can run while a developer
 # has their own stack up on 8080, instead of failing to bind and reporting a wall that did
 # not hold.
 services:

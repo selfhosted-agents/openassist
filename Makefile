@@ -211,11 +211,11 @@ reset:      ## drop this stack's conversations, approvals, spend, index, tasks, 
 # `make` puts every variable into the environment of the recipe, and a credential in an
 # environment is a credential every child process inherits.
 .PHONY: backup
-backup:     ## encrypt the vault, the notes and the approved rules into ~/.openassist/backups (passphrase on stdin)
+backup:     ## encrypt the vault, the notes and the approved rules into OPENASSIST_HOME/backups, ~/.openassist as shipped (passphrase on stdin)
 	bash deploy/backup.sh
 
 .PHONY: restore
-restore:    ## put them back from FILE=~/.openassist/backups/<name>.tar.enc (passphrase on stdin)
+restore:    ## put them back from FILE=<OPENASSIST_HOME>/backups/<name>.tar.enc (passphrase on stdin)
 	bash deploy/restore.sh "$(FILE)"
 
 # THE PICTURES AND THE DEMO: a stack of its own (project openassist-screens, door 18090) holding a fictional owner's content, a screenshot of

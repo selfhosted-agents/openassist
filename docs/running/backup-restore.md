@@ -47,7 +47,7 @@ OPENASSIST_PROJECT=openassist bash deploy/backup.sh < passphrase.txt
 
 - `passphrase.txt` holds your passphrase on one line. Make it `chmod 600` and delete it after. The script reads the
   passphrase from standard input, never an argument or variable, so no other process sees it.
-- The file lands in `~/.openassist/backups`, owner-only, encrypted with your passphrase (AES-256, the format
+- The file lands in `$OPENASSIST_HOME/backups` (`~/.openassist` as shipped; `OPENASSIST_BACKUP_DIR` names another), owner-only, encrypted with your passphrase (AES-256, the format
   `openssl enc` writes). **Without the passphrase nobody can open it, including you.**
 - `OPENASSIST_PROJECT` is the Compose project, `openassist` unless you changed it (`docker compose ls`). The command
   refuses to run without it, so it cannot hit the wrong stack.
@@ -55,8 +55,8 @@ OPENASSIST_PROJECT=openassist bash deploy/backup.sh < passphrase.txt
 - The stack keeps running: the backup reads the volumes read-only, and copies each database through SQLite, so writes can go on.
 
 **From the browser**, Settings > Data makes the same file without the vault, because the console never mounts it. It
-writes to `~/.openassist/backups`, which the compose file mounts into the console, so a backup from the browser and one from
-the script land in one folder. The browser can check that a file opens with its passphrase; the restore itself runs on the
+writes to that folder, which the compose file mounts into the console, so a backup from the browser and one from
+the script land together. The browser can check that a file opens with its passphrase; the restore itself runs on the
 machine (the page gives the command).
 
 ## Restore
@@ -87,7 +87,3 @@ nothing.
   revoked or let a task run twice. Make new client tokens after restoring onto a new machine.
 - **Calls a task parked for your approval do not come back.** The task parks again at its next run.
 - **Conversations are not in a backup.** They are history; a backup is your rollback for notes and keys, not chats.
-
-## Not built
-
-Scheduled or off-machine backups (a backup runs only when you run it), and restore from the browser.

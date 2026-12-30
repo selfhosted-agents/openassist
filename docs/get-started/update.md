@@ -5,8 +5,8 @@ description: Move a running install to the newest version without losing data, r
 
 # Update and uninstall
 
-To update, run `./install.sh update` in the install's folder. It keeps your data, waits for running turns, and puts the
-old version back by itself if the new one does not come up healthy. To remove OpenAssist, jump to [Uninstall](#uninstall).
+Run `./install.sh update` in the install's folder. It keeps your data, waits for running turns, and puts the old version
+back by itself if the new one is not healthy. To remove OpenAssist, see [Uninstall](#uninstall).
 
 ## Update
 
@@ -34,14 +34,13 @@ In order, the update:
 (never an older one; `OPENASSIST_VERSION=X.Y.Z` names one), checks the bundle against `SHA256SUMS`, and pulls its
 images instead of building.
 
-`git pull && ./install.sh` also works and keeps credentials and the vault, but it stops nothing cleanly, takes no copy
-and has no way back. Prefer `update`.
+`git pull && ./install.sh` also works but stops nothing cleanly, takes no copy and has no way back. Prefer `update`.
 
 ## If the new version is not healthy
 
 The update does this by itself: it stops the new version, puts back the commit, the `:previous` images and the
 database copy, keeps spent every approval the new version spent, starts the old version and names the step that
-failed. The failed version's logs are in `~/.openassist/logs/<project>/last/`. Rollback reaches back one update.
+failed. The failed version's logs are in `<OPENASSIST_HOME>/logs/<project>/last/` (`~/.openassist` as shipped). Rollback reaches back one update.
 
 A new version may write only `state` (put back from the copy), `policy`, `audit` and the rooms broker's journal
 (append-only, kept). An update whose compose file names a volume the installer does not know is refused before

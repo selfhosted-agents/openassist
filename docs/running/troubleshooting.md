@@ -10,9 +10,9 @@ FAIL for each check, and gives one line to run or change for anything short of O
 
 ## Check health
 
-- **`./install.sh doctor`** (`make doctor` in a checkout) runs on the host and needs nothing but `python3`. It checks
-  Docker, memory, disk, the port, the containers, the runner's key, the host address, the model and a local model's
-  context window, and the provider endpoints, then prints the Health page's rows. It exits non-zero on any FAIL, so a script can gate on it.
+- **`./install.sh doctor`** (`make doctor` in a checkout) runs on the host and needs only `python3`. It checks Docker,
+  memory, disk, the port, the containers, the runner's key, the host address, the model and its context window, and the
+  provider endpoints, then prints the Health page's rows. It exits non-zero on any FAIL.
 - **Settings > Health** shows one row per thing the assistant relies on: the main services, the scheduler, the model
   for each role, memory search, each plugin, each chat channel, free disk and the age of your last backup. Most rows
   that are not OK carry a fix. A check that could not run reads "Not known", never OK.
@@ -25,9 +25,9 @@ FAIL for each check, and gives one line to run or change for anything short of O
 |---|---|
 | Docker "is not running" | Mac: start Docker Desktop or OrbStack and wait until it says running. Linux: `sudo systemctl start docker`. |
 | "this user cannot reach Docker" | Linux: `sudo usermod -aG docker $USER`, then log out and in. |
-| Something else holds port 8080 | Stop whatever uses it. The published port is fixed at 8080 and a second stack needs it free too. |
+| Something else holds port 8080 | Stop it, or publish the console on another port: `OPENASSIST_PORT=8081 ./install.sh` (kept in `.env`). A second stack needs a port of its own. |
 | Memory or disk FAIL | Give Docker 6 GiB (Docker Desktop settings); `docker system prune` frees disk. Never add `--volumes`. |
-| Plugins will not start (Linux) | Set `OPENASSIST_DOCKER_GID` in `.env` to the Docker socket's group: `echo "OPENASSIST_DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> .env`, then `docker compose up -d rooms`. |
+| Plugins will not start (Linux) | `OPENASSIST_DOCKER_GID` is missing from `.env` ([Install](../get-started/install.md#on-linux)); then `docker compose up -d rooms`. |
 | "no key enrolled and no Ollama" | Add a model: [First run](../get-started/first-run.md#3-add-a-model). |
 | Ollama is not reached | The doctor prints the exact fix for your platform. On Linux it must listen on the Docker bridge: [Install](../get-started/install.md#on-linux). |
 | Chat is refused: "less room than a chat turn needs" | Give Ollama a larger context (`OLLAMA_CONTEXT_LENGTH=32768`, as in [Install](../get-started/install.md#on-linux)); the doctor prints its own fix. |
@@ -41,10 +41,11 @@ FAIL for each check, and gives one line to run or change for anything short of O
 
 - **What the assistant did** is in History: every tool call with the rule that decided it, every chat and task run,
   and the full record, exportable as CSV.
-- **Container logs:** `docker compose logs --tail 50 <service>`. Docker keeps up to 30 MB per container. A container's
-  log goes with it, so the installer and the restore first copy every container's log, gzipped, into
-  `~/.openassist/logs/<project>/last/`, and the one before into `before/`. That folder is owner-only because logs can
-  quote your notes and addresses.
+- **Container logs:** `./install.sh logs [service]` follows them (`docker compose logs --tail 50 <service>` prints the
+  last 50). Docker keeps up to 30 MB per container. A container's log goes with it, so the installer and the restore
+  first copy every container's log, gzipped, into `<OPENASSIST_HOME>/logs/<project>/last/` (`~/.openassist` as shipped),
+  and the one before into `before/`. That folder is owner-only because logs can quote your notes and addresses.
+  Docker's logging drivers can ship logs to your own system (Loki, syslog); that is out of scope here.
 
 ## Start over, or recover
 

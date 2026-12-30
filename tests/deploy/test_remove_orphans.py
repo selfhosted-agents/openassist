@@ -94,3 +94,32 @@ def test_keep_logs_holds_two_redeploys_and_never_fails_one(tmp_path):
     fake.write_text("#!/bin/sh\nexit 1\n")
     done = subprocess.run(["bash", str(REPO / "deploy/keep-logs.sh"), "oa"], env=env, capture_output=True)
     assert done.returncode == 0 and (kept / "last").is_dir(), "an engine that will not answer leaves the kept logs and the redeploy alone"
+
+
+def test_keep_logs_follow_the_installs_home_unless_a_folder_is_named(tmp_path):
+    """The logs go to `<OPENASSIST_HOME>/logs/<project>`: the environment's home, else the checkout's `.env`'s (`install.sh` does not export it), else
+    `~/.openassist`; `OPENASSIST_LOG_DIR` still wins."""
+    import os
+    import shutil
+
+    fake = tmp_path / "bin" / "docker"
+    fake.parent.mkdir()
+    fake.write_text('#!/bin/sh\n[ "$1" = ps ] && { echo oa-console-1; exit 0; }\n[ "$1" = logs ] && { echo said; exit 0; }\nexit 1\n')
+    fake.chmod(0o755)
+    (tmp_path / "checkout" / "deploy").mkdir(parents=True)
+    script = tmp_path / "checkout" / "deploy" / "keep-logs.sh"
+    shutil.copy(REPO / "deploy/keep-logs.sh", script)
+
+    def kept(**env: str) -> None:
+        base = {"PATH": f"{fake.parent}:{os.environ['PATH']}", "HOME": str(tmp_path / "home")}
+        subprocess.run(["bash", str(script), "oa"], env={**base, **env}, check=True, capture_output=True)
+
+    kept()
+    assert (tmp_path / "home" / ".openassist" / "logs" / "oa" / "last" / "oa-console-1.log.gz").is_file()
+    (tmp_path / "checkout" / ".env").write_text(f"OPENASSIST_HOME={tmp_path}/kept\n", encoding="utf-8")
+    kept()
+    assert (tmp_path / "kept" / "logs" / "oa" / "last" / "oa-console-1.log.gz").is_file()
+    kept(OPENASSIST_HOME=str(tmp_path / "given"))
+    assert (tmp_path / "given" / "logs" / "oa" / "last" / "oa-console-1.log.gz").is_file()
+    kept(OPENASSIST_HOME=str(tmp_path / "given"), OPENASSIST_LOG_DIR=str(tmp_path / "out"))
+    assert (tmp_path / "out" / "oa" / "last" / "oa-console-1.log.gz").is_file()

@@ -22,10 +22,11 @@
 # Inference, a model on this machine included, is a call to `vault` (`/v1/anthropic`, `/v1/openai/<slug>`): one
 # exit.
 #
-# ONE PUBLISHED PORT, and it is literal. `ports: ["127.0.0.1:8080:8080"]` is written out
-# rather than interpolated, because the old file took the publish host from
-# OPENASSIST_BIND_ADDR — the very variable the containers now need set to 0.0.0.0 — so a `.env`
-# holding the convenience would have published the door on every interface of the Mac.
+# ONE PUBLISHED PORT, and only its host PORT is a variable: `ports: ["127.0.0.1:${OPENASSIST_PORT:-8080}:8080"]`.
+# The host ADDRESS stays literal, because the old file took it from OPENASSIST_BIND_ADDR — the very variable the
+# containers now need set to 0.0.0.0 — so a `.env` holding the convenience would have published the door on every
+# interface of the Mac. `OPENASSIST_PORT` is read by compose from the environment or `.env`, by `install.sh` (which
+# writes it there) and by the doctor; the port inside the container stays 8080 (tests/deploy/test_install_script.py).
 #
 #   docker compose up --wait          bring it up and wait for every healthcheck
 #   bash deploy/mint-secrets.sh       ONCE, first: the four env files, and this file's own
@@ -230,6 +231,8 @@ services:
       OPENASSIST_IN_CONTAINER: "1"
       OPENASSIST_ALLOW_REMOTE_UI: "1"
       OPENASSIST_BIND_ADDR: 0.0.0.0
+      # The port INSIDE the container. The host's is `${OPENASSIST_PORT:-8080}` on `ports:` below: compose reads that from
+      # the environment or `.env` for interpolation only, so a value there never reaches this process.
       OPENASSIST_PORT: "8080"
       # Every service here is pid 1, so a sweep asking "is that pid alive?" finds itself.
       # A CONTAINER WHOSE LOGS LAG IS A CONTAINER YOU CANNOT DEBUG. Python block-buffers
@@ -311,8 +314,8 @@ services:
     # EXPLICIT, never the image's default: there is none, because three services run this
     # image and a default here would be one of them wearing another's clothes.
     command: ["python", "-m", "core.cli", "serve", "--host", "0.0.0.0"]
-    # THE ONE PUBLISHED PORT IN THIS FILE, and it is a literal. See the header.
-    ports: ["127.0.0.1:8080:8080"]
+    # THE ONE PUBLISHED PORT IN THIS FILE: the host address is a literal, the host port is `OPENASSIST_PORT`. See the header.
+    ports: ["127.0.0.1:${OPENASSIST_PORT:-8080}:8080"]
     volumes:
       - state:/data
       - memory:/memory

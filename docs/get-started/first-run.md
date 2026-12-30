@@ -20,7 +20,7 @@ Forgotten the password? Set a new one from the machine that runs OpenAssist:
 ## 2. Walk the five steps
 
 A fresh instance opens five setup steps. **Skip** on the first leaves them all, **Continue** on step 2 keeps its
-default, and **Settings > Setup and data** runs them again without deleting anything.
+default, and **Settings > Setup and data** runs them again, deleting nothing.
 
 1. **What will you use it for?** Picks the spaces and plugins it suggests. Start empty brings none.
 2. **How chatty should it be?** Whether it speaks up unasked. It never contacts anyone for you.
