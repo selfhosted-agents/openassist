@@ -133,8 +133,8 @@ async function pickModel(page: Page, id: string) {
   await (id === "openassist-auto" ? sheet.getByRole("option", { name: /^Auto/ }) : sheet.getByRole("option", { name: id, exact: true })).click();
 }
 
-test("J3 a model switch mid-conversation names the model that answered each turn", async ({ page }, info) => {
-  test.skip(isPhone(page), "the model pick is a desk's: the prototype hides it at the phone line");
+test("J3 a model switch mid-conversation names the model that answered each turn", { tag: "@desktop" }, async ({ page }, info) => {
+  expect(isPhone(page), "the model pick is a desk's: the prototype hides it at the phone line").toBe(false);
   const pick = page.getByRole("combobox", { name: "model" });
   await openChat(page);
   await expectOnScreen(page, pick, "the model pick");

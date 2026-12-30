@@ -166,8 +166,8 @@ const PADDED: [string, Record<string, unknown>, string][] = [
 ];
 
 for (const [what, args, hidden] of PADDED) {
-  test(`M2 ${what}: the real box overflows, Send waits until its end, and the last row is clear of the verbs when Send enables`, async ({ page }, info) => {
-    test.skip(info.project.name !== "desktop", "the three sizes are set inside the test");
+  test(`M2 ${what}: the real box overflows, Send waits until its end, and the last row is clear of the verbs when Send enables`, { tag: "@desktop" }, async ({ page }, info) => {
+    expect(info.project.name, "the three sizes are set inside the test").toBe("desktop");
     await signedIn(page);
     await holdMail(page, args);
     for (const size of SIZES) {
@@ -200,8 +200,8 @@ for (const [what, args, hidden] of PADDED) {
   });
 }
 
-test("M3 a short email draws no notice and Send is live where it fits; at every size, a phone on its side too, the box ends above the verbs and Send is on screen once the sheet is scrolled to it", async ({ page }, info) => {
-  test.skip(info.project.name !== "desktop", "the three sizes are set inside the test");
+test("M3 a short email draws no notice and Send is live where it fits; at every size, a phone on its side too, the box ends above the verbs and Send is on screen once the sheet is scrolled to it", { tag: "@desktop" }, async ({ page }, info) => {
+  expect(info.project.name, "the three sizes are set inside the test").toBe("desktop");
   await signedIn(page);
   await holdMail(page, { to: "marco@example.com", subject: "Lunch", body: "Noon?" });
   for (const size of SIZES) {

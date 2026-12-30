@@ -49,9 +49,10 @@ const blocks = (page: Page) => page.locator("[data-block]:visible").evaluateAll(
 
 for (const size of SIZES) {
   for (const scheme of ["light", "dark"] as const) {
-    test.describe(`${size.name} ${scheme}`, () => {
+    // Each size runs in its own project only (`@desktop`, `@phone`, `playwright.config.ts`): a skip would be a red line in the count.
+    test.describe(`${size.name} ${scheme}`, { tag: `@${size.project}` }, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
-      test.beforeEach(({ page: _page }, info) => { test.skip(info.project.name !== size.project, `${size.name} px is the ${size.project} project's`); });
+      test.beforeEach(({ page: _page }, info) => { expect(info.project.name, `${size.name} px is the ${size.project} project's`).toBe(size.project); });
 
       test(`OV1 idle draws the day's marks dim on the walls, the Today line and no chip, in four blocks at most (${size.name} ${scheme})`, async ({ page }) => {
         const seen = await open(page, "idle", scheme);
@@ -258,9 +259,9 @@ const WINDOWS = [{ name: "800", width: 800, height: 900 }, { name: "1024", width
 for (const size of WINDOWS) {
   for (const scheme of ["light", "dark"] as const) {
     if (scheme === "dark" && size.width !== 1024) continue;
-    test.describe(`${size.name} ${scheme} window`, () => {
+    test.describe(`${size.name} ${scheme} window`, { tag: "@desktop" }, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
-      test.beforeEach(({ page: _page }, info) => { test.skip(info.project.name !== "desktop", "a desktop window"); });
+      test.beforeEach(({ page: _page }, info) => { expect(info.project.name, "a desktop window").toBe("desktop"); });
 
       test(`OW1 the map does not move when an ask arrives, no page scrolls sideways, and the panel keeps clear of the chip (${size.name} ${scheme})`, async ({ page }) => {
         const seen = await open(page, "multi", scheme);

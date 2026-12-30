@@ -113,8 +113,8 @@ test("once something has been said the box is a reply", async ({ page }, info) =
   await shot(page, info, "2-reply");
 });
 
-test("the box is as tall while the chain is still being read as after, and the pick says nothing it does not know yet", async ({ page }) => {
-  test.skip(listIsThePage(page), "under the Chats pane's line a cold /app/chat is the list, with no box to measure");
+test("the box is as tall while the chain is still being read as after, and the pick says nothing it does not know yet", { tag: "@desktop" }, async ({ page }) => {
+  expect(listIsThePage(page), "under the Chats pane's line a cold /app/chat is the list, with no box to measure").toBe(false);
   // The catalog arrives and the chain does not, held by the spec: the moment a cold page was measured at, when the pick drew "nobody answers
   // now" and the way to Models, which took a row of the box (36px) until the chain came.
   let open!: () => void;
