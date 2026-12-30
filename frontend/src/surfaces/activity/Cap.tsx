@@ -24,6 +24,9 @@ export function Cap({ value, saved }: { value: number; saved: () => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /* THE FIGURE BEING WRITTEN: a raise asks for the password, the sheet takes the focus, and the field's blur wrote the same figure again, so one change
+     asked twice. A figure already on its way is not sent again. */
+  const sending = useRef<string | null>(null);
   const shown = draft ?? String(value);
   const typed = Number(shown);
   const valid = shown.trim() !== "" && Number.isFinite(typed) && typed >= 0;
@@ -33,10 +36,12 @@ export function Cap({ value, saved }: { value: number; saved: () => void }) {
   const write = (text: string) => {
     if (timer.current) clearTimeout(timer.current);
     const amount = Number(text);
-    if (text.trim() === "" || !Number.isFinite(amount) || amount < 0 || amount === value) return;
+    if (text.trim() === "" || !Number.isFinite(amount) || amount < 0 || amount === value || sending.current === text) return;
+    sending.current = text;
     api("/settings", { method: "PUT", body: { values: { [CAP_KEY]: amount } } })
       .then(() => { setDraft((now) => (now === text ? null : now)); setSaid(null); saved(); })
-      .catch((e: unknown) => setSaid(errorText(e)));
+      .catch((e: unknown) => setSaid(errorText(e)))
+      .finally(() => { if (sending.current === text) sending.current = null; });
   };
   return (
     <section className="card card-pad section" aria-label="Daily cap">

@@ -3,9 +3,9 @@
  * for, so what is asserted here is where the controls are and who answered, never prose. Every
  * "control I need is on screen" is `expectOnScreen`: the class of defect jsdom cannot see. */
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ask, details, expectClear, expectLit, expectOnScreen, isPhone, listIsThePage, newChat, openChat, passwordsTyped, receipt, shot, signedIn } from "./helpers";
+import { answers, ask, details, expectClear, expectLit, expectOnScreen, isPhone, listIsThePage, newChat, openChat, passwordsTyped, receipt, shot, signedIn, toMarketplace, marketplaceTab, withReadAsking } from "./helpers";
 
-const ANSWERS = (page: Page) => page.getByText(/answering on the key ending/);
+const ANSWERS = answers;
 const SEND = (page: Page) => page.getByRole("button", { name: "send" });
 
 /** One card, once it has settled: a card drawn twice (the live turn's and the stored row's) is a failure too. */
@@ -22,26 +22,32 @@ async function verbsOnScreen(page: Page, names: string[]): Promise<void> {
   }
 }
 
-test("J1 a search card is allowed for this task and the answer arrives", async ({ page }, info) => {
+test("J1 a search and the page it found raise no card by default; with Read a web page at Ask, the fetch waits on a card, Allow for this task covers the next fetch of that host, and the answer arrives", async ({ page }, info) => {
+  // At the default a search and a GET of a public page the allowlist does not name pass, so a research turn raises no card (docs/specs/3-gateway.md).
   await openChat(page);
-  await ask(page, "search-then-fetch: journey weather in fernhollow");
-  await expect(page.getByTestId("approval-action").first()).toContainText("search finder for");
-  await verbsOnScreen(page, ["Allow once Y", "Allow for this task T", "Don't allow N"]);
-  // The card leads with its sentence and its exact call; the tool's name, the reason and why it asked are under Details, closed.
-  await expect(page.getByTestId("approval-details").first()).toHaveAttribute("aria-expanded", "false");
-  await shot(page, info, "1-search-card");
-
-  await page.getByTestId("approval-verbs").getByRole("button", { name: "Allow for this task T", exact: true }).click();
-  // The page it found is its own card; its verbs must be on screen too.
-  await expect(page.getByTestId("approval-action").first()).toContainText("_found");
-  await verbsOnScreen(page, ["Allow once Y", "Don't allow N"]);
-  await shot(page, info, "2-fetch-card");
-
-  await page.getByTestId("approval-verbs").getByRole("button", { name: "Allow once Y", exact: true }).click();
-  await expect(ANSWERS(page).first()).toBeVisible();
+  await askAnswered(page, "search-then-fetch: journey weather in fernhollow");
   await expect(page.getByTestId("approval-card")).toHaveCount(0);
   await expect(SEND(page)).toBeVisible();
-  await shot(page, info, "3-answered");
+  await shot(page, info, "0-no-card");
+
+  await withReadAsking(page, async () => {
+    await newChat(page);
+    // `fetch-twice:` reads the found page, then reads it again: the first fetch asks, and "for this task" admits the host for the rest of the run.
+    await ask(page, "fetch-twice: the page the search found");
+    await expect(page.getByTestId("approval-action").first()).toContainText("_found");
+    // The task verb names the host it admits (`cardVerbs.ts`: "Allow {host} for this task" on a card for an unlisted host).
+    await verbsOnScreen(page, ["Allow once Y", "Allow pages.journey.example for this task T", "Don't allow N"]);
+    // The card leads with its sentence and its exact call; the tool's name, the reason and why it asked are under Details, closed.
+    await expect(page.getByTestId("approval-details").first()).toHaveAttribute("aria-expanded", "false");
+    await shot(page, info, "1-fetch-card");
+
+    await page.getByTestId("approval-verbs").getByRole("button", { name: "Allow pages.journey.example for this task T", exact: true }).click();
+    await expect(ANSWERS(page).first()).toBeVisible();
+    await expect(page.getByTestId("approval-card"), "the second fetch of the same host passed on the task's grant").toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Used 2 tools/ }), "both fetches ran").toBeVisible();
+    await expect(SEND(page)).toBeVisible();
+    await shot(page, info, "2-answered");
+  });
 });
 
 test("J1b a double click on Send sends the message once and does not stop it", async ({ page }) => {
@@ -119,15 +125,16 @@ async function pinned(page: Page): Promise<string | null> {
   return row.model;
 }
 
-/** Pick a model from the pill: it opens the search sheet, and a tap on a row picks it. Auto is the row that begins with its name. */
+/** Pick a model from the pill: it opens the model menu (`ModelMenuPanel`: a popover on a desk, the sheet "Model" on a phone), and a tap on a row picks
+ *  it. Auto is the row that begins with its name. */
 async function pickModel(page: Page, id: string) {
   await page.getByRole("combobox", { name: "model" }).click();
-  const sheet = page.getByRole("dialog", { name: "Chat model" });
+  const sheet = page.getByRole("dialog", { name: /^(Choose a model|Model)$/ });
   await (id === "openassist-auto" ? sheet.getByRole("option", { name: /^Auto/ }) : sheet.getByRole("option", { name: id, exact: true })).click();
 }
 
-test("J3 a model switch mid-conversation names the model that answered each turn", async ({ page }, info) => {
-  test.skip(isPhone(page), "the model pick is a desk's: the prototype hides it at the phone line");
+test("J3 a model switch mid-conversation names the model that answered each turn", { tag: "@desktop" }, async ({ page }, info) => {
+  expect(isPhone(page), "the model pick is a desk's: the prototype hides it at the phone line").toBe(false);
   const pick = page.getByRole("combobox", { name: "model" });
   await openChat(page);
   await expectOnScreen(page, pick, "the model pick");
@@ -172,7 +179,8 @@ test("J4 the Models door names who answers, with whose key, lists the providers,
   await signedIn(page);
   await page.goto("/app/models");
   await expect(page.getByRole("heading", { level: 1, name: "Models" })).toBeVisible();
-  await expectLit(page, "Models");
+  // Models is a page of Settings (`surfaces/index.ts`): it lights that door.
+  await expectLit(page, "Settings");
 
   // Providers: every provider the catalog offers; the stub's is connected, with its host and what it lists, and FreeLLMAPI waits to be set up.
   const provider = page.getByRole("list", { name: "providers" }).getByText(/stub:9000 · key in the Vault · \d+ models?$/);
@@ -211,9 +219,13 @@ test("J4 the Models door names who answers, with whose key, lists the providers,
   await field.scrollIntoViewIfNeeded();
   await expectOnScreen(page, field, "the cap field");
   const before = await cap(page);
+  const asked = passwordsTyped(page);
   await field.fill(String(before + 2));
   await field.press("Enter");
-  await expect.poll(() => cap(page), "the cap is the one the owner typed").toBe(before + 2);
+  // RAISING THE CAP LOOSENS IT, so the server asks for the owner's password (`presence_required`) and the page asks through its sheet. The owner's
+  // password is typed when the sheet shows (`typesItsPassword`), which Playwright does before an action: the poll hovers the field each round.
+  await expect.poll(async () => { await field.hover(); return cap(page); }, "the cap is the one the owner typed").toBe(before + 2);
+  expect(passwordsTyped(page), "raising the cap asked for the password once").toBe(asked + 1);
 });
 
 /** A worn instance's plugin list: thirty rows in every state a row can be in, a name too long for its line, and the
@@ -240,10 +252,12 @@ test("J5 the Plugins door lists what is installed, fails visibly, and the old Ex
   await expect(page.getByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
   await expectLit(page, "Plugins");
 
-  // The stack's own answer: its rows, or the empty page with its one Add.
+  // The stack's own answer: its rows, or the empty page with its one way to the Marketplace.
   const stored = await (await page.request.get("/api/v1/plugins")).json();
-  if (stored.length) await expectOnScreen(page, page.getByRole("link", { name: stored[0].title }), "the first plugin's row");
-  else await expectOnScreen(page, page.getByRole("link", { name: "Add plugin", exact: true }), "Add on the empty page");
+  // A row whose install waits on its card links to the card, not to a plugin page it does not have yet.
+  if (stored.length) await expectOnScreen(page, page.getByRole("link", { name: stored[0].state === "needs_accept" ? "Waiting for your OK" : stored[0].title }), "the first plugin's row");
+  else await expectOnScreen(page, page.getByRole("link", { name: "Open the Marketplace", exact: true }), "the way to add on the empty page");
+  await expectOnScreen(page, marketplaceTab(page), "the Marketplace tab");
   await shot(page, info, "1-stack");
 
   // A worn instance: thirty rows in every state, drawn in both themes, the last one reachable.
@@ -251,7 +265,7 @@ test("J5 the Plugins door lists what is installed, fails visibly, and the old Ex
   await page.route("**/api/v1/plugins", (route) =>
     route.request().method() === "GET" ? route.fulfill({ json: rows }) : route.continue());
   await page.reload();
-  await expectOnScreen(page, page.getByRole("link", { name: "Add plugin", exact: true }), "Add");
+  await expectOnScreen(page, marketplaceTab(page), "the Marketplace tab, the way to add");
   const last = page.getByRole("link", { name: rows[29]!.title, exact: true });
   await last.scrollIntoViewIfNeeded();
   await expectOnScreen(page, last, "the last plugin's row");
@@ -384,13 +398,13 @@ test("J6 a plugin's page switches a tool by keyboard, asks before an Allow on a 
   await expectLit(page, "Plugins");
   await expectOnScreen(page, page.getByRole("link", { name: "back to Plugins" }), "the way back to Plugins");
 
-  // Forty-two tools are not a wall: the long directions are folds, and the last tool is reachable once one is opened.
+  // Forty-two tools, every one listed under its direction's head with its switch (the page folds none: `ToolsSection` in Tools.tsx), and the one with the long name reachable.
   /* Centred, not merely inside the window. */
   const bring = (target: Locator) => target.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const switchOf = (tool: string) => page.getByRole("radiogroup", { name: `${tool}: what happens when it is called` });
   const pressed = (tool: string, position: string) => switchOf(tool).getByRole("radio", { name: position });
-  await expect(switchOf("read_item_0")).toHaveCount(0);
-  await page.getByRole("button", { name: /^31 read/ }).click();
+  await expect(page.getByRole("list", { name: "read tools" }).getByRole("listitem")).toHaveCount(31);
+  await expect(switchOf("read_item_0")).toHaveCount(1);
   const longest = page.getByRole("listitem", { name: /^a_tool_with_a_name/ });
   await bring(longest);
   await expectOnScreen(page, longest.getByRole("radio", { name: "Off" }), "the switch of the tool with the long name");
@@ -447,7 +461,7 @@ test("J6 a plugin's page switches a tool by keyboard, asks before an Allow on a 
     await shot(page, info, `3-worn-${theme}`);
   }
 
-  // Recent calls: twenty rows of every outcome in words, the card waiting is not one, and a cut list says where the rest is.
+  // Recent calls: twenty rows of every outcome in words, the card waiting is not one, and a cut list says it is the newest.
   const calls = page.getByRole("list", { name: "recent calls" });
   await bring(calls);
   await expect(calls.getByRole("listitem")).toHaveCount(16);
@@ -457,9 +471,13 @@ test("J6 a plugin's page switches a tool by keyboard, asks before an Allow on a 
   const approvedCall = calls.getByRole("listitem").filter({ hasText: "asked and approved" }).first();
   await bring(approvedCall);
   await expectOnScreen(page, approvedCall.getByText("asked and approved"), "an approved call's outcome");
-  const more = page.getByRole("link", { name: "All activity" });
-  await bring(more);
-  await expectOnScreen(page, more, "the way to the rest of the calls");
+  // A cut list says it is the newest, and draws no link to History: the rail's door is the one way there (one home per page, `Calls.tsx`).
+  const newest = page.getByText("Only the newest are shown.");
+  // The last switch's Undo is a toast over the foot of the page for a few seconds (`Toast.tsx`); the line under the list is read once it has gone.
+  await expect(page.locator("[data-testid=toast], [data-testid$='-toast']")).toHaveCount(0);
+  await bring(newest);
+  await expectOnScreen(page, newest, "the line that says the list was cut");
+  await expect(page.getByRole("link", { name: "All activity" })).toHaveCount(0);
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await shot(page, info, `5-calls-${theme}`);
@@ -520,7 +538,7 @@ test("J6 a plugin's page switches a tool by keyboard, asks before an Allow on a 
   await page.route(/\/api\/v1\/plugins\/off-one$/, (route) => route.fulfill({ json: { name: "off-one", title: "Off One", kind: "mcp_server", state: "off",
     code: "spec_refused", tools: [], servers: [], skills: [], version: "1.0.0", publisher: "checked", tier: { computed: "low", override: null, in_force: "low", reason: "checked list" } } }));
   await page.goto("/app/plugins/off-one");
-  await expectOnScreen(page, page.getByText("off · its spec or tool list is one the sentinel refuses"), "the whole sentence for a plugin that is off");
+  await expectOnScreen(page, page.getByText("off · its spec or tool list is one the safety check refuses"), "the whole sentence for a plugin that is off");
   await bring(page.getByRole("button", { name: /^Remove .+…$/ }));
   await expectOnScreen(page, page.getByRole("button", { name: /^Remove .+…$/ }), "Remove… on a plugin that is off");
   await shot(page, info, "9-off");
@@ -554,7 +572,7 @@ function wornCard() {
     pending: true, actionable: true, decided_at: null, decision: null, content_sha256: "c".repeat(64), preview_verified: true };
 }
 
-test("J7 the install card asks before it installs: whole, with its folder and its Google sign-in, and Cancel writes nothing", async ({ page, context }, info) => {
+test("J7 the install card asks before it installs: folded by its tier until its hosts and tools are opened, whole, with its folder and its Google sign-in, and Cancel writes nothing", async ({ page, context }, info) => {
   const writes: string[] = [];
   const card = wornCard();
   await signedIn(page);
@@ -574,37 +592,43 @@ test("J7 the install card asks before it installs: whole, with its folder and it
   await context.route("https://accounts.example.test/**", (route) => route.fulfill({ contentType: "text/html", body: "<p>consent</p>" }));
 
   await page.goto(`/app/plugins/install/${JOB}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Adding Folder Reader");
   await expect(page.getByRole("heading", { level: 2, name: "Folder Reader" })).toBeVisible();
   await expect(page.getByText("Install · waiting for you")).toBeVisible();
 
-  // A medium card arrives with its tools and hosts open; the 2 kB description is whole, in a box that does not scroll or clip it.
-  const body = page.getByText(BODY, { exact: true });
-  await body.scrollIntoViewIfNeeded();
-  await expectOnScreen(page, body, "the 2 kB description");
-  expect(await body.evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.getBoundingClientRect().width > 0), "nothing inside the description clips").toBe(true);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "the long scope does not widen the page").toBe(true);
-  const scope = page.getByText(SCOPE, { exact: true }).first();
-  await scope.scrollIntoViewIfNeeded();
-  await expectOnScreen(page, scope, "the long scope");
-
-  // Install waits for a folder, and says so; Cancel does not.
+  // A MEDIUM CARD ARRIVES FOLDED (`CardView.tsx`: a tier sets where its sections start and what Install waits for): Install waits for its folder, and says so
+  // first, and for Hosts and Tools to be opened once; Cancel waits for nothing.
   const install = page.getByRole("button", { name: /^Install/ });
   await install.scrollIntoViewIfNeeded();
   await expectOnScreen(page, install, "Install");
   await expect(install).toBeDisabled();
   await expect(page.getByText("Pick a folder.")).toBeVisible();
   await expectOnScreen(page, page.getByRole("button", { name: /^Cancel/ }), "Cancel");
+  await page.getByRole("textbox", { name: "Folder for /data" }).fill("/home/example/Documents");
+  await expect(install).toBeDisabled();
+  await expect(page.getByText("Open 2 sections.")).toBeVisible();
+
+  // Opened, Hosts shows the long scope whole, and Tools the 2 kB description whole, in a box that does not scroll or clip it.
+  await page.getByRole("button", { name: /^Hosts/ }).click();
+  const scope = page.getByText(SCOPE, { exact: true }).first();
+  await scope.scrollIntoViewIfNeeded();
+  await expectOnScreen(page, scope, "the long scope");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "the long scope does not widen the page").toBe(true);
+  await expect(page.getByText("Open Tools.")).toBeVisible();
+  await page.getByRole("button", { name: /^Tools/ }).click();
+  const body = page.getByText(BODY, { exact: true });
+  await body.scrollIntoViewIfNeeded();
+  await expectOnScreen(page, body, "the 2 kB description");
+  expect(await body.evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.getBoundingClientRect().width > 0), "nothing inside the description clips").toBe(true);
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await shot(page, info, `1-card-${theme}`);
   }
 
   // Install: approve first, then the folder; the Google sign-in opens in a tab of its own.
-  await page.getByRole("textbox", { name: "Folder for /data" }).fill("/home/example/Documents");
   await expect(install).toBeEnabled();
   await install.click();
-  await expect(page.getByText("Its room starts the first time a chat needs it.")).toBeVisible();
+  await expect(page.getByText("Its sandbox starts the first time a chat needs it.")).toBeVisible();
   expect(writes, "the decision came first, then the folder").toEqual(["decide approve", "settings"]);
   await expect(page.getByText("/home/example/Documents → /data · read-only")).toBeVisible();
   const signIn = page.getByRole("button", { name: "Sign in with Google" });
@@ -653,7 +677,7 @@ function wornQueue() {
 /** Centred, not merely inside the window. */
 const centred = (target: Locator) => target.evaluate((el) => el.scrollIntoView({ block: "center" }));
 
-test("J8 the Approvals page lists every card waiting beside the one in front of you, decides by J K A D until the switch is off, asks before an always on a send tool in a sheet, and fails visibly", async ({ page }, info) => {
+test("J8 the Approvals page lists every card waiting beside the one in front of you, decides by J K Y N until the switch is off, asks before an always on a send tool in a sheet, and fails visibly", async ({ page }, info) => {
   await signedIn(page);
   let pending = wornQueue();
   const total = pending.length;
@@ -663,6 +687,8 @@ test("J8 the Approvals page lists every card waiting beside the one in front of 
     if (route.request().method() !== "GET") return route.continue();
     if (down.on) return route.fulfill({ status: 503, json: { error: "down", detail: "the approvals store is not readable" } });
     const q = new URL(route.request().url()).searchParams;
+    // The cards the owner denied whose run is still paused are a read of their own, which the one number counts (`lib/needsyou`): none here.
+    if (q.get("state") === "paused") return route.fulfill({ json: [] });
     if (q.get("state") === "history") {
       const items = Array.from({ length: 30 }, (_, i) => ({ ...wornQueue()[0], id: 900 - i, decided_at: Date.now() - i * 1000, decision: "approved", scope: "once", decided_by: "owner" }));
       const from = Number(q.get("cursor") ?? 0);
@@ -682,6 +708,8 @@ test("J8 the Approvals page lists every card waiting beside the one in front of 
     return route.fulfill({ json: { id, decision: body.decision === "deny" ? "denied" : "approved", scope: body.scope ?? null, resumed: false, status: "ok" } });
   });
 
+  // No plan is held either, so the line under the title counts the cards alone.
+  await page.route(/\/api\/v1\/waiting\/plans$/, (route) => route.fulfill({ json: [] }));
   await page.goto("/app/approvals");
   await expect(page.getByRole("heading", { level: 1, name: "Approvals" })).toBeVisible();
   await expect(page.getByText(`${total} waiting on you`)).toBeVisible();
@@ -692,9 +720,15 @@ test("J8 the Approvals page lists every card waiting beside the one in front of 
   await expect(items).toHaveCount(total);
   const detail = page.getByTestId("queue-detail");
   const first = items.first();
-  await expect(first.getByRole("option")).toHaveAttribute("aria-selected", "true");
+  // The card in front of you is the selected one. On a phone it is drawn above the list and its own row leaves the list (`Queue.tsx`), so its
+  // selection is read whether or not the row is drawn.
+  await expect(first.getByRole("option", { includeHidden: true })).toHaveAttribute("aria-selected", "true");
+  if (info.project.name === "phone") await expect(first).toBeHidden();
   await centred(detail.getByTestId("approval-verbs"));
-  await expectOnScreen(page, detail.getByTestId("approval-verbs").getByRole("button", { name: "Allow once A", exact: true }), "the card in front of you's Allow once");
+  await expectOnScreen(page, detail.getByTestId("approval-verbs").getByRole("button", { name: "Allow once Y", exact: true }), "the card in front of you's Allow once");
+  // A wider yes the card does not lead with is under More (`cardVerbs.ts`: at most three buttons in sight), and More brings it on screen.
+  await expect(detail.getByRole("button", { name: /^Always allow/ })).toHaveCount(0);
+  await detail.getByTestId("approval-more").click();
   await expectOnScreen(page, detail.getByRole("button", { name: "Always allow this tool" }), "its Always allow");
   await expectOnScreen(page, detail.getByTestId("approval-verbs").getByRole("button", { name: /^Don't allow/ }), "its Deny");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "the long names and the 2 kB action do not widen the page").toBe(true);
@@ -706,7 +740,7 @@ test("J8 the Approvals page lists every card waiting beside the one in front of 
   await expect(detail.getByText("\\u202eevil\\x9b2J", { exact: false })).toBeVisible();
   await expect(page.locator("img[src='x']")).toHaveCount(0);
   await centred(detail.getByTestId("approval-verbs"));
-  await expectOnScreen(page, detail.getByTestId("approval-verbs").getByRole("button", { name: "Allow once A", exact: true }), "the rewritten card's Allow once");
+  await expectOnScreen(page, detail.getByTestId("approval-verbs").getByRole("button", { name: "Allow once Y", exact: true }), "the rewritten card's Allow once");
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await shot(page, info, `1-queue-${theme}`);
@@ -725,12 +759,12 @@ test("J8 the Approvals page lists every card waiting beside the one in front of 
   const [firstId, secondId] = await Promise.all([0, 1].map(async (i) => Number(await items.nth(i).getAttribute("data-approval"))));
   await first.getByRole("option").click();
   await page.keyboard.press("j");
-  await expect(items.nth(1).getByRole("option")).toHaveAttribute("aria-selected", "true");
+  await expect(items.nth(1).getByRole("option", { includeHidden: true })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("k");
-  await expect(first.getByRole("option")).toHaveAttribute("aria-selected", "true");
+  await expect(first.getByRole("option", { includeHidden: true })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("y");
   // HELD, NOT SENT: the card in front moves on at the tap; the second Y, straight after the first, is a reflex and decides nothing.
-  await expect(items.nth(1).getByRole("option")).toHaveAttribute("aria-selected", "true");
+  await expect(items.nth(1).getByRole("option", { includeHidden: true })).toHaveAttribute("aria-selected", "true");
   await expect(detail.getByTestId("approval-card")).toBeFocused();
   await page.keyboard.press("y");
   await expect(page.getByTestId("undo-toast")).toHaveCount(1);
@@ -740,7 +774,7 @@ test("J8 the Approvals page lists every card waiting beside the one in front of 
   expect(decisions.length, "a second press of Y, straight after the first, decides nothing").toBe(1);
   expect(decisions[0]).toEqual({ id: firstId, body: { decision: "approve", scope: "once", content_sha256: String(firstId).padStart(64, "0") } });
   await expect(items).toHaveCount(total - 1);
-  await expect(items.first().getByRole("option")).toHaveAttribute("aria-selected", "true");
+  await expect(items.first().getByRole("option", { includeHidden: true })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("n");
   await expect.poll(() => decisions.length, { timeout: 15_000 }).toBe(2);
   expect(decisions[1]).toEqual({ id: secondId, body: { decision: "deny", content_sha256: String(secondId).padStart(64, "0") } });
@@ -757,9 +791,9 @@ test("J8 the Approvals page lists every card waiting beside the one in front of 
   await expect(items).toHaveCount(total - 2);
   const firstNow = await items.first().getAttribute("data-approval");
   await page.waitForTimeout(900);
-  for (const k of ["j", "k", "a", "d", "t"]) await page.keyboard.press(k);
-  expect(decisions.length, "with the switch off J K A D do nothing").toBe(2);
-  await expect(items.first().getByRole("option")).toHaveAttribute("aria-selected", "true");
+  for (const k of ["j", "k", "y", "n", "t"]) await page.keyboard.press(k);
+  expect(decisions.length, "with the switch off J K Y N T do nothing").toBe(2);
+  await expect(items.first().getByRole("option", { includeHidden: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("queue-detail").getByRole("button", { name: "Allow once", exact: true })).toBeVisible();
   await expect(page.getByTestId("queue-detail").locator("kbd")).toHaveCount(0);
   await expect(page.getByText(/\bmove\b/), "the keys hint is not drawn").toHaveCount(0);
@@ -775,6 +809,7 @@ test("J8 the Approvals page lists every card waiting beside the one in front of 
   await expect(send, "the list names the tool without its plugin's prefix").not.toContainText("mcp__");
   await send.getByRole("option").click();
   await centred(detail.getByTestId("approval-verbs"));
+  await detail.getByTestId("approval-more").click();
   await detail.getByRole("button", { name: /^Always allow/ }).click();
   const warning = page.getByRole("dialog", { name: "Allow mcp__mail__send_mail without asking?" });
   await expect(warning).toBeVisible();
@@ -785,6 +820,8 @@ test("J8 the Approvals page lists every card waiting beside the one in front of 
   expect(decisions.at(-1)!.body.confirm).toBeUndefined();
   await page.keyboard.press("Escape");
   await expect(warning).toHaveCount(0);
+  // More stays open on the card the owner opened it on, or folds again; either way Always allow is reached the owner's way.
+  if (await detail.getByTestId("approval-more").isVisible()) await detail.getByTestId("approval-more").click();
   await detail.getByRole("button", { name: /^Always allow/ }).click();
   await warning.getByRole("button", { name: "Allow mcp__mail__send_mail without asking" }).click();
   await expect.poll(() => decisions.at(-1)?.body.confirm).toBe(true);
@@ -853,7 +890,8 @@ test("J9 Today lists a card and a plugin missing its token, and a question typed
   await expect(needs.getByText("Needs token")).toBeVisible();
   await expect(needs.getByRole("link", { name: /Save a draft in Gmail to Dana Reed/ })).toBeVisible();
   await expect(needs.getByText(/Filesystem/)).toHaveCount(0);
-  await expect(token).toHaveAttribute("href", /\/app\/vault$/);
+  // The row opens the plugin's own page, where its token is added (`Needs.tsx`).
+  await expect(token).toHaveAttribute("href", "/app/plugins/home-assistant");
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -918,7 +956,7 @@ test("J10 the filesystem plugin installs from the checked list with its folder p
 
   // Add from the checked list: the install page follows the job to its card.
   await page.goto("/app/plugins");
-  await page.getByRole("link", { name: "Add plugin", exact: true }).click();
+  await toMarketplace(page);
   await page.getByRole("button", { name: "Add filesystem" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Filesystem" })).toBeVisible();
   const install = page.getByRole("button", { name: /^Install/ });
@@ -961,13 +999,13 @@ test("J10 the filesystem plugin installs from the checked list with its folder p
   // Install: approve first, then the folder picked, in the mode the plugin declared at the least reach.
   await expect(install).toBeEnabled();
   await install.click();
-  await expect(page.getByText("Its room starts the first time a chat needs it.")).toBeVisible();
+  await expect(page.getByText("Its sandbox starts the first time a chat needs it.")).toBeVisible();
   expect(writes).toEqual([{ what: "decide" }, { what: "settings", body: { files: [{ path: "/data", host_dir: `${HOME}/Documents/Notes`, mode: "ro" }] } }]);
   await expect(page.getByText(`${HOME}/Documents/Notes → /data · read-only`)).toBeVisible();
   await shot(page, info, "3-installed");
 });
 
-test("J11 a space of the checked list asks on the install card, lists its widgets, watch rules and plugins whole, and installs with one decision and no folder", async ({ page }, info) => {
+test("J11 a space of the checked list asks on the install card, lists its widgets, plugins and exact reads whole, and installs with one decision and no folder", async ({ page }, info) => {
   const writes: string[] = [];
   const LONG_ARG = "a-watch-argument-far-too-long-for-the-line-it-sits-on-in-any-viewport-so-it-wraps-and-never-widens-the-page";
   const space = {
@@ -1002,15 +1040,20 @@ test("J11 a space of the checked list asks on the install card, lists its widget
   // The Space section starts open and holds all of it; the long argument and column wrap inside the page.
   const section = page.getByRole("button", { name: /^Space/ });
   await expect(section).toHaveAttribute("aria-expanded", "true");
-  for (const label of ["widgets", "watch rules", "suggested plugins", "quick asks"]) {
+  for (const label of ["widgets", "suggested plugins", "quick asks"]) {
     await page.getByRole("list", { name: label }).scrollIntoViewIfNeeded();
     await expect(page.getByRole("list", { name: label })).toBeVisible();
   }
+  // The exact reads, what the space will send, are one tap down in a fold, whole (`SpaceBody` in plugins/Space.tsx).
+  await expect(page.getByRole("list", { name: "exact reads" })).toHaveCount(0);
+  const exact = page.getByRole("button", { name: "The exact read · 1" });
+  await exact.scrollIntoViewIfNeeded();
+  await exact.click();
   /* The rule's line wraps, so its inline text has no one centre to hit: the list that holds it is the block that must be on screen. */
-  const rules = page.getByRole("list", { name: "watch rules" });
+  const rules = page.getByRole("list", { name: "exact reads" });
   await rules.scrollIntoViewIfNeeded();
   await expect(rules.getByText(new RegExp(`list_nodes .*${LONG_ARG}`))).toBeVisible();
-  await expectOnScreen(page, rules, "the watch rules");
+  await expectOnScreen(page, rules, "the exact reads");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "the long argument does not widen the page").toBe(true);
 
   // There is no folder to pick, so Create space is live, and a space has no tools, hosts, secrets or skills to open.
@@ -1060,7 +1103,7 @@ function wornActivity() {
   return { lines, cards, runs, plugins };
 }
 
-test("J12 History lists one row per call with the host it reached, /activity/asked lists only the calls that asked, and Refused or off lists what did not run", async ({ page }, info) => {
+test("J12 History lists one row per call with the host it reached, /activity/asked lists only the calls that asked, and Refused, off or blocked lists what did not run", async ({ page }, info) => {
   await signedIn(page);
   const data = wornActivity();
   const reads: string[] = [];
@@ -1087,13 +1130,14 @@ test("J12 History lists one row per call with the host it reached, /activity/ask
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "the long tool name does not widen the page").toBe(true);
   // The waiting card is the one amber tag; the refusals are red; a host on this network is marked as having stayed.
   await expect(page.locator(".badge-signal")).toHaveCount(1);
-  await expect(rows.first().locator(".badge-signal")).toHaveText("waiting");
+  // The tags are the prototype's words (`tagOf` in activity/words.ts): a card still waiting says Asked, in amber.
+  await expect(rows.first().locator(".badge-signal")).toHaveText("Asked");
   await expect(page.locator(".badge-stop")).toHaveCount(3);
   const chips = page.locator('[data-testid="host-chip"]:visible');
   await expect(chips.filter({ hasText: "node1.home.arpa" }).first()).toHaveAttribute("data-where", "here");
   await expect(chips.filter({ hasText: "gmail.googleapis.com" }).first()).toHaveAttribute("data-where", "sent");
   await expectOnScreen(page, page.getByRole("button", { name: "Asked you" }), "the Asked you segment");
-  await expectOnScreen(page, page.getByRole("button", { name: "Refused or off" }), "the Refused or off segment");
+  await expectOnScreen(page, page.getByRole("button", { name: "Refused, off or blocked" }), "the Refused, off or blocked segment");
   await expectOnScreen(page, rows.first().locator(".badge"), "the first row's tag");
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
@@ -1114,31 +1158,34 @@ test("J12 History lists one row per call with the host it reached, /activity/ask
   await expect(page).toHaveURL(/\/app\/activity\/asked$/);
   await expect(rows).toHaveCount(3);
   for (const kind of await rows.evaluateAll((els) => els.map((el) => el.getAttribute("data-kind")))) expect(kind).toBe("asked");
-  await expect(rows.filter({ hasText: "start_vm" }).locator(".badge")).toHaveText("denied");
-  await expect(rows.filter({ hasText: "send_gmail_message" }).locator(".badge")).toHaveText("allowed once");
+  await expect(rows.filter({ hasText: "start_vm" }).locator(".badge")).toHaveText("Denied");
+  await expect(rows.filter({ hasText: "send_gmail_message" }).locator(".badge")).toHaveText("Approved");
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await shot(page, info, `2-asked-${theme}`);
   }
 
-  // A refresh lands on the same rows; Refused or off lists what did not run, and a plugin narrows it.
+  // A refresh lands on the same rows; Refused, off or blocked lists what did not run, and a plugin picked in the Plugin list narrows it.
   await page.reload();
   await expect(rows).toHaveCount(3);
-  await page.getByRole("button", { name: "Refused or off" }).click();
+  await page.getByRole("button", { name: "Refused, off or blocked" }).click();
   await expect(page).toHaveURL(/\/app\/activity\/refused$/);
   await expect(rows).toHaveCount(3);
-  await expect(rows.filter({ hasText: "send_message" }).locator(".badge")).toHaveText("off");
-  await page.getByRole("navigation", { name: "plugin" }).getByRole("link", { name: "Proxmox" }).click();
+  await expect(rows.filter({ hasText: "send_message" }).locator(".badge")).toHaveText("Off");
+  await page.getByRole("combobox", { name: "Plugin" }).selectOption({ label: "Proxmox" });
   await expect(page).toHaveURL(/\/app\/activity\/plugin\/proxmox\/refused$/);
   await expect(rows).toHaveCount(1);
   await shot(page, info, "3-refused-proxmox");
   expect(reads).toContain("need_approval:proxmox");
 
-  // Nothing matching is a calm sentence with a way out.
-  await page.getByRole("navigation", { name: "plugin" }).getByRole("link", { name: "Grafana" }).click();
+  // Nothing matching is a calm sentence; the way out is the filters themselves (the prototype draws no clear-the-filter button): All plugins, then All.
+  await page.getByRole("combobox", { name: "Plugin" }).selectOption({ label: "Grafana" });
   await expect(page.getByText("Nothing from Grafana in this reading.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "clear the filter" })).toHaveCount(0);
   await shot(page, info, "4-empty");
-  await page.getByRole("button", { name: "clear the filter" }).click();
+  await page.getByRole("combobox", { name: "Plugin" }).selectOption({ label: "All plugins" });
+  await expect(page).toHaveURL(/\/app\/activity\/refused$/);
+  await page.getByRole("group", { name: "Outcome" }).getByRole("button", { name: "All", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/activity$/);
   await expect(rows).toHaveCount(9);
 });

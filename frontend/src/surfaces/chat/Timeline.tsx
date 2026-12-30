@@ -26,6 +26,7 @@ import Endpoint from "./Endpoint";
 import { Receipt } from "./Receipt";
 import { receiptOf, stayed, withStoredReach } from "./receiptFacts";
 import { isLoaded } from "../../kernel/lib/loadedCall";
+import { keepTap, keptTap } from "./detailsTaps";
 
 import type { Approval, SpanFrame, TraceStep } from "../../contract/wire";
 
@@ -127,7 +128,10 @@ export type TimelineProps = {
 /** One turn's timeline: collapsed to a summary line, expanded to the chronological steps. */
 export function Timeline({ steps, stepsGap, thinking, work, settled, traceId, model,
                           live = false, defaultOpen, onInspect, approvals, waiting, onCopy, onAgain, onFork, pager }: TimelineProps) {
-  const [open, setOpen] = useState(defaultOpen ?? (live && !onInspect));
+  // The owner's own Details tap on this trace, kept across the remount from the live run to the stored message (`detailsTaps.ts`).
+  const kept = keptTap(traceId);
+  const [open, setOpenState] = useState(kept ?? defaultOpen ?? (live && !onInspect));
+  const setOpen = (next: boolean) => { setOpenState(next); if (toggled.current) keepTap(traceId, next); };
   const [min, setMin] = useState(false);
   // THE READER'S OWN TOGGLE WINS, FOREVER, ONCE PRESSED. `wasLive` is what tells a turn
   // that just finished from one that was never live (a reopened message has nothing to
@@ -136,9 +140,12 @@ export function Timeline({ steps, stepsGap, thinking, work, settled, traceId, mo
   // a render, and a ref set from an event handler is read by the very next effect run,
   // which a state update racing this same commit would not guarantee.
   const wasLive = useRef(live);
+  // `toggled` is a tap in THIS mount (it scrolls the panel into view); `remembered` is one from before the remount, which keeps the fold as
+  // the owner left it but never scrolls: a restored preference is not a gesture.
   const toggled = useRef(false);
+  const remembered = kept !== undefined;
   useEffect(() => {
-    if (wasLive.current && !live && !toggled.current && !onInspect) setOpen(false);
+    if (wasLive.current && !live && !toggled.current && !remembered && !onInspect) setOpen(false);
     wasLive.current = live;
   }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   // THE NOTE OUTLIVED THE HOLE IT DESCRIBED. `stepsGap` is the PARENT's flag and this

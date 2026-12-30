@@ -70,6 +70,16 @@ def rows(world):  # noqa: F811
     return [(f.path, f.host_dir, f.mode and f.mode.value) for f in stored(world).settings.files]
 
 
+def test_a_folder_added_at_the_slot_rearms_the_plugins_watches(api, world, monkeypatch):  # noqa: F811
+    """A rule that failed for want of the folder is read at the next pass once it is added, not after its backoff; a refused add rearms nothing."""
+    rearmed: list[str] = []
+    monkeypatch.setattr(slot_routes, "rearm_rules_of", lambda db, plugin: rearmed.append(plugin))
+    assert add(api, "relative/path").status_code == 400
+    assert rearmed == []
+    assert add(api, "/home/example/Documents").status_code == 200
+    assert rearmed == ["widgets"]
+
+
 def test_a_folder_is_added_at_the_slot_under_a_name_from_its_last_part_and_the_page_lists_it_with_the_slot(api, world):  # noqa: F811
     reply = add(api, "/home/example/Documents")
     assert reply.status_code == 200, reply.text

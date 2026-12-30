@@ -1,5 +1,5 @@
-/* TH3, THE BLOCK UNDER AN ANSWER THAT STARTED OTHER WORK: "Running 2 subagents" with a row each, the state and the cost the run read
- * holds, and Watch and each row opening the conversation's Watch page. The conversation, its children and the subagent read are stubbed
+/* TH3, THE HELPERS UNDER AN ANSWER THAT STARTED OTHER WORK (`chat/Helpers.tsx`): one quiet line per helper, its name, where it stands and for
+ * how long; the running one open on its detail with the model and the cost the run read holds, and Open full opening the conversation's Watch page. The conversation, its children and the subagent read are stubbed
  * because the stub model starts no background task; the shapes are the ones `GET /sessions/{id}`, `/sessions/{id}/children` and
  * `GET /runs/{id}/subagents` serve. */
 import { expect, test } from "@playwright/test";
@@ -37,7 +37,7 @@ const CHILDREN = {
   ],
 };
 
-test("TH3 the answer that started two tasks says so, rows with their state and cost, and Watch opens the chat's Watch page", async ({ page }, info) => {
+test("TH3 the answer that started two helpers draws a line for each with where it stands, the running one open with its cost, and Open full opens the chat's Watch page", async ({ page }, info) => {
   await signedIn(page);
   await page.route(/\/api\/v1\/sessions\/kids-1\/children$/, (route) => route.fulfill({ json: CHILDREN }));
   await page.route(/\/api\/v1\/runs\/t-(run|done)\/(trace|stream)$/, (route) => route.fulfill({ status: 404, json: { error: "no_such_run", detail: "stub" } }));
@@ -45,22 +45,25 @@ test("TH3 the answer that started two tasks says so, rows with their state and c
   await page.route(/\/api\/v1\/runs\/t-kids\/subagents$/, (route) => route.fulfill({ json: TREE }));
   await page.goto("/app/chat/kids-1");
 
-  const block = page.getByTestId("watch");
-  await expectOnScreen(page, block, "the subagents block");
-  await expect(block).toContainText("Running 2 subagents");
-  const rows = block.getByTestId("kid");
+  const block = page.getByRole("region", { name: "Helpers" });
+  await expectOnScreen(page, block, "the helpers block");
+  const rows = block.getByTestId("helper");
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText("Dry-run prune on node1");
-  await expect(rows.nth(0)).toContainText("Working · $0.004");
-  await expect(rows.nth(1)).toContainText("Done · 5.2s · $0.001");
+  await expect(rows.nth(0).getByTestId("helper-toggle")).toHaveText(/^Dry-run prune on node1 · Running( · |$)/);
+  await expect(rows.nth(1).getByTestId("helper-toggle")).toHaveText("Size VM 201 disks · Done · 5.2s");
+  // The running helper is open on its detail: the model and the cost the run read holds; the finished one is a line.
+  await expect(rows.nth(0).getByTestId("helper-toggle")).toHaveAttribute("aria-expanded", "true");
+  await expect(rows.nth(0).getByTestId("helper-detail")).toContainText("stub-small");
+  await expect(rows.nth(0).getByTestId("helper-detail")).toContainText("$0.0040");
+  await expect(rows.nth(1).getByTestId("helper-toggle")).toHaveAttribute("aria-expanded", "false");
   await expect(block, "no budget is drawn that the read does not hold").not.toContainText(/budget| of \$/);
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await shot(page, info, `1-${theme}`);
   }
 
-  const watch = block.getByRole("link", { name: "Watch" });
-  await expectOnScreen(page, watch, "Watch");
+  const watch = rows.nth(0).getByRole("link", { name: "Open full" });
+  await expectOnScreen(page, watch, "Open full");
   await watch.click();
   await expect(page).toHaveURL(/\/app\/chat\/kids-1\/watch\/t-run$/);
   await expect(page.getByRole("heading", { name: "Watch" })).toBeVisible();

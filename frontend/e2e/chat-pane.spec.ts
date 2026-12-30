@@ -6,9 +6,9 @@
  * conversation of its own to find in the list once it leaves it. This spec presents as an ordinary browser to the one
  * door that reads `navigator.webdriver` (`kernel/lib/attribution.ts`): its conversations are filed as an owner's. */
 import { expect, test, type Page } from "@playwright/test";
-import { ask, expectClear, expectOnScreen, listIsThePage, newChat, openChat, shot } from "./helpers";
+import { answers, ask, expectClear, expectOnScreen, listIsThePage, newChat, openChat, shot } from "./helpers";
 
-const ANSWERS = (page: Page) => page.getByText(/answering on the key ending/);
+const ANSWERS = answers;
 const ROW = (page: Page) => page.getByRole("link", { name: /hello on the chain/ }).first();
 
 test.beforeEach(async ({ page }) => {
@@ -34,10 +34,28 @@ test("a chat is in the Chats once it has been said: beside the thread on a deskt
   await shot(page, info, "2-list");
 });
 
-test("a row's verbs are there for the screen's way of reaching them, and going back and opening a chat move focus", async ({ page }, info) => {
+test("a conversation's verbs are its menu in the head, a thumb's target on a phone, and closing it, going back and opening a chat move focus", async ({ page }, info) => {
   await openChat(page);
   await ask(page, "hello on the chain");
   await expect(ANSWERS(page)).toHaveCount(1);
+
+  // The verbs on one conversation (pin, file, rename, delete) are its thread menu's, opened from the head's ⋯ (`ThreadMenu.tsx`); a row carries none.
+  await expect(page.getByRole("button", { name: /^actions for hello on the chain/ })).toHaveCount(0);
+  const more = page.locator("section[aria-label='conversation'] > header").getByRole("button", { name: "More for this conversation" });
+  await expectOnScreen(page, more, "the conversation's menu");
+  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
+    const box = (await more.boundingBox())!;
+    expect(Math.min(box.width, box.height), "the menu's target is 44px on a touch screen").toBeGreaterThanOrEqual(43);
+    await more.tap();
+  } else {
+    await more.click();
+  }
+  const sheet = page.getByRole("dialog");
+  await expectOnScreen(page, sheet.getByRole("button", { name: "Rename" }), "Rename in the conversation's menu");
+  await shot(page, info, "3-verbs");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(more, "closing the menu gives focus back to its button").toBeFocused();
 
   const touch = listIsThePage(page);
   if (touch) {
@@ -47,29 +65,12 @@ test("a row's verbs are there for the screen's way of reaching them, and going b
   } else {
     // The pane keeps its rows beside the thread: a second chat makes the first an other row to open.
     await page.getByRole("button", { name: "New chat" }).click();
+    await expect(page).toHaveURL(/\/app\/chat\/new$/);
     await ask(page, "second on the chain");
     await expect(ANSWERS(page)).toHaveCount(1);
+    await expect(page.locator("section[aria-label='conversation'] > header h1")).toHaveText(/second on the chain/);
   }
   await expectOnScreen(page, ROW(page), "the conversation in the list");
-
-  const verbs = page.getByRole("button", { name: /^actions for hello on the chain/ }).first();
-  if (touch) {
-    // No hover on a touch screen: the verbs are shown, 44px, clear of the time.
-    expect(await page.evaluate(() => matchMedia("(hover: none)").matches), "the phone project is a touch screen").toBe(true);
-    await expectOnScreen(page, verbs, "the row's verbs");
-    const box = (await verbs.boundingBox())!;
-    expect(Math.min(box.width, box.height), "the verbs' target is 44px").toBeGreaterThanOrEqual(43);
-    await expectClear(page, verbs, ROW(page).locator("xpath=.//span[contains(@class,'tnum')]").last(), "the verbs and the row's time");
-    await verbs.tap();
-  } else {
-    // A pointer reaches them by hovering the row.
-    await ROW(page).hover();
-    await expectOnScreen(page, verbs, "the row's verbs on hover");
-    await verbs.click();
-  }
-  await expect(page.getByRole("menuitem", { name: "rename" })).toBeVisible();
-  await shot(page, info, "3-verbs");
-  await page.keyboard.press("Escape");
 
   // Opening a chat from the list focuses its title.
   await ROW(page).click();

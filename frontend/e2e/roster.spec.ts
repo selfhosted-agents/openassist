@@ -1,36 +1,43 @@
-/* THE ROSTER'S JOURNEY: How it works › Who works for you (`/security#agents`), where the Agents door folded (first into Advanced's Agents page, then into How it works). One agent keeps its page at
- * `/advanced/agents/<name>`. Its own file, so its name
- * never collides with a numbered journey in journeys.spec.ts. Same projects, stack and helpers. */
+/* THE ROSTER'S JOURNEY: Advanced's Agents page (`/advanced/agents`, where the old `/agents` lands) and the same roster as How it works' section "Who works for
+ * you" (`/security`, a page of Settings). One agent keeps its page at `/advanced/agents/<name>`. Its own file, so its name never collides with a numbered journey
+ * in journeys.spec.ts. Same projects, stack and helpers. */
 import { expect, test } from "@playwright/test";
 import { expectLit, expectOnScreen, shot, signedIn } from "./helpers";
 
-test("R1 the old Agents address lands on How it works, where the roster is read-only, an agent keeps its page, and ⌘K offers one Agents row", async ({ page }, info) => {
+test("R1 the old Agents address lands on Advanced's Agents page, where the roster is read-only, How it works draws it too, an agent keeps its page, and ⌘K offers one Agents row", async ({ page }, info) => {
   await signedIn(page);
   const roster = await (await page.request.get("/api/v1/agents")).json();
   const cards = (roster.principals as { name: string; title: string }[]).filter((p) => p.name !== "sentinel");
   expect(cards.length, "the stack's policy names at least one agent besides the door").toBeGreaterThan(0);
   const first = cards[0]!;
 
-  // The old address lands on How it works, a page of Settings; Settings is the lit door and the rail has no Agents.
+  // The old address lands on the Agents page, a page of Advanced; Advanced is the lit door and the rail has no Agents.
   await page.goto("/app/agents");
-  await expect(page).toHaveURL(/\/app\/security(#agents)?$/);
-  await expect(page.getByRole("heading", { level: 1, name: "How it works" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "Who works for you" })).toBeVisible();
-  await expectLit(page, "Settings");
+  await expect(page).toHaveURL(/\/app\/advanced\/agents$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
+  await expectLit(page, "Advanced");
   const nav = page.getByRole("navigation", { name: /^(mission control views|tabs)$/ });
   await expect(nav.getByRole("link", { name: /^Agents/ })).toHaveCount(0);
   const heading = page.getByRole("heading", { level: 3, name: /agents? works? for you\.$/ });
   await heading.scrollIntoViewIfNeeded();
   await expectOnScreen(page, heading, "the roster's heading");
   const door = page.locator("[data-spec='agents.door']");
-  const doorCard = door.getByRole("link", { name: /^The sentinel/ });
+  const doorCard = door.getByRole("link", { name: /^The safety check/ });   // the sentinel, in the owner's words (Roster.tsx)
   await doorCard.scrollIntoViewIfNeeded();
   await expectOnScreen(page, doorCard, "the door card");
   const card = door.getByRole("link", { name: first.title, exact: true });
   await card.scrollIntoViewIfNeeded();
   await expectOnScreen(page, card, `${first.title}'s card`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "the roster does not widen the page").toBe(true);
-  // It shows and changes nothing: the section has no switch, checkbox or field.
+  // It shows and changes nothing: the page has no switch, checkbox or field.
+  await expect(page.getByRole("main").locator("input, select, textarea, [role='switch'], [role='checkbox']")).toHaveCount(0);
+
+  // How it works, a page of Settings, draws the same roster as its section, and changes nothing there either.
+  await page.goto("/app/security");
+  await expect(page.getByRole("heading", { level: 1, name: "How it works" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Who works for you" })).toBeVisible();
+  await expectLit(page, "Settings");
+  await expect(page.locator("section[aria-label='Agents']").locator("[data-spec='agents.door']").getByRole("link", { name: first.title, exact: true })).toHaveCount(1);
   await expect(page.locator("section[aria-label='Agents']").locator("input, select, textarea, [role='switch'], [role='checkbox']")).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.evaluate(() => document.querySelector("section[aria-label='Agents']")?.scrollIntoView());
@@ -61,13 +68,15 @@ test("R1 the old Agents address lands on How it works, where the roster is read-
   }
 
   // A card opens that agent's page under Agents, alone; the old addresses for it land there too.
+  await page.goto("/app/advanced/agents");
+  await card.scrollIntoViewIfNeeded();
   await card.click();
   await expect(page).toHaveURL(new RegExp(`/app/advanced/agents/${first.name}$`));
   await expect(page.getByRole("heading", { name: first.title, exact: true })).toBeVisible();
   await shot(page, info, "2-agent");
-  // Its own way back is the roster, in How it works.
+  // Its own way back is the roster, on the Agents page.
   await page.getByRole("link", { name: "All agents" }).click();
-  await expect(page).toHaveURL(/\/app\/security(#agents)?$/);
+  await expect(page).toHaveURL(/\/app\/advanced\/agents$/);
   await expect(page.getByRole("heading", { level: 3, name: /agents? works? for you\.$/ })).toBeVisible();
   await page.goto(`/app/agents/${first.name}`);
   await expect(page).toHaveURL(new RegExp(`/app/advanced/agents/${first.name}$`));

@@ -231,8 +231,9 @@ export default function Welcome() {
         {step === 4 ? <Ready name={account.data?.username ?? ""} got={got} connected={connected} leave={leave} model={chain[0] ? modelWords(chain[0], rows) : ""} busy={busy}
           mode={String(settings.data?.settings.find((s) => s.key === "chat.mode")?.value ?? "accept_edits")} local={Boolean(chain[0] && rows.find((p) => p.slug === chain[0]!.slice(0, chain[0]!.indexOf("/")))?.on_machine)} /> : null}
         <div className="text-center"><Said text={said} bad /><Said text={note} plain /></div>
-        {/* ON A PHONE THE STEP'S BUTTON STAYS IN VIEW: a listed model and its test line push it below the fold, so the row sticks to the bottom there. */}
-        <div data-testid="steps-foot" className="mt-8 flex flex-wrap items-center justify-between gap-3 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-4 max-sm:bg-bg max-sm:px-4 max-sm:py-3">
+        {/* THE STEP'S BUTTON STAYS IN VIEW AT EVERY WIDTH: the providers, a listed model and its test line push it below the fold of a phone and of a
+            768px-high desktop alike, so the row sticks to the bottom (`e2e/first-run.spec.ts` measures it at 1366x768). */}
+        <div data-testid="steps-foot" className="sticky bottom-0 z-10 -mx-4 mt-8 flex flex-wrap items-center justify-between gap-3 bg-bg px-4 py-3">
           {step ? <Button ghost disabled={busy} title="working" onClick={() => { setSaid(null); setNote(null); setFailed(null); setStep(step - 1); }}>Back</Button> : <Button ghost disabled={busy} title="working" onClick={() => leave()}>Skip</Button>}
           <div aria-hidden="true" className="flex gap-1.5">
             {Array.from({ length: STEPS }, (_, i) => <i key={i} className={`block h-[0.4375rem] rounded-pill transition-[width,background-color] ${i === step ? "w-5 bg-brand" : "w-[0.4375rem] bg-line-hi"}`} />)}

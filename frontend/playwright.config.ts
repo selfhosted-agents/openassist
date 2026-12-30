@@ -34,8 +34,10 @@ export default defineConfig({
   outputDir: `${out}/results`,
   reporter: [["list"], ["json", { outputFile: `${out}/report.json` }]],
   use: { baseURL: door, trace: "off", screenshot: "only-on-failure" },
+  // A journey bound to one viewport is tagged with its project (`@desktop`, `@phone`) and is not in the other one's list: a skip is a red line in
+  // `deploy/ui_journeys.py`'s count, so a journey never skips itself.
   projects: [
-    { name: "desktop", use: { viewport: { width: 1366, height: 768 } } },
-    { name: "phone", use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+    { name: "desktop", grepInvert: /@phone\b/, use: { viewport: { width: 1366, height: 768 } } },
+    { name: "phone", grepInvert: /@desktop\b/, use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
   ],
 });

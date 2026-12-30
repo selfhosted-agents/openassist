@@ -19,6 +19,41 @@ export function withOwnersPassword<T extends object>(data: T): T & { presence_pa
   return { ...data, presence_password: process.env.UI_JOURNEYS_PASSWORD ?? "" };
 }
 
+/** THE OWNER'S STANDING ANSWER TO "Read a web page" (`ask.read`, Settings › Safety) set to Ask while `run` runs, and put back after, pass or fail. A fetch
+ *  of a public host the allowlist does not name passes at the default (`allow`); at `ask` it waits on a card with the exact url (docs/specs/3-gateway.md,
+ *  "What passes, asks and is refused"). Putting `allow` back loosens, so the request carries the owner's password. */
+export async function withReadAsking(page: Page, run: () => Promise<void>): Promise<void> {
+  const headers = { Origin: new URL(process.env.UI_JOURNEYS_URL!).origin };
+  const read = await page.request.get("/api/v1/settings");
+  expect(read.status(), await read.text()).toBe(200);
+  const before = ((await read.json()) as { settings: { key: string; value: unknown }[] }).settings.find((s) => s.key === "ask.read")?.value ?? "allow";
+  const set = async (value: unknown) => {
+    const put = await page.request.put("/api/v1/settings", { data: withOwnersPassword({ values: { "ask.read": value } }), headers });
+    expect(put.status(), `ask.read = ${String(value)}: ${await put.text()}`).toBe(200);
+  };
+  await set("ask");
+  try { await run(); } finally { await set(before); }
+}
+
+/** A PLUGIN WHOSE FOLDERS ARE ADDED ONE BY ONE (the filesystem plugin's `/mnt` is a slot, `core/plugins/domain/slots.py`) takes none on its card: after Install
+ *  the card's one next step is "Pick a folder", which opens the plugin's page on the picker, and the folder goes in at `<slot>/<its name>`. Answers that room path,
+ *  as the page draws it. */
+export async function pickTheFirstFolder(page: Page, title: string, slot: string, folder: string, access: "read-only" | "read-write"): Promise<string> {
+  const next = page.getByTestId("next-pick-folder");
+  await expect(next).toContainText(`${title} can't see any folder yet.`);
+  await expectOnScreen(page, next.getByRole("link", { name: "Pick a folder" }), "Pick a folder");
+  await next.getByRole("link", { name: "Pick a folder" }).click();
+  await expect(page).toHaveURL(/\?pick=folder$/);
+  const form = page.getByRole("form", { name: `Add a folder to ${slot}` });
+  await form.getByRole("textbox", { name: "Folder to add" }).fill(folder);
+  if (access === "read-write") await form.getByRole("group", { name: `Access to ${slot}` }).getByRole("button", { name: "read-write" }).click();
+  await form.getByRole("button", { name: "Save" }).click();
+  const quoted = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const row = page.getByRole("region", { name: "Files" }).getByText(new RegExp(`^${quoted(folder)} → ${quoted(slot)}/[a-z0-9._-]+ · ${access}$`));
+  await expect(row).toBeVisible();
+  return /→ (\S+) ·/.exec(await row.innerText())![1]!;
+}
+
 const answering = new WeakSet<Page>();
 const typedOn = new WeakMap<Page, number>();
 
@@ -65,14 +100,23 @@ export async function openChat(page: Page): Promise<void> {
   await expect(page.getByRole("textbox", { name: "message" })).toBeVisible();
 }
 
+/** The stub's answers in the open conversation. Scoped to it: a Chats row shows the last line of its last answer under its name, the same words. */
+export function answers(page: Page): Locator {
+  return page.locator("section[aria-label='conversation']").getByText(/answering on the key ending/);
+}
+
 export async function ask(page: Page, text: string): Promise<void> {
   await page.getByRole("textbox", { name: "message" }).fill(text);
   await page.getByRole("button", { name: "send" }).click();
 }
 
+/** The composer's four modes, as `surfaces/chat/modes.ts` words them; Accept edits is a new chat's. */
+export const MODES = ["Manual", "Accept edits", "Plan", "Auto"] as const;
+export type ModeName = (typeof MODES)[number];
+
 /** The chat's mode, chosen as the owner chooses it (`ModeSeg`): a desk presses its segment under the text; a phone presses the one button that names
  *  the mode, then the choice in the sheet it opens, whose buttons begin with the mode's name and go on with what it asks for. */
-export async function chooseMode(page: Page, mode: "Ask" | "Plan" | "Act"): Promise<void> {
+export async function chooseMode(page: Page, mode: ModeName): Promise<void> {
   if (isPhone(page)) {
     await page.getByRole("button", { name: /^Mode: / }).click();
     const sheet = page.getByRole("dialog", { name: "Mode" });
@@ -144,6 +188,17 @@ export function receipt(page: Page): Locator {
 /** The newest answer's Details button, which opens its trace. */
 export function details(page: Page): Locator {
   return page.getByTestId("timeline-toggle").last();
+}
+
+/** The Plugins door's Marketplace tab, the one way to add a plugin (`surfaces/plugins/Plugins.tsx` `PluginsHead`). */
+export function marketplaceTab(page: Page): Locator {
+  return page.getByRole("navigation", { name: "Plugins views" }).getByRole("link", { name: "Marketplace", exact: true });
+}
+
+/** From the Plugins door to the Marketplace, where each plugin of the checked list has its Add. */
+export async function toMarketplace(page: Page): Promise<void> {
+  await marketplaceTab(page).click();
+  await expect(page).toHaveURL(/\/app\/plugins\/marketplace/);
 }
 
 /** The door the URL is inside, as this viewport draws it: the rail's link on a desktop, the tab on

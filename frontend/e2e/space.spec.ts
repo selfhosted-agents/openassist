@@ -2,8 +2,8 @@
  * the layout route, the checked list, the plugins, the chats and the claims): what is under test is what the owner sees, and a watch rule read in a real room is W1's
  * (`watch.spec.ts`). The Homelab space is the LLD's own example; the hosts, the listing and the numbers are synthetic.
  *
- * Asserted: the rail's Spaces group (desktop) or the Spaces tab (phone, which opens the index) opens a space and lights it; each block shows what its rule is in
- * (data with a meter and a line, a result in words, a column not sent, stale with when it was read, off with the reason); nothing overflows the page; the colours are
+ * Asserted: the rail's Spaces door (desktop) or the Spaces tab (phone) opens the index, whose card opens a space, which the rail then lists and lights; each block shows what its rule is in
+ * (data with a meter and a line, a result in words, a column a row lacks as a dash, stale with when it was read, off with the reason); nothing overflows the page; the colours are
  * the rules' (no amber on a page that waits on nobody, `--stop` only on a read that failed); New space asks for a space from a template and starts its cards; and the
  * five tabs say what their routes say. Screenshots in both themes. */
 import { expect, test, type Page } from "@playwright/test";
@@ -56,13 +56,16 @@ type Writes = Record<string, unknown>[];
 type Kept = { hide: string[]; title: string | null };
 
 /** The routes the page reads. A PUT of the layout patches `kept` and answers the row, so a reload reads back what was saved. */
-async function serve(page: Page, kept: Kept = { hide: [], title: null }, writes: Writes = []): Promise<void> {
+/** `installed`: the plugins `GET /plugins` lists. A widget that reads a plugin that is not installed is folded into that plugin's one "Needs setup" widget
+ *  (`surfaces/spaces/needs.ts`), so a page that is to draw every block has every plugin its rules read installed. */
+async function serve(page: Page, kept: Kept = { hide: [], title: null }, writes: Writes = [], installed: string[] = ["proxmox"]): Promise<void> {
   const homelab = () => ({ ...row("homelab", kept.title ?? "Homelab"), manifest_title: "Homelab", layout: { hide: [...kept.hide], title: kept.title },
     plugins: ["checked:proxmox", "checked:grafana", "registry:io.github.example/mcp-thing"] });
   await page.route(/\/api\/v1\/plugins\/checked$/, (route) => route.fulfill({ json: [
     { name: "proxmox", title: "Proxmox", tier: "medium", version: "1.0.0", installed: true },
     { name: "grafana", title: "Grafana", tier: "medium", version: "1.0.0", installed: false }] }));
-  await page.route(/\/api\/v1\/plugins$/, (route) => route.fulfill({ json: [{ name: "proxmox", title: "Proxmox", state: "installed", tier: "medium", source: "checked:proxmox" }] }));
+  await page.route(/\/api\/v1\/plugins$/, (route) => route.fulfill({ json: installed.map((name) => (
+    { name, title: name.charAt(0).toUpperCase() + name.slice(1), state: "installed", tier: "medium", source: `checked:${name}` })) }));
   await page.route(/\/api\/v1\/plugins\/proxmox$/, (route) => route.fulfill({ json: { name: "proxmox", title: "Proxmox", state: "installed", tools: [], hosts: ["node1.home.arpa"],
     files: [{ path: "/mnt", mode: "ro", ceiling: "rw", host_dir: "/Users/me/Documents" }], secrets: [{ name: "PVE_TOKEN", kind: "token", held: false }] } }));
   await page.route(/\/api\/v1\/plugins\/install$/, (route) => route.fulfill({ json: { job: "j1" } }));
@@ -74,8 +77,11 @@ async function serve(page: Page, kept: Kept = { hide: [], title: null }, writes:
       ? [{ id: "c1", title: "Did the backups finish", messages: 4, updated_ms: Date.now() - HOUR }, { id: "c2", title: "Restart Jellyfin", messages: 2, updated_ms: Date.now() - 30 * HOUR }] : [] });
   });
   await page.route(/\/api\/v1\/sessions\/s1$/, (route) => route.fulfill({ json: { id: "s1", title: "", messages: [] } }));
+  /* A claim as `GET /memory/claims` answers one (`Claim` in contract/wire.ts), every field present: the row reads them all. */
+  const claim = (id: string, text: string, day: string | null, pinned: boolean) => ({ id, text, day, pinned, source: "chat", label: "own", kind: "fact", area: "homelab",
+    person: null, state: "live", tainted: false, sha256: id.repeat(32).slice(0, 64), parent: null, derived: 0, pin: null, chat: null, space: "homelab" });
   await page.route(/\/api\/v1\/memory\/claims\?.*$/, (route) => route.fulfill({ json: { claims: [
-    { id: "m1", text: "node1 is the primary node", day: "2026-11-01", pinned: true }, { id: "m2", text: "VM 203 is stopped on purpose", day: null, pinned: false }], next: null } }));
+    claim("m1", "node1 is the primary node", "2026-11-01", true), claim("m2", "VM 203 is stopped on purpose", null, false)], next: null } }));
   await page.route(/\/api\/v1\/memory\/areas$/, (route) => route.fulfill({ json: { areas: [{ name: "homelab", count: 2 }] } }));
   await page.route(/\/api\/v1\/spaces(\/[^?]*)?(\?.*)?$/, (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/v1/, "");
@@ -102,19 +108,17 @@ async function serve(page: Page, kept: Kept = { hide: [], title: null }, writes:
 
 test("SP1 a space draws its blocks from what its rules last read, says what each rule is in, and the rail or the phone's tab opens it", async ({ page }, info) => {
   await signedIn(page);
-  await serve(page);
+  await serve(page, undefined, undefined, ["proxmox", "grafana", "filesystem"]);
   await page.goto("/app/today");
   const phone = info.project.name === "phone";
 
-  // The way in: the rail's Spaces group on a desktop, the Spaces tab on a phone (which opens the index, where each space is a card).
+  // The way in: the rail's Spaces door, or the Spaces tab on a phone, opens the index, where each space is a card. The rail lists the installed spaces only while
+  // one is open (docs/specs/6-interface.md, "The rail").
   const nav = page.getByRole("navigation", { name: phone ? "tabs" : "mission control views" });
-  if (phone) {
-    await nav.getByRole("link", { name: "Spaces", exact: true }).click();
-    await expect(page).toHaveURL(/\/app\/spaces$/);
-    await page.getByRole("region", { name: "Your spaces" }).getByRole("link", { name: /^Homelab/ }).click();
-  } else {
-    await nav.getByRole("link", { name: "Homelab", exact: true }).click();
-  }
+  if (!phone) await expect(nav.getByRole("link", { name: "Homelab", exact: true })).toHaveCount(0);
+  await nav.getByRole("link", { name: "Spaces", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/spaces$/);
+  await page.getByRole("region", { name: "Your spaces" }).getByRole("link", { name: /^Homelab/ }).click();
   await expect(page).toHaveURL(/\/app\/spaces\/homelab$/);
   await expectLit(page, phone ? "Spaces" : "Homelab");
   if (!phone) await expect(nav.getByRole("link", { name: "Work" })).toBeVisible();
@@ -125,10 +129,14 @@ test("SP1 a space draws its blocks from what its rules last read, says what each
   const block = (name: string) => page.getByRole("region", { name, exact: true });
   await expect(block("Hosts").getByRole("cell", { name: "node1" })).toBeVisible();
   await expect(block("Hosts").getByRole("progressbar")).toHaveCount(6);
-  await expect(block("Hosts").getByText("not sent")).toHaveCount(1);
-  await expect(block("Nas backup").getByRole("img", { name: /trend, the last 12 readings/ })).toBeVisible();
+  // A column a row lacks is a dash, never a blank cell and never dev words ("not sent").
+  await expect(block("Hosts").getByRole("cell", { name: "—", exact: true })).toHaveCount(1);
+  await expect(block("Hosts").getByText(/not sent/i)).toHaveCount(0);
+  await expect(block("Site backup").getByRole("img", { name: /trend, the last 12 readings/ })).toBeVisible();
   await expect(block("Backups").getByText("Stale", { exact: true })).toBeVisible();
-  await expect(block("Backups")).toContainText("The latest read failed: The room did not answer.");
+  // A failed read says its cause in the page's own words, never the sentence the room answered with (`FILL.broke` in surfaces/spaces/words.ts).
+  await expect(block("Backups")).toContainText("The latest read failed: Proxmox could not be read just now.");
+  await expect(block("Backups")).not.toContainText("The room did not answer.");
   await expect(block("Backups")).toContainText("failed: out of space");
   await expect(block("Files").getByRole("listitem")).toHaveCount(3);
   await expect(block("Alerts").getByText("Off", { exact: true })).toBeVisible();
@@ -176,7 +184,7 @@ test("SP1 a space draws its blocks from what its rules last read, says what each
   }
 });
 
-test("SP2 with no space installed the rail says Add a space and the phone keeps its Spaces tab, and /spaces says there are none and offers the templates", async ({ page }, info) => {
+test("SP2 with no space installed the rail and the phone keep their Spaces way in, and /spaces says there are none and offers the templates", async ({ page }, info) => {
   await signedIn(page);
   await page.route(/\/api\/v1\/spaces$/, (route) => route.fulfill({ json: [] }));
   await page.route(/\/api\/v1\/spaces\/templates$/, (route) => route.fulfill({ json: TEMPLATES }));
@@ -186,8 +194,8 @@ test("SP2 with no space installed the rail says Add a space and the phone keeps 
   const nav = page.getByRole("navigation", { name: phone ? "tabs" : "mission control views" });
   const way = nav.getByRole("link", { name: "Spaces", exact: true });
   await expect(way).toBeVisible();
-  if (phone) expect(await nav.getByRole("link").count()).toBe(4);
-  else await expect(nav.getByRole("link", { name: "Add a space" })).toHaveAttribute("href", "/app/spaces/new");
+  if (phone) await expect(nav.getByRole("link")).toHaveText([/^Today/, "Chat", "Tasks", "Spaces", "Plugins"]);
+  else await expect(way).toHaveAttribute("href", "/app/spaces");
   await way.click();
   await expect(page).toHaveURL(/\/app\/spaces$/);
   await expect(page.getByText("No spaces yet. Chat works without one.")).toBeVisible();
@@ -263,7 +271,7 @@ test("SP3 the quick asks, Customize and the Plugins tab: a quick ask opens a cha
   await expect(page.getByRole("heading", { level: 1, name: "Homelab" })).toBeVisible();
   expect(writes.slice(2)).toEqual([{ hide: [] }, { title: "Homelab" }]);
 
-  // The Plugins tab: installed with its tier and state and its page, one tap to add, and what the checked list does not hold, as written.
+  // The Plugins tab: installed with its tier and state and its page, one tap to add a checked one, and nothing the checked list does not hold.
   await tabs.getByRole("link", { name: /^Plugins/ }).click();
   await expect(page).toHaveURL(/\/app\/spaces\/homelab\/plugins$/);
   const plugins = page.getByRole("list", { name: "plugins" });
@@ -271,8 +279,15 @@ test("SP3 the quick asks, Customize and the Plugins tab: a quick ask opens a cha
   await expect(plugins.getByText("Installed", { exact: true })).toBeVisible();
   await expect(plugins.getByRole("button", { name: "Add Grafana" })).toBeVisible();
   await expectTouchable(page, "Add", plugins.getByRole("button"));
-  await expect(plugins.getByText("Registry · not on the checked list yet")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Add a plugin" })).toHaveAttribute("href", "/app/plugins");
+  // What the tab lists is what the page counts (`PluginsTab`): a registry name nothing installed answers to cannot be set up from here, so it is not listed.
+  await expect(plugins.getByRole("listitem")).toHaveCount(2);
+  await expect(plugins.getByText("Checked list · not installed")).toBeVisible();
+  await expect(plugins.getByText(/mcp-thing/)).toHaveCount(0);
+  // Add a plugin names another plugin in this space, from a sheet on this page.
+  await page.getByRole("button", { name: "Add a plugin" }).click();
+  await expect(page.getByRole("dialog", { name: "Add a plugin" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Add a plugin" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /back to/ })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   for (const theme of ["light", "dark"]) {
@@ -280,8 +295,8 @@ test("SP3 the quick asks, Customize and the Plugins tab: a quick ask opens a cha
     await shot(page, info, `2-plugins-${theme}`);
   }
 
-  // A quick ask: a session is made and opened, the words wait in its composer as a draft, and nothing is sent: the only POST the page and the chat make
-  // is the one that made the session, and the box still holds the words.
+  // A quick ask opens a new chat filed under the space (`/chat/new?space=`, `startChat.ts`): nothing is stored on the press, the words wait in its
+  // composer as a draft, and nothing is sent: the page and the chat make no write at all, and the box still holds the words.
   await tabs.getByRole("link", { name: "Dashboard" }).click();
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
@@ -290,10 +305,10 @@ test("SP3 the quick asks, Customize and the Plugins tab: a quick ask opens a cha
   const posted: string[] = [];
   page.on("request", (request) => { if (request.method() !== "GET") posted.push(`${request.method()} ${new URL(request.url()).pathname.replace(/^.*\/api\/v1/, "")}`); });
   await page.getByRole("group", { name: "quick asks" }).getByRole("button", { name: "Did every backup finish?" }).click();
-  await expect(page).toHaveURL(/\/app\/chat\/s1$/);
+  await expect(page).toHaveURL(/\/app\/chat\/new\?space=homelab$/);
   await expect(page.getByRole("textbox", { name: "message" })).toHaveValue("Did every backup finish?");
   await page.waitForTimeout(1500);                       // long enough for a send, had one been made
-  expect(posted).toEqual(["POST /sessions"]);
+  expect(posted).toEqual([]);
   await expect(page.getByRole("textbox", { name: "message" })).toHaveValue("Did every backup finish?");
   await shot(page, info, "4-chat-draft");
 });
@@ -368,8 +383,14 @@ test("SP5 the Chats, Sources and Memory tabs say what their routes say, and none
   await expect(sources.getByText("Needs token")).toHaveClass(/text-signal/);
   await expect(sources.getByRole("link", { name: "PVE_TOKEN" })).toHaveAttribute("href", "/app/plugins/proxmox");
   await expectTouchable(page, "a source row, which its link covers", sources.getByRole("listitem"));
-  await expect(page.getByRole("link", { name: "Add a source" })).toHaveAttribute("href", "/app/plugins");
-  await expectTouchable(page, "Add a source", page.getByRole("link", { name: "Add a source" }));
+  // Add a source names another plugin in this space (a source is what a plugin reads): it opens the "Add a plugin" sheet here, and Escape puts focus back on it.
+  const addSource = page.getByRole("button", { name: "Add a source" });
+  await expectTouchable(page, "Add a source", addSource);
+  await addSource.click();
+  await expect(page.getByRole("dialog", { name: "Add a plugin" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Add a plugin" })).toHaveCount(0);
+  await expect(addSource).toBeFocused();
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await shot(page, info, `7-sources-${theme}`);
@@ -377,10 +398,10 @@ test("SP5 the Chats, Sources and Memory tabs say what their routes say, and none
 
   // Memory: the area and its claims; the Open / Sealed switch is the owner's seal on the area, open by default.
   await tabs.getByRole("link", { name: /^Memory/ }).click();
-  await expect(page.getByText("homelab area", { exact: true })).toBeVisible();
-  await expect(page.getByRole("list", { name: "claims in this area" }).getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "Memory scope" })).toContainText("homelab area · chats here look in this area first");
+  await expect(page.getByRole("list", { name: "facts in this area" }).getByRole("listitem")).toHaveCount(2);
   await expect(page.getByRole("group", { name: "Who reads this area" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "All of memory" })).toHaveAttribute("href", "/app/memory/areas");
+  await expect(page.getByRole("link", { name: "All of memory" })).toHaveAttribute("href", "/app/memory");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);

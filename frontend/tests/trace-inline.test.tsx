@@ -9,6 +9,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from "vitest";
 import { Thread } from "../src/surfaces/chat/Thread";
 import { Timeline } from "../src/surfaces/chat/Timeline";
+import { forgetDetailsTaps } from "../src/surfaces/chat/detailsTaps";
 import { passes, ruler, tickWords, traceRows } from "../src/surfaces/chat/traceRows";
 import { setDial } from "../src/kernel/lib/tracedial";
 import type { Approval, TraceStep, SpanFrame, MemoryTurnRead } from "../src/contract/wire";
@@ -74,6 +75,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); });
 
 async function unfolded(steps: TraceStep[] = STEPS, extra: Record<string, unknown> = {}) {
+  forgetDetailsTaps();   // a fresh render of "t1", not the one the tab already opened: the tap is kept per trace across a remount
   renderIn(<Timeline steps={steps} traceId="t1" onInspect={() => {}} {...extra} />);
   fireEvent.click(screen.getByTestId("timeline-toggle"));
   return await screen.findByTestId("trace-inline");
@@ -85,6 +87,21 @@ const rowNames = (trace: HTMLElement) => within(trace).getAllByTestId("trace-row
   .map((row) => row.querySelector("b")!.textContent);
 
 describe("the receipt", () => {
+  it("keeps the owner's Details tap when the turn is drawn again under the same trace, as a live turn is once its message is stored", async () => {
+    const live = renderIn(<Timeline steps={SETTLED} traceId="t1" onInspect={() => {}} />);
+    fireEvent.click(screen.getByTestId("timeline-toggle"));
+    await screen.findByTestId("trace-inline");
+    live.unmount();
+    vi.useFakeTimers();
+    scrolled.mockClear();
+    renderIn(<Timeline steps={SETTLED} traceId="t1" onInspect={() => {}} />);
+    expect(screen.getByTestId("timeline-toggle").getAttribute("aria-expanded")).toBe("true");
+    act(() => { vi.advanceTimersByTime(1000); });
+    vi.useRealTimers();
+    expect(scrolled).not.toHaveBeenCalled();   // a restored fold is not a tap: the reader stays where they were
+    expect(await screen.findByTestId("trace-inline")).toBeTruthy();
+  });
+
   it("opens the trace and says what the turn's steps carry: model, calls, local", () => {
     renderIn(<Timeline steps={SETTLED} traceId="t1" onInspect={() => {}} />);
     expect(screen.getByTestId("timeline-toggle").getAttribute("aria-expanded")).toBe("false");

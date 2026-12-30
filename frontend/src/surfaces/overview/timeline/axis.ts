@@ -42,6 +42,10 @@ const COMPRESSED = [900, 1800, 3600, 7200, 14400, 21600, 43200].map((s) => s * 1
 
 export type Tick = { t: number; f: number; seconds: boolean };
 
+/** How far a label's centre stands from the break, in px: half its width (9.5 px mono, about 5.7 px a character, and its padding) and a few px of air. A time with
+ *  seconds ("01:56:20 PM") is about 67 px wide, so the 32 px that keeps "12:00 PM" clear left it touching the break at some times of day. */
+export const BREAK_CLEAR_PX = { clock: 32, seconds: 40 } as const;
+
 /** Labels about 74 px apart, on round clock times, kept off the edges, off the "now" line and off the break between the stretches. */
 export function ticks(axis: Axis, widthPx: number, nowT: number | null): Tick[] {
   const out: Tick[] = [];
@@ -54,8 +58,9 @@ export function ticks(axis: Axis, widthPx: number, nowT: number | null): Tick[] 
       const f = xOf(axis, c), x = f * widthPx;
       if (x < 24 || widthPx - x < 28) continue;
       if (nowT !== null && Math.abs(x - xOf(axis, nowT) * widthPx) < 58) continue;
-      if (axis.segs.slice(1).some((b) => Math.abs(x - b.x0 * widthPx) < 32)) continue;
-      out.push({ t: c, f, seconds: seg.lin && step < 60_000 });
+      const seconds = seg.lin && step < 60_000;
+      if (axis.segs.slice(1).some((b) => Math.abs(x - b.x0 * widthPx) < BREAK_CLEAR_PX[seconds ? "seconds" : "clock"])) continue;
+      out.push({ t: c, f, seconds });
     }
   });
   return out;

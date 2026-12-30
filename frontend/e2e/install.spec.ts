@@ -7,7 +7,7 @@
  * left installed, so the second viewport starts as the first and the spec that reads it afterwards finds it as the stack made it. */
 import { expect, test, type Page } from "@playwright/test";
 
-import { expectOnScreen, shot, signedIn } from "./helpers";
+import { expectOnScreen, pickTheFirstFolder, shot, signedIn, toMarketplace } from "./helpers";
 
 const NAME = "filesystem";
 const FOLDER = process.env.UI_JOURNEYS_WATCH_DIR ?? "/home/uijourneys/notes";
@@ -25,7 +25,7 @@ test("I1 the filesystem plugin installs from the checked list on the real stack:
   await removed(page);
   await page.goto("/app/plugins");
   await expect(page.getByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
-  await page.getByRole("link", { name: "Add plugin", exact: true }).click();
+  await toMarketplace(page);
   await page.getByRole("button", { name: `Add ${NAME}` }).click();
 
   // The steps run to the card, or stop with the console's sentence, which is this journey's failure message.
@@ -40,17 +40,16 @@ test("I1 the filesystem plugin installs from the checked list on the real stack:
   // The tools are the real server's: the card counts what the install room listed, which only a room that started can.
   await expect(page.getByRole("button", { name: /^Tools [1-9]\d* · \d+ ask first$/ })).toBeVisible();
 
-  // Install waits for the folder; the tap approves, then saves the folder.
+  // Its `/mnt` is a slot that takes folders one by one, so the card asks for none: Install is live, and the one step after it is the first folder.
   const install = page.getByRole("button", { name: /^Install/ });
   await install.scrollIntoViewIfNeeded();
   await expectOnScreen(page, install, "Install");
-  await expect(install).toBeDisabled();
-  await page.getByRole("textbox", { name: "Folder for /mnt" }).fill(FOLDER);
+  await expect(page.getByRole("textbox", { name: "Folder for /mnt" })).toHaveCount(0);
   await expect(install).toBeEnabled();
   await install.click();
-  await expect(page.getByText("Its room starts the first time a chat needs it.")).toBeVisible();
-  await expect(page.getByText(`${FOLDER} → /mnt · read-only`)).toBeVisible();
   await shot(page, info, "2-installed");
+  await pickTheFirstFolder(page, "Filesystem", "/mnt", FOLDER, "read-only");
+  await shot(page, info, "2b-folder");
 
   // The Plugins page lists it, as the stack reads it.
   await page.goto("/app/plugins");

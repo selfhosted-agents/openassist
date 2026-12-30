@@ -65,10 +65,14 @@ export function MarketplaceBody() {
   const location = useLocation();
   const how = useNavigationType();
   const [typed, setTyped] = useState(q);
+  /* THE FILTER TAPPED LAST, for the same reason: a tap's address lands in a transition, and words typed before it lands were copied with the filter the page was drawn
+   * with, so a tap on MCP registry then a fast "server" left `?q=server` and lost the filter. Each address that lands brings its own. */
+  const [chosen, setChosen] = useState<Source | null>(filter);
   const [seen, setSeen] = useState(location.key);
   if (seen !== location.key) {
     setSeen(location.key);
     if (how !== "REPLACE" && q !== typed) setTyped(q);
+    if (chosen !== filter) setChosen(filter);
   }
   const here = `${MARKET}${params.toString() ? `?${params}` : ""}`;
   const [starting, setStarting] = useState<string | null>(null);
@@ -87,6 +91,7 @@ export function MarketplaceBody() {
   /** A tap on a filter keeps the words in the box; a form's own fields come from `fields` (a pasted address handed to its form). */
   const pick = (key: Source | null, fields: Record<string, string> = {}) => {
     setSaid(null);
+    setChosen(key);
     const next: Record<string, string> = { ...(key ? { source: key } : {}), ...(typed && !(key && TYPED.includes(key)) ? { q: typed } : {}), ...fields };
     setParams(next, { replace: true });
   };
@@ -94,11 +99,12 @@ export function MarketplaceBody() {
     if (LINE.test(words)) {
       setLine(words);
       setTyped("");
+      setChosen("line");
       setParams({ source: "line" }, { replace: true });
       return;
     }
     setTyped(words);
-    setParams({ ...(filter ? { source: filter } : {}), ...(words ? { q: words } : {}) }, { replace: true });
+    setParams({ ...(chosen ? { source: chosen } : {}), ...(words ? { q: words } : {}) }, { replace: true });
   };
   const typedForm = filter !== null && TYPED.includes(filter);
   const address = typedAddress(typed);

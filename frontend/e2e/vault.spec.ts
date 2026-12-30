@@ -16,25 +16,29 @@ test("V1 a token is added, replaced and forgotten from the Vault, and no value i
 
   await page.goto("/app/vault");
   await expect(page.getByRole("heading", { level: 1, name: "Vault" })).toBeVisible();
-  await expectLit(page, "Vault");
+  // The Vault is a page of Settings (`surfaces/index.ts`): it lights that door.
+  await expectLit(page, "Settings");
   const add = page.getByRole("button", { name: "Add secret" });
   await expectOnScreen(page, add, "Add secret");
-  await expect(page.getByRole("button", { name: "Verify now" })).toBeVisible();
+  // The access log and its Verify now are History's Keys tab (`Vault.tsx`); the Vault says every use is recorded and links there.
+  await expect(page.getByRole("link", { name: "See the key history" })).toHaveAttribute("href", /\/app\/activity\/keys$/);
+  await expect(page.getByRole("button", { name: "Verify now" })).toHaveCount(0);
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await shot(page, info, `1-vault-${theme}`);
   }
 
-  // Add: a plugin token by name, typed once into a masked field.
+  // Add: a token under a name of its own (Type Token, For "Another name", `vault/Add.tsx`), typed once into a masked field.
   await add.click();
   const sheet = page.getByRole("dialog");
-  await sheet.getByRole("button", { name: "plugin token" }).click();
+  await sheet.getByLabel("Type").selectOption({ label: "Token" });
+  await sheet.getByLabel("For").selectOption({ label: "Another name" });
   await sheet.getByLabel("Name").fill(name);
-  const secret = sheet.getByLabel("Secret");
+  const secret = sheet.getByLabel("Value");
   await expect(secret).toHaveAttribute("type", "password");
   await secret.fill(FIRST);
-  const store = sheet.getByRole("button", { name: "Store it" });
-  await expectOnScreen(page, store, "Store it");
+  const store = sheet.getByRole("button", { name: "Add", exact: true });
+  await expectOnScreen(page, store, "Add");
   await shot(page, info, "2-add");
   await store.click();
   await expect(sheet).toHaveCount(0);

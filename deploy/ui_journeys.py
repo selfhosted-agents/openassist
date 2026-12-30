@@ -125,9 +125,11 @@ def pin_the_stub_as_the_reader(J, bearer: str) -> None:
 
 
 #: The space W1 watches a folder with: a rule on the filesystem plugin's `list_directory`, read every five minutes (the least a rule may ask for).
+#: The filesystem plugin's `/mnt` is a slot (`core/plugins/domain/slots.py`): it takes folders under it, each at `/mnt/<name>`, so W1 gives the folder
+#: `/mnt/watched` and the rule lists that.
 WATCH_SPACE = {
     "name": "files", "title": "Files", "icon": "folder", "memory": {"area": "files"},
-    "watch": [{"id": "listing", "plugin": "filesystem", "tool": "list_directory", "args": {"path": "/mnt"}, "every": "5m"}],
+    "watch": [{"id": "listing", "plugin": "filesystem", "tool": "list_directory", "args": {"path": "/mnt/watched"}, "every": "5m"}],
     "blocks": [{"id": "listing", "kind": "list", "from": "listing", "columns": ["text"]}],
 }
 #: Run IN the console's container, which holds the database, with the space's manifest on stdin: the product's own store keeps it, as the install's
@@ -141,8 +143,24 @@ _KEEP_THE_SPACE = (
     "print('kept')\n"
 )
 #: Where the folder goes: the broker refuses a folder at or under the system's places (`/tmp` among them, where the journey's own home is), and
-#: `/var/tmp` is none of them.
+#: `/var/tmp` is none of them. On Docker Desktop the broker gives a room only a folder strictly inside the owner's home (`core/rooms/adapters/desktop.py`),
+#: so there the folder goes in the home folder, and the run removes it as it does anywhere.
 WATCH_PARENT = Path("/var/tmp")
+DESKTOP = "Docker Desktop"
+
+
+def watch_parent(engine_os: str, home: Path) -> Path:
+    """The folder the watched folder is made in, for an engine whose `docker info` says `engine_os`."""
+    return home if engine_os.strip() == DESKTOP else WATCH_PARENT
+
+
+def engine_os() -> str:
+    """What the engine calls its system (`docker info`), or "" when it does not say."""
+    try:
+        said = subprocess.run(["docker", "info", "--format", "{{.OperatingSystem}}"], check=False, timeout=60, capture_output=True, text=True)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return said.stdout if said.returncode == 0 else ""
 
 
 def seed_the_watch(J, parent: Path = WATCH_PARENT) -> dict[str, str]:
@@ -217,7 +235,7 @@ def run() -> int:
             preflight.assert_the_door_on_this_port_is_ours(bearer)
             cookie = make_the_account(J)
             enrol_the_stub(J, bearer)
-            seeded = seed_the_watch(J)
+            seeded = seed_the_watch(J, watch_parent(engine_os(), Path.home()))
             watched = Path(seeded["watch_dir"])
             if not cookie or J.FAILURES:
                 failure = f"setup did not hold: {J.FAILURES}"

@@ -24,6 +24,7 @@ from core.api.v1._base import guarded
 from core.api.v1.account import require_presence
 from core.security import presenceacts
 from core.api.v1.plugins_settings import refused
+from core.api.v1.spaces import rearm_rules_of
 from core.plugins.adapters.folders import BrokerFolders
 from core.plugins.app import foldercheck, pages, postures
 from core.plugins.domain.workload_spec import FsMode
@@ -56,6 +57,8 @@ def add_plugin_folder(name: str, request: Request, body: Any = Body(default=None
         plugin = postures.add_folder(wired["store"], name, body["host_dir"], body.get("mode"), changes=wired["changes"])
     except postures.Refusal as exc:
         raise refused(exc) from None
+    # A FOLDER GIVEN MENDS A WATCH THAT FAILED FOR WANT OF IT: the plugin's failing rules are read at the next pass, not after their backoff.
+    rearm_rules_of(request.app.state.openassist_db, name)
     return {"files": pages.folders(plugin.spec, plugin)}
 
 

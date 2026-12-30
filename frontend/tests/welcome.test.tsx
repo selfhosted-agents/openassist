@@ -630,13 +630,12 @@ describe("the model", () => {
     expect(window.localStorage.getItem("openassist.welcome.step")).toBeNull();
   });
 
-  it("on a phone the step's button row sticks to the bottom, so Send a test message stays in view under a listed model", async () => {
+  it("the step's button row sticks to the bottom at every width, so Send a test message stays in view under a listed model", async () => {
     await toModel();
     fireEvent.click(screen.getByRole("radio", { name: /Ollama/ }));
     await screen.findByLabelText("Model");
     const foot = screen.getByTestId("steps-foot");
-    expect(foot.className).toMatch(/max-sm:sticky/);
-    expect(foot.className).toMatch(/max-sm:bottom-0/);
+    expect(foot.className.split(/\s+/)).toEqual(expect.arrayContaining(["sticky", "bottom-0"]));
     expect(within(foot).getByRole("button", { name: "Send a test message" })).toBeTruthy();
   });
 

@@ -35,7 +35,11 @@ test("PC1 the card's tools have switches, an Allow that sends waits for its warn
   await expect(page.getByRole("heading", { level: 2, name: "Mail Bridge" })).toBeVisible();
 
   const groupOf = (tool: string) => page.getByRole("radiogroup", { name: `${tool}: what happens when it is called` });
+  // The card is a page that scrolls (hosts, secrets, folders, then the tools by what they do): the tools are below the fold of a phone, and the
+  // second one below a 768px fold, until the owner scrolls to them.
+  await groupOf("search_mail").scrollIntoViewIfNeeded();
   await expectOnScreen(page, groupOf("search_mail"), "the switch of search_mail");
+  await groupOf("send_mail").scrollIntoViewIfNeeded();
   await expectOnScreen(page, groupOf("send_mail"), "the switch of send_mail");
   await groupOf("search_mail").getByRole("radio", { name: "Off" }).click();
   await expect(groupOf("search_mail").getByRole("radio", { name: "Off" })).toHaveAttribute("aria-checked", "true");
@@ -55,6 +59,7 @@ test("PC1 the card's tools have switches, an Allow that sends waits for its warn
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), "the card scrolls sideways").toBe(false);
 
   const install = page.getByRole("button", { name: /^Install/ });
+  await install.scrollIntoViewIfNeeded();
   await expectOnScreen(page, install, "Install");
   await install.click();
   await expect(page.getByRole("heading", { name: "Mail Bridge is installed" })).toBeVisible();
