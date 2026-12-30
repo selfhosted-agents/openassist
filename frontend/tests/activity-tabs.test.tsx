@@ -34,7 +34,7 @@ function defaults(): World {
   return {
     approvals: [], paused: [], plugins: [{ name: "github", title: "GitHub", state: "installed" }], runs: { items: [], total: 0 },
     audit: { lines: [], total: 0, files: [] }, ledger: LEDGER(0.41), settings: { settings: [{ key: "caps.metered_budget_usd_per_day", value: 2 }] },
-    grants: { grants: [] }, history: { items: [], total: 0, limit: 50, cursor: null }, findings: { state: "none", run: null, findings: [], counts: {}, failure: null, heartbeat_ms: null },
+    grants: { grants: [] }, providers: { providers: [] }, history: { items: [], total: 0, limit: 50, cursor: null }, findings: { state: "none", run: null, findings: [], counts: {}, failure: null, heartbeat_ms: null },
     health: { verify_chain: { checked_ms: NOON - 3_600_000, breaks: [], alert: "unset" } },
     agents: { count: 0, principals: [], tiers: {} }, days: { days: [] },
   };
@@ -49,7 +49,7 @@ function serve(over: World = {}, down: string[] = []) {
       : path.startsWith("/runs") ? "runs" : path.startsWith("/plugins") ? "plugins" : path.startsWith("/audit") ? "audit"
       : path.startsWith("/ledger/days") ? "days" : path.startsWith("/ledger") ? "ledger" : path.startsWith("/settings") ? "settings"
       : path.startsWith("/analyst/run") ? "analystrun" : path.startsWith("/analyst") ? "findings" : path.startsWith("/health") ? "health"
-      : path.startsWith("/agents") ? "agents" : "other";
+      : path.startsWith("/agents") ? "agents" : path.startsWith("/providers") && options?.method === "DELETE" ? "forget" : path.startsWith("/providers") ? "providers" : "other";
     if (down.includes(name)) return Promise.reject(new Error(`${name} is down`));
     return Promise.resolve(world[name] ?? {});
   });
@@ -249,6 +249,77 @@ describe("Permissions", () => {
     expect(screen.queryAllByTestId("once")).toHaveLength(0);
     expect(screen.queryByText("Used")).toBeNull();
     expect(screen.queryByText(/Send a mail to Dana/)).toBeNull();
+  });
+
+  describe("a model address the owner allowed", () => {
+    const CUSTOM = { slug: "custom", name: "Custom OpenAI-compatible endpoint", group: "custom", base_url: "https://box.example:3001/v1", endpoint_source: "approved", has_key: true, state: "ready" };
+    const SHIPPED = { slug: "anthropic", name: "Anthropic", group: "cloud", base_url: "https://api.anthropic.com", endpoint_source: "shipped", has_key: true, state: "ready" };
+    const UNSET = { slug: "bridge", name: "Subscription bridge", group: "custom", base_url: null, endpoint_source: null, has_key: false, state: "needs-endpoint" };
+
+    it("is listed with the host its questions go to, and a shipped or unset address is not", async () => {
+      serve({ providers: { providers: [CUSTOM, SHIPPED, UNSET] } });
+      await open("/activity/permissions");
+      const row = await screen.findByTestId("endpoint-grant");
+      expect(row.textContent).toContain("Model address");
+      expect(row.textContent).toContain("Custom OpenAI-compatible endpoint may send your questions to box.example:3001");
+      expect(row.textContent).toContain("until you revoke it");
+      expect(screen.getAllByTestId("endpoint-grant")).toHaveLength(1);
+      expect(screen.queryByText(/Nothing is allowed right now/)).toBeNull();
+    });
+
+    it("is revoked through Forget, after saying that it drops the key too, and the list is read again", async () => {
+      serve({ providers: { providers: [CUSTOM] } });
+      await open("/activity/permissions");
+      const row = await screen.findByTestId("endpoint-grant");
+      fireEvent.click(within(row).getByRole("button", { name: /^Revoke/ }));
+      expect(asked("/providers/custom").filter(([, o]) => (o as { method?: string } | undefined)?.method === "DELETE"), "one tap only asks").toHaveLength(0);
+      expect(within(row).getByText("Drops its key and its approved address.")).toBeTruthy();
+      fireEvent.click(within(row).getByRole("button", { name: /^Revoke/ }));
+      await waitFor(() => expect(asked("/providers/custom").filter(([, o]) => (o as { method?: string } | undefined)?.method === "DELETE")).toHaveLength(1));
+      await waitFor(() => expect(asked("/providers").filter(([p]) => p === "/providers").length).toBeGreaterThan(1));
+    });
+
+    it("keeps the address when the owner changes their mind", async () => {
+      serve({ providers: { providers: [CUSTOM] } });
+      await open("/activity/permissions");
+      const row = await screen.findByTestId("endpoint-grant");
+      fireEvent.click(within(row).getByRole("button", { name: /^Revoke/ }));
+      fireEvent.click(within(row).getByRole("button", { name: /^Keep/ }));
+      expect(within(row).getByText("until you revoke it")).toBeTruthy();
+      expect(asked("/providers/custom").filter(([, o]) => (o as { method?: string } | undefined)?.method === "DELETE")).toHaveLength(0);
+    });
+
+    it("says why a revoke did not happen, and names a read of the addresses that failed", async () => {
+      serve({ providers: { providers: [CUSTOM] } });
+      await open("/activity/permissions");
+      const row = await screen.findByTestId("endpoint-grant");
+      mocks.api.mockImplementation((path: string, options?: { method?: string }) => options?.method === "DELETE"
+        ? Promise.reject(new Error("the vault is not answering")) : Promise.resolve(path === "/providers" ? { providers: [CUSTOM] } : {}));
+      fireEvent.click(within(row).getByRole("button", { name: /^Revoke/ }));
+      fireEvent.click(within(row).getByRole("button", { name: /^Revoke/ }));
+      expect(await screen.findByText("That was not revoked: the vault is not answering")).toBeTruthy();
+      expect(screen.getAllByTestId("endpoint-grant")).toHaveLength(1);
+    });
+
+    it("names a read of the addresses that failed, and does not say nothing is allowed beside it", async () => {
+      serve({}, ["providers"]);
+      await open("/activity/permissions");
+      expect(await screen.findByText("Could not read your model addresses: providers is down")).toBeTruthy();
+      expect(screen.queryByText(/Nothing is allowed right now/)).toBeNull();
+    });
+
+    it("does not say nothing is allowed while the addresses are still being read, and says it once both reads answered", async () => {
+      serve();
+      const answer = mocks.api.getMockImplementation()!;
+      let release: (v: unknown) => void = () => {};
+      mocks.api.mockImplementation((path: string, options?: { method?: string }) => path === "/providers" ? new Promise((resolve) => { release = resolve; }) : answer(path, options));
+      await open("/activity/permissions");
+      await act(async () => {});
+      expect(asked("/providers")).toHaveLength(1);
+      expect(screen.queryByText(/Nothing is allowed right now/)).toBeNull();
+      await act(async () => { release({ providers: [] }); });
+      expect(await screen.findByText(/Nothing is allowed right now/)).toBeTruthy();
+    });
   });
 
   it("says what a private mark allowed in a chat covers: that chat, until Start clean, at most 7 days, and not a task or once", async () => {

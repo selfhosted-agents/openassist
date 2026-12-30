@@ -217,10 +217,11 @@ class Pages:
         newer = offered(self._listed, name, spec)
         postures = [posture for _, posture in settings.tools]
         # An update on offer keeps the list's one line about the plugin; `publisher` stays what the installed build is, which the list vouches for only at its digest.
-        said_of_it = self._listed[name].entry.blurb if (checked or newer) and name in self._listed else ""
+        listed = self._listed[name].entry if (checked or newer) and name in self._listed else None
+        said_of_it, to_try = (listed.blurb, list(listed.examples)) if listed else ("", [])
         return {
             **base, "version": version_of(spec), "source": where.text, "publisher": "checked" if checked else "other",
-            **({"blurb": said_of_it} if said_of_it else {}),
+            **({"blurb": said_of_it} if said_of_it else {}), **({"examples": to_try} if to_try else {}),
             "checked": checked, "tier": plugin.settings.tier_in_force(spec.tier).value,
             "tier_reason": _tier_reason(plugin, checked=checked, where=where, newer=newer),
             "state": state, **({"code": code} if code else {}), **({"sentinel": "unreachable"} if said is None else {}),

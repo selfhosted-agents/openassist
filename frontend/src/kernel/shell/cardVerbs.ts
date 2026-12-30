@@ -70,8 +70,10 @@ export function verbsFor(row: Approval, plugins: readonly Named[] = []): VerbBut
   const destructive = row.tool === "bash" && row.risk === "irreversible" && String(row.rule || "").endsWith("irreversible-needs-approval");
   const host = String(row.rule || "").endsWith("egress-unlisted-asks") ? hostOfCall(row) : "";
   return [
-    { verb: "once", label: row.rule === "TASK:create" ? "Turn on" : row.rule === "TASK:run" ? "Start" : row.rule === "MODE:plan" ? "Approve plan" : "Allow once",
-      approves: true, key: "Y" },
+    { verb: "once", label: row.rule === "TASK:create" ? "Turn on" : row.rule === "TASK:run" ? "Start" : row.rule === "MODE:plan" ? "Approve plan" : isHostCard(row) ? "Allow this endpoint" : "Allow once",
+      approves: true, key: "Y",
+      // A model address stays allowed: every chat call to the model goes there, until it is revoked under Activity > Permissions or forgotten on Models.
+      ...(isHostCard(row) ? { hint: "until you revoke it" } : {}) },
     // No task verb on an endpoint card (no run) or a plan card (approving the plan frees the rest).
     ...(!(takes("run") || takes("mark")) || isHostCard(row) || row.rule === "MODE:plan" ? [] : [{ verb: (takes("mark") ? "mark" : "run") as Verb,
       label: isPrivate(row) ? "For this task" : host ? `Allow ${host} for this task` : "Allow for this task",

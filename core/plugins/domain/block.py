@@ -47,6 +47,9 @@ CHECKED_TOOL_KEYS = ("direction", "default", "card_requires", "ask_only", "off_o
 BLURB = r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,160}"
 #: A tool's note for the model: one line, up to two sentences.
 NOTE = r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,320}"
+#: An example ask the installed plugin's card shows: one plain line of 1 to 100 characters, and one or two of them.
+EXAMPLE = r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,100}"
+MAX_EXAMPLES = 2
 
 
 @dataclass(frozen=True)
@@ -112,6 +115,8 @@ class CheckedEntry:
     load_with: tuple[tuple[str, tuple[str, ...]], ...] = ()
     #: `(tool, read)`: the read run after the tool, on its own ticket, its answer joined to the tool's (`core.agent.dispatch`).
     then: tuple[tuple[str, str], ...] = ()
+    #: One or two things to ask once it is installed, shown on its card. Fictional and generic; not checked, so rewording moves no pin.
+    examples: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -211,7 +216,7 @@ def parse(raw: object, *, checked: bool = False) -> Block:
 
 
 def parse_entry(raw: object) -> CheckedEntry:
-    body = exact(raw, ("name", "tier", "block", "launch"), "entry", optional=("version", "digest", "upstream", "blurb", "notes", "load_with", "then"))
+    body = exact(raw, ("name", "tier", "block", "launch"), "entry", optional=("version", "digest", "upstream", "blurb", "notes", "load_with", "then", "examples"))
     if ("version" in body) == ("digest" in body):
         raise ValueError("entry.version: exactly one of version and digest")
     block, launches = parse(body["block"], checked=True), parse_launch(body["launch"])
@@ -229,7 +234,15 @@ def parse_entry(raw: object) -> CheckedEntry:
         Upstream.from_dict(body["upstream"]) if "upstream" in body else None,
         text(body["blurb"], BLURB, "entry.blurb") if "blurb" in body else "",
         _notes(body.get("notes", {}), tools), _linked(body.get("load_with", {}), tools, "entry.load_with", many=True),
-        tuple((tool, follow) for tool, (follow,) in then))
+        tuple((tool, follow) for tool, (follow,) in then), _examples(body["examples"]) if "examples" in body else ())
+
+
+def _examples(raw: object) -> tuple[str, ...]:
+    """The entry's example asks as written: one or `MAX_EXAMPLES` plain lines (the key is left out for none)."""
+    found = texts(raw, EXAMPLE, "entry.examples")
+    if not 1 <= len(found) <= MAX_EXAMPLES:
+        raise ValueError(f"entry.examples: one or {MAX_EXAMPLES} lines")
+    return found
 
 
 def _linked(raw: object, tools: set[str], where: str, *, many: bool) -> tuple[tuple[str, tuple[str, ...]], ...]:

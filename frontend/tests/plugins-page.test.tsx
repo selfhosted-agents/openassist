@@ -196,6 +196,24 @@ describe("the list", () => {
     expect(screen.getByText("A plugin can serve several spaces. Its switches are the same everywhere.")).toBeTruthy();
   });
 
+  it("tells an installed plugin's example asks, at most two, and none while it needs a folder or cannot answer", async () => {
+    const asks = ["List the files in my Projects folder.", "Create todo.txt with three things for Monday.", "A third ask the card never shows."];
+    serve({ plugins: () => Promise.resolve([
+      { ...FILESYSTEM, examples: asks },
+      { ...GOOGLE, examples: ["What is on my calendar tomorrow?"] },
+      { ...FILESYSTEM, name: "folderless", title: "Folderless", needs_folder: true, examples: ["Never shown yet."] },
+      { ...off("files_not_whole"), examples: ["Never shown off."] },
+    ]) });
+    open();
+    await screen.findByRole("link", { name: "Filesystem" });
+    const told = screen.getAllByTestId("plugin-asks");
+    expect(told).toHaveLength(1);
+    expect(told[0]!.textContent).toBe(`Try asking: ${asks[0]} · ${asks[1]}`);   // the quotes are the <q> element's, drawn by the browser
+    expect(screen.queryByText(/A third ask/)).toBeNull();
+    expect(screen.queryByText(/Never shown/)).toBeNull();
+    expect(screen.queryByText(/calendar tomorrow/)).toBeNull();
+  });
+
   it("draws Installed and Marketplace as the door's two tabs, Installed with its count", async () => {
     serve();
     open();

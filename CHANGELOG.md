@@ -16,6 +16,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   closing box lists it beside "Check it" and "Stop it". Troubleshooting says Docker's logging drivers can ship them elsewhere.
 - `OPENASSIST_PORT` sets the port the console is published on, in the compose file, `install.sh` and the doctor (default
   8080). The installer keeps it in `.env`, and when 8080 is taken it names a free port to use.
+- An installed plugin's card shows one or two example asks ("Try asking"), from a new `examples` field of the checked
+  list's entries; it is not part of what a pin checks. A new docs page, Your first ten minutes, is linked from the
+  install's closing lines.
 
 ### Changed
 - `OPENASSIST_HOME` is the one root of `env/`, `backups/` and `logs/`: `deploy/backup.sh` and `deploy/keep-logs.sh` follow
@@ -23,6 +26,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   `docs/reference/cli.md` lists all of them and says what a second stack needs.
 - The closing box of an install with `COMPOSE_PROJECT_NAME` set prints its commands with the project named.
 - `.env.example` leaves `OPENASSIST_PORT` commented: compose reads the same `.env`, where it now means the published port.
+- Memory says in one line what Add a fact and Tidy memory now do, and the curation job's text on the Tasks page is cut
+  to what it does and when to read it.
+- The install and the first-run model step say whether an Ollama is already running on this machine ("found Ollama
+  running on this machine at 127.0.0.1:11434", or that none answered on loopback), and that neither the install nor
+  OpenAssist starts Ollama or loads a model.
 
 ### Fixed
 - The installer and the doctor read `.env` as compose does: an inline `# comment`, quotes and `export` no longer break
@@ -30,6 +38,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   stack named only by `COMPOSE_PROJECT_NAME` in `.env` is that stack for the logs, the closing box and the doctor.
 - A release install no longer moves `openassist*:local` under a running container of another project: the tag stays where
   it is, with a warning, when the release's image differs.
+- A model address card offers **Allow this endpoint** (revocable under Activity > Permissions), not Allow once; Models shows a refused call's own message, and a 403 naming the host reads "the endpoint refused this machine", not "Key refused".
 
 ## [0.1.2] - 2026-12-30
 

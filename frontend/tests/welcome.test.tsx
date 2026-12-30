@@ -335,6 +335,15 @@ describe("the model", () => {
     expect([...pick.options].map((o) => o.value), "the value stays the model's own name").toEqual(["qwen2.5:7b-instruct", "qwen2.5:14b-instruct", "phi3:mini"]);
   });
 
+  it("says Ollama is one already running here that OpenAssist did not start, and that it loaded no model, before and after it answers", async () => {
+    await toModel();
+    const row = screen.getByRole("radio", { name: /Ollama/ });
+    expect(row.textContent).toContain("Uses an Ollama already running on this machine. OpenAssist does not install or start it.");
+    fireEvent.click(row);
+    const found = await screen.findByTestId("found-ollama");
+    expect(found.textContent).toMatch(/^Found Ollama running on this machine, with \d+ models? already pulled\. OpenAssist did not start it or load a model\.$/);
+  });
+
   it("says, when Ollama has no models, to pull one that can use tools", async () => {
     listed = () => Promise.resolve({ models: [] });
     await toModel();

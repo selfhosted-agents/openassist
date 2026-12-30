@@ -24,8 +24,10 @@ this machine, on your own key, anything else.
 
 - A key goes to the vault at once. It is never returned, logged, written to the events table or kept in your
   browser: the screen can say *configured*, never *what*.
-- A base URL files an approval and waits: it changes where your content may go, so a card shows the exact host and
-  nothing reaches it until you approve.
+- A base URL files an approval and waits: a card shows the exact host and nothing reaches it until you press **Allow
+  this endpoint**, which stands until you revoke it under **Activity > Permissions** (that forgets the key too).
+- A server on this machine is `host.docker.internal`, not localhost. If it only answers to localhost, give it an API
+  key and paste that key here. A refused call shows the endpoint's own first line.
 - **Test** makes one real call and bills it.
 - **Forget** drops the key and the approved endpoint at once, with no approval: what leaves the box stops for a
   tap, what stops leaving does not.
@@ -51,8 +53,6 @@ on what disconnecting does). `openassist connect` in a terminal lists what could
 
 **background tasks at once** — `subagents.slots`, Settings › Assistant. A stepper up to the machine's cap (`max_subagent_slots` in the policy file).
 
-
-**task schedule** — on a task's page: every day, weekdays, or once a week, at a time, in your time zone or the task's own. The next run is shown beside it.
 
 **tidy memory now** — the Memory page's head: shows what the tidy-up would change in today's notes; Tidy up makes it, with one Undo.
 

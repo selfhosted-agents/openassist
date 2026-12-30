@@ -3,6 +3,7 @@
   "tier": "low",
   "version": "0.18.3",
   "blurb": "Read your Obsidian vault: notes, tags, links and recent changes, from the one folder you pick. Reads only.",
+  "examples": ["What did I write about the garden project last month?", "List my notes tagged #todo."],
   "block": {
     "version": 1,
     "servers": {

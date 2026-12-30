@@ -2,6 +2,7 @@
   "name": "github",
   "tier": "medium",
   "blurb": "Repos, issues and pull requests.",
+  "examples": ["List the open issues in alice/widgets, newest first.", "Summarise the latest pull request in alice/widgets."],
   "digest": "sha256:f6056fc10bfffcc8c81a6417a2e9ca12808647e8dd6049642a4feaadee0e0f8a",
   "block": {
     "version": 1,

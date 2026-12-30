@@ -2,6 +2,7 @@
   "name": "filesystem",
   "tier": "low",
   "blurb": "Folders you pick on this computer. The reference MCP filesystem server.",
+  "examples": ["List the files in my Projects folder and say which changed this week.", "Create todo.txt in my Projects folder with three things for Monday."],
   "digest": "sha256:7030b3d30ca1e662313e3e72cf60fbcd3fb16a337cfda12b59a167686eaa4dae",
   "block": {
     "version": 1,

@@ -2,6 +2,7 @@
   "name": "documents",
   "tier": "low",
   "blurb": "PDF, Word, PowerPoint and Excel files in folders you pick, read as text. MarkItDown.",
+  "examples": ["Summarise /mnt/reports/q3-summary.pdf in five bullet points.", "Read /mnt/reports/budget-2026.xlsx and say what each sheet holds."],
   "digest": "sha256:f525ad3dfd3a2637b2ccb3c516d66f3a5d958a7316c31601106f1e9308a51b5b",
   "block": {
     "version": 1,

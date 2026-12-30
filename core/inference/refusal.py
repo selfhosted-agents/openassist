@@ -2,7 +2,9 @@
 
 A provider's 401, or a 403 not about one model, is its word on the key: every model behind the slug is
 skipped for `REPROBE_S`, and `standing` reports it. hostd's own 401/403 never comes here. Lifted by
-`chain.mark_ok` or `clear`. One row per model, plus `<slug>/` for a refusal with no member."""
+`chain.mark_ok` or `clear`. One row per model, plus `<slug>/` for a refusal with no member.
+
+A 403 that names the host (`about_the_host`) is the endpoint's word on this machine, not on the key: it is no mark here."""
 
 from __future__ import annotations
 
@@ -11,11 +13,13 @@ import sqlite3
 
 from core.types import now_ms
 
-__all__ = ["KEY_REFUSED", "NO_ACCESS", "REPROBE_S", "about_the_model", "provider_word", "refused", "mark", "clear", "standing"]
+__all__ = ["HOST_REFUSED", "KEY_REFUSED", "NO_ACCESS", "REPROBE_S", "about_the_host", "about_the_model", "provider_word", "refused", "mark", "clear", "standing"]
 
 KEY_REFUSED = "key refused"
 #: The reason of a member whose provider took the key and refused that one model (`about_the_model`).
 NO_ACCESS = "no access (403)"
+#: The reason of a call whose 403 says the endpoint will not answer this machine's host (`about_the_host`): it cools like a failing provider, and no key is blamed.
+HOST_REFUSED = "host refused"
 #: Seconds the chain leaves a refused provider alone before asking it once more.
 REPROBE_S = 3600.0
 
@@ -49,6 +53,16 @@ def about_the_model(status: int | str | None, said: str) -> bool:
     if _ABOUT_THE_KEY.search(body):
         return False
     return bool(_NAMES_A_MODEL.search(body) or (_GENERIC_CODE.search(body) and _MODEL_WORD.search(body)))
+
+
+#: An endpoint's own words for a caller whose Host it will not serve ("Host host.docker.internal is not allowed. Without an API key this server only answers to localhost",
+#: "Invalid host header"): the 403 is about the address the call came in under, so a replaced key would change nothing.
+_NAMES_THE_HOST = re.compile(r"\bhost\b[^\n]{0,120}?\bnot (?:allowed|permitted|trusted)|invalid host|disallowed ?host|only answers? to localhost", re.IGNORECASE)
+
+
+def about_the_host(status: int | str | None, said: str) -> bool:
+    """Is this the endpoint's 403 on the host this machine reached it as, not on the key? `said` is the endpoint's words, never our sentence."""
+    return status == 403 and bool(_NAMES_THE_HOST.search(said or ""))
 
 
 def provider_word(slug: str) -> str:

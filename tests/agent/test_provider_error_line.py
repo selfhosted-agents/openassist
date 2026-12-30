@@ -7,6 +7,7 @@ import json
 import time
 
 import httpx2
+import pytest
 
 from core.agent.turn import AgentLoop
 from core.inference import model as model_mod
@@ -122,6 +123,19 @@ def test_a_cloud_provider_s_body_never_reaches_the_line(fake_hostd):
         assert str(exc).endswith('"}}') and "routed attempt" in str(exc)
     else:
         raise AssertionError("a refused call did not raise")
+
+
+def test_a_403_that_names_the_host_is_not_called_a_refused_key_and_its_body_stays_out_of_the_line(fake_hostd):
+    """A router that answers a container as host.docker.internal with a 403 about the host: the key is fine, and the thread never carries the router's words."""
+    fake_hostd.on(CUSTOM, refusal(403, 'the provider answered 403: {"detail":"Host host.docker.internal is not allowed. '
+                                       'Without an API key this server only answers to localhost"}'))
+    client = model_mod.ProviderClient("custom", local_only=False, budget_remaining_usd=0.0)
+    with pytest.raises(model_mod.ModelUnavailable) as caught:
+        client.chat([{"role": "user", "content": "hi"}], model="openai/gpt-oss-20b")
+    assert caught.value.human == "gpt-oss-20b did not answer: the router refused this machine (403)"
+    assert "key" not in caught.value.human and "localhost" not in caught.value.human
+    plain = model_mod.provider_error_line("m", "custom", status=403, retry_after_s=None, host_only=False)
+    assert plain == "m did not answer: the router refused the key (403)", "control: a 403 that names nothing is still the key's"
 
 
 def test_a_provider_line_quotes_at_most_two_hundred_redacted_characters():

@@ -545,6 +545,14 @@ def declared_free_on_the_pending_card(conn: sqlite3.Connection, slug: str) -> bo
     return None if row is None else declared_free_in_digest(row["input_digest"])
 
 
+def endpoint_cards_denied(conn: sqlite3.Connection) -> set[str]:
+    """The providers whose latest decided `PROVIDER:endpoint` card was a no: the Models row says the address was not allowed, not that it has none."""
+    rows = conn.execute(
+        "SELECT trace_id, decision FROM approvals WHERE id IN (SELECT MAX(id) FROM approvals WHERE rule = ? AND decided_at IS NOT NULL GROUP BY trace_id)",
+        ("PROVIDER:endpoint",)).fetchall()
+    return {str(trace).removeprefix("provider-endpoint:") for trace, decision in rows if decision == "denied"}
+
+
 def file_provider_endpoint(conn: sqlite3.Connection, *, slug: str, base_url: str,
                            host: str, by: str, free: bool = False) -> int | None:
     """Pointing this machine at a new model endpoint files a question; nothing is granted here.

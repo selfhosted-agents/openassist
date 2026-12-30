@@ -43,6 +43,12 @@ describe("a provider that answers every try with an error", () => {
     expect(standing({ ...READY, last_auth: "refused" }, null, "silent")?.word).toBe("Key refused \u2014 replace the key");
   });
 
+  it("says an endpoint that refused this machine's host did, in a listing or in a chat's own call, and never as a refused key", () => {
+    expect(standing({ ...READY, last_auth: "refused" }, null, "refused-host")).toEqual({ word: "Endpoint refused this machine", tone: "signal" });
+    expect(standing({ ...READY, trouble: { reason: "host refused" } }, null)).toEqual({ word: "Endpoint refused this machine", tone: "signal" });
+    expect(troubleWords("host refused")).toBe("Endpoint refused this machine");
+  });
+
   it("keeps the refused key as the first thing it says", () => {
     expect(standing({ ...READY, last_auth: "refused", trouble: { reason: "failing (502)" } }, null)?.word).toBe("Key refused — replace the key");
   });

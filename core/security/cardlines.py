@@ -68,6 +68,7 @@ class Facts:
     spaces: tuple[str, ...] = ()    # the titles of the spaces another space's plugin is in
     here: str = ""                  # the title of the chat's own space, "" for none
     said: str = ""                  # the queue's own words for a shell line read whole ("Create folder notes in work"), from the bound call
+    known_host: str = ""            # on a model address card: `another` when another provider already points at the host, `this` when only this one does, "" for a host none does
 
 
 def host_of(arguments: Mapping[str, object] | None) -> str:
@@ -152,6 +153,12 @@ def _unlisted(f: Facts) -> Lines:
                  "Fine if you recognise the site")
 
 
+def _endpoint(f: Facts) -> Lines:
+    """The card a model address files: the host is "new" only where no provider uses it, and the card names a host a provider already uses as that."""
+    why = {"another": "Another provider already points at this host", "this": "This provider already points at this host"}.get(f.known_host, "Questions would go to a host you haven't used")
+    return Lines("Use a new model address", why, "Your questions and notes go to that host", "Allow if you added this address")
+
+
 #: THE REWRITE TABLE (design §1), one entry per rule a card can ask under; a rule with cases picks its case from the facts.
 _TABLE: dict[str, Lines | Callable[[Facts], Lines]] = {
     SPACE_RULE: _elsewhere,
@@ -183,8 +190,7 @@ _TABLE: dict[str, Lines | Callable[[Facts], Lines]] = {
                          "Allow if you set this task up"),
     "TASK:run": Lines("Start one run of this task", "A task needs your yes to start", "It runs now, with the task's own tools",
                       "Allow if you meant to run it"),
-    "PROVIDER:endpoint": Lines("Use a new model address", "Questions would go to a host you haven't used", "Your questions and notes go to that host",
-                               "Allow if you added this address"),
+    "PROVIDER:endpoint": _endpoint,
     "MODEL:delete": Lines("Delete a downloaded model", "Deleting a model can't be undone", "You'd need to download it again",
                           "Fine if you don't need it"),
     "cloud-ask-needs-grant": Lines("Send this chat to a cloud model", "This chat's model runs outside this machine", "Your words and notes leave this machine",

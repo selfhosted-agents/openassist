@@ -16,7 +16,7 @@ import TurnInspector from "../src/surfaces/chat/TurnInspector";
 import { traceRows } from "../src/surfaces/chat/traceRows";
 import type { TraceStep } from "../src/contract/wire";
 import type { Turn } from "../src/kernel/lib/turntypes";
-import { listingWords } from "../src/surfaces/models/parts";
+import { endpointSaid, hostRefused, listingWords } from "../src/surfaces/models/parts";
 import { NEW } from "../src/surfaces/tasks/words";
 import { SLOW_FIRST, WorkingLine } from "../src/surfaces/chat/TurnParts";
 
@@ -195,12 +195,65 @@ describe("small sentences held to what the product does", () => {
       expect(said).not.toMatch(/[{}]|PRESENT|gate/);
     });
 
-    it("says only the status of any other answer that carries a body, and keeps a sentence the product wrote", () => {
-      expect(listingWords(`the provider answered 401: {"error":"bad key"}`)).toBe("It refused the request (401). Check the key under Edit.");
+    it("says the status of any other answer that carries a body, quotes the endpoint's own first line as its words, and keeps a sentence the product wrote", () => {
+      expect(listingWords(`the provider answered 401: {"error":"bad key"}`)).toBe("It refused the request (401). It said: \u201cbad key\u201d. Check the key under Edit.");
       expect(listingWords(`the provider answered 418: {"x":1}`)).toBe("It answered with an error (418) when asked which models it has.");
+      expect(listingWords(`the provider answered 500: {"error":{"message":"the model is loading"}}`)).toBe("It answered with an error (500) when asked which models it has. It said: \u201cthe model is loading\u201d.");
       const ours = "custom answered 502 when asked what it serves: the endpoint is failing, not your request.";
       expect(listingWords(ours)).toBe(ours);
       expect(listingWords("custom could not be reached. If it runs on this machine, check that it is running.")).toBe("custom could not be reached. If it runs on this machine, check that it is running.");
+    });
+  });
+
+  describe("the endpoint's own message beside the status", () => {
+    const SHIM = "Host host.docker.internal is not allowed. Without an API key this server only answers to localhost";
+
+    it("says an endpoint that refused this machine's host did, with its words, and does not blame the key", () => {
+      const said = listingWords(`the provider answered 403: {"detail":"${SHIM}"}`);
+      expect(said).toBe(`The endpoint refused this machine (403). It said: \u201c${SHIM}\u201d. If it only answers to localhost, give it an API key and paste it under Edit.`);
+      expect(said).not.toMatch(/Key refused|Check the key/);
+      expect(hostRefused(`the provider answered 403: ${SHIM}`)).toBe(true);
+      expect(hostRefused(`the provider answered 401: ${SHIM}`)).toBe(false);
+      expect(hostRefused(`the provider answered 403: {"error":"bad or missing bearer token"}`)).toBe(false);
+      expect(hostRefused(null)).toBe(false);
+    });
+
+    it("takes the sentence from a JSON body, a plain body or a body cut before it closed, only its first line, and cuts a long one at a word", () => {
+      expect(endpointSaid(`the provider answered 403: ${SHIM}\nsecond line`)).toBe(SHIM);
+      expect(endpointSaid(`the provider answered 403: [{"error":{"message":"Permission denied on resource"}}]`)).toBe("Permission denied on resource");
+      expect(endpointSaid(`the provider answered 403: {"message":"Blocked request.\\nsecond","trace":"` + "x".repeat(900))).toBe("Blocked request.");
+      expect(endpointSaid(`the provider answered 403: {"x":{"y":1}}`)).toBe("");
+      expect(endpointSaid("custom could not be reached.")).toBe("");
+      const long = endpointSaid(`the provider answered 403: {"detail":"${"word ".repeat(80)}"}`);
+      expect(long.length).toBeLessThanOrEqual(161);
+      expect(long.endsWith("word\u2026")).toBe(true);
+    });
+
+    it("still gives its first line when the error was cut at the cap inside the detail, before the string closed", () => {
+      const cut = `the provider answered 403: {"detail":"${SHIM}.\\n${"more words ".repeat(80)}`.slice(0, 600);
+      expect(cut).toHaveLength(600);
+      expect(cut).not.toMatch(/"\}?$/);
+      expect(endpointSaid(cut)).toBe(`${SHIM}.`);
+      expect(listingWords(cut)).toBe(`The endpoint refused this machine (403). It said: \u201c${SHIM}.\u201d. If it only answers to localhost, give it an API key and paste it under Edit.`);
+      expect(endpointSaid(`the provider answered 403: {"detail":"cut mid-escape\\`)).toBe("cut mid-escape");
+      expect(endpointSaid(`the provider answered 403: {"detail":"cut mid-unicode \\u00`)).toBe("cut mid-unicode u00");
+    });
+
+    it("does not throw on a body that is not valid JSON: a bad escape or a raw newline inside the message", () => {
+      expect(() => endpointSaid(`the provider answered 500: {"detail":"bad \\q escape \\u00e9 and a raw\nnewline"}`)).not.toThrow();
+      expect(endpointSaid(`the provider answered 500: {"detail":"bad \\q escape \\u00e9 and a raw\nnewline"}`)).toBe("bad q escape \u00e9 and a raw");
+      expect(endpointSaid(`the provider answered 500: {"message":"tab\there,\nsecond", oops}`)).toBe("tab here,");
+      expect(endpointSaid(`the provider answered 500: {"detail":`)).toBe("");
+      expect(() => listingWords(`the provider answered 403: {"detail":"\\x \\u12 {{ \n"`)).not.toThrow();
+    });
+  });
+
+  describe("an address the owner did not allow", () => {
+    it("says it was not allowed, not that it has none, once its card was denied", () => {
+      const raw = `the provider answered 403: {"detail":"'custom' has no endpoint. The catalog row leaves \`base_url\` null on purpose — set one"}`;
+      expect(listingWords(raw, false, true)).toBe("Its address was not allowed. Press Edit to ask for it again.");
+      expect(listingWords(raw, false, false)).toBe("It has no address yet. Press Edit and type its address.");
+      expect(listingWords(raw, true, true)).toBe("Waiting for your OK on its address card below. It lists its models once you allow it.");
     });
   });
 

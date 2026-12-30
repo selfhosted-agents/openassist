@@ -591,6 +591,21 @@ remote_engine() {
   case "$host" in ""|unix://*) return 1 ;; *) return 0 ;; esac
 }
 
+# Says whether an Ollama is already running on this machine. It names what is there and never what the install did: the install does not
+# install or start Ollama, and loads no model; the console finds one that is running. `deploy/doctor.py` says whether the containers reach it.
+note_ollama() {
+  local port
+  command -v curl >/dev/null 2>&1 || return 0
+  # The port compose reads: the environment first, then `.env` (quotes and an inline comment dropped); anything but digits is the default.
+  port="${OPENASSIST_OLLAMA_PORT:-$(sed -n 's/^OPENASSIST_OLLAMA_PORT=//p' "$1/.env" 2>/dev/null | sed "s/[[:space:]]#.*//; s/[\"']//g; s/[[:space:]]//g" | head -n 1 || true)}"
+  case "$port" in ""|*[!0-9]*) port=11434 ;; esac
+  if curl -fsS --max-time 2 "http://127.0.0.1:$port/api/version" >/dev/null 2>&1; then
+    say OK "found Ollama running on this machine at 127.0.0.1:$port (the install did not start it and loads no model)"
+  else
+    say note "no Ollama answered on 127.0.0.1:$port; if it listens on the Docker bridge instead, the doctor checks it after the start. The install adds none"
+  fi
+}
+
 # The Docker bridge's gateway, kept in `.env` as OPENASSIST_OLLAMA_BIND_IP ONLY WHEN it is the host address above: then it is where Ollama on
 # this machine must listen, and the console names it in that fix (core/inference/ollama_reach.py). Docker Engine on this machine only: on a
 # Mac, Docker Desktop or a remote engine the line is removed, so no other address reaches the sentence. Rewritten each run, since it is derived.
@@ -964,6 +979,7 @@ main() {
   settle_host_ip "$repo"
   settle_bridge_ip "$repo"
   settle_docker_gid "$repo"
+  note_ollama "$repo"
 
   echo "  starting (waits for every service to report healthy)"
   bash deploy/keep-logs.sh "$(compose_project)"
@@ -987,10 +1003,11 @@ OpenAssist is running at http://127.0.0.1:$PORT
   1. Open that address. The first screen makes your account (username and password) and signs you in;
      only the first account can be made that way.
   2. Walk the setup steps it opens next. Step 3 adds a model: paste a provider key, or pick Ollama on
-     this machine (no key). Settings > Setup and data runs them again.
+     this machine, if it is already running (no key). Settings > Setup and data runs them again.
 
   Check it any time:  $(project_env)./install.sh doctor
   Watch its logs:     $(project_env)./install.sh logs [service]      (Ctrl-C stops watching, not the stack)
+  First ten minutes:  https://selfhosted-agents.github.io/openassist/get-started/first-ten-minutes/
   Stop it:            docker compose $(project_flag)down      (never add -v: it deletes the vault and its only key)
 EOF
   if [ "$release" -eq 1 ]; then

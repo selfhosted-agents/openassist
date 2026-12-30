@@ -38,6 +38,7 @@ __all__ = [
     "takes_images",
     "resolve_base_url",
     "configured_urls",
+    "providers_at_host",
     "assert_endpoint_admitted",
     "assert_provider_admitted",
     "assert_model_is_priced",
@@ -245,6 +246,16 @@ def configured_urls() -> list[str]:
     """Where every catalog row answers now (`resolve_base_url`): the endpoints the owner configured, for a screen that must not name any other. Empty when the store will not read."""
     try:
         return [url for row in catalog() if row.get("slug") and (url := resolve_base_url(row["slug"], None, row))]
+    except NotAdmitted:
+        return []
+
+
+def providers_at_host(url: str) -> list[str]:
+    """The slugs of the catalog rows that answer at this URL's host now, each at `resolve_base_url`'s address (an approved one wins over the shipped one): who already points at it.
+    Empty when the URL or the catalog or the store cannot be read."""
+    try:
+        host = _host_port(url)[1]
+        return [row["slug"] for row in catalog() if row.get("slug") and (there := resolve_base_url(row["slug"], None, row)) and _host_port(there)[1] == host]
     except NotAdmitted:
         return []
 

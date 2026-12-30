@@ -15,7 +15,7 @@ import { TierMark } from "../../kernel/ui/Tier";
 import { KeyRefusedTag } from "./KeyRefused";
 import { State, type RoomState } from "./State";
 import type { Plugin } from "./types";
-import { NEEDS_FOLDER, OFFER_SAME_ROW, SENTINEL_SILENT, STEP_WORDS, WAITING_OK, updateTo } from "./words";
+import { ASKS_SHOWN, NEEDS_FOLDER, OFFER_SAME_ROW, SENTINEL_SILENT, STEP_WORDS, TRY_ASKING, WAITING_OK, updateTo } from "./words";
 
 /* The list's rows as last read: a plugin's page draws its head, line, risk and source from its row at once while its own read is on its way. */
 const seen = new Map<string, Plugin>();
@@ -30,6 +30,8 @@ export function PluginRow({ plugin, spaces, room }: { plugin: Plugin; spaces: re
   /* A SENTENCE FOR A STATE (off, drift) GOES UNDER THE NAME ON A PHONE: in the state column its width took the name's, and the name was drawn at no width
      under it. From a tablet up the columns have the room. */
   const says = !onItsWay && (plugin.state === "off" || plugin.state === "drift");
+  /* THE "NOW TRY THIS" STEP: what the plugin lets you ask, on a plugin that is installed and can answer. */
+  const asks = plugin.state === "installed" && !plugin.needs_folder ? (plugin.examples ?? []).slice(0, ASKS_SHOWN) : [];
   return (
     <li className="relative grid min-h-[3.5rem] grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 border-t border-line px-4 py-3 first:border-0
       hover:bg-surface-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto]">
@@ -54,6 +56,11 @@ export function PluginRow({ plugin, spaces, room }: { plugin: Plugin; spaces: re
             </Link>
           </p>
         ) : plugin.blurb ? <p className="m-0 mt-0.5 text-meta text-fg-dim"><Shown text={plugin.blurb} /></p> : null}
+        {asks.length ? (
+          <p data-testid="plugin-asks" className="m-0 mt-0.5 text-meta text-fg-dimmer">
+            {TRY_ASKING}: {asks.map((ask, i) => <span key={ask}>{i ? " · " : ""}<q><Shown text={ask} /></q></span>)}
+          </p>
+        ) : null}
         {plugin.sentinel === "unreachable" ? <p className="m-0 mt-0.5 text-meta text-fg-dimmer">{SENTINEL_SILENT}</p> : null}
         {/* On a phone the refused key is under the name, where the row has room for it; from a tablet up it sits by the state. */}
         {plugin.key_refused ? <p className="m-0 mt-1 sm:hidden"><KeyRefusedTag plugin={plugin} /></p> : null}

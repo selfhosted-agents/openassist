@@ -133,14 +133,19 @@ export function slowStartWords(ms?: number | null): string | null {
   return typeof ms === "number" && ms > SLOW_START_MS ? `slow to start: about ${Math.round(ms / 1000)} s` : null;
 }
 
+/** What a provider's pill says when its endpoint will not answer the host this machine reaches it as (`core/inference/refusal.py`, `HOST_REFUSED`). */
+const HOST_REFUSED = "Endpoint refused this machine";
+
 /** The fields of a provider's row (`GET /providers`) that say whether it answers: one reading for the Models page and the first-run steps, so the two never disagree about "Connected". */
 export type Standable = { state: string; last_auth?: "ok" | "refused" | "unknown"; trouble?: { reason: string; said?: string | null } | null };
 
 /** What a held provider can do now, in the catalog's own state, and the hue that says so: only `ready`, not refused and not failing its own listing is Connected, drawn as the prototype draws it
  *  (`tag here`, green, with the check, and not shown on a phone); a ready provider whose key was refused says to replace it. A host that waits on the owner says so
  *  only while its card does (`waits`); `null` is a read of the cards not back yet, which says nothing rather than guess. */
-export function standing(p: Standable, waits: boolean | null, asked?: "checking" | "silent" | "unreachable" | "unasked"): { word: string; tone: "here" | "signal" | "neutral" } | null {
+export function standing(p: Standable, waits: boolean | null, asked?: "checking" | "silent" | "unreachable" | "unasked" | "refused-host"): { word: string; tone: "here" | "signal" | "neutral" } | null {
   if (p.state === "ready") {
+    /* AN ENDPOINT THAT REFUSED THIS MACHINE'S HOST (a 403 that names it): the key is not the trouble, so it is not told to replace it. */
+    if (asked === "refused-host") return { word: HOST_REFUSED, tone: "signal" };
     if (p.last_auth === "refused") return { word: "Key refused — replace the key", tone: "signal" };
     /* CONNECTED IS A CLAIM ABOUT ANSWERING: a provider that returned an error to every try is set up, and it is not answering. */
     if (p.trouble) return { word: troubleWords(p.trouble.reason), tone: "signal" };
@@ -163,6 +168,7 @@ export function standing(p: Standable, waits: boolean | null, asked?: "checking"
 /** A failed call's reason as the pill says it: the status when there is one ("Not answering · 502"). */
 export function troubleWords(reason: string): string {
   const code = /\((\d{3})\)/.exec(reason)?.[1];
+  if (reason === "host refused") return HOST_REFUSED;
   if (reason === "unreachable") return "Not reachable";
   if (reason === "timed out") return "Timed out";
   if (reason === "slow") return "Too slow";

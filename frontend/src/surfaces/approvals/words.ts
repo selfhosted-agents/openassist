@@ -79,6 +79,8 @@ export function decidedTag(row: Approval): { words: string; stop: boolean } {
 export function decidedReach(row: Approval): string | null {
   /* A task's card turns it on or starts a run: "once" is a reach of a call's, and says nothing true of either. */
   if (row.decision !== "approved" || row.kind === "task_create" || row.kind === "task_run") return null;
+  /* A model address stays allowed until it is revoked: it is no one call's. */
+  if (row.kind === "endpoint") return "until you revoke it";
   return row.scope === "run" || row.scope === "mark" ? "for this task" : row.scope === "always" ? "set to Allow" : "once";
 }
 

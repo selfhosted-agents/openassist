@@ -372,6 +372,64 @@ describe("a provider that answers every try with an error", () => {
   });
 });
 
+describe("a provider whose endpoint refused the call", () => {
+  const SHIM = "Host host.docker.internal is not allowed. Without an API key this server only answers to localhost";
+
+  it("shows the endpoint's own message beside the status, says the endpoint refused this machine, and does not say Key refused", async () => {
+    const w = world({ providers: [CUSTOM] });
+    w.listing = () => Promise.reject(new Error(`the provider answered 403: {"detail":"${SHIM}"}`));
+    serve(w);
+    open();
+    const pill = await screen.findByText("Endpoint refused this machine");
+    expect(pill.className).toMatch(/badge-signal|signal/);
+    const line = await screen.findByRole("alert");
+    expect(line.textContent).toBe(`The endpoint refused this machine (403). It said: \u201c${SHIM}\u201d. If it only answers to localhost, give it an API key and paste it under Edit.`);
+    expect(screen.queryByText(/Key refused/)).toBeNull();
+    expect(screen.queryByText("Connected")).toBeNull();
+  });
+
+  it("shows the endpoint's message beside a refused key's status too, and keeps Key refused for the key", async () => {
+    const w = world({ providers: [{ ...CUSTOM, last_auth: "refused" }] });
+    w.listing = () => Promise.reject(new Error(`the provider answered 401: {"error":"bad or missing bearer token"}`));
+    serve(w);
+    open();
+    expect((await screen.findByRole("alert")).textContent).toBe("It refused the request (401). It said: \u201cbad or missing bearer token\u201d. Check the key under Edit.");
+    expect(screen.getByText("Key refused — replace the key")).toBeTruthy();
+  });
+
+  it("says a chat's own refusal of this machine in the pill, not Not answering", async () => {
+    serve(world({ providers: [{ ...CUSTOM, trouble: { reason: "host refused", said: null } }] }));
+    open();
+    expect(await screen.findByText("Endpoint refused this machine")).toBeTruthy();
+    expect(screen.queryByText(/Not answering|Key refused/)).toBeNull();
+  });
+});
+
+describe("a provider whose address the owner did not allow", () => {
+  const refusal = `the provider answered 403: {"detail":"'custom' has no endpoint. The catalog row leaves base_url null on purpose"}`;
+  const DENIED = { ...CUSTOM, state: "needs-endpoint", endpoint_source: null, base_url: null, endpoint_denied: true };
+
+  it("says its address was not allowed, not that it has no address yet", async () => {
+    serve(world({ providers: [DENIED], listing: () => Promise.reject(new Error(refusal)) }));
+    open();
+    expect(await screen.findByText("Its address was not allowed. Press Edit to ask for it again.")).toBeTruthy();
+    expect(screen.queryByText(/no address yet/)).toBeNull();
+  });
+
+  it("says it has no address yet while nobody was asked", async () => {
+    serve(world({ providers: [{ ...DENIED, endpoint_denied: false }], listing: () => Promise.reject(new Error(refusal)) }));
+    open();
+    expect(await screen.findByText("It has no address yet. Press Edit and type its address.")).toBeTruthy();
+  });
+
+  it("says the same on a row that holds no key", async () => {
+    serve(world({ providers: [{ ...DENIED, has_key: false, state: "needs-endpoint" }] }));
+    open();
+    expect(await screen.findByText("Its address was not allowed")).toBeTruthy();
+    expect(screen.queryByText("Not set up")).toBeNull();
+  });
+});
+
 describe("a provider that does not answer when it is asked what it serves", () => {
   it("is not Connected: its key may be fine and the provider is stopped, so the pill says Not answering and the page says it in a sentence", async () => {
     const w = world({ providers: [CUSTOM] });
@@ -450,6 +508,16 @@ describe("a host card waiting on a provider", () => {
     expect(screen.getAllByText("let custom answer at stub.example"), "drawn once, on its row").toHaveLength(1);
   });
 
+  it("offers Allow this endpoint, a standing choice, and never Allow once", async () => {
+    const waiting = { ...CUSTOM, state: "needs-endpoint", endpoint_source: null };
+    serve(world({ providers: [waiting], cards: [HOST_CARD], listing: () => Promise.reject(new Error("host not admitted")) }));
+    open();
+    const allow = await screen.findByRole("button", { name: /^Allow this endpoint/ });
+    expect(allow.textContent).toContain("until you revoke it");
+    expect(screen.queryByRole("button", { name: /Allow once/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Don't allow/ })).toBeTruthy();
+  });
+
   it("is drawn under the list only when no row is its provider's", async () => {
     serve(world({ providers: [CUSTOM], cards: [{ ...HOST_CARD, trace_id: "provider-endpoint:gone" }] }));
     open();
@@ -477,10 +545,11 @@ describe("FreeLLMAPI", () => {
     expect(url.placeholder).toBe(ROUTER);
     expect(url.value).toBe("");
     expect(screen.getByText(/host\.docker\.internal, not localhost/)).toBeTruthy();
-    // A custom endpoint with no suggestion keeps the generic placeholder.
+    // A custom endpoint with no suggestion keeps the generic placeholder, and says the same about reaching this machine and when a key is needed.
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit Custom" }));
     expect(((await screen.findByLabelText("base URL")) as HTMLInputElement).placeholder).toBe("https://…/v1");
+    expect(screen.getByText("A server on this machine is reached as host.docker.internal, not localhost. If it only answers to localhost, give it an API key and paste that key here.")).toBeTruthy();
   });
 
   it("offers its own auto model as the first of the chain once its host is approved, and writes the chain when taken", async () => {
