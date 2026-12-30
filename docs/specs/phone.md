@@ -81,14 +81,16 @@ flowchart LR
 1. A run pauses on a card. `about_pause` in `core/agent/loop/nudge.py` already decides whether to tell you and keeps
    quiet hours; today it logs `no_channel`.
 2. Delivery is a channel: a web push adapter in the channels service, behind `ports.Channel` like Discord. hostd lends
-   it the VAPID key as it lends a bot token; it leaves through smokescreen-channels, whose list gains Apple's push
-   hosts. The console gains no route out: rt-36 stays two calls.
+   it the VAPID key as it lends a bot token; it leaves through smokescreen-channels, whose list gains only the browsers' push services
+   (`*.push.apple.com`, `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.notify.windows.com`); private
+   addresses stay refused. The console gains no route out: rt-36 stays two calls.
 3. The payload is the nudge's words, the tool's name and the card's link, never its arguments or what the run read: a
-   lock screen shows it (the rule `notify.ts` keeps). It is encrypted to the phone; Apple sees only that one was sent.
+   lock screen shows it (the rule `notify.ts` keeps). It is encrypted to the phone; the push service sees only that one was sent.
 4. A tap opens the app on the card, fetched over the tailnet: the console's `ApprovalCard`, exact action, seen-box rule,
    the same verbs and fingerprint.
-5. The answer passes the one gate, `require_presence` in `core/api/v1/account.py`. Off the box, `approvals.reauth` `auto`
-   reads `risky`: a high-stakes card asks the password. Phase 3 adds a passkey as a second proof the gate takes, its
+5. The answer passes the one gate, `require_presence` in `core/api/v1/account.py`. Over the tailnet's HTTPS,
+   `approvals.reauth` `auto` reads `off`, so signed in is enough (decision 2). `risky` or `always` in Settings › Advanced
+   make a high-stakes card, or every allow, ask the password. Phase 3 adds a passkey as a second proof those levels take, its
    WebAuthn challenge bound to the card's fingerprint, so Face ID signs that card and no other.
 
 Push is turned on by a tap in Settings › Notifications, signed in; an API token cannot enrol. Each enrolment is listed
@@ -123,7 +125,7 @@ other session. Phase 2 adds removing its push enrolment; phase 4, its passkey an
 
 Your data lives in Docker volumes (`state`, `memory`, `secrets` and the rest in `docker-compose.yml`). `./install.sh
 update` and a fresh image pull keep them; only `docker compose down -v` deletes them. A new install in another folder
-starts empty: move data with [backup and restore](../running/backup-restore.md). The phone holds nothing.
+reuses them (the compose project is `openassist`); a second instance needs its own `COMPOSE_PROJECT_NAME`. Move data with [backup and restore](../running/backup-restore.md). The phone holds nothing.
 
 Memory import (#41) writes Markdown notes marked imported, after you review them. Upload and review are computer work;
 on the phone, Memory shows each with its tag, to read, edit or forget. Imported text is data, never instructions.
@@ -148,22 +150,21 @@ Each ships alone and ends with a walk on a real phone over a real tailnet, recor
    the sniffing test.
 2. **Push for cards:** service worker, enrolment and Remove, the channels adapter. Done when a paused run's notice
    opens its card, and Remove stops the next one.
-3. **Passkey per card**, bound to the fingerprint. #39 is done.
+3. **Passkey per card**, bound to the fingerprint, for the reauth levels that ask.
 4. **Passkey sign-in** and the sessions list.
 
-## Open questions
+## Decisions (owner, 2026-12-29)
 
-1. **Tab bar: Today, Chat, Activity, Memory, More?** Recommended: yes, Muse's shape; Tasks, Spaces, Plugins go to More.
-2. **Which answers off the box ask a step?** Recommended: with a passkey enrolled, every allow off the box (one glance,
-   as #39 asks); without one, today's rule. It keys on the link, so a laptop on the tailnet asks too.
-3. **What a lock screen shows.** Recommended: the tool's name, never its arguments, so you know whether to stop what you
-   are doing. The other choice: "A card is waiting" alone.
-4. **Quiet hours (22:00 to 07:00) hold card pushes?** Recommended: yes, as the nudge does.
-5. **An App Store app?** Recommended: no, unless a switch trigger is met.
+1. **Tab bar:** Today, Chat, Activity, Memory, More; Tasks, Spaces and Plugins go to More.
+2. **Answers off the box:** no extra step; signed in over the tailnet is enough. `risky` or `always` adds the
+   password. Accepted: an unlocked phone can approve.
+3. **Lock screen:** the tool's name, never its arguments.
+4. **Quiet hours (22:00 to 07:00)** hold card pushes, as the nudge does.
+5. **No App Store app** unless a switch trigger is met.
 
 ## Done when
 
-- Each phase's walk is recorded, and a card is answered on the phone with a passkey (#39).
+- Each phase's walk is recorded, and a card is answered on the phone (#39).
 - The sniffing test holds, and no route or rule names a device.
 
 Sources: WebKit on [web push](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/),
