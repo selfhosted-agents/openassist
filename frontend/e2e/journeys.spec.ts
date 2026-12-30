@@ -1123,7 +1123,7 @@ test("J12 History lists one row per call with the host it reached, /activity/ask
 
   await page.goto("/app/activity");
   await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
-  await expectLit(page, "Advanced");
+  await expectLit(page, isPhone(page) ? "History" : "Advanced");
   const rows = page.getByTestId("call");
   await expect(rows).toHaveCount(9);
   await expect(page.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");

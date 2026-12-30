@@ -1,13 +1,12 @@
 /* The phone's shape of the rail: a top bar (brand, search) and a bottom tab bar, both in
- * the content column's flow, of the doors `TAB_SLOTS` names (Today, Chat, Tasks, Spaces, Plugins), with More holding the rest (`MORE_SLOTS`: Settings and Advanced,
- * and the dark-mode switch). The tabs read `railDoors`, so a door added to the rail appears here with no second list. Below
+ * the content column's flow, of the doors `TAB_SLOTS` names (Today, Chat, Activity, Memory), with More holding the rest (`MORE_SLOTS`: Tasks, Spaces, Plugins, Settings and Advanced,
+ * and the dark-mode switch). The tabs read `tabDoors` and More `moreDoors`, the two lists in the contract, so a slot moved between them moves here with no third list. Below
  * `nav` the rail is hidden and these are the nav. Both are drawn as the prototype draws them: 55 and 60 high, the page's colour at 86% and the surface's at 90% with the page blurred
  * behind, and nothing in either animates.
  */
 import { Suspense, lazy, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
-import { TAB_SLOTS } from "../../contract";
 import type { Spaces } from "../lib/spaces";
 import { useNeedsYou } from "../lib/needsyou";
 import { useStream } from "../lib/stream";
@@ -15,7 +14,7 @@ import { Icon } from "../ui/Icon";
 import { Brand } from "./Brand";
 import { togglePalette } from "./Palette";
 import { Badge } from "./Rail";
-import { isLit, moreDoors, railDoors, roomPath, slotOf } from "./nav";
+import { isLit, isTabLit, moreDoors, roomPath, slotOf, tabDoors, type Door } from "./nav";
 import type { ViewDef } from "./routes";
 
 /* Radix rides this chunk (the lazy rule `ui/Sheet.tsx` states). */
@@ -28,7 +27,8 @@ const BAR_BTN = "relative isolate -m-[5px] grid h-11! w-11! place-items-center r
 
 export function TopBar() {
   return (
-    <header className="hidden shrink-0 items-center gap-2.5 border-b border-line bg-[color-mix(in_srgb,var(--bg)_86%,transparent)] px-4 py-2.5 backdrop-blur-[16px] max-nav:flex">
+    <header className="hidden shrink-0 items-center gap-2.5 border-b border-line bg-[color-mix(in_srgb,var(--bg)_86%,transparent)] pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))]
+                       pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur-[16px] max-nav:flex">
       <Brand className="mr-auto max-nav:-my-2.5 max-nav:min-h-11" />
       <div id="tray-bar-mount" className="flex" />
       <button type="button" onClick={togglePalette} aria-label="Search pages and commands"
@@ -48,25 +48,22 @@ export function TabBar({ views }: { views: ViewDef[]; spaces?: Spaces }) {
   const pathname = roomPath(here, search);
   const slot = slotOf(pathname, views);
   const [more, setMore] = useState(false);
-  const doors = railDoors(views);
-  /* One tab for each slot, as the prototype draws them. The Spaces tab is the Spaces view itself, the index of the spaces, so the bar is the same whether
-     the list has answered or not; it is lit inside any space, and Settings and Advanced wait in More. */
-  const tabs = TAB_SLOTS.flatMap((s) => {
-    const door = doors.find((d) => d.slot === s);
-    return door ? [door] : [];
-  });
+  /* One tab for each slot of `TAB_SLOTS`; the rest wait in More. Spaces is one of them, the index of the spaces, so the bar is the same whether the list has answered or not. */
+  const tabs = tabDoors(views);
   const rest = moreDoors(views);
   const tone = (lit: boolean) => (lit ? "text-brand" : "text-fg-dimmer");
-  const inMore = rest.some((door) => isLit(door, pathname, slot));
+  const tabLit = (door: Door) => isTabLit(door, pathname, slot, views);
+  /* More is lit by what it holds, unless a tab claims the page: History is Advanced's in More and the Activity tab's here. */
+  const inMore = !tabs.some(tabLit) && rest.some((door) => isLit(door, pathname, slot));
   return (
     <>
       <nav aria-label="tabs" data-tabbar=""
         className="hidden grid-flow-col auto-cols-fr border-t border-line bg-[color-mix(in_srgb,var(--surface)_90%,transparent)]
-                   px-1 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] backdrop-blur-[20px] backdrop-saturate-[1.6]
+                   pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(0.25rem,env(safe-area-inset-right))] pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] backdrop-blur-[20px] backdrop-saturate-[1.6]
                    max-nav:fixed max-nav:inset-x-0 max-nav:bottom-0 max-nav:z-30 max-nav:grid">
         {tabs.map((view) => (
-          <Link key={view.id} to={view.path} aria-current={isLit(view, pathname, slot) ? "page" : undefined}
-            className={`${TILE} ${tone(isLit(view, pathname, slot))}`}>
+          <Link key={view.id} to={view.path} aria-current={tabLit(view) ? "page" : undefined}
+            className={`${TILE} ${tone(tabLit(view))}`}>
             <Icon name={view.icon ?? "spark"} size={22} />
             <span className="max-w-full truncate px-1">{view.title}</span>
             <Badge n={view.badge === "approvals" ? needs : counts[view.badge ?? ""]} className="absolute left-1/2 top-1 ml-1.5" />

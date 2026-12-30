@@ -56,7 +56,7 @@ export function report(error: ClientError): void {
       where: String(error.where || "").slice(0, 200),
       component_stack: String(error.componentStack || "").slice(0, 4000),
       url: window.location.pathname + window.location.search,
-      user_agent: navigator.userAgent.slice(0, 300),
+      // No agent string: the server reads it off the request (`record_client_error`), and the page asks no device question (`tests/repo/test_one_code_path.py`).
     },
   }).catch(() => undefined);
 }

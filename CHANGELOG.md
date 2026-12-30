@@ -8,6 +8,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- The phone's tab bar is Today, Chat, History and Memory, with Tasks, Spaces and Plugins in More. A screen that needs a
+  computer shows one "Set up on a computer" row with the console's address. The home-screen app's manifest has an `id`
+  and `scope`, its bars keep clear of the notch and home indicator, and a repo test fails on any device sniffing.
+
 ## [0.1.2] - 2026-12-30
 
 ### Changed

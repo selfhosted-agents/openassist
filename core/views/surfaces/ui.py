@@ -291,7 +291,7 @@ def sign_in_page(env: str | None = None, chrome: Chrome = Chrome(),
     body = (_fill(_SETUP, {"SETUP_MARK": SETUP_MARKER, "NOTE": note, "RESET": _RESET}) if setup
             else _fill(_FORM, {"NEXT": carried, "NOTE": note, "RESET": _RESET}))
     return _fill(_SIGN_IN, {"BODY": body, "TITLE": "set up" if setup else "sign in", "THEME_SCRIPT": THEME_SCRIPT,
-                            "THEME": stamp(chrome), "ENV": html.escape(str(env or "unknown"), quote=True)})
+                            "APP_META": _APP_META, "THEME": stamp(chrome), "ENV": html.escape(str(env or "unknown"), quote=True)})
 
 
 def _fill(template: str, values: dict[str, str]) -> str:
@@ -378,7 +378,7 @@ def page(env: str | None = None, chrome: Chrome = Chrome()) -> str:
     text, where entities are never decoded, so its escaping is `_inline_json` and never `html.escape` (a quote would reach the screen as `&quot;`).
     """
     boot = _inline_json({"name": chrome.name, "avatar": chrome.avatar})
-    return _fill(_SHELL, {"BOOT": boot, "THEME_SCRIPT": THEME_SCRIPT, "THEME": stamp(chrome),
+    return _fill(_SHELL, {"BOOT": boot, "THEME_SCRIPT": THEME_SCRIPT, "APP_META": _APP_META, "THEME": stamp(chrome),
                           "ENV": html.escape(str(env or "unknown"), quote=True)})
 
 
@@ -393,9 +393,18 @@ def _inline_json(value: object) -> str:
             .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
 
 
+#: What a browser needs to run the console as an app on a home screen, in the head of both pages that share the manifest (`/app/static/brand/site.webmanifest`): the bar's colour
+#: (the page's own, `--bg` in `tokens.css`, light and dark), and the standalone flags that Safari reads from the page and not from the manifest. The status bar's style stays `default`,
+#: so the clock and battery are drawn on a bar of their own and never over the console's top bar. No server decision keys on a device: every browser reads the same bytes.
+_APP_META = """<meta name=theme-color content="#F5F5F7" media="(prefers-color-scheme: light)"><meta name=theme-color content="#0C0C0E" media="(prefers-color-scheme: dark)">
+<meta name=mobile-web-app-capable content=yes><meta name=apple-mobile-web-app-capable content=yes><meta name=apple-mobile-web-app-status-bar-style content=default><meta name=apple-mobile-web-app-title content=OpenAssist>"""
+
+
+#: `viewport-fit=cover` lets the console reach the screen's edges, so its bars pad themselves by `env(safe-area-inset-*)` (`frontend/src/kernel/shell/PhoneBars.tsx`) and nothing sits under a notch or the home indicator.
 _SHELL = """<!doctype html>
 <html lang=en data-env="__ENV__"__THEME__><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1">
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+__APP_META__
 __THEME_SCRIPT__
 <title>OpenAssist</title>
 <link rel=icon type="image/png" sizes="32x32" href="/app/static/brand/favicon-32.png">
@@ -462,6 +471,7 @@ _DOOR_JS = """
 _SIGN_IN = """<!doctype html>
 <html lang=en data-env="__ENV__"__THEME__><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
+__APP_META__
 __THEME_SCRIPT__
 <title>OpenAssist · __TITLE__</title>
 <link rel=icon type="image/png" sizes="32x32" href="/app/static/brand/favicon-32.png">

@@ -7,7 +7,7 @@
  * ONE WALK, exported: "which view owns this URL" has a single implementation, so it cannot
  * be fixed in one place and not another.
  */
-import { ADVANCED_SLOT, MORE_SLOTS, RAIL_SECTIONS, type SlotId } from "../../contract";
+import { ADVANCED_SLOT, MORE_SLOTS, RAIL_SECTIONS, TAB_SLOTS, type SlotId } from "../../contract";
 import type { SpaceRow } from "../../contract/wire";
 import { sourceOf } from "../lib/dataSources";
 import { spaceIcon } from "../lib/spaces";
@@ -95,8 +95,9 @@ export const spaceDoor = (row: SpaceRow): Door => ({
 export const isLit = (door: Door, pathname: string, slot: SlotId | undefined): boolean =>
   door.space ? pathname === door.path || pathname.startsWith(`${door.path}/`) : slot === door.slot;
 
+/** The view that IS a slot, as the one row a bar draws for it, or none while its data is still mock. It need not be a door of the rail: History is the slot `activity`, a tab of the phone's bar. */
 const doorOfSlot = (views: ViewDef[], id: SlotId): Door[] => {
-  const view = views.find((v) => v.slot === id && v.door);
+  const view = views.find((v) => v.slot === id);
   return view && sourceOf(view.slot ?? "") !== "mock" ? [view] : [];
 };
 
@@ -113,3 +114,13 @@ export const advancedDoor = (views: ViewDef[]): Door | undefined => doorOfSlot(v
 export function moreDoors(views: ViewDef[]): Door[] {
   return MORE_SLOTS.flatMap((id) => doorOfSlot(views, id));
 }
+
+/** The phone's tab bar: `TAB_SLOTS` in their order, before More. A slot whose data is still mock is left out, as in the rail. */
+export function tabDoors(views: ViewDef[]): Door[] {
+  return TAB_SLOTS.flatMap((id) => doorOfSlot(views, id));
+}
+
+/** Whether this tab is the one lit. A tab is lit by its slot, as a rail door is, and also by the view that IS its slot where the rail lights another door instead: History is
+ *  the Activity tab here and a page of Advanced in the rail, so the tab bar and the rail each say where you are in their own words. */
+export const isTabLit = (door: Door, pathname: string, slot: SlotId | undefined, views: ViewDef[]): boolean =>
+  isLit(door, pathname, slot) || viewOf(pathname, views)?.slot === door.slot;

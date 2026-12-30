@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 import { api, ApiError } from "../../kernel/lib/api";
 import { Icon } from "../../kernel/ui/Icon";
 import { Button } from "../../kernel/ui/kit";
+import { SetUpOnComputer } from "../../kernel/ui/SetUpOnComputer";
 
 import { useMemory } from "./context";
 
@@ -67,6 +68,7 @@ export default function ImportTab() {
 
   return (
     <div>
+      <SetUpOnComputer className="mt-4" what="Uploading and reviewing a folder of notes is done there." />
       <section aria-label="markdown folder" className="mt-4 rounded-l bg-surface p-5 shadow-rest">
         <p className="m-0 text-ui font-semibold text-fg">Markdown folder</p>
         <div className="mt-2 flex flex-wrap items-center gap-2.5">

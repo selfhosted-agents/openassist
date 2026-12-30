@@ -15,7 +15,8 @@ const widths = new Map<string, number>();
 function canvas(): CanvasRenderingContext2D | null {
   if (context !== undefined) return context;
   context = null;
-  if (typeof document === "undefined" || /jsdom/i.test(navigator.userAgent)) return context;
+  /* Vitest's mode is `test`: jsdom has no canvas and says so on the console, so a test measures by estimate. */
+  if (typeof document === "undefined" || import.meta.env.MODE === "test") return context;
   try { context = document.createElement("canvas").getContext("2d"); } catch { context = null; }
   return context;
 }

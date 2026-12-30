@@ -118,17 +118,17 @@ describe("the Spaces row", () => {
 });
 
 describe("the phone", () => {
-  it("draws Today, Chat, Tasks, Spaces, Plugins and More, and More holds Memory, Settings, Advanced and the dark-mode switch", async () => {
+  it("draws Today, Chat, History, Memory and More, and More holds Tasks, Spaces, Plugins, Settings, Advanced and the dark-mode switch", async () => {
     at("/vault", <TabBar views={VIEWS} />);
     const bar = screen.getByRole("navigation", { name: "tabs" });
     await screen.findByRole("img", { name: "3 need you" });
     const tabs = within(bar).getAllByRole("link");
-    expect(tabs.map((a) => a.textContent)).toEqual(["Today3", "Chat", "Tasks", "Spaces", "Plugins"]);
-    expect(tabs[3]!.getAttribute("href")).toBe("/spaces");
+    expect(tabs.map((a) => a.textContent)).toEqual(["Today3", "Chat", "History", "Memory"]);
+    expect(tabs[2]!.getAttribute("href")).toBe("/activity");
     expect(lit(bar)).toEqual(["More"]);
     fireEvent.click(within(bar).getByRole("button", { name: "More" }));
     const sheet = await screen.findByTestId("sheet");
-    expect(within(sheet).getAllByRole("link").map((a) => a.textContent)).toEqual(["Memory", "Settings", "Advanced"]);
+    expect(within(sheet).getAllByRole("link").map((a) => a.textContent)).toEqual(["Tasks", "Spaces", "Plugins", "Settings", "Advanced"]);
     expect(within(sheet).getByRole("button", { name: /^(Dark|Light) mode$/ })).toBeTruthy();
     expect(lit(sheet)).toEqual(["Settings"]);
   });
@@ -139,8 +139,19 @@ describe("the phone", () => {
     expect(lit(screen.getByRole("navigation", { name: "tabs" }))).toEqual(["Today3"]);
   });
 
-  it("flips the look from More, and lights More on Advanced and its pages", async () => {
-    at("/activity", <TabBar views={VIEWS} />);
+  it("lights the History tab on History and its tabs, and More on Advanced and its other pages", async () => {
+    const { unmount } = at("/activity/keys", <TabBar views={VIEWS} />);
+    expect(lit(screen.getByRole("navigation", { name: "tabs" })), "History is a page of Advanced, and the tab claims it: More is not lit beside it").toEqual(["History"]);
+    unmount();
+    for (const path of ["/advanced", "/grounds", "/overview"]) {
+      const { unmount: leave } = at(path, <TabBar views={VIEWS} />);
+      expect(lit(screen.getByRole("navigation", { name: "tabs" })), path).toEqual(["More"]);
+      leave();
+    }
+  });
+
+  it("flips the look from More", async () => {
+    at("/advanced", <TabBar views={VIEWS} />);
     const bar = screen.getByRole("navigation", { name: "tabs" });
     expect(lit(bar)).toEqual(["More"]);
     fireEvent.click(within(bar).getByRole("button", { name: "More" }));
@@ -149,7 +160,7 @@ describe("the phone", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
   });
 
-  it("keeps the Spaces tab the same for none installed and for a read that failed, so the bar never changes size when the list answers", async () => {
+  it("keeps the bar the same for none installed and for a read that failed, so it never changes size when the list answers", async () => {
     const shape = async (spaces: { rows: SpaceRow[] | null; error: string | null }) => {
       const { unmount } = at("/spaces", <TabBar views={VIEWS} spaces={spaces} />);
       const bar = screen.getByRole("navigation", { name: "tabs" });
@@ -158,25 +169,25 @@ describe("the phone", () => {
       unmount();
       return found;
     };
-    const quiet = [["Today3", "Chat", "Tasks", "Spaces", "Plugins"], ["Spaces"], 1];
+    const quiet = [["Today3", "Chat", "History", "Memory"], ["More"], 1];
     expect(await shape({ rows: null, error: null })).toEqual(quiet);
     expect(await shape({ rows: [], error: null })).toEqual(quiet);
     expect(await shape({ rows: null, error: "the spaces could not be read" })).toEqual(quiet);
-    // And with spaces the same tiles stand: the tab is still Spaces, not the first space.
+    // And with spaces the same tiles stand: a space is never a tab.
     expect((await shape(SPACES))[0]).toEqual(quiet[0]);
   });
 
-  it("lights the Spaces tab inside any space, which opens the index of them: no space waits in More", async () => {
+  it("lights More inside any space, and the Spaces row in it, which opens the index of them: no space waits in More", async () => {
     at("/spaces/work", <TabBar views={VIEWS} spaces={SPACES} />);
     const bar = screen.getByRole("navigation", { name: "tabs" });
-    expect(lit(bar)).toEqual(["Spaces"]);
-    expect(within(bar).getByRole("link", { name: "Spaces" }).getAttribute("href")).toBe("/spaces");
+    expect(lit(bar)).toEqual(["More"]);
     fireEvent.click(within(bar).getByRole("button", { name: "More" }));
     const sheet = await screen.findByTestId("sheet");
     const links = within(sheet).getAllByRole("link").map((a) => a.textContent);
     expect(links).not.toContain("Work");
     expect(links).not.toContain("Homelab");
-    expect(lit(sheet)).toEqual([]);
+    expect(within(sheet).getByRole("link", { name: "Spaces" }).getAttribute("href")).toBe("/spaces");
+    expect(lit(sheet)).toEqual(["Spaces"]);
   });
 
   it("has no security shield and no theme switch in the top bar: How it works is in Settings, and the look is in More", () => {
@@ -221,6 +232,16 @@ describe("phone tabbar", () => {
       expect(bar).toEqual(expect.arrayContaining(["max-nav:fixed", "max-nav:inset-x-0", "max-nav:bottom-0", "max-nav:z-30", "max-nav:grid", "backdrop-blur-[20px]"]));
       expect(bar, "it is no longer a row of the column, which would leave nothing behind it to blur").not.toContain("shrink-0");
       expect(bar).toContain("pb-[calc(6px+env(safe-area-inset-bottom))]");
+    });
+
+    it("keeps clear of the notch and the home indicator: the tab bar by its bottom and sides, the top bar by its top and sides", () => {
+      render(<MemoryRouter><TabBar views={VIEWS} /></MemoryRouter>);
+      expect(classes(screen.getByRole("navigation", { name: "tabs" }))).toEqual(expect.arrayContaining([
+        "pb-[calc(6px+env(safe-area-inset-bottom))]", "pl-[max(0.25rem,env(safe-area-inset-left))]", "pr-[max(0.25rem,env(safe-area-inset-right))]"]));
+      cleanup();
+      render(<MemoryRouter><TopBar /></MemoryRouter>);
+      expect(classes(document.querySelector("header")!)).toEqual(expect.arrayContaining([
+        "pt-[calc(0.625rem+env(safe-area-inset-top))]", "pl-[max(1rem,env(safe-area-inset-left))]", "pr-[max(1rem,env(safe-area-inset-right))]"]));
     });
   });
 

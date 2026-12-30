@@ -1,4 +1,4 @@
-/* The phone's More, as the prototype (v3) draws it: one bordered list of what the tab bar has no tab for (`moreDoors`: Settings and Advanced), each a bold title and a
+/* The phone's More, as the prototype (v3) draws it: one bordered list of what the tab bar has no tab for (`moreDoors`: Tasks, Spaces, Plugins, Settings and Advanced), each a bold title and a
  * chevron, then the dark-mode switch. Its own chunk, because it is the only thing on the phone's first paint that wants Radix. */
 import { useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";

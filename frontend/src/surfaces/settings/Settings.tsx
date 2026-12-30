@@ -31,6 +31,7 @@ import { ModelMenu } from "../../kernel/ui/ModelMenu";
 import { errorText, notSaved } from "../../kernel/ui/feedback";
 import { Icon, type IconName } from "../../kernel/ui/Icon";
 import { ScrollNav } from "../../kernel/ui/ScrollNav";
+import { SetUpOnComputer } from "../../kernel/ui/SetUpOnComputer";
 import { Button, Page } from "../../kernel/ui/kit";
 import { Loaded } from "../../kernel/ui/State";
 import { Toast } from "../../kernel/ui/Toast";
@@ -297,6 +298,7 @@ function SettingsRoom() {
           {PAGES.map((p) => <Link key={p.id} to={`/settings/${p.id}`} className={TAB}>{p.label}</Link>)}
         </ScrollNav>
         <div ref={body} className="min-w-0 max-w-[var(--measure)]">
+          <SetUpOnComputer className="mb-6" to="/models" what="Model setup, keys and the vault, and backup are long forms." />
           <Loaded resource={settings} skeleton={8}>
             {() => (
               <div data-testid="settings">

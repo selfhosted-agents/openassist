@@ -14,7 +14,7 @@ The [manual index](README.md) lists a page per screen. If a screen and a page di
 ## The screens
 
 The left rail lists Today, Chat, Memory, Tasks, Spaces, Plugins and Settings, with Advanced pinned at its foot. On a phone the tab bar holds
-Today, Chat, Tasks, Spaces and Plugins, and More holds the rest.
+Today, Chat, History and Memory, and More holds the rest.
 
 **Today** — your day: what is on, what is waiting for you, and what the night's tasks left for you
 to approve.

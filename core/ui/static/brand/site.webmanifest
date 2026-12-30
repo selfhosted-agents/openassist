@@ -1,7 +1,9 @@
 {
   "name": "OpenAssist",
   "short_name": "OpenAssist",
+  "id": "/app/",
   "start_url": "/app/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#F5F5F7",
   "theme_color": "#2E56E0",

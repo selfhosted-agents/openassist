@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { ADVANCED_SLOT, MORE_SLOTS, RAIL_SECTIONS, TAB_SLOTS } from "../src/contract";
 import { parentOf } from "../src/kernel/shell/BackLink";
-import { advancedDoor, doorOf, moreDoors, railDoors, slotOf } from "../src/kernel/shell/nav";
+import { advancedDoor, doorOf, isTabLit, moreDoors, railDoors, slotOf, tabDoors } from "../src/kernel/shell/nav";
 import { VIEWS } from "../src/surfaces";
 
 describe("the rail", () => {
@@ -15,10 +15,10 @@ describe("the rail", () => {
     expect(RAIL_SECTIONS).toHaveLength(1);
   });
 
-  it("registers every slot once; Approvals is the one slot with no door of the rail, and the pages with no slot are each a page of one door", () => {
+  it("registers every slot once; Approvals and Activity are the two slots with no door of the rail (the phone's tab bar names Activity), and the pages with no slot are each a page of one door", () => {
     const slots = VIEWS.filter((v) => v.slot).map((v) => v.slot);
     expect(new Set(slots).size).toBe(slots.length);
-    expect(slots.filter((s) => !RAIL_SECTIONS.some((sec) => sec.slots.includes(s!)) && s !== ADVANCED_SLOT)).toEqual(["approvals"]);
+    expect(slots.filter((s) => !RAIL_SECTIONS.some((sec) => sec.slots.includes(s!)) && s !== ADVANCED_SLOT)).toEqual(["activity", "approvals"]);
     expect(VIEWS.some((v) => v.slot && (v.id === "agents" || v.title === "Agents")), "Agents has no door of the rail").toBe(false);
     const page = VIEWS.filter((v) => !v.door);
     expect(page.map((v) => [v.id, v.parent, v.lights]).sort()).toEqual([
@@ -47,15 +47,27 @@ describe("the rail", () => {
     expect(slotOf("/tasks", VIEWS)).toBe("tasks");
   });
 
-  it("gives the phone five tabs and More: every tab a rail door, and Memory, Settings, Advanced and dark mode in More", () => {
-    const drawn = railDoors(VIEWS).map((d) => d.slot);
-    expect(TAB_SLOTS.every((slot) => drawn.includes(slot))).toBe(true);
-    expect(TAB_SLOTS).toEqual(["today", "chat", "tasks", "spaces", "plugins"]);
-    expect(moreDoors(VIEWS).map((d) => d.title)).toEqual(["Memory", "Settings", "Advanced"]);
+  it("gives the phone four tabs and More: Today, Chat, Activity and Memory, with Tasks, Spaces, Plugins, Settings, Advanced and dark mode in More", () => {
+    expect(TAB_SLOTS).toEqual(["today", "chat", "activity", "memory"]);
+    expect(MORE_SLOTS).toEqual(["tasks", "spaces", "plugins", "settings", "advanced"]);
+    expect(tabDoors(VIEWS).map((d) => d.title)).toEqual(["Today", "Chat", "History", "Memory"]);
+    expect(moreDoors(VIEWS).map((d) => d.title)).toEqual(["Tasks", "Spaces", "Plugins", "Settings", "Advanced"]);
     // Nothing the phone can reach is in two places, and nothing is in neither: the rail's doors and Advanced are the tabs plus More.
     const rail = new Set([...RAIL_SECTIONS.flatMap((s) => s.slots), ADVANCED_SLOT]);
     expect([...rail].filter((s) => !TAB_SLOTS.includes(s) && !MORE_SLOTS.includes(s))).toEqual([]);
     expect(TAB_SLOTS.filter((s) => MORE_SLOTS.includes(s))).toEqual([]);
+  });
+
+  it("makes History the Activity tab and no door of the rail: the rail still lights Advanced there, and the tab lights where the rail does not", () => {
+    const history = VIEWS.find((v) => v.id === "runs");
+    expect(history?.slot, "the slot the tab bar names").toBe("activity");
+    expect(history?.door, "no door of the rail").toBeUndefined();
+    expect(railDoors(VIEWS).some((d) => d.slot === "activity")).toBe(false);
+    expect(slotOf("/activity/keys", VIEWS)).toBe("advanced");
+    const tab = tabDoors(VIEWS).find((d) => d.slot === "activity")!;
+    const lit = (path: string) => isTabLit(tab, path, slotOf(path, VIEWS), VIEWS);
+    expect(["/activity", "/activity/keys", "/activity/audit"].map(lit)).toEqual([true, true, true]);
+    expect(["/advanced", "/overview", "/grounds", "/today", "/memory"].map(lit), "Advanced's other pages stay in More").toEqual([false, false, false, false, false]);
   });
 
   it("counts held calls on Today and nowhere else", () => {

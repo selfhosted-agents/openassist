@@ -35,11 +35,12 @@ export const RAIL_SECTIONS: readonly { label: string | null; slots: readonly Slo
 /** The door the rail pins at its foot, under a rule. */
 export const ADVANCED_SLOT: SlotId = "advanced";
 
-/** The phone's tab bar: these five, then More. The `spaces` tab is the Spaces view itself, lit inside any space. */
-export const TAB_SLOTS: readonly SlotId[] = ["today", "chat", "tasks", "spaces", "plugins"] as const;
+/** The phone's tab bar: these four, then More: Today (Needs you), Chat, Activity (History) and Memory (`docs/specs/phone.md`). `activity` is no door of the rail: History is a page
+ *  of Advanced there, and its view carries the slot so the bar can name it. */
+export const TAB_SLOTS: readonly SlotId[] = ["today", "chat", "activity", "memory"] as const;
 
-/** What More holds: Memory, Settings and Advanced, and the dark-mode switch the sheet draws itself. */
-export const MORE_SLOTS: readonly SlotId[] = ["memory", "settings", "advanced"] as const;
+/** What More holds: Tasks, Spaces, Plugins, Settings and Advanced, and the dark-mode switch the sheet draws itself. */
+export const MORE_SLOTS: readonly SlotId[] = ["tasks", "spaces", "plugins", "settings", "advanced"] as const;
 
 /** What the palette calls each group. */
 export const SLOT_LABEL: Record<SlotId, string> = {

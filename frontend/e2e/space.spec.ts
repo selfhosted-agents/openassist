@@ -112,11 +112,14 @@ test("SP1 a space draws its blocks from what its rules last read, says what each
   await page.goto("/app/today");
   const phone = info.project.name === "phone";
 
-  // The way in: the rail's Spaces door, or the Spaces tab on a phone, opens the index, where each space is a card. The rail lists the installed spaces only while
+  // The way in: the rail's Spaces door, or Spaces in the phone's More, opens the index, where each space is a card. The rail lists the installed spaces only while
   // one is open (docs/specs/6-interface.md, "The rail").
   const nav = page.getByRole("navigation", { name: phone ? "tabs" : "mission control views" });
   if (!phone) await expect(nav.getByRole("link", { name: "Homelab", exact: true })).toHaveCount(0);
-  await nav.getByRole("link", { name: "Spaces", exact: true }).click();
+  if (phone) {
+    await nav.getByRole("button", { name: "More" }).click();
+    await page.getByTestId("sheet").getByRole("link", { name: "Spaces", exact: true }).click();
+  } else await nav.getByRole("link", { name: "Spaces", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/spaces$/);
   await page.getByRole("region", { name: "Your spaces" }).getByRole("link", { name: /^Homelab/ }).click();
   await expect(page).toHaveURL(/\/app\/spaces\/homelab$/);
@@ -192,10 +195,13 @@ test("SP2 with no space installed the rail and the phone keep their Spaces way i
   await page.goto("/app/today");
   const phone = info.project.name === "phone";
   const nav = page.getByRole("navigation", { name: phone ? "tabs" : "mission control views" });
-  const way = nav.getByRole("link", { name: "Spaces", exact: true });
+  if (phone) {
+    await expect(nav.getByRole("link")).toHaveText([/^Today/, "Chat", "History", "Memory"]);
+    await nav.getByRole("button", { name: "More" }).click();
+  }
+  const way = (phone ? page.getByTestId("sheet") : nav).getByRole("link", { name: "Spaces", exact: true });
   await expect(way).toBeVisible();
-  if (phone) await expect(nav.getByRole("link")).toHaveText([/^Today/, "Chat", "Tasks", "Spaces", "Plugins"]);
-  else await expect(way).toHaveAttribute("href", "/app/spaces");
+  await expect(way).toHaveAttribute("href", "/app/spaces");
   await way.click();
   await expect(page).toHaveURL(/\/app\/spaces$/);
   await expect(page.getByText("No spaces yet. Chat works without one.")).toBeVisible();

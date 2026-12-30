@@ -93,8 +93,9 @@ const SHIPPED: ViewDef[] = [
     // An install's page draws its own way back (`InstallPage`, `kernel/shell/BackLink.tsx`): to the Marketplace for an add, to the plugin for an update.
   },
 
-  // History, a page of Advanced: every log in one place. It keeps `/activity` so every old link still opens it; the logs are its first four tabs.
-  { id: "runs", lights: "advanced", parent: "advanced", title: "History", icon: "activity",
+  // History, a page of Advanced: every log in one place. It keeps `/activity` so every old link still opens it; the logs are its first four tabs. It is the slot `activity`, the phone's
+  // Activity tab (`TAB_SLOTS`), and no door of the rail: there it lights Advanced.
+  { id: "runs", slot: "activity", lights: "advanced", parent: "advanced", title: "History", icon: "activity",
     path: "/activity", order: 20, nested: true, Component: Activity, doc: false,
     blurb: "every chat, tool call and use of a key, and what you allowed",
     // The readings of the calls are the page's own, so they draw no back link and the heading stays where it is between them

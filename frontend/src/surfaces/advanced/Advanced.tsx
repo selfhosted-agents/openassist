@@ -9,6 +9,7 @@ import { api } from "../../kernel/lib/api";
 import { useResource } from "../../kernel/lib/useResource";
 import { Icon, type IconName } from "../../kernel/ui/Icon";
 import { Page } from "../../kernel/ui/kit";
+import { SetUpOnComputer } from "../../kernel/ui/SetUpOnComputer";
 
 type Card = { to: string; icon: IconName; title: string; line: string };
 
@@ -35,6 +36,7 @@ export default function Advanced() {
   ];
   return (
     <Page title="Advanced" subtitle="For when you want to look under the hood.">
+      <SetUpOnComputer className="mb-3" to="/overview" what="The System view, the Map and Trace are wide pages, best read there." />
       <div className="grid grid-cols-[repeat(auto-fill,minmax(14.5rem,1fr))] gap-3">
         {cards.map((card) => <Tile key={card.to} {...card} />)}
       </div>

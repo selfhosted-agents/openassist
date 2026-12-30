@@ -41,7 +41,7 @@ its foot (`RAIL_SECTIONS`, `ADVANCED_SLOT` in `frontend/src/contract/index.ts`).
 only while one is open. Models and the Vault are pages of Settings; System view (`/overview`), History, the Map and Trace
 are pages of Advanced. History (`/activity`) is the one page for every log. The agents are a section of How it works
 (`/security`). Approvals is not a door: its page lights Today, whose "Needs you" holds the cards and wears their count.
-The phone's tab bar is Today · Chat · Tasks · Spaces · Plugins (`TAB_SLOTS`); More holds Memory, Settings, Advanced and
+The phone's tab bar is Today · Chat · History (the `activity` slot) · Memory (`TAB_SLOTS`); More holds Tasks, Spaces, Plugins, Settings, Advanced and
 dark mode (`MORE_SLOTS`). Nothing is drawn that is not built.
 
 **System view is a page of Advanced** (`/overview`): the machine at work, where Today is your own day. It reads two routes:

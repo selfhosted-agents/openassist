@@ -4,11 +4,11 @@
  * pins at its foot. The cards, the plugin list and the spaces are answered here, and the stream's count frame is rewritten to say a card waits (what is under
  * test is what the owner sees, and the count a real stack sends is the approvals store's); everything else is the stack's own.
  *
- * Asserted: the rail's doors in order, Advanced at its foot and no Approvals, History, Models or Vault door (desktop); the tabs Today, Chat, Tasks, Spaces and
- * Plugins, with Memory, Settings and Advanced in More (phone); a waiting card is reached from Today in one tap; the pages inside a door light that door.
+ * Asserted: the rail's doors in order, Advanced at its foot and no Approvals, History, Models or Vault door (desktop); the tabs Today, Chat, History and Memory,
+ * with Tasks, Spaces, Plugins, Settings and Advanced in More (phone); a waiting card is reached from Today in one tap; the pages inside a door light that door.
  * Screenshots in both themes. */
 import { expect, test, type Page } from "@playwright/test";
-import { expectLit, expectOnScreen, shot, signedIn } from "./helpers";
+import { expectLit, expectOnScreen, isPhone, shot, signedIn } from "./helpers";
 
 const WAITING = 2;
 const card = (id: number, plugin: string, tool: string, sentence: string) => ({
@@ -68,7 +68,7 @@ test("RL1 the rail is the prototype's with no Approvals door, and a waiting card
   const nav = page.getByRole("navigation", { name: phone ? "tabs" : "mission control views" });
 
   if (phone) {
-    await expect(nav.getByRole("link")).toHaveText([/^Today/, "Chat", "Tasks", "Spaces", "Plugins"]);
+    await expect(nav.getByRole("link")).toHaveText([/^Today/, "Chat", "History", "Memory"]);
     await expect(nav.getByRole("button", { name: "More" })).toBeVisible();
   } else {
     const doors = ["Today", "Chat", "Memory", "Tasks", "Spaces", "Plugins", "Settings", "Advanced"];
@@ -105,14 +105,13 @@ test("RL1 the rail is the prototype's with no Approvals door, and a waiting card
   await needs.getByRole("link", { name: "All approvals" }).click();
   await expect(page).toHaveURL(/\/app\/approvals$/);
 
-  // On a phone More holds Memory, Settings and Advanced (`MORE_SLOTS`), and a page inside Settings lights More, not a tab.
+  // On a phone More holds Tasks, Spaces, Plugins, Settings and Advanced (`MORE_SLOTS`), and a page inside Settings lights More, not a tab.
   if (phone) {
     await page.goto("/app/today");
     await page.getByRole("button", { name: "More" }).click();
     const sheet = page.getByTestId("sheet");
-    await expect(sheet.getByRole("link", { name: "Memory" })).toBeVisible();
-    await expect(sheet.getByRole("link", { name: "Settings" })).toBeVisible();
-    await expect(sheet.getByRole("link", { name: "Advanced" })).toBeVisible();
+    for (const name of ["Tasks", "Spaces", "Plugins", "Settings", "Advanced"]) await expect(sheet.getByRole("link", { name })).toBeVisible();
+    await expect(sheet.getByRole("link", { name: "Memory" })).toHaveCount(0);
     await expect(sheet.getByRole("link", { name: "Approvals" })).toHaveCount(0);
     await shot(page, info, "2-more");
     await sheet.getByRole("link", { name: "Settings" }).click();
@@ -128,8 +127,8 @@ test("RL2 Tasks and Memory are doors, and the Vault and Models light Settings wh
   for (const [path, door] of [["/app/tasks", "Tasks"], ["/app/memory", "Memory"], ["/app/models", "Settings"], ["/app/vault", "Settings"], ["/app/activity", "Advanced"]] as const) {
     await page.goto(path);
     await expect(page.getByRole("main")).toBeVisible();
-    // A phone has no tab for Memory, Settings or Advanced: More is the lit one (`expectLit` reads either).
-    await expectLit(page, door);
+    // A phone has no tab for Tasks, Settings or Advanced: More is the lit one (`expectLit` reads either). History is the phone's Activity tab, and the rail's Advanced.
+    await expectLit(page, door === "Advanced" && isPhone(page) ? "History" : door);
   }
   await page.goto("/app/memory");
   for (const theme of ["light", "dark"]) {

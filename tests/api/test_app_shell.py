@@ -192,6 +192,23 @@ def test_the_python_shell_is_still_a_shell():
         f"the shell is {len(rendered.splitlines())} lines and growing a second UI inside it")
 
 
+def test_the_shell_runs_as_a_home_screen_app_and_the_manifest_scopes_it():
+    """The phone is the console added to the home screen (`docs/specs/phone.md`): the page reaches the screen's edges (its bars pad by the safe-area insets), says it is an app,
+    and carries the bar's colour for both looks; the manifest names the app and its scope. Every browser is served the same bytes."""
+    import json
+
+    from core.views.surfaces import ui as ui
+
+    for rendered in (ui.page(env="dev"), ui.sign_in_page(env="dev")):
+        assert rendered.count('name=theme-color') == 2 and 'media="(prefers-color-scheme: dark)"' in rendered
+        for meta in ("mobile-web-app-capable content=yes", "apple-mobile-web-app-capable content=yes", "apple-mobile-web-app-status-bar-style content=default"):
+            assert meta in rendered, meta
+    assert "viewport-fit=cover" in ui.page(env="dev"), "without it `env(safe-area-inset-*)` is zero and the bars sit under the notch"
+    manifest = json.loads((ui.static_dir() / "brand" / "site.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["display"] == "standalone" and manifest["scope"] == "/" and manifest["id"].startswith("/app")
+    assert manifest["start_url"].startswith("/app"), "the app opens inside the console"
+
+
 @needs_bundle
 def test_the_bundle_is_never_served_from_cache_without_asking(served):
     """This has already gone wrong once: a release shipped without the microphone control on screen."""

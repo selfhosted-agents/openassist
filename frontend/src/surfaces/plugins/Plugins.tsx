@@ -14,6 +14,7 @@ import { useResource } from "../../kernel/lib/useResource";
 import { Button, Page } from "../../kernel/ui/kit";
 import { Empty, Loaded } from "../../kernel/ui/State";
 import { Toast } from "../../kernel/ui/Toast";
+import { SetUpOnComputer } from "../../kernel/ui/SetUpOnComputer";
 import { SubNav } from "../../kernel/ui/SubNav";
 import { MARKET } from "./again";
 import Marketplace from "./Marketplace";
@@ -67,6 +68,7 @@ function PluginList() {
   const [told, setTold] = useState(false);
   return (
     <PluginsHead count={plugins.data?.length}>
+      <SetUpOnComputer to="/plugins/marketplace" what="Adding a plugin or a connector takes long forms and keys." />
       {removed && !told ? <Toast message={`Removed ${removed}.`} testId="removed-toast" onGone={() => setTold(true)} /> : null}
       <Loaded resource={plugins} read="your plugins" says="Reading your plugins…" skeleton={3} skeletonShape="row" firstRun
         empty={{ title: "No plugins yet.", hint: "Look through the Marketplace, or add one by name, URL or repo.", action: <Button primary to="/plugins/marketplace">Open the Marketplace</Button> }}>
