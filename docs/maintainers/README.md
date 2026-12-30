@@ -93,9 +93,9 @@ Every job runs on a GitHub-hosted runner.
 
 ## The local lanes
 
-- **`make journey`** brings a stack up and asserts the walls: only when compose, a Dockerfile under `deploy/`,
-  `deploy/journey.py`, a network definition or the wire moved; once, at the tip. `make gate` is check plus
-  journey.
+- **`make journey`** brings a stack up and asserts the walls. CI runs it on a PR that changes a Dockerfile, compose,
+  the journey, the wire or a lockfile (`repo_sets.JOURNEY_PATHS`), and `make merge` requires it there; run it locally
+  to see a failure sooner. `make gate` is check plus journey.
 - **`make ui-journeys`** runs before the full check on a UI story: Playwright at two viewports on a throwaway
   local Docker stack that it builds, seeds and tears down itself. The browser installs inside the checkout
   (`PLAYWRIGHT_BROWSERS_PATH=0`).
