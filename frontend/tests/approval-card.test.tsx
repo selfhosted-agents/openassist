@@ -657,6 +657,36 @@ describe("a compact card", () => {
       expect((screen.getByRole("button", { name: "Don't allow" }) as HTMLButtonElement).disabled).toBe(false);
     });
 
+    /* OV2 at 1440 px: the call wrapped onto a second line of a box one line high that cannot scroll, so its end could never be reached
+       and Allow once sat greyed for good. A call longer than its compact box offers no verb there, measured as drawn. */
+    it("offers no Allow once, and says why, while its call is longer than its box", () => {
+      const watchers: Array<() => void> = [];
+      vi.stubGlobal("ResizeObserver", class { constructor(cb: () => void) { watchers.push(cb); } observe() {} disconnect() {} });
+      const metrics = { scrollHeight: 40, clientHeight: 20 };
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get: () => metrics.scrollHeight });
+      Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => metrics.clientHeight });
+      try {
+        const cramped = vi.fn();
+        render(<MemoryRouter><ApprovalCard row={ROW({ id: 7006 })} compact="chip" lead={<p>Restart VM 101</p>} onCramped={cramped} /></MemoryRouter>);
+        expect(screen.queryByRole("button", { name: "Allow once" }), "no Allow once on a line that cannot show the call").toBeNull();
+        expect(screen.queryByRole("button", { name: "Don't allow" })).toBeNull();
+        expect(screen.getByTestId("approval-cramped").textContent).toBe("Too long for this line");
+        expect(cramped).toHaveBeenLastCalledWith(true);
+        for (const key of ["y", "n"]) fireEvent.keyDown(screen.getByTestId("approval-card"), { key });
+        expect(mocks.api).not.toHaveBeenCalled();
+        // The same card with room again (a wider window): the call fits its line, and the verbs are back.
+        metrics.scrollHeight = 20;
+        act(() => watchers.forEach((measure) => measure()));
+        expect((screen.getByRole("button", { name: "Allow once" }) as HTMLButtonElement).disabled).toBe(false);
+        expect(screen.queryByTestId("approval-cramped")).toBeNull();
+        expect(cramped).toHaveBeenLastCalledWith(false);
+      } finally {
+        vi.unstubAllGlobals();
+        delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight;
+        delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight;
+      }
+    });
+
     it("is drawn in full where it has no line: an install is its title and the way to its page", () => {
       draw(ROW({ id: 7005, kind: "plugin_install", rule: "PLUGIN:install", tool: "plugin", preview: { kind: "grant", action: "Install Gmail" } }));
       expect(screen.getByRole("link", { name: /Open the install card/ })).toBeTruthy();
@@ -1029,6 +1059,23 @@ describe("a card that asks for the password", () => {
   const verbs = () => within(screen.getByTestId("approval-verbs"));
 
   afterEach(() => { cleanup(); mocks.api.mockReset(); setHoldMs(4000); });
+
+  it("drawn in full where a compact strip asked for it, scrolled to its end, offers Allow once: only a compact card is ever too long for its line", () => {
+    const metrics = { scrollHeight: 40, clientHeight: 20, scrollTop: 0 };
+    for (const key of ["scrollHeight", "clientHeight", "scrollTop"] as const)
+      Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get: () => metrics[key], set: () => {} });
+    try {
+      const cramped = vi.fn();
+      render(<MemoryRouter><ApprovalCard row={row({})} compact="chip" lead={<p>Push</p>} onCramped={cramped} /></MemoryRouter>);
+      expect(screen.queryByTestId("approval-cramped")).toBeNull();
+      metrics.scrollTop = 20;
+      act(() => { fireEvent.scroll(screen.getByTestId("approval-action")); });
+      expect((verbs().getByRole("button", { name: /^Allow once/ }) as HTMLButtonElement).disabled).toBe(false);
+      expect(cramped).not.toHaveBeenCalledWith(true);
+    } finally {
+      for (const key of ["scrollHeight", "clientHeight", "scrollTop"]) delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key];
+    }
+  });
 
   describe("a high-stakes card", () => {
     it("opens the password field on Allow once, says why in plain words, and posts nothing until it is typed", () => {

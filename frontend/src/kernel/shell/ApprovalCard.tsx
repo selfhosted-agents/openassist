@@ -7,7 +7,7 @@
  * for Undo and posted by `useCardDecide`; what a decided card leaves is `./decisionRecords`. A background task's card says whose it is
  * (`backgroundLabel`). The approvals screen keeps its own `DecisionCard`; this is the thread's smaller door.
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../lib/api";
@@ -47,21 +47,26 @@ import { PrivateBlocks } from "./PrivateBlocks";
 import { useCardDecide } from "./useCardDecide";
 import { flowOf, readOutside, WallSays } from "./WallSays";
 
+/** Said where a compact card's verbs would be when its call is longer than its line: the full card has the box that scrolls. */
+const CRAMPED_WORDS = "Too long for this line";
 /** Said when the card moved under an open editor: the words were written for another card, and nothing was decided. */
 const DROPPED = "This card changed while you were editing, so the edit was dropped. Nothing was decided.";
 
-export function ApprovalCard({ row, onDecided, onTap, flat, compact, lead, plugins = [] }: {
+export function ApprovalCard({ row, onDecided, onTap, flat, compact, lead, onCramped, plugins = [] }: {
   row: Approval;
   /** The plugins' titles, so a card names "GitHub" and not its slug. */
   plugins?: readonly { name: string; title?: string | null }[];
   /** Drawn inside the caller's frame (the Approvals page's detail): no border of its own, and the verbs sit under the card's text. */
   flat?: boolean;
   /** A line on a strip (the Overview's chip): the caller's `lead`, the exact call in a box of one line (`chip`) or two (`row`), Allow once
-   *  and Deny, and nothing else. Measured and held like the full card; a held or decided one draws nothing. A card with no compact shape
-   *  (an email, a private-data call, an edit, one that asks the password, fetched code, which leads with the task) is drawn in full. */
+   *  and Deny, and nothing else, and no verb while the call is longer than its box. Measured and held like the full card; a held or decided
+   *  one draws nothing. A card with no compact shape (an email, a private-data call, an edit, one that asks the password, fetched code, which
+   *  leads with the task) is drawn in full. */
   compact?: "chip" | "row";
   /** What a compact card says above the call (the caller draws any server's words through `Shown`). */
   lead?: ReactNode;
+  /** Told whether a compact card's call is longer than its box, as measured: such a card offers no verb, so its caller offers the full card. */
+  onCramped?: (cramped: boolean) => void;
   /** Told when the decide POST goes, after the hold; `answered` is that request. Never told of a tap that was undone. */
   onDecided?: (verb: Verb, answered: Promise<DecideResult>) => void;
   /** Told at the tap, while the decide is held; `outcome` settles when the hold ends. Not told of `always`, which is not held. */
@@ -122,6 +127,12 @@ export function ApprovalCard({ row, onDecided, onTap, flat, compact, lead, plugi
   useBodyLift({ body: bodyRef, box: boxRef, verbs: verbsRef }, box, Boolean(flat || compact));
   // The notice is about the box as drawn; the gateway's row counts only for the edit pair, whose fold holds the whole call.
   const continues = pair ? saidSo || box.overflows : box.overflows;
+  // A COMPACT BOX THAT CANNOT HOLD ITS CALL OFFERS NO VERB: it neither scrolls nor grows, so its end could never be read there. Measured, not
+  // guessed from the window; the verbs keep their room, so the box does not widen into a fit and back.
+  // Only a card DRAWN compact can be cramped: one with no compact shape is drawn in full, with a box that scrolls.
+  const compactShape = Boolean(compact) && !isPrivate(row) && !pair && !needsPassword("once") && !isFetchedCode(row);
+  const cramped = compactShape && box.overflows;
+  useLayoutEffect(() => { if (compact) onCramped?.(cramped); }, [compact, cramped, onCramped]);
 
   if ((mine || held) && !failed) {
     if (compact) return null;
@@ -178,7 +189,7 @@ export function ApprovalCard({ row, onDecided, onTap, flat, compact, lead, plugi
   const detailsOpen = shownDetails ?? (faceCall ? false : !sayable);
   const unread = short && !faceCall && !sayable && !detailsOpen;
   const unseen = (pair ? saidSo && !foldOpened : false) || unread || !box.atEnd;
-  const approvable = Boolean(action) && !unbound && !unseen;
+  const approvable = Boolean(action) && !unbound && !unseen && !cramped;
   const whyNot = unbound ? UNBOUND : !action ? "an action that cannot be shown cannot be allowed"
     : unread ? "open Details and read the exact call first" : unseen ? UNSEEN_WORDS : undefined;
   // WHY ALLOW WAITS, said in the foot beside the dimmed verbs on every width: a phone shows no hover title, and the body may hide it.
@@ -200,7 +211,7 @@ export function ApprovalCard({ row, onDecided, onTap, flat, compact, lead, plugi
   function onKey(e: KeyboardEvent<HTMLElement>) {
     if (warning && e.key === "Escape") { e.stopPropagation(); clearWarning(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.getModifierState("CapsLock") || e.nativeEvent.isComposing
-      || e.repeat || held_ || edit !== null || asking || document.querySelector("[role='dialog']")) return;
+      || e.repeat || held_ || cramped || edit !== null || asking || document.querySelector("[role='dialog']")) return;
     const t = e.target as HTMLElement;
     if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
     const hit = verbs.find((v) => v.key && v.key.toLowerCase() === e.key.toLowerCase());
@@ -228,7 +239,7 @@ export function ApprovalCard({ row, onDecided, onTap, flat, compact, lead, plugi
         failed={asking ? undefined : failed} asking={step} note={note} />
     );
   }
-  if (compact && !privateCard && !pair && !needsPassword("once") && !isFetchedCode(row)) {
+  if (compactShape) {
     return (
       <section data-testid="approval-card" aria-label={HELD} tabIndex={-1} onKeyDown={onKey} className="flex min-w-0 flex-1 items-center gap-2.5 outline-none">
         <div className="min-w-0 flex-1">
@@ -238,17 +249,21 @@ export function ApprovalCard({ row, onDecided, onTap, flat, compact, lead, plugi
           {failed ? <p role="alert" className="m-0 text-meta text-stop"><Shown text={failed} /></p> : null}
           {note ? <p role="status" data-testid="approval-transient-note" className="m-0 text-meta text-fg-dim"><Shown text={note} /></p> : null}
         </div>
-        <div data-testid="approval-verbs" ref={(el) => { verbsRef.current = el; }} className="flex flex-none items-center gap-1.5">
-          {verbs.filter((v) => v.verb === "once" || v.verb === "deny").map(({ verb, label, approves, key }, i) => (
-            <button key={verb} type="button" onClick={() => decide(verb)}
-              disabled={held_ || (approves && !approvable)}
-              title={approves ? whyNot : undefined} aria-busy={busy === verb || undefined} aria-keyshortcuts={key}
-              className={i === 0
-                ? "inline-flex h-7 cursor-pointer items-center rounded-sm border border-brand bg-brand px-2.5 text-meta font-semibold text-brand-ink hover:enabled:border-brand-2 hover:enabled:bg-brand-2 active:enabled:scale-[0.98] disabled:cursor-default disabled:opacity-40 max-nav:h-9"
-                : "inline-flex h-7 cursor-pointer items-center rounded-sm border border-line-hi bg-transparent px-2.5 text-meta font-semibold text-fg hover:enabled:bg-surface-3 active:enabled:scale-[0.98] disabled:cursor-default disabled:opacity-40 max-nav:h-9"}>
-              {label}
-            </button>
-          ))}
+        <div className="relative flex-none">
+          <div data-testid="approval-verbs" ref={(el) => { verbsRef.current = el; }} className="flex items-center gap-1.5"
+            style={cramped ? { visibility: "hidden" } : undefined} aria-hidden={cramped || undefined} inert={cramped}>
+            {verbs.filter((v) => v.verb === "once" || v.verb === "deny").map(({ verb, label, approves, key }, i) => (
+              <button key={verb} type="button" onClick={() => decide(verb)}
+                disabled={held_ || (approves && !approvable)}
+                title={approves ? whyNot : undefined} aria-busy={busy === verb || undefined} aria-keyshortcuts={key}
+                className={i === 0
+                  ? "inline-flex h-7 cursor-pointer items-center rounded-sm border border-brand bg-brand px-2.5 text-meta font-semibold text-brand-ink hover:enabled:border-brand-2 hover:enabled:bg-brand-2 active:enabled:scale-[0.98] disabled:cursor-default disabled:opacity-40 max-nav:h-9"
+                  : "inline-flex h-7 cursor-pointer items-center rounded-sm border border-line-hi bg-transparent px-2.5 text-meta font-semibold text-fg hover:enabled:bg-surface-3 active:enabled:scale-[0.98] disabled:cursor-default disabled:opacity-40 max-nav:h-9"}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {cramped ? <p data-testid="approval-cramped" className="absolute inset-0 m-0 flex items-center justify-end overflow-hidden whitespace-nowrap text-meta text-fg-dim">{CRAMPED_WORDS}</p> : null}
         </div>
       </section>
     );

@@ -354,6 +354,43 @@ describe("the chip", () => {
     expect(within(chip).queryByRole("button", { name: "Allow once" })).toBeNull();
   });
 
+  describe("a call longer than its line, as measured", () => {
+    beforeEach(() => {
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get: () => 40 });
+      Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 20 });
+    });
+    afterEach(() => {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight;
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight;
+    });
+
+    it("offers no Allow once on the chip, and Details opens the full card, whose box scrolls", async () => {
+      serve([multi(NOW)]);
+      page();
+      const chip = await chipOf();
+      expect(await within(chip).findByTestId("approval-cramped")).toBeTruthy();
+      expect(within(chip).queryByRole("button", { name: "Allow once" })).toBeNull();
+      fireEvent.click(within(chip).getByTestId("need-toggle"));
+      const whole = await screen.findByTestId("need-card");
+      expect(await within(whole).findByRole("button", { name: /Allow for this task/ })).toBeTruthy();
+      expect(within(whole).getByRole("button", { name: /^Allow once/ })).toBeTruthy();
+      expect(within(whole).getByTestId("approval-continues"), "the full card's box scrolls, and says to read it to its end").toBeTruthy();
+    });
+
+    it("gives each row of the list its full card in place of a line it cannot show", async () => {
+      serve([busy(NOW)]);
+      page();
+      fireEvent.click(within(await chipOf()).getByTestId("need-toggle"));
+      const list = await screen.findByTestId("need-card");
+      const asks = await within(list).findAllByTestId(/^ask-/);
+      expect(asks).toHaveLength(3);
+      for (const row of asks) {
+        expect(within(row).queryByTestId("approval-cramped")).toBeNull();
+        expect(within(row).getByRole("button", { name: /Allow for this task/ })).toBeTruthy();
+      }
+    });
+  });
+
   it("is drawn for a card the read says waits and for no other", async () => {
     serve([{ ...multi(NOW), needs: [] }]);
     page();

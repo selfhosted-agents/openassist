@@ -4,7 +4,7 @@
  * Asserted: at most four blocks stand on the screen and the chip and the Today line never together; the idle map draws the day's marks dim and the Today line; a busy day of twelve rooms
  * folds by group and the strip stays on the first screen; a press on a mark opens the panel (a bottom sheet on a phone) and moves nothing; the playhead takes the page into the past
  * and one button takes it back; the map is stacked to the width of the screen on a phone and the page never scrolls sideways; with motion off nothing runs; the badge on Overview is the number of cards
- * that wait; no console errors. Screenshots of each, named for the room, the width and the theme. */
+ * that wait; a call longer than the chip's line offers no verb there; no console errors. Screenshots of each, named for the room, the width and the theme. */
 import { expect, test, type Page } from "@playwright/test";
 
 import { SCENES, pending, type Scene } from "../tests/overview-fixtures";
@@ -85,6 +85,14 @@ for (const size of SIZES) {
           await expect(chip.getByRole("button", { name: "Allow once" })).toBeEnabled();
           await expect(chip.getByRole("button", { name: "Don't allow" })).toBeVisible();
           expect((await chip.boundingBox())!.y, "the chip is on the title line").toBeLessThan(90);
+          // A line too narrow for the call, as measured (1280 px): no verb on the chip, which keeps its height; Details is the way in.
+          const tall = (await chip.boundingBox())!.height;
+          await page.setViewportSize({ width: 1280, height: size.height });
+          await expect(chip.getByTestId("approval-cramped")).toBeVisible();
+          await expect(chip.getByRole("button", { name: "Allow once" })).toHaveCount(0);
+          expect((await chip.boundingBox())!.height, "the chip keeps its height").toBe(tall);
+          await page.setViewportSize({ width: size.width, height: size.height });
+          await expect(chip.getByRole("button", { name: "Allow once" })).toBeEnabled();
         } else {
           // No room: the words and the way in, and the row has the call and both buttons.
           await expect(chip.getByRole("button", { name: "Allow once" })).toHaveCount(0);
