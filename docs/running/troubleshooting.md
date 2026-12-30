@@ -10,10 +10,9 @@ FAIL for each check, and gives one line to run or change for anything short of O
 
 ## Check health
 
-- **`./install.sh doctor`** (or `make doctor`) runs on the host and needs nothing but `python3`. It checks Docker, memory,
-  disk, the port, the containers, leftover containers from an older version, the runner's key, the host address, the
-  model and a local model's context window, and the provider endpoints, then prints the Health page's rows. It exits
-  non-zero on any FAIL, so a script can gate on it.
+- **`./install.sh doctor`** (`make doctor` in a checkout) runs on the host and needs nothing but `python3`. It checks
+  Docker, memory, disk, the port, the containers, the runner's key, the host address, the model and a local model's
+  context window, and the provider endpoints, then prints the Health page's rows. It exits non-zero on any FAIL, so a script can gate on it.
 - **Settings > Health** shows one row per thing the assistant relies on: the main services, the scheduler, the model
   for each role, memory search, each plugin, each chat channel, free disk and the age of your last backup. Most rows
   that are not OK carry a fix. A check that could not run reads "Not known", never OK.
@@ -34,7 +33,7 @@ FAIL for each check, and gives one line to run or change for anything short of O
 | Chat is refused: "less room than a chat turn needs" | Give Ollama a larger context (`OLLAMA_CONTEXT_LENGTH=32768`, as in [Install](../get-started/install.md#on-linux)); the doctor prints its own fix. |
 | The runner holds another key than `.env`, or none | `docker compose up -d --wait runner`, then run the doctor again. |
 | A page answers `400 foreign_host` | You reached the console by a name it was not told: [Remote access](remote-access.md). |
-| Forgot the password | [Forgotten password](../operating.md#forgotten-password). |
+| Forgot the password | [Forgotten password](README.md#forgotten-password). |
 | An update failed | It rolled itself back; read [Update](../get-started/update.md#if-the-new-version-is-not-healthy). |
 | A card you wanted has gone | It closed unanswered (six hours as shipped) and counts as a refusal. Ask again. |
 
@@ -49,14 +48,15 @@ FAIL for each check, and gives one line to run or change for anything short of O
 
 ## Start over, or recover
 
-- **Start clean, keep what matters:** `OPENASSIST_PROJECT=openassist make reset` ([Operating](../operating.md#reset)).
-- **Put a backup back:** [Backup and restore](backup-restore.md).
-- **A cut custody trail** (`vault-audit-unavailable`): [Operating](../operating.md#a-cut-custody-trail).
+- **Start clean, keep what matters:** `cd ~/openassist && OPENASSIST_PROJECT=openassist bash deploy/reset.sh`
+  ([Running it](README.md#reset)).
+- **Restore:** [Backup and restore](backup-restore.md).
+- **A cut custody trail** (`vault-audit-unavailable`): [Running it](README.md#a-cut-custody-trail).
 
 ## Ask for help
 
 Ask in [Discussions](https://github.com/selfhosted-agents/openassist/discussions); file a bug on the issue form
-([`SUPPORT.md`](../../SUPPORT.md) says which). Include the doctor's output and `docker compose exec console openassist env`.
-Read a log before you paste it: it can quote your notes. Never paste a key, a passphrase or a backup file.
+([`SUPPORT.md`](../../SUPPORT.md) says which). Include the doctor's output, `cat ~/openassist/VERSION` (a release
+install) and `docker compose exec console openassist env`. Read a log before you paste it: it can quote your notes. Never paste a key, a passphrase or a backup file.
 
 **Proof:** tests.

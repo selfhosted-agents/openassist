@@ -133,7 +133,9 @@ jobs:
           curl -fsSL -o "$tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  $tgz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/bin" && tar -xzf "$tgz" -C "$RUNNER_TEMP/bin" gitleaks
-      # `-m`: a merge's own diff too, so a secret typed while resolving one, and removed later, is still found.
+      # `-m`: a merge's own diff too, so a secret typed while resolving one, and removed later, is still found. The tree
+      # scan still runs: history reads diff fragments, so a key committed in two halves is whole only in the tree.
+      # `.gitleaksignore` excuses only the first commit's reviewed fixtures.
       - name: no secret in any commit of master
         run: '"$RUNNER_TEMP/bin/gitleaks" git --no-banner --redact --exit-code 1 --log-opts="--full-history -m" .'
       - name: no secret in the tree as it is

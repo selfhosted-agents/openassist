@@ -16,7 +16,7 @@ vi.mock("../src/kernel/lib/api", async (real) => ({ ...(await real<object>()), a
 
 import type { SpanFrame, TraceStep } from "../src/contract/wire";
 import { leftWords, vendorOf } from "../src/surfaces/chat/Endpoint";
-import { claimsChange, NO_TOOL_RAN, NoToolRan, showsNoToolRan } from "../src/surfaces/chat/NoToolRan";
+import { claimsChange, NO_TOOL_CALLED, NO_TOOL_RAN, NoToolRan, printsCommand, showsNoToolRan } from "../src/surfaces/chat/NoToolRan";
 import { Receipt } from "../src/surfaces/chat/Receipt";
 import { Timeline } from "../src/surfaces/chat/Timeline";
 import { priceWord, receiptOf } from "../src/surfaces/chat/receiptFacts";
@@ -95,6 +95,34 @@ describe("a turn that ran no tool but says it changed something", () => {
     }
     expect(showsNoToolRan(claim, [model()])).toBe(true);
     expect(showsNoToolRan(claim, [{ kind: "tool_call", tool: "memory_search" } as unknown as SpanFrame])).toBe(false);
+  });
+});
+
+describe("a turn that made no call but printed the command as text", () => {
+  const PRINTED = "Let me proceed with that.\n\n```bash\necho 'hello' > hello.txt\n```";
+
+  it("says no tool was called, and that no command ran, under an answer that holds a fenced shell command", () => {
+    render(<NoToolRan answer={PRINTED} rows={[model()]} />);
+    const note = screen.getByTestId("no-tool-ran");
+    expect(note.textContent).toBe(NO_TOOL_CALLED);
+    expect(note.textContent).toBe("No tool was called in this turn, so no command ran and nothing was changed.");
+    expect(note.className).not.toMatch(/text-stop|text-signal|text-here|bg-/);
+  });
+
+  it.each(["```bash\nls -la\n```", "```sh\nls\n```", "```shell\nls\n```", "```zsh\nls\n```", "```console\n$ ls\n```", "Try:\n  ```BASH\nls\n```", "````bash\necho hello > hello.txt\n````"])("prints a command: %s", (said) => {
+    expect(printsCommand(said)).toBe(true);
+    expect(showsNoToolRan(said, [model()])).toBe(true);
+  });
+
+  it.each(["```\nls -la\n```", "```json\n{\"a\": 1}\n```", "```python\nprint('hi')\n```", "```bash\n```", "Run `ls` to list them.", "Use bash for that.", ""])("is not a printed command: %s", (said) => {
+    expect(printsCommand(said)).toBe(false);
+    expect(showsNoToolRan(said, [model()])).toBe(false);
+  });
+
+  it("never shows on a turn that ran a call, and keeps the change-claim line for an answer with no command", () => {
+    for (const call of [tool("c1", "bash"), tool("c2", "bash", { status: "needs_approval", allowed: 0 })]) expect(showsNoToolRan(PRINTED, [model(), call])).toBe(false);
+    render(<NoToolRan answer="The line has been updated in /mnt/docs/lab.txt." rows={[model()]} />);
+    expect(screen.getByTestId("no-tool-ran").textContent).toBe(NO_TOOL_RAN);
   });
 });
 

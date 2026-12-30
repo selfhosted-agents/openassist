@@ -1,5 +1,5 @@
 # `make journey` for any ref, on a hosted runner. It starts by dispatch (`gh workflow run journey-full.yml -f ref=<sha or
-# branch>`) or from weekly.yml on master. A pull request does not start it. The transcript is the
+# branch>`), from weekly.yml on master, or from ci.yml on a PR that changes how the stack is built. The transcript is the
 # journey's own output (first line `journey-full: …`, then `journey: HEAD=<sha> tree=…` … `journey: N/N walls held`), its last
 # line `EXIT=<n>`: the journey's exit code (0 held, 1 a wall did not), 124 the time limit cut it, 70 this runner cannot run one
 # (no Docker, a port taken). It is uploaded as the artifact `journey-<sha12>`.
@@ -22,7 +22,7 @@ on:
         description: the sha or branch to check out and run `make journey` on
         required: true
         type: string
-  workflow_call:   # weekly.yml, on master
+  workflow_call:   # weekly.yml on master, and ci.yml on a PR (a fork's too) that changes how the stack is built
     inputs:
       ref:
         required: true
@@ -62,9 +62,14 @@ jobs:
           fetch-depth: 0   # the journey's HEAD line reads history, as in check-full
           persist-credentials: false
 
-      # As check-full: only a commit on one of this repository's branches runs.
-      - name: the ref is on a branch of origin
+      # As check-full: only a commit on one of this repository's branches runs, or, called by ci.yml on a pull request, the
+      # merge commit GitHub made for that event, the tree the PR's checks judged.
+      - name: the ref is on a branch of origin, or this pull request's own merge commit
+        env:
+          EVENT: ${{ github.event_name }}
+          EVENT_SHA: ${{ github.sha }}
         run: |
+          if [ "$EVENT" = pull_request ] && [ "$(git rev-parse HEAD)" = "$EVENT_SHA" ]; then exit 0; fi
           [ -n "$(git for-each-ref --contains HEAD refs/remotes/origin/ 2>/dev/null)" ] ||
             { echo "::error::$(git rev-parse HEAD) is on no branch of origin; journey-full runs origin's branches only"; exit 1; }
 

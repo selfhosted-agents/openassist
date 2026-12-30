@@ -5,8 +5,8 @@ description: Move a running install to the newest version without losing data, r
 
 # Update and uninstall
 
-To update, run `./install.sh update` in your checkout. It keeps your data, waits for running turns, and puts the old
-version back by itself if the new one does not come up healthy. To remove OpenAssist, jump to [Uninstall](#uninstall).
+To update, run `./install.sh update` in the install's folder. It keeps your data, waits for running turns, and puts the
+old version back by itself if the new one does not come up healthy. To remove OpenAssist, jump to [Uninstall](#uninstall).
 
 ## Update
 
@@ -35,8 +35,7 @@ In order, the update:
 images instead of building.
 
 `git pull && ./install.sh` also works and keeps credentials and the vault, but it stops nothing cleanly, takes no copy
-and has no way back. Prefer `update`. If the pull refuses because you edited a tracked file such as
-`config/policy.json`, put your edit aside, update, then reapply it on the new file.
+and has no way back. Prefer `update`.
 
 ## If the new version is not healthy
 
@@ -61,12 +60,13 @@ to roll back, stop the stack and put the copy back.
 
 1. **Keep what you want.** Run a [backup](../running/backup-restore.md) and copy the file off the machine, or copy the
    notes out of **Memory**.
-2. **Stop it:** `docker compose down` in the checkout.
-3. **Delete the data**, only if you are sure: `docker compose down -v` in the checkout.
+2. **Stop it:** `docker compose down` in the install's folder (`~/openassist` for a release).
+3. **Delete the data**, only if you are sure: `docker compose down -v` there.
 4. **Delete the images:** `docker image rm openassist:local openassist-gateway:local openassist-smokescreen:local`
-   (and the `:previous` tags after an update).
-5. **Delete what the installer wrote outside the checkout:** the folder `~/.openassist` holds the services'
+   (and the `:previous` tags after an update). A release install pulled `ghcr.io/selfhosted-agents/*` images:
+   `docker image ls 'ghcr.io/selfhosted-agents/*'` lists them; remove each by image ID.
+5. **Delete what the installer wrote outside that folder:** the folder `~/.openassist` holds the services'
    credentials, backups and logs. A backup in it is encrypted; delete it only when you do not need it.
-6. **Delete the checkout.**
+6. **Delete the folder:** the checkout, or `~/openassist` for a release.
 
 Nothing else is installed on the host: no service, no cron job, no package.

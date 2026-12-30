@@ -1,5 +1,6 @@
 /* The model step's second half: once a provider answers, which of its models chats (`GET /providers/{slug}/models`), and one short test message to it
- * (`POST /providers/{slug}/test`, the same probe Models' Test makes) whose reply, or plain error and what to do, is shown before the steps go on. The flow and the writes are
+ * (`POST /providers/{slug}/test`, the same probe Models' Test makes) whose reply, or plain error and what to do, is shown before the steps go on, and a second ask
+ * (the same route with `tools`) whether the model returns a call when offered one tool that does nothing: one that only chats is told so. The flow and the writes are
  * `Welcome`'s; this is the body and the words. */
 import { useState } from "react";
 
@@ -107,6 +108,22 @@ export function suggestModel(ids: string[], provider: Pick<Provider, "suggest_ch
   return ids.find((id) => !NOT_CHAT.test(id)) ?? ids[0] ?? "";
 }
 
+/** THE MODEL THE STEP NAMES FOR OLLAMA when none can use tools: the one the first-run guide's "create hello.txt" raised its card on (`docs/get-started/first-run.md`). The 7B beside it printed the command as text. */
+export const TOOL_MODEL = "qwen2.5:14b-instruct";
+const PULL_TOOL_MODEL = `ollama pull ${TOOL_MODEL}`;
+
+/** The parameter count a model's tag carries, as the list says it beside the name ("14B" for `qwen2.5:14b-instruct`); nothing when the tag carries none. */
+export function sizeOf(id: string): string {
+  const found = /(?:^|[:\-_\s])(\d+(?:\.\d+)?)([bm])(?![a-z0-9])/i.exec(id);
+  return found ? `${found[1]}${found[2]!.toUpperCase()}` : "";
+}
+
+/** What the tool test found when it came back with no call: the model chats and nothing more, so it cannot make a file, run a command or use a plugin. */
+export function noToolsLine(p: Pick<Provider, "on_machine" | "group">): string {
+  const local = p.on_machine || p.group === "local";
+  return `This model chats, but cannot use tools, so it cannot create files, run commands or use plugins. Choose another model${local ? ` (for Ollama: ${PULL_TOOL_MODEL})` : ""}, or keep this one for chat only.`;
+}
+
 /** What to do when the test message failed, in one sentence that fits the kind of provider. */
 export function whatToDo(p: Provider): string {
   if (p.on_machine || p.group === "local") return "Check that it is running on this computer and has this model, then try again, or choose another model.";
@@ -118,7 +135,9 @@ export type Trying =
   | { at: "idle" }
   | { at: "asking" }
   /* `short`: it answered, and Ollama holds it with too small a window for a chat turn: the refusal's own fix, said before the chat refuses (`window.daemon_is_short`). */
-  | { at: "answered"; reply: string; model: string; short?: string | null }
+  | { at: "answered"; reply: string; model: string; short?: string | null;
+      /** The tool test (`POST /providers/{slug}/test` with `tools`): true when the model returned a call to the tool it was offered, false when it answered in words or its server turned tools down, null or absent when it could not be asked. */
+      tools?: boolean | null }
   | { at: "failed"; why: Plain };
 
 export function Trial({ provider, ids, listing, model, setModel, trying }: {
@@ -134,7 +153,7 @@ export function Trial({ provider, ids, listing, model, setModel, trying }: {
   if (ids === null) return <p role="status" className="m-0 text-center text-body text-fg-dim">Asking it which models it has…</p>;
   if (!ids.length) {
     return <p role="alert" className="m-0 text-center text-body text-stop">{provider.on_machine || provider.group === "local"
-      ? "It has no models yet. Download one first (for Ollama: ollama pull qwen2.5:7b-instruct), then press Check again."
+      ? `It has no models yet. Download one that can use tools first (for Ollama: ${PULL_TOOL_MODEL}, about 9 GB), then press Check again.`
       : "It lists no models. Check the account, then press Check again."}</p>;
   }
   const offered = chatModels(ids, [first.ids === ids ? first.model : model, model]);
@@ -143,12 +162,12 @@ export function Trial({ provider, ids, listing, model, setModel, trying }: {
       {offered.length > 1 ? (
         <Field as="select" label="Model" mono value={model} onChange={(e) => setModel(e.target.value)}
           hint="This model answers your chats. You can change it, or add a backup, in Models later.">
-          {offered.map((id) => <option key={id} value={id}>{id}</option>)}
+          {offered.map((id) => <option key={id} value={id}>{sizeOf(id) ? `${id} · ${sizeOf(id)}` : id}</option>)}
         </Field>
       ) : (
         <p className="m-0 text-body text-fg-dim">Model: <span className="font-mono text-fg"><Shown text={model} /></span></p>
       )}
-      {trying.at === "idle" ? <p className="m-0 text-body text-fg-dim">Next, it sends this model one short test message, so you know chat works.</p> : null}
+      {trying.at === "idle" ? <p className="m-0 text-body text-fg-dim">Next, it sends this model one short test message and offers it one tool that does nothing, so you know chat works and whether it can use tools.</p> : null}
       {trying.at === "asking" ? (
         <p role="status" className="m-0 text-body text-fg-dim">
           {`Sending a test message to ${model}… It waits up to ${WAIT_S} seconds.`}
@@ -161,6 +180,12 @@ export function Trial({ provider, ids, listing, model, setModel, trying }: {
             {`${trying.model} answered: `}<q className="text-fg-dim"><Shown text={trying.reply || "(an empty reply)"} /></q>{trying.short ? "" : " Chat is ready."}
           </p>
         </div>
+      ) : null}
+      {trying.at === "answered" && trying.tools === false ? (
+        <p role="note" data-testid="no-tools" className="m-0 text-body text-signal">{noToolsLine(provider)}</p>
+      ) : null}
+      {trying.at === "answered" && trying.tools == null ? (
+        <p data-testid="tools-unchecked" className="m-0 text-body text-fg-dimmer">Whether it can use tools could not be checked.</p>
       ) : null}
       {trying.at === "answered" && trying.short ? (
         <p role="alert" data-testid="window-short" className="m-0 text-body text-stop">{`But a chat message would be refused, so chat is not ready yet. ${trying.short}`}</p>

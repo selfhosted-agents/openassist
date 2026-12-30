@@ -248,6 +248,7 @@ def test_scripts_are_executable_and_data_is_not(tmp_path):
     _, out, _ = _bundle(tmp_path)
     modes = {n.split("/", 1)[1]: m.mode for n, m in _members((out / "openassist-0.2.0.tar.gz").read_bytes()).items() if m.isfile()}
     assert modes["install.sh"] == 0o755 and modes["deploy/mint-secrets.sh"] == 0o755 and modes["deploy/keep-logs.sh"] == 0o755
+    assert modes["deploy/reset.sh"] == 0o755
     assert modes["docker-compose.yml"] == 0o644 and modes["deploy/uids.table"] == 0o644 and modes["VERSION"] == 0o644
 
 
@@ -321,9 +322,9 @@ def test_the_files_the_doctor_loads_by_path_are_in_the_bundle():
 
 
 def test_nothing_else_is_in_the_list():
-    """Each entry has a reader (above) or is named here with its reason: the licence and the two scripts a release's owner backs up and restores with."""
+    """Each entry has a reader (above) or is named here with its reason: the licence and the three scripts a release's owner backs up, resets and restores with."""
     explained = {"LICENSE": "the MIT notice travels with the code", "deploy/backup.sh": "no `make` in a release's directory",
-                 "deploy/restore.sh": "no `make` in a release's directory"}
+                 "deploy/reset.sh": "no `make` in a release's directory", "deploy/restore.sh": "no `make` in a release's directory"}
     mounted = {entry["file"] for entry in yaml.safe_load(COMPOSE)["configs"].values()}
     doctor_loads = {"core/inference/ollama_reach.py", "core/inference/proxy_refusal.py", "config/smokescreen/hostd.acl.yaml"}
     scripts = {"deploy/mint-secrets.sh", "deploy/keep-logs.sh", "deploy/doctor.py"}
@@ -347,6 +348,14 @@ def test_every_file_backup_and_restore_run_or_load_by_path_is_in_the_bundle():
             module = (REPO / path).read_text(encoding="utf-8")
             assert not re.search(r"^(?:from|import) (?:core|hostd)\b", module, re.M), f"{path} is loaded alone"
         assert loaded or "core" not in text
+
+
+def test_reset_runs_from_a_release_directory_with_no_make_no_uv_and_no_checkout():
+    """`reset.sh` calls one sibling script and `docker compose` in the directory it is run from, both of which a release holds."""
+    text = re.sub(r"^\s*#.*$", "", (REPO / "deploy" / "reset.sh").read_text(encoding="utf-8"), flags=re.M)
+    assert set(re.findall(r"\b([A-Za-z0-9_-]+\.(?:sh|py))\b", text)) - {"reset.sh"} == {"keep-logs.sh"} and "deploy/keep-logs.sh" in rb.RUNTIME_FILES
+    assert not re.search(r"\bnpm\b|\bpython3?\b|\buv run\b|\bgit (?:rev-parse|log)\b|^\s*make\b", text, re.M)
+    assert "docker compose -p" in text and not re.search(r"docker compose [^\n]*\s-f\s", text), "a compose file comes from the directory or COMPOSE_FILE"
 
 
 def test_backup_and_restore_need_nothing_but_docker_and_the_tree_they_sit_in():

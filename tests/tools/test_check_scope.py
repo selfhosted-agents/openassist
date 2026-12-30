@@ -195,12 +195,32 @@ def test_a_pull_request_runs_only_the_toolchain_lanes_its_paths_need(changed, la
     assert repo_sets.ci_lanes(changed) == lanes
 
 
+@pytest.mark.parametrize("changed, journey", [
+    (["deploy/openassist.Dockerfile"], True),
+    (["config/plugins/npm.Dockerfile"], True),            # a Dockerfile anywhere, by its name
+    (["docker-compose.yml"], True),
+    (["uv.lock"], True), (["frontend/package-lock.json"], True), (["gateway/go.sum"], True),
+    (["deploy/journey.py"], True), (["frontend/src/contract/wire.ts"], True),
+    (["core/agent/loop.py", "README.md"], False),
+    (["frontend/src/surfaces/chat/Turn.tsx"], False),
+    (["docs/index.md"], False),
+    ([], False),
+    (None, True),                                         # the change cannot be read: run it
+])
+def test_a_pull_request_runs_the_journey_only_when_it_changes_how_the_stack_is_built(changed, journey):
+    assert repo_sets.pr_journey(changed) is journey
+
+
+def test_every_journey_path_exists():
+    assert all((REPO / path).exists() for path in repo_sets.JOURNEY_PATHS)
+
+
 def test_lanes_prints_one_github_output_line_a_lane_then_the_pr_tiers_tests(moved_tree):
     done = subprocess.run([sys.executable, "-I", str(REPO / "tools" / "check_scope.py"), "--lanes"], cwd=moved_tree,
                           capture_output=True, text=True, check=True)
     lines = dict(line.split("=", 1) for line in done.stdout.splitlines())
-    assert list(lines) == [*repo_sets.CI_LANES, "tests", "marks", "gosuite"]
-    assert all(lines[lane] in ("true", "false") for lane in (*repo_sets.CI_LANES, "gosuite"))
+    assert list(lines) == [*repo_sets.CI_LANES, "tests", "marks", "gosuite", "journey"]
+    assert all(lines[lane] in ("true", "false") for lane in (*repo_sets.CI_LANES, "gosuite", "journey"))
     assert set(repo_sets.PR_TESTS) <= set(lines["tests"].split()) and lines["marks"].startswith("not real_engine")
 
 

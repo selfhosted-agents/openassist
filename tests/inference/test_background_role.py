@@ -148,7 +148,7 @@ def test_a_chain_that_also_names_other_models_keeps_them_when_the_local_model_go
 def test_a_job_kept_on_this_machine_is_refused_when_the_local_model_goes_and_never_moves_to_chat_or_cloud(
         conn, monkeypatch, tmp_path):
     _pinned_here(monkeypatch, tmp_path, local=())
-    reason = "your background jobs are set to stay on this machine and no local model is installed"
+    reason = "your background jobs are set to stay on this machine and no model on it is chosen"
     got = _auto()
     assert got.members == () and got.why == reason == resolve_mod.NO_LOCAL_BACKGROUND
     assert got.rule == resolve_mod.RULE_ROLE_CHAIN, "the owner's chain decided, and it has nobody"

@@ -13,8 +13,8 @@ listed here with their defaults. The rest of that file is security rails.
 | Layer | What it holds | Change it |
 |---|---|---|
 | **Settings and Models** (the web UI) | models and their order, the daily ceiling, chat mode, time zone, per-tool Allow/Ask/Off, channels | in the UI; most changes apply at once |
-| **`config/policy.json`** | rails and limits the sentinel and the services enforce | edit the file, then `./install.sh` |
-| **Environment** | where things sit: `OPENASSIST_HOME` (default `~/.openassist`) and `OPENASSIST_DOCKER_GID` in the checkout's `.env`; a variable such as `OPENASSIST_TRUSTED_HOSTS` ([Remote access](remote-access.md)) or `OPENASSIST_BACKUP_DIR` ([Backup](backup-restore.md)) under a service's `environment:` in `docker-compose.override.yml` | those files, then `docker compose up -d` |
+| **`config/policy.json`** (a source install) | rails and limits the sentinel and the services enforce | edit the file, then `./install.sh` |
+| **Environment** | where things sit: `OPENASSIST_HOME` (default `~/.openassist`) and `OPENASSIST_DOCKER_GID` in the install folder's `.env`; a variable such as `OPENASSIST_TRUSTED_HOSTS` ([Remote access](remote-access.md)) or `OPENASSIST_BACKUP_DIR` ([Backup](backup-restore.md)) under a service's `environment:` in `docker-compose.override.yml` | those files, then `docker compose up -d` |
 
 The services' own credentials are minted by the installer under `~/.openassist/env`. Do not edit them. Which values
 are in force right now: **Settings > Limits** (read-only, each row naming the file that sets it) and
@@ -22,8 +22,8 @@ are in force right now: **Settings > Limits** (read-only, each row naming the fi
 
 ## Changing the policy file
 
-The product never writes `config/policy.json`; you do. Each image carries a copy, so an edit takes effect when the
-images are rebuilt:
+A release install has no `config/policy.json`: the file is inside the images, so a limit or a rail changes only in a
+source install. The product never writes it; you do, and an edit takes effect when the images are rebuilt:
 
 ```sh
 $EDITOR config/policy.json
@@ -33,8 +33,8 @@ $EDITOR config/policy.json
 - **An unknown key, or a value outside its bounds, stops the service from starting.** The format is
   `contracts/policy.schema.json`; the gateway's own reader is the authority. Undo the edit and run `./install.sh` again.
 - **Check with** `./install.sh doctor` and **Settings > Limits**.
-- **An update** (`./install.sh update`) pulls with `--ff-only`. If a release changes the file you edited, the pull stops
-  and says so: put your lines on the new file.
+- **An update** of a source install (`./install.sh update`) pulls with `--ff-only`. If a release changes the file you
+  edited, the pull stops and says so: put your lines on the new file.
 
 ## Limits you may move
 

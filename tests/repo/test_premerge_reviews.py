@@ -99,7 +99,8 @@ class _Calls:
         self.ran: list[tuple[str, ...]] = []
         monkeypatch.setattr(premerge, "_holds", lambda master, head: holds)
         monkeypatch.setattr(premerge, "_identity", lambda: (ME, f"1+{ME}{premerge.NOREPLY}"))
-        monkeypatch.setattr(premerge, "_checks_pass", lambda head, fork: None)
+        monkeypatch.setattr(premerge, "_checks_pass", lambda head, fork, journey=False: None)
+        monkeypatch.setattr(premerge, "_needs_journey", lambda master, head: False)
         monkeypatch.setattr(premerge, "_reviews", lambda pr: pull)
         monkeypatch.setattr(premerge, "_sweep", lambda text, what, env: clean)
         monkeypatch.setattr(premerge, "_run", lambda *args: self.ran.append(args) or "")
@@ -111,8 +112,8 @@ class _Calls:
             raise AssertionError("pushed")
         return ""
 
-    def merge(self, without=None):
-        view = {"isCrossRepository": False, "title": "t", "body": "b"}
+    def merge(self, without=None, author=None):
+        view = {"isCrossRepository": False, "title": "t", "body": "b", "author": {"login": author} if author else None}
         premerge.merge("7", view, HEAD, "m" * 40, {}, without)
 
     def posted(self):
@@ -134,10 +135,13 @@ def test_a_head_without_the_current_master_is_refused_before_anything_else_and_o
         calls.merge()
     assert not calls.ran, "refused before any check, review read, post or push"
     calls = _Calls(monkeypatch, _pull([(COPILOT, HEAD)]))
-    monkeypatch.setattr(premerge, "_co_authors", lambda pr, name: [])
-    monkeypatch.setattr(premerge.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("squashed")))
-    with pytest.raises(AssertionError, match="squashed"):          # master has not moved: on to the squash
-        calls.merge()
+    claude = "Co-authored-by: Claude <noreply" + "@" + premerge.NOREPLY_DOMAINS[1] + ">"   # spelled from the tool's own list
+    monkeypatch.setattr(premerge, "_co_authors", lambda pr, name: [claude])
+    calls.merge()                                                  # master has not moved: GitHub squashes that head
+    merged = [c for c in calls.ran if c[:3] == ("gh", "pr", "merge")]
+    assert merged == [("gh", "pr", "merge", "7", "--squash", "--admin", "--match-head-commit", HEAD,
+                       "--subject", "t (#7)", "--body", f"b\n\n{claude}\n")]
+    assert not any(c[:2] == ("git", "push") for c in calls.ran), "GitHub lands it; nothing is pushed from here"
 
 
 def test_holds_reads_ancestry_from_git(tmp_path, monkeypatch):
@@ -182,9 +186,7 @@ def test_a_review_of_an_older_commit_is_not_asked_again_and_the_waiver_names_the
     assert not any(c[:3] == ("gh", "pr", "edit") for c in calls.ran), "Copilot reviews once: no second request"
     calls = _Calls(monkeypatch, _pull([(COPILOT, "b" * 40)]))
     monkeypatch.setattr(premerge, "_co_authors", lambda pr, name: [])
-    monkeypatch.setattr(premerge.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("squashed")))
-    with pytest.raises(AssertionError, match="squashed"):          # past the review: the waiver is posted first
-        calls.merge(without="the two threads' fixes")
+    calls.merge(without="the two threads' fixes")                  # past the review: the waiver is posted first
     assert calls.posted()[0][-1] == (f"Landing {HEAD[:12]} without a Copilot review of it (Copilot reviewed {'b' * 12}): "
                                      "the two threads' fixes")
 
@@ -207,6 +209,44 @@ def test_the_checks_of_the_head_land_only_with_the_gate_passed_and_nothing_else_
     assert premerge.check_gaps([*GREEN, _run_of("check", "failure", id=2)], fork=False) == ["`check` has not passed on the head"]
     for required in premerge.REQUIRED:                     # the ruleset's other checks: absent is no pass
         assert premerge.check_gaps([r for r in GREEN if r["name"] != required], fork=False) == [f"`{required}` did not run on the head"]
+
+
+def test_a_change_to_how_the_stack_is_built_lands_only_with_the_journey_passed():
+    skipped = [*GREEN, _run_of("journey", "skipped")]
+    assert premerge.check_gaps(skipped, fork=False) == []                    # no such change: the skipped call is fine
+    assert premerge.check_gaps(skipped, fork=False, journey=True) == [
+        f"`{premerge.JOURNEY}` did not run on the head, and this change touches how the stack is built"]
+    assert premerge.check_gaps([*GREEN, _run_of(premerge.JOURNEY)], fork=False, journey=True) == []
+    assert premerge.check_gaps([*GREEN, _run_of(premerge.JOURNEY, "failure")], fork=False, journey=True) == [
+        f"{premerge.JOURNEY} is failure"]
+    assert premerge.check_gaps([*GREEN, _run_of(premerge.JOURNEY, None, "in_progress")], fork=False, journey=True) == [
+        f"{premerge.JOURNEY} is in_progress"]
+
+
+def test_the_journey_merge_requires_is_the_one_ci_starts_from_the_base_branchs_scope():
+    import yaml
+    workflows = Path(__file__).resolve().parents[2] / ".github" / "workflows"
+    job = yaml.safe_load((workflows / "ci.yml").read_text(encoding="utf-8"))["jobs"]["journey"]
+    called = yaml.safe_load((workflows / "journey-full.yml").read_text(encoding="utf-8"))["jobs"]
+    assert job["uses"] == "./.github/workflows/journey-full.yml" and job["needs"] == ["check", "check-fork"]
+    assert job["if"].startswith("!cancelled() && github.event_name == 'pull_request'"), "a skipped kick must not skip it"
+    assert "needs.check.outputs.journey == 'true'" in job["if"] and "needs.check-fork.outputs.journey == 'true'" in job["if"]
+    assert premerge.JOURNEY == f"journey / {called['journey-full']['name']}"
+
+
+def test_whether_a_merge_needs_the_journey_is_read_from_masters_paths_on_the_prs_diff(monkeypatch):
+    asked = []
+    monkeypatch.setattr(premerge, "_git", lambda *a: asked.append(a) or "deploy/openassist.Dockerfile\0README.md\0")
+    assert premerge._needs_journey("m" * 40, HEAD) is True
+    assert asked == [("diff", "--no-renames", "--name-only", "-z", f"{'m' * 40}...{HEAD}")]
+    monkeypatch.setattr(premerge, "_git", lambda *a: "core/agent/loop.py\0README.md\0")
+    assert premerge._needs_journey("m" * 40, HEAD) is False
+
+
+def test_a_skipped_journey_lands_and_a_failed_or_running_one_does_not():
+    assert premerge.check_gaps([*GREEN, _run_of("journey", "skipped")], fork=False) == []
+    assert premerge.check_gaps([*GREEN, _run_of("journey", "failure")], fork=False) == ["journey is failure"]
+    assert premerge.check_gaps([*GREEN, _run_of("journey", None, "in_progress")], fork=False) == ["journey is in_progress"]
 
 
 def test_a_forks_head_needs_check_fork_and_may_fail_only_pr_text():
@@ -235,3 +275,12 @@ def test_untracked_python_beside_the_tools_refuses_before_the_sweep_runs(monkeyp
                 premerge._clean_master()
         else:
             assert premerge._clean_master() == HEAD
+
+
+def test_a_contributor_pr_credits_everyone_but_its_author_and_the_maintainer_too(monkeypatch):
+    calls = _Calls(monkeypatch, _pull([(COPILOT, HEAD)]))
+    asked = []
+    monkeypatch.setattr(premerge, "_co_authors", lambda pr, author: asked.append(author) or [])
+    calls.merge(author="contributor")
+    assert asked == ["contributor"], "the squash's author is the PR's author, so only they are left out of the credits"
+

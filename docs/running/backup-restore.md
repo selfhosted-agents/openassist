@@ -27,23 +27,22 @@ flowchart LR
     AGENT[agent] --> STATE
     SENTINEL[sentinel] --> AUDIT[(audit<br/>the decision ledger)]
     CONSOLE --> DERIVED[(anchor, file index,<br/>skills, documents)]
-    classDef kept fill:#dff3e4,stroke:#2f7d4a,color:#000
+    classDef kept stroke:#2e56e0,stroke-width:3px
     class MEMORY,MEMWRITE,POLICY,SECRETS kept
 ```
 
-The four green volumes are what a backup carries, because nothing can rebuild them. The rest is history (which
-`make reset` drops) or derived from your files. Every volume, its owner and how long it keeps data: the
-[data map](../reference/data-map.md).
+The four volumes drawn with a thick blue edge are what a backup carries, because nothing can rebuild them. The rest is history (a
+[reset](README.md#reset) drops it) or derived from your files. Every volume, its owner and how long it keeps data:
+the [data map](../reference/data-map.md).
 
-!!! danger "Never run `docker compose down -v`"
-
-    The `-v` deletes the volumes, and with them the vault and its only key. `docker compose down` alone stops the
-    stack and keeps everything.
+Never run `docker compose down -v`: it deletes the volumes, the vault and its only key with them
+([Running it](README.md)).
 
 ## Make a backup
 
 ```sh
-OPENASSIST_PROJECT=openassist make backup < passphrase.txt
+cd ~/openassist
+OPENASSIST_PROJECT=openassist bash deploy/backup.sh < passphrase.txt
 ```
 
 - `passphrase.txt` holds your passphrase on one line. Make it `chmod 600` and delete it after. The script reads the
@@ -52,7 +51,7 @@ OPENASSIST_PROJECT=openassist make backup < passphrase.txt
   `openssl enc` writes). **Without the passphrase nobody can open it, including you.**
 - `OPENASSIST_PROJECT` is the Compose project, `openassist` unless you changed it (`docker compose ls`). The command
   refuses to run without it, so it cannot hit the wrong stack.
-- No `make`? Run `OPENASSIST_PROJECT=openassist bash deploy/backup.sh < passphrase.txt`.
+- In a source checkout, `make backup` and `make restore FILE=<path>` run the same scripts.
 - The stack keeps running: the backup reads the volumes read-only, and copies each database through SQLite, so writes can go on.
 
 **From the browser**, Settings > Data makes the same file without the vault, because the console never mounts it. It
@@ -62,13 +61,14 @@ file opens with its passphrase; the restore itself runs on the machine.
 ## Restore
 
 ```sh
-OPENASSIST_PROJECT=openassist make restore FILE="$HOME/.openassist/backups/<name>.tar.enc" < passphrase.txt
+cd ~/openassist
+OPENASSIST_PROJECT=openassist bash deploy/restore.sh "$HOME/.openassist/backups/<name>.tar.enc" < passphrase.txt
 ```
 
 ```mermaid
 sequenceDiagram
     participant You
-    participant R as make restore
+    participant R as restore.sh
     participant S as The stack
     You->>R: that file; passphrase on standard input
     R->>R: decrypt, list, check every member stays in its own volume

@@ -21,6 +21,7 @@ import sqlite3
 
 from core.jobs.scheduler import authored
 from core.jobs.scheduler.job import Job, script_sha256
+from core.security import cardwake
 from core.security.audit import ROUTE_GATE_SPAN
 from core.types import now_ms
 
@@ -97,4 +98,5 @@ def file(conn: sqlite3.Connection, task: dict, *, budget_usd: float = DEFAULT_BU
         (f"{TRACE_PREFIX}{name}", ROUTE_GATE_SPAN, task.get("ns") or "maintenance", "task", RULE,
          f"the {name} task is off until you turn it on", now_ms(), text(task, budget_usd), f"{by}:{name}"))
     conn.commit()
+    cardwake.filed()
     return int(cur.lastrowid or 0)

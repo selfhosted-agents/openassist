@@ -81,7 +81,7 @@ reaps its old tasks `abandoned` (`core/cell/app._sweep_this_role`); a restarted 
 every task still queued or running and delivers every undelivered leg of the last day
 (`on_door_boot`). Each task's shell starts in `/workspace/runs/<short id>`, a working directory, not
 a wall: runs in the room can read each other's files, which is why a task writes nothing to memory
-(`SECURITY.md`, "Background tasks").
+(`docs/security.md`, "The boundaries").
 
 **Light work has a lever of its own.** A `spawn` may ask for `effort=light`;
 `core/agent/subagents/route.resolve` answers the owner's `models.background` chain when set, else the chat

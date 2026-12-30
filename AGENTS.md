@@ -13,9 +13,8 @@ a route a UI calls), read "The contract" in `docs/specs/6-interface.md`.
 1. **Branch** `<kind>/<issue>-<slug>` (`fix`, `feat`, `chore`, `docs`) from `master`, in your fork or a worktree.
 2. **Tests first:** write the failing test, then build until it passes. **A key belongs in
    `config/policy.json` only if the owner would change it and code enforces it;** internal tuning is a named constant.
-3. **Run `make check`** once at the tip, on a clean tree; use `make test FOCUS=<paths>` while working. Add `make journey`
-   (`make gate` is both) only when compose, a Dockerfile under `deploy/`, `deploy/journey.py`, a network definition or
-   the wire moved.
+3. **Run `make check`** once at the tip, on a clean tree; use `make test FOCUS=<paths>` while working. CI adds the full
+   journey when compose, a Dockerfile, `deploy/journey.py`, the wire or a lockfile moved; `make journey` runs it locally.
 4. **Open a PR** against `master` with `Closes #<issue>` (`Part of #<issue>` if part stays undone), the commands you
    ran with the tail of their output, and what you did not run. Name the tool that wrote it.
 5. **CI is the gate.** The `check` job (`check-fork` for a fork) must pass.

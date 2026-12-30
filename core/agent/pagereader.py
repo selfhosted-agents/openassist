@@ -95,8 +95,8 @@ FIXED_QUESTION = "Summarise the main content of this page."
 CHAT_HERE = "the chat runs on this machine"
 PAGE_ON_LAN = "the page is on your own network"
 TURN_UNKNOWN = "which provider this chat runs on is not known"
-NO_LOCAL_PRIVATE = ("No page was read: {private} and {why}, so only a model on this machine may read it, and no local model is "
-                    "installed.")
+NO_LOCAL_PRIVATE = ("No page was read: {private} and {why}, so only a model on this machine may read it, and no model on it is "
+                    "chosen.")
 _LAN_SUFFIXES = (".local", ".lan", ".home", ".internal", ".home.arpa", ".localdomain")
 
 NO_READER = ("No page was read: there is no reader model ({why}). Pick one in Settings → Models, or carry on "

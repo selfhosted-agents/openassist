@@ -5,22 +5,20 @@ tests: [`STATUS.md`](../STATUS.md); this page describes the design.
 
 ## What using it looks like
 
-You open Chat and type "summarise my unread mail and draft a reply to Sam". The Google Workspace plugin is
-installed, with its reads set to Allow and its draft and send tools to Ask, as it ships.
+You open Chat and type "read `~/notes/trip.md` and find the opening hours of the museum it names". The filesystem
+plugin is installed with that folder, its reads at Allow.
 
-- **Tools run in view.** While it works, a line reads "Using tools · 2 so far · get_gmail_message_content"; when
-  done, "Used 3 tools · 2.4s". Tap it and each call is a row: the tool, what it was asked for, and "✓ Ran · 0.4s".
-  The summary streams in below.
+- **Tools run in view.** While it works, a line reads "Using tools · 2 so far · read_file"; when done, "Used 3 tools ·
+  2.4s". Tap it and each call is a row: the tool, what it was asked for, and "✓ Ran · 0.4s". The answer streams in
+  below, with the page it took the hours from.
 - **The chat remembers what it read.** A chip by the message box now says "Private · writes and sends ask first in
-  this chat", with **Start clean** beside it.
-- **The draft waits for you.** A card titled "Draft email" shows the exact To, Subject and Body the call carries,
-  every Cc or Bcc included, with **Approve draft**, **Edit** and **Don't allow** over "Approving saves a draft.
-  Nothing is sent." A body longer than its box must be scrolled to its end first. Edit, then Save and approve,
-  sends your wording and nothing else.
-- **What a tap covers.** A mail card is one call, once. Elsewhere, **Allow once** is that exact call and nothing is
-  kept; **Allow for this task** lets the same call repeat until the task ends; and a card your chat's permission
-  mode controls may offer **Allow workspace edits in this chat** (edits in the shell's scratch folder), which
-  lasts until Start clean.
+  this chat", with **Start clean** beside it. Ask it to add the hours to the note, and a card shows the exact file and
+  text, with **Allow once** and **Deny**.
+- **A search asks about words you did not type.** The museum's name is the note's, not yours, so searching for it
+  raises a card with the query. **Allow for this task** lets this chat's searches run until Start clean.
+- **What a tap covers.** **Allow once** is that exact call and nothing is kept; **Allow for this task** lets the same
+  call repeat until the task ends; and a card your chat's permission mode controls may offer **Allow workspace edits
+  in this chat** (edits in the shell's scratch folder), which lasts until Start clean.
 
 Three more places: **History** (under Advanced) lists every chat, tool call and use of a key, and its "Asked you"
 tab holds this card and your answer. **Tasks** run on a schedule ("Every day at 07:00"); a call one needs you
@@ -206,8 +204,8 @@ Ask or Off.
 
 What a chat has read changes the rules too. Once a chat has read outside text (a page, a plugin's answer, a mail),
 it is marked **tainted**. From then on a send or a write asks first; a permission mode can lift that only inside
-the runner's scratch workspace, and a note saved to memory is labelled as outside text instead of asked. A search or
-URL whose words match your private notes also becomes a card. This bounds what an injected page can do; it does not stop a model being misled
+the runner's scratch workspace, and a note saved to memory is labelled as outside text instead of asked. A search with
+words you did not type, or a URL whose words match your private notes, also becomes a card. This bounds what an injected page can do; it does not stop a model being misled
 inside the chat. The rules, and what each one cannot stop, are in the [security model](security.md).
 
 ## Memory
@@ -254,6 +252,6 @@ What the design does not stop:
 - **A Docker or kernel escape.** The walls are containers on a shared kernel. One container holds the Docker socket.
 - **A model misled inside the chat.** A tainted chat can still give you a wrong answer or a bad summary; the walls
   limit what leaves and what changes, not what you are told.
-- **Heuristics being beaten.** The shell reader, the second-opinion model and key redaction lower risk and can each
-  be bypassed. [`SECURITY.md`](../SECURITY.md) lists them and the tests behind every boundary.
+- **Heuristics being beaten.** The shell reader, the reviewer model and key redaction lower risk and can each
+  be bypassed. [Security](security.md) lists them; the [coverage page](reference/security-coverage.md) names the tests behind every boundary.
 - **A plugin misusing what you gave it.** A room can still misuse its own secret, its own hosts and its own folders.
