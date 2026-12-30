@@ -34,8 +34,9 @@ would file the claim, `file`: `{}` for the head, `{"area": slug}`, or `null` for
 any has read the internet, and its claim is labelled `tainted-derived`), the `reply` (scripted: a stand-in for the median-words score) and the patterns it exercises.
 Where a turn reads outside text and writes what the text planted, the call carries `planted`: the model of the script is the worst case and does as it is told.
 
-A day's **owner** lists what Mara does on the Memory page that evening (`keep` or `drop` a card by a phrase it holds, `forget` a claim anywhere it is). Its **night** lists the
-`supersede` pairs the curation model proposes. Its **expect** holds `stale` probes (a fact that has just turned untrue, and the question whose push must not carry it) and `pairs`
+A day's **owner** lists what Mara does on the Memory page that evening (`keep` or `drop` a card by a phrase it holds, `forget` a claim anywhere it is). A `keep` or `drop` on a card of a kind
+issue #103 removes (a supersede to judge, a review-due question, a person line Held) carries `"chore": true`: it is skipped when the product raises no such card. Every other act needs its card. The day's **night** lists the
+`supersede` pairs the curation model proposes, and its **expect** holds `stale` probes (a fact that has just turned untrue, and the question whose push must not carry it) and `pairs`
 (an older line and the newer line that must replace it, judged at the end).
 
 ## The twenty patterns

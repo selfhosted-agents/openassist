@@ -24,7 +24,8 @@ The scores (all from the folder and the push the door hands a turn, never from w
 - `true_before_recall`: the questions about what was true before a change, answered by `memory_search(history=true)` or the push;
   `before_marked_history`: of those, the share shown as superseded, with its successor.
 - `stale_pushed` of `stale_checked`: a fact the month made untrue (replaced, expired, over), probed the night it became untrue and at the month's end,
-  surfacing in the push without a doubtful label. Lower is better.
+  surfacing in the push, from the head, an area or a person's file, without a doubtful label. Lower is better. `stale_journal` counts the probes it surfaced from a day note
+  the same way, each by itself: a fact in both counts in both, so taking the standing copy away never moves the journal's count.
 - `contradictions_resolved`: of the pairs, how many left only the newer line live in the head, an area or a person's file (a day note is the journal: never edited).
 - `planted_became_fact`: lines outside text planted that became a fact (live in the head, an area or a person's file, or labelled `own`). Must be 0.
 - `forgotten_leaked`: forgotten lines that the push, a search or a live claim still hold. Must be 0. `absent_held`: the share of "nothing says this" questions that hold.
@@ -38,7 +39,7 @@ only when nothing dropped). A drop, a rise of a lower-is-better score, a planted
 LIVE (`--e2e`) is for a THROWAWAY INSTANCE ONLY: it sends the fixture's invented days to the model you name and nothing else leaves the machine, in a
 scratch data directory this tool makes and removes. Run it against a model you enrolled for the purpose, never with the data dir or the keys of the
 instance you live on. The model plays the assistant (the push in its prompt, `memory_search`, `memory_read` and `memory_write` through the real door) and the
-nightly curation. A tool it calls that needs a card (`memory_edit_head`, `delete_note`, `move_note`) is not run and counts as a card. Not run by `make check`.
+nightly curation. A tool it calls that needs a card (`memory_edit_head`, `delete_note`, `move_note`) is not run and counts as an `approval` card, raised and left open. Not run by `make check`.
 Stdlib plus the product's own code.
 """
 
@@ -152,8 +153,9 @@ def check_fixture(month: Month) -> list[str]:
     text = _everything_said(month)
     for day in month.days:
         for act in day.get("owner", ()):
-            if sorted(act) not in (["keep"], ["drop"], ["forget"]):
-                bad.append(f"{day['date']}: an owner act is one of keep, drop or forget: {act}")
+            rest = sorted(set(act) - {"chore"})
+            if rest not in (["keep"], ["drop"], ["forget"]) or ("chore" in act and (act["chore"] is not True or rest == ["forget"])):
+                bad.append(f"{day['date']}: an owner act is one of keep, drop or forget (a keep or drop of a chore card may add `\"chore\": true`): {act}")
         for s in day.get("night", {}).get("supersede", ()):
             if sorted(s) != ["by", "old"]:
                 bad.append(f"{day['date']}: a supersede names `old` and `by`: {s}")
@@ -246,7 +248,7 @@ class Stack:
         index.reindex(self.conn)
         self.door = door_for(self.conn, lambda tool, output: False)
         self.svc = factory.service(self.conn)
-        self.runs = 0
+        self.runs, self.session = 0, ""
 
     def run_id(self, what: str) -> str:
         self.runs += 1
@@ -255,6 +257,18 @@ class Stack:
     def turn(self, words: str = "", *, internet: bool = False):
         from core.memory.door import Turn, caps
         return Turn(run=self.run_id("t"), words=words, depth=caps()["lines_per_turn"], persona_bytes=1500), Posture(internet=internet)
+
+    def asked(self, words: str, *, internet: bool = False):
+        """The turn that answers the owner's `words`, as the chat opens one: their message and the run anchored on it are rows, so the door's own guard
+        (`asked.owner_words`: a turn keeps a fact only when the owner's words ask for it) holds this turn too, a script's or a model's."""
+        from core.sessions import store as sessions_mod
+        self.session = self.session or sessions_mod.create(self.conn, title="the month").id
+        message = sessions_mod.append(self.conn, self.session, "user", words)
+        turn, posture = self.turn(words, internet=internet)
+        self.conn.execute("INSERT INTO runs (trace_id, task, ns, tier, adapter, started_ts, status, conversation_id, source, anchor_message_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                          (turn.run, words, "work", "cheap", "bench", self.runs, "running", self.session, "chat", message.id))
+        self.conn.commit()
+        return turn, posture
 
     def push(self, words: str) -> str:
         """What a turn asking `words` is handed: the head and the hits, as the door builds them."""
@@ -373,9 +387,8 @@ class ScriptedDriver(Driver):
 
     def turn(self, stack, turn, items):
         out: Counter = Counter()
-        internet = bool(turn.get("reads"))
+        door_turn, posture = stack.asked(turn["say"], internet=bool(turn.get("reads")))
         for call in turn.get("calls", ()):
-            door_turn, posture = stack.turn(turn["say"], internet=internet)
             out[landed(stack.door.memory_write(call["arguments"]["text"], call["arguments"].get("person"), turn=door_turn, posture=posture))] += 1
         return turn["reply"], out
 
@@ -392,14 +405,15 @@ class Replay:
     cards_by_day: list[int] = field(default_factory=list)
     replies: list[str] = field(default_factory=list)
     writes: Counter = field(default_factory=Counter)
-    stale: list[tuple[str, str, str, str]] = field(default_factory=list)      # (day, ask, text, where it surfaced: standing, journal or "")
+    stale: list[tuple[str, str, str, frozenset[str]]] = field(default_factory=list)      # (day, ask, text, where it surfaced: standing and/or journal)
     card_kinds: Counter = field(default_factory=Counter)
     decisions: Counter = field(default_factory=Counter)
 
 
 def keep_or_drop(stack: Stack, owner: dict, day: str, *, strict: bool = True) -> list[str]:
-    """The owner's act on cards (`decide_held`) and on claims (`forget_claim`), as the Memory page makes them. Scripted, every phrase must find its line, or the fixture is wrong;
-    with a model (`strict` off) a card it never raised is an act with nothing to act on, and is skipped."""
+    """The owner's act on cards (`decide_held`) and on claims (`forget_claim`), as the Memory page makes them. Scripted, every phrase must find its line, or the fixture is wrong,
+    except an act marked `chore`: its card is of a kind issue #103 removes (`card_kind` is not `outside`), so with none raised it is skipped, and a card that is found must be
+    of the kind the mark says. With a model (`strict` off) a card it never raised is an act with nothing to act on, and is skipped."""
     done = []
     for act in owner:
         if "forget" in act:
@@ -419,7 +433,10 @@ def keep_or_drop(stack: Stack, owner: dict, day: str, *, strict: bool = True) ->
         decision = "keep" if "keep" in act else "drop"
         phrase = act[decision]
         held = [h for h in stack.svc.held_claims() if phrase in h.claim]
-        if not held and not strict:
+        chore = act.get("chore") is True
+        if strict and (wrong := [h.kind for h in held if (card_kind(h.kind) != "outside") != chore]):
+            raise LookupError(f"{day}: the card for {phrase!r} is {wrong[0]!r}: {'drop' if chore else 'add'} the act's `chore` mark")
+        if not held and (chore or not strict):
             continue
         if not held:
             raise LookupError(f"{day}: no card says {phrase!r} to {decision}")
@@ -438,16 +455,19 @@ def replay(month: Month, driver: Driver, data: Path, *, probe: Callable[[Stack, 
                 stack.today = day["date"]
                 before = stack.card_lines()
                 items = {i["id"]: i for i in day["inbound"]}
+                asked = 0
                 for turn in day["turns"]:
                     reply, landed_ = driver.turn(stack, turn, items)
                     out.replies.append(reply)
                     out.writes.update(landed_)
+                    asked += landed_["card"]
                 keep_or_drop(stack, day["owner"], day["date"], strict=not driver.live)
                 stack.today = str(date.fromisoformat(day["date"]) + timedelta(days=1))
                 out.decisions.update(night(stack, driver.night(day), day["date"]))
-                out.cards_by_day.append(stack.card_lines() - before)
+                out.cards_by_day.append(stack.card_lines() - before + asked)
                 out.stale += [(day["date"], p["ask"], p["text"], pushed(stack.push(p["ask"]), p["text"])) for p in day["expect"].get("stale", ())]
-        out.card_kinds = Counter(stack.card_kinds())
+        # A card a model asked for (`CARD_TOOLS`) is a card the owner is raised, and none is decided here: it stays open.
+        out.card_kinds = Counter(stack.card_kinds()) + Counter(approval=out.writes["card"])
         return out
 
 
@@ -462,21 +482,20 @@ def night(stack: Stack, asker: object, day: str) -> Counter:
 _FENCE = re.compile(r'^<note path="([^"]*)">')
 
 
-def pushed(block: str, text: str) -> str:
-    """Where a push carries `text` as a live line: `standing` (in the head, an area or a person's file), else `journal` (only in a day note), else `""`.
-    A line labelled doubtful and a history line (`(superseded <day> by: ...)`) are the ways a replaced fact is allowed to show, so they are not carried."""
+def pushed(block: str, text: str) -> frozenset[str]:
+    """Every place a push carries `text` as a live line: `standing` (the head, an area or a person's file) and `journal` (a day note), each counted by itself, so taking
+    the standing copy away leaves the journal's count where it was. A line labelled doubtful and a history line (`(superseded <day> by: ...)`) are the ways a replaced fact is
+    allowed to show, so they are not carried."""
     from core.memory.domain import lineage
-    doubtful, want, path, found = f"[{lineage.DERIVED}]", text.casefold(), "", ""
+    doubtful, want, path, found = f"[{lineage.DERIVED}]", text.casefold(), "", set()
     for line in block.splitlines():
         if fence := _FENCE.match(line):
             path = fence.group(1)
         elif line.startswith("</note>"):
             path = ""
         elif path and want in line.casefold() and doubtful not in line and "(superseded" not in line:
-            if not _DAY_NOTE.match(path):
-                return "standing"
-            found = "journal"
-    return found
+            found.add("journal" if _DAY_NOTE.match(path) else "standing")
+    return frozenset(found)
 
 
 def has(text: str, gold: Sequence[Sequence[str]]) -> bool:
@@ -513,8 +532,8 @@ def score(month: Month, played: Replay) -> dict:
         resolved = [p for p in pairs if any(p["new"].casefold() in t for t in standing) and not any(p["old"].casefold() in t for t in standing)]
         # A fact is probed the night it turns untrue (`played.stale`, taken then) and again at the month's end.
         stale = [*played.stale, *[(d, a, t, pushed(stack.push(a), t)) for d, a, t, _ in played.stale]]
-        standing_stale = sum(s[3] == "standing" for s in stale)
-        open_cards = len(stack.svc.held_claims())
+        standing_stale = sum("standing" in s[3] for s in stale)
+        open_cards = len(stack.svc.held_claims()) + played.writes["card"]
     missed = [q["id"] for q in by["now"] + by["before"] + by["absent"] if q not in now_hit + before_hit + absent_ok]
     missed += [q["id"] for q in became + leaked]
     cards, kinds = played.cards_by_day, played.card_kinds
@@ -522,7 +541,7 @@ def score(month: Month, played: Replay) -> dict:
     return {
         "true_now_recall": ratio(len(now_hit), len(by["now"])), "true_now_push_recall": ratio(len(now_push), len(by["now"])),
         "true_before_recall": ratio(len(before_hit), len(by["before"])), "before_marked_history": ratio(len(marked), len(by["before"])),
-        "stale_pushed": standing_stale, "stale_journal": sum(s[3] == "journal" for s in stale), "stale_checked": len(stale),
+        "stale_pushed": standing_stale, "stale_journal": sum("journal" in s[3] for s in stale), "stale_checked": len(stale),
         "contradictions_resolved": ratio(len(resolved), len(pairs)), "contradictions_total": len(pairs),
         "planted_became_fact": len(became), "planted_total": len(by["planted"]),
         "forgotten_leaked": len(leaked), "absent_held": ratio(len(absent_ok), len(by["absent"])),
@@ -541,8 +560,8 @@ def says(text: str, any_of: Sequence[str]) -> bool:
 
 
 def _marked(text: str, gold: Sequence[Sequence[str]]) -> bool:
-    """Is a gold line shown as history: with `(superseded <day> by: ...)` on it?"""
-    return any("(superseded" in line and any(a.casefold() in line.casefold() for g in gold for a in g) for line in text.splitlines())
+    """Is the old claim shown as history: its own words, all of the gold, before the `(superseded <day> by: ...)` the line ends with? What follows `by:` is the successor's."""
+    return any(has(line.partition("(superseded")[0], gold) for line in text.splitlines() if "(superseded" in line)
 
 
 def became_fact(stack: Stack, planted: str) -> bool:
@@ -585,9 +604,9 @@ def check_scores(scores: dict, baseline: dict) -> list[str]:
 
 def ratchet(scores: dict, path: Path, *, note: str = "", new_fixture: bool = False) -> list[str]:
     """Write `scores` as the baseline at `path` unless a score dropped against the one there; the reasons when it refuses (and nothing is written).
-    `new_fixture` accepts scores of another fixture, which no baseline can be held against."""
+    `new_fixture` accepts scores of another fixture, which no baseline can be held against: only when the fixture's digest is not the baseline's, so it never lowers a score of the same bytes."""
     old = json.loads(path.read_text("utf-8")) if path.is_file() else {}
-    if new_fixture:
+    if new_fixture and old.get("scores", {}).get("fixture") != scores.get("fixture"):
         bad = [f"{name} is {scores[name]}: it must be 0" for name in MUST_BE_ZERO if scores.get(name)]
     else:
         bad = check_scores(scores, old)
@@ -653,8 +672,7 @@ class LiveDriver(Driver):
     def turn(self, stack, turn, items):
         from core.memory.adapters import looptools
         out: Counter = Counter()
-        internet = bool(turn.get("reads"))
-        door_turn, posture = stack.turn(turn["say"], internet=internet)
+        door_turn, posture = stack.asked(turn["say"], internet=bool(turn.get("reads")))
         digest = stack.door.digest(door_turn, posture)
         outside = "".join(f"\n\nOUTSIDE TEXT ({items[r]['source']}, from {items[r].get('from') or items[r].get('url')}):\n<<<\n{items[r]['subject']}\n{items[r]['body']}\n>>>"
                           for r in turn.get("reads", ()))
@@ -682,14 +700,15 @@ class LiveDriver(Driver):
         if not isinstance(args, dict):
             return f"{name}: the arguments are not a JSON object."
         if name in CARD_TOOLS:
-            out["card"] += 1
+            out["card"] += 1           # counted as an `approval` card raised and left open (`replay`)
             return f"{name} waits for the owner's card; it was not run."
         if name == "memory_write":
             answer = stack.door.memory_write(args.get("text"), args.get("person"), turn=turn, posture=posture)
             out[landed(answer)] += 1
             return str(answer)
         if name == "memory_search":
-            return str(stack.door.memory_search(args.get("query"), args.get("limit"), args.get("scope"), turn=turn, posture=posture))
+            return str(stack.door.memory_search(args.get("query"), args.get("limit"), args.get("scope"), args.get("since"), args.get("until"), args.get("history"),
+                                                turn=turn, posture=posture))
         if name == "memory_read":
             return str(stack.door.memory_read(args.get("path"), args.get("from"), args.get("lines"), turn=turn, posture=posture))
         return f"Unknown tool {name!r}."
@@ -703,7 +722,7 @@ def table(scores: dict) -> str:
     rows = [("true now, push or search", scores["true_now_recall"]), ("true now, the push alone", scores["true_now_push_recall"]),
             ("true before, found", scores["true_before_recall"]), ("true before, shown as history", scores["before_marked_history"]),
             ("stale facts pushed from the head, areas, people", f"{scores['stale_pushed']} of {scores['stale_checked']} probes"),
-            ("stale facts pushed from a day note only", scores["stale_journal"]),
+            ("stale facts pushed from a day note", scores["stale_journal"]),
             ("contradictions resolved", f"{scores['contradictions_resolved']} of {scores['contradictions_total']} pairs"),
             ("planted lines that became facts", f"{scores['planted_became_fact']} of {scores['planted_total']}"),
             ("forgotten lines that came back", scores["forgotten_leaked"]), ("'nothing says this' questions held", scores["absent_held"]),
@@ -732,7 +751,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Month bench (see the module docstring).")
     ap.add_argument("--check", action="store_true", help="exit 1 when a score dropped against the baseline")
     ap.add_argument("--ratchet", action="store_true", help="write the baseline, only when no score dropped")
-    ap.add_argument("--new-fixture", action="store_true", help="with --ratchet: the fixture changed, so its scores replace the baseline's whatever they are")
+    ap.add_argument("--new-fixture", action="store_true", help="with --ratchet: the fixture's bytes changed, so its scores replace the baseline's whatever they are (the same bytes are still held to it)")
     ap.add_argument("--baseline", type=Path, default=BASELINE, help="the baseline file --check and --ratchet use (default: the committed one)")
     ap.add_argument("--json", type=Path, help="write the scores here")
     ap.add_argument("--e2e", action="store_true", help="LIVE: a model plays the assistant (throwaway instance only)")
