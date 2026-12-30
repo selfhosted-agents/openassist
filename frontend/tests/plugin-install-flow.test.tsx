@@ -87,6 +87,15 @@ describe("an install card's deadline", () => {
     expect(install().disabled).toBe(false);
   });
 
+  it("closes the card when it passes: no Install, no Cancel, the words every card uses", async () => {
+    serve(mocks.api, { plugin: plain(), row: () => Promise.resolve(row(plain(), { expires_at: Date.now() + 1_500 })) });
+    open();
+    await screen.findByTestId("approval-expires");
+    expect(await screen.findByText("Expired, nothing ran", {}, { timeout: 4_000 })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Install/ })).toBeNull();
+    expect(screen.queryByTestId("approval-expires")).toBeNull();
+  });
+
   it("is not made up when the console gave none", async () => {
     serve(mocks.api, { plugin: plain() });
     open();

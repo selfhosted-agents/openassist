@@ -4,13 +4,14 @@
  * `PLUGIN:update` card is the same card for the new pin, with what grew over the accepted one at its top: Update approves it, and the
  * folders the owner already gave are kept, so it asks for none. A token the plugin names and the vault does not hold is pasted on the card, as the prototype has it, and Install waits for it unless the list marks it optional;
  * it is held in this page's memory, never sent with the tap, and handed to the vault (`POST /plugins/{name}/secrets`, which needs the plugin to exist) only once the install is taken. */
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 
 import type { Approval, DecideResult } from "../../kernel/lib/approvaltypes";
 import type { CardTool, PluginCard } from "../../contract/wire";
 import { api, ApiError, endAction, oneAction, type OneAction } from "../../kernel/lib/api";
 import { AllowWarning } from "../../kernel/ui/AllowWarning";
 import { Expires } from "../../kernel/ui/Expires";
+import { EXPIRED_WORDS, useExpiry } from "../../kernel/lib/expiry";
 import { Button, Card, Kbd } from "../../kernel/ui/kit";
 import { PluginAvatar } from "../../kernel/ui/PluginAvatar";
 import { Shown } from "../../kernel/ui/Shown";
@@ -138,6 +139,9 @@ function Waiting({ row, card, job, reload, alongside }: { row: Approval; card: P
   const asked = { ...card, files: card.update ? [] : card.files.filter((f) => !f.many) };
   const [picks, setPicks] = useState<Picks>(() => emptyPicks(asked));
   const [out, setOut] = useState<Out | null>(null);
+  /* AT ITS DEADLINE THE CARD CLOSES HERE TOO, as every approval card does: Install, Cancel and Y/N go with it (they wait on `out`), not only its words. */
+  const expiry = useExpiry(row.expires_at);
+  useEffect(() => { if (expiry.expired) setOut((now) => now ?? { kind: "stopped", text: EXPIRED_WORDS }); }, [expiry.expired]);
   const [saved, setSaved] = useState<{ rows?: Saved[]; error?: string } | null>(null);
   /* The owner's say over the tools, for an install: an update keeps the positions already given and a space has none. */
   const [chosen, setChosen] = useState<Chosen>({});
