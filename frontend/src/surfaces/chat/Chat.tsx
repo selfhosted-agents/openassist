@@ -617,8 +617,12 @@ function ChatSurface() {
             {/* THE READING AREA TAKES THE ROOM IN EVERY STATE (loading, the lazy transcript, nothing said yet), so the box is at the bottom from the first paint:
                 under a skeleton that took only its own height it stood under the head, then dropped to the bottom when the thread came (a layout shift). */}
             <div className="flex-1 min-h-0 flex flex-col">
-            {sessionId && madeHere.current === sessionId && thread.loading && shown.length ? transcript(sessionId) : sessionId ? (
-              <Loaded resource={thread}
+            {/* A CHAT THIS TAB JUST MADE IS DRAWN FROM ITS LIVE TURNS WHILE A READ IS OUT, through the same Loaded as every other read: a branch of its own
+                here was another element in this place, so each read the run's end starts put a new thread in place of the one on screen, and the reader's
+                scroll, an open source and an open Details went with it. */}
+            {sessionId ? (
+              <Loaded resource={madeHere.current === sessionId && thread.loading && shown.length
+                ? { ...thread, first: false, error: null, notFound: false, data: thread.data ?? EMPTY_THREAD } : thread}
                 isEmpty={() => !messages.length && !shown.length}
                 empty={{ title: "Nothing said yet.", hint: askHint }}
                 missing={{ title: "This chat is gone.", hint: "It was deleted, or the link is not to a chat on this machine.",
