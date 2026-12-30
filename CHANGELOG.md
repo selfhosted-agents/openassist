@@ -20,8 +20,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - Memory says in one line what Add a fact and Tidy memory now do, and the curation job's text on the Tasks page is cut
   to what it does and when to read it.
 - The install and the first-run model step say whether an Ollama is already running on this machine ("found Ollama
-  running on this machine at 127.0.0.1:11434", or "no Ollama found"), and that neither the install nor OpenAssist starts
-  Ollama or loads a model.
+  running on this machine at 127.0.0.1:11434", or that none answered on loopback), and that neither the install nor
+  OpenAssist starts Ollama or loads a model.
 
 ## [0.1.2] - 2026-12-30
 

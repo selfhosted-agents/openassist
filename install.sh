@@ -477,11 +477,13 @@ remote_engine() {
 note_ollama() {
   local port
   command -v curl >/dev/null 2>&1 || return 0
-  port="$(grep -m1 '^OPENASSIST_OLLAMA_PORT=' "$1/.env" 2>/dev/null | cut -d= -f2- || true)"; port="${port:-11434}"
+  # The port compose reads: the environment first, then `.env` (quotes and an inline comment dropped); anything but digits is the default.
+  port="${OPENASSIST_OLLAMA_PORT:-$(sed -n 's/^OPENASSIST_OLLAMA_PORT=//p' "$1/.env" 2>/dev/null | sed "s/[[:space:]]#.*//; s/[\"']//g; s/[[:space:]]//g" | head -n 1 || true)}"
+  case "$port" in ""|*[!0-9]*) port=11434 ;; esac
   if curl -fsS --max-time 2 "http://127.0.0.1:$port/api/version" >/dev/null 2>&1; then
     say OK "found Ollama running on this machine at 127.0.0.1:$port (the install did not start it and loads no model)"
   else
-    say note "no Ollama found on this machine; the install does not add one. Use a provider key, or install Ollama (ollama.com) later"
+    say note "no Ollama answered on 127.0.0.1:$port; if it listens on the Docker bridge instead, the doctor checks it after the start. The install adds none"
   fi
 }
 

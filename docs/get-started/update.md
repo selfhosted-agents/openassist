@@ -29,9 +29,8 @@ In order, the update:
     The build is outside that window. A turn that was running finishes or stops with a sentence; a run waiting on your
     card is untouched. A message sent during the restart is told to send it again in a minute.
 
-**An install from a release** does the same with a release in place of a commit: it moves to the newest release
-(never an older one; `OPENASSIST_VERSION=X.Y.Z` names one), checks the bundle against `SHA256SUMS`, and pulls its
-images instead of building.
+**An install from a release** moves to the newest release (never an older one; `OPENASSIST_VERSION=X.Y.Z` names one),
+checks the bundle against `SHA256SUMS` and pulls its images instead of building.
 
 `git pull && ./install.sh` also works but takes no copy and has no way back. Prefer `update`.
 
@@ -44,7 +43,7 @@ failed. The failed version's logs are in `~/.openassist/logs/<project>/last/`. R
 A new version may write only `state` (put back from the copy), `policy`, `audit` and the rooms broker's journal
 (append-only, kept). A compose file that names a volume the installer does not know is refused before anything stops.
 A broker refuses a data file newer than it knows: if an update raises one's version (the rooms journal, `rooms.db`, is
-at 10), copy it first, and to roll back put the copy back.
+at 10), copy it first; to roll back, stop the stack (the broker holds it open) and put the copy back.
 
 ## Uninstall
 

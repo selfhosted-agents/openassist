@@ -168,7 +168,7 @@ def test_the_install_settles_the_group_the_host_address_and_the_bridge_before_th
     assert 'OPENASSIST_OLLAMA_BIND_IP: "${OPENASSIST_OLLAMA_BIND_IP:-}"' in compose, "the console reads it from its environment"
 
 
-def _note_ollama(tmp_path: Path, *, curl: str | None, env_line: str = ""):
+def _note_ollama(tmp_path: Path, *, curl: str | None, env_line: str = "", **env: str):
     """`note_ollama` alone: install.sh sourced, with a `curl` shim standing in for the host's Ollama. With `curl=None` the PATH holds only `grep` and `cut`."""
     fakes = tmp_path / "bin"
     _shims(fakes, {"curl": curl} if curl is not None else {})
@@ -182,7 +182,7 @@ def _note_ollama(tmp_path: Path, *, curl: str | None, env_line: str = ""):
     if env_line:
         (repo / ".env").write_text(env_line + "\n", encoding="utf-8")
     return subprocess.run([shutil.which("bash"), "-c", 'source "$1"; note_ollama "$2"', "oa-test", str(REPO / "install.sh"), str(repo)],
-                          capture_output=True, text=True, check=False, env={"PATH": path, "HOME": str(tmp_path)})
+                          capture_output=True, text=True, check=False, env={"PATH": path, "HOME": str(tmp_path), **env})
 
 
 def test_the_install_says_it_found_ollama_running_here_and_that_it_started_and_loaded_nothing(tmp_path):
@@ -193,11 +193,31 @@ def test_the_install_says_it_found_ollama_running_here_and_that_it_started_and_l
     assert "http://127.0.0.1:11434/api/version" in (tmp_path / "bin" / "curl.args").read_text(encoding="utf-8")
 
 
-def test_the_install_says_no_ollama_was_found_without_failing_and_asks_the_port_env_names(tmp_path):
-    done = _note_ollama(tmp_path, curl='echo "$*" > "$0.args"; exit 7', env_line="OPENASSIST_OLLAMA_PORT=11500")
-    assert done.returncode == 0, "no Ollama is a note, never a failed install"
-    assert "note  no Ollama found on this machine; the install does not add one" in done.stdout
-    assert "127.0.0.1:11500/api/version" in (tmp_path / "bin" / "curl.args").read_text(encoding="utf-8")
+_PROBE = 'echo "$*" > "$0.args"; exit 7'
+
+
+def _probed(tmp_path: Path) -> str:
+    return (tmp_path / "bin" / "curl.args").read_text(encoding="utf-8")
+
+
+def test_a_failed_probe_says_nothing_answered_on_loopback_not_that_ollama_is_absent_and_never_fails_the_install(tmp_path):
+    done = _note_ollama(tmp_path, curl=_PROBE, env_line="OPENASSIST_OLLAMA_PORT=11500")
+    assert done.returncode == 0, "no answer is a note, never a failed install"
+    assert "note  no Ollama answered on 127.0.0.1:11500; if it listens on the Docker bridge instead, the doctor checks it after the start" in done.stdout
+    assert "no Ollama found" not in done.stdout and "127.0.0.1:11500/api/version" in _probed(tmp_path)
+
+
+@pytest.mark.parametrize(("line", "port"), [
+    ('OPENASSIST_OLLAMA_PORT="11500"', "11500"), ("OPENASSIST_OLLAMA_PORT='11500'", "11500"), ("OPENASSIST_OLLAMA_PORT=11500 # moved", "11500"),
+    ('OPENASSIST_OLLAMA_PORT="11500"   # moved', "11500"), ("OPENASSIST_OLLAMA_PORT=not-a-port", "11434"), ("OPENASSIST_OLLAMA_PORT=", "11434")])
+def test_the_port_read_from_env_drops_its_quotes_and_inline_comment_and_a_bad_one_is_the_default(tmp_path, line, port):
+    _note_ollama(tmp_path, curl=_PROBE, env_line=f"OTHER=1\n{line}")
+    assert f"http://127.0.0.1:{port}/api/version" in _probed(tmp_path)
+
+
+def test_an_exported_port_outranks_env_as_it_does_for_compose(tmp_path):
+    _note_ollama(tmp_path, curl=_PROBE, env_line="OPENASSIST_OLLAMA_PORT=11500", OPENASSIST_OLLAMA_PORT="11600")
+    assert "127.0.0.1:11600/api/version" in _probed(tmp_path)
 
 
 def test_the_install_says_nothing_about_ollama_when_it_has_no_curl_to_ask_with(tmp_path):
