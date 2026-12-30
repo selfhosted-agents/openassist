@@ -129,6 +129,15 @@ def applied_version(conn: sqlite3.Connection) -> int:
     return got["v"] or 0
 
 
+def first_applied_ms(conn: sqlite3.Connection) -> int | None:
+    """When this database was first built, epoch ms: the earliest migration's stamp, the install's first boot
+    (`None` for a database with no `schema_version` yet)."""
+    if applied_version(conn) == 0:
+        return None
+    got = conn.execute("SELECT MIN(applied_at) AS at FROM schema_version").fetchone()
+    return int(got["at"]) if got["at"] is not None else None
+
+
 def statements(sql: str) -> list[str]:
     """Split a migration into statements (`executescript` commits, see `migrate`), accumulating lines until
     SQLite says a statement is complete, so a semicolon in a literal does not split it."""

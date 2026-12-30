@@ -114,7 +114,7 @@ More in [how it works](https://selfhosted-agents.github.io/openassist/how-it-wor
 - **The boundary is Docker, and some controls are heuristics.** Containers share a kernel, so a kernel or Docker escape
   defeats it; the shell reader, the reviewer model and key redaction can be bypassed
   ([the security model](https://selfhosted-agents.github.io/openassist/security/)). It is untested against a determined attacker with a capable model.
-- **A heavy install and many approvals.** Twelve containers, and cards are frequent on the first day.
+- **A heavy install and many approvals.** 14 containers (2 one-shot), and cards are frequent on the first day.
 - **Narrow and young.** One user, two chat channels, six checked plugins; installed on Linux and macOS, not on Windows;
   a restore from backup has not been tried live.
 

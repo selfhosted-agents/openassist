@@ -246,7 +246,7 @@ refused. A new wire is a design, agreed in an issue first. Rows: [providers](ref
 
 ## Trade-offs
 
-- **Heavier.** Docker and twelve containers, against one config line, and a room start on each turn's first call.
+- **Heavier.** Docker and 14 containers (2 one-shot), against one config line, and a room start on each turn's first call.
 - **A pasted line reaches nothing.** It gets no hosts and no folders, and there is no screen to add them. A server that needs the
   internet has to come as a package, or from the checked catalogue.
 - **Every room shares the host kernel** (Docker's default runtime), whatever its tier. A tier changes starting positions and folder
