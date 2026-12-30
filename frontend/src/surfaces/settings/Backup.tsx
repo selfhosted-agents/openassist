@@ -80,8 +80,8 @@ function BackUp({ onClose, onMade }: { onClose: () => void; onMade: () => void }
   );
 }
 
-/** The command, with the file's own name in it: the script every install has (a release has no `make`), run from the install folder, on the folder the compose file mounts. The project is the part of the name before its stamp (`deploy/backup.sh` and this page both name a file that way). */
-export const restoreCommand = (file: string): string => `cd ~/openassist && OPENASSIST_PROJECT=${file.replace(/-\d{8}T\d{6}Z\.tar\.enc$/, "")} bash deploy/restore.sh ~/.openassist/backups/${file} < passphrase.txt`;
+/** The command, with the file's own name in it: the script every install has (a release has no `make`), run from the install folder, on the folder the compose file mounts; both paths follow `OPENASSIST_DIR` and `OPENASSIST_HOME` when the owner set them. The project is the part of the name before its stamp (`deploy/backup.sh` and this page both name a file that way). */
+export const restoreCommand = (file: string): string => `cd "\${OPENASSIST_DIR:-$HOME/openassist}" && OPENASSIST_PROJECT=${file.replace(/-\d{8}T\d{6}Z\.tar\.enc$/, "")} bash deploy/restore.sh "\${OPENASSIST_HOME:-$HOME/.openassist}/backups/${file}" < passphrase.txt`;
 
 function Finish({ staged, onClose, onAgain, onForget }: { staged: Staged; onClose: () => void; onAgain: () => void; onForget: () => void }) {
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);

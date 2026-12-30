@@ -36,7 +36,7 @@ def test_a_fresh_install_owes_no_slot_from_before_its_first_boot(db):
     jobs = [job for job in load_jobs(SHIPPED) if job.enabled]
     assert occurrences_due(jobs, NOW, last_beat_ms=None), "control: unborn, the shipped jobs owe slots from before the install"
 
-    born = born_at(jobs, booted_at(db, FIRST_BOOT))
+    born = born_at(jobs, booted_at(db, FIRST_BOOT), not_after=NOW)
     assert occurrences_due(born, NOW, last_beat_ms=None) == []
 
     results = asyncio.run(tick(db, born, now=NOW, last_beat_ms=None, loop=SCHEDULER_LOOP))
@@ -46,12 +46,24 @@ def test_a_fresh_install_owes_no_slot_from_before_its_first_boot(db):
 def test_a_job_that_already_has_a_birth_keeps_it_and_a_database_with_no_stamp_changes_nothing(db):
     task = Job(box="console", name="mine", task="x", every="day", at="07:00", tz="UTC", created_ms=5)
     shipped = Job(box="console", name="shipped", task="x", every="day", at="07:00", tz="UTC")
-    assert [j.created_ms for j in born_at([task, shipped], FIRST_BOOT)] == [5, FIRST_BOOT]
-    assert born_at([task, shipped], None) == [task, shipped]
+    assert [j.created_ms for j in born_at([task, shipped], FIRST_BOOT, not_after=NOW)] == [5, FIRST_BOOT]
+    assert born_at([task, shipped], None, not_after=NOW) == [task, shipped]
 
 
 def test_the_first_slot_after_the_boot_is_still_owed(db):
     job = Job(box="console", name="daily", task="x", every="day", at="11:00", tz="UTC", catch_up_grace_min=60)
-    [born] = born_at([job], booted_at(db, FIRST_BOOT))
+    [born] = born_at([job], booted_at(db, FIRST_BOOT), not_after=NOW)
     [due] = occurrences_due([born], FIRST_BOOT + 3_600_000 + 30_000, last_beat_ms=None)
     assert due.scheduled_for == int(datetime(2026, 12, 28, 11, 0, tzinfo=timezone.utc).timestamp() * 1000)
+
+
+def test_a_first_boot_moved_into_the_future_cannot_silence_a_job_due_after_the_scheduler_started(db):
+    """SECURITY: `schema_version` is in the agent-writable state database. A stamp planted in the future is held to the daemon's own
+    start, so an occurrence due after the scheduler started still runs."""
+    job = Job(box="console", name="daily", task="x", every="day", at="11:00", tz="UTC", catch_up_grace_min=60)
+    started = FIRST_BOOT
+    [born] = born_at([job], booted_at(db, FIRST_BOOT + 30 * 86_400_000), not_after=started)
+    assert born.created_ms == started
+    [due] = occurrences_due([born], FIRST_BOOT + 3_600_000 + 30_000, last_beat_ms=None)
+    assert due.scheduled_for == int(datetime(2026, 12, 28, 11, 0, tzinfo=timezone.utc).timestamp() * 1000)
+

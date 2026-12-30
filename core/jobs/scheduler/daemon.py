@@ -716,7 +716,7 @@ class Daemon:
                 self._pulse(len(jobs), started_ms)                            # the beat that goes on to run a tick
             due_results: list[JobResult] = []
             try:
-                due_results = await tick(self.conn, born_at(running_jobs(), migrations.first_applied_ms(self.conn)), log=self.log,
+                due_results = await tick(self.conn, born_at(running_jobs(), migrations.first_applied_ms(self.conn), not_after=started_ms), log=self.log,
                                          last_beat_ms=woke_from if ticks == 0 else anchored,
                                          pulse=lambda: self._pulse(len(jobs), started_ms, anchor=False), loop=self.loop)
                 self._record_tick(None)
