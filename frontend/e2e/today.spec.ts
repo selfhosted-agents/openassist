@@ -24,13 +24,13 @@ test("T1 the quiet line says the calls, what left the network, the spend against
   await expect(line).toContainText("2 calls went out today (2 sites) · $0.02 spent");
   await expect(line).not.toContainText("tool calls");
   // The line is the page's foot, under the cards that need you: on a phone with cards waiting, the owner scrolls it up past the tab bar, again if a
-  // section above it (the spaces, the cards) lands after the first scroll and pushes it back down.
+  // section above it (the spaces, the cards) lands after the first scroll and pushes it and its links back down.
   await expect(async () => {
     await line.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await expectOnScreen(page, line, "the quiet line");
+    await expectOnScreen(page, line.getByRole("link", { name: "History" }), "the History link");
+    await expectOnScreen(page, line.getByRole("link", { name: "4 memory changes" }), "the memory changes link");
   }).toPass({ timeout: 30_000 });
-  await expectOnScreen(page, line.getByRole("link", { name: "History" }), "the History link");
-  await expectOnScreen(page, line.getByRole("link", { name: "4 memory changes" }), "the memory changes link");
   expect(asked.length, "the audit is asked for the day's allowed calls").toBeGreaterThan(0);
   expect(asked[0]).toMatch(/since=\d+&decision=allow&limit=1000/);
   for (const theme of ["light", "dark"]) {
