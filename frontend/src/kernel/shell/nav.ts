@@ -97,7 +97,7 @@ export const isLit = (door: Door, pathname: string, slot: SlotId | undefined): b
 
 /** The view that IS a slot, as the one row a bar draws for it, or none while its data is still mock. It need not be a door of the rail: History is the slot `activity`, a tab of the phone's bar. */
 const doorOfSlot = (views: ViewDef[], id: SlotId): Door[] => {
-  const view = views.find((v) => v.slot === id);
+  const view = views.find((v) => v.slot === id && v.door) ?? views.find((v) => v.slot === id);
   return view && sourceOf(view.slot ?? "") !== "mock" ? [view] : [];
 };
 
