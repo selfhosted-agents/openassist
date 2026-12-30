@@ -112,6 +112,18 @@ def assert_the_vault_reaches_the_internet_only_through_its_smokescreen() -> None
     J.say("from the vault, a provider host is not refused", "407" not in seen["provider"], seen["provider"])
 
 
+
+def assert_the_vaults_smokescreen_survives_a_restart() -> None:
+    """A restarted smokescreen writes its merged list to `/tmp` again: with no mode, a scratch image's tmpfs comes back root's 0755."""
+    J.compose("restart", "smokescreen", timeout=120)
+    up = J.compose("up", "--wait", "--no-deps", "smokescreen", check=False, timeout=180)
+    J.say("smokescreen is healthy again after a restart", up.returncode == 0, (up.stderr or "").strip()[-160:])
+    logs = J.compose("logs", "--no-color", "smokescreen", check=False, timeout=60)
+    J.say("a restarted smokescreen can write its list to /tmp", "permission denied" not in (logs.stdout or "").lower())
+    out = J.in_vault(_PROXY_PROBE, timeout=90)
+    seen = J.last_json(out) or {}
+    J.say("after the restart, a provider host is not refused", "407" not in str(seen.get("provider", "407")), str(seen.get("provider")))
+
 #: The environment names that hold a value and read as a bearer, key or secret (an emptied base-image variable holds nothing).
 _HELD = "sorted(k for k, v in os.environ.items() if v and any(w in k for w in ('TOKEN', 'KEY', 'SECRET')))"
 _CHANNELS_PROBE = _PROXY_PROBE.replace("'edge_proxy': tcp('smokescreen-edge', 4750)", "'vault_proxy': tcp('smokescreen', 4750)").replace(
