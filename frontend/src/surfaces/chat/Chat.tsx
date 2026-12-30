@@ -237,8 +237,9 @@ function ChatSurface() {
 
   /* THE THREAD ON SCREEN IS THE ADDRESS'S, never the last one read: `useResource` keeps its last answer while the next read is on its way, so Back during a run
      drew the conversation just left (its title and its question) under the address of the one gone back to. A read that names another
-     conversation is no thread here until this one's arrives. */
-  const detail = thread.data && (!sessionId || !thread.data.id || thread.data.id === sessionId) ? thread.data : null;
+     conversation is no thread here until this one's arrives. A new chat names none: the conversation just left is not its thread either, or its live run is
+     adopted onto the chat not yet made and holds the box. */
+  const detail = thread.data && (sessionId ? !thread.data.id || thread.data.id === sessionId : !thread.data.id) ? thread.data : null;
   /* AN EXISTING CONVERSATION IS NEVER "New chat" WHILE IT IS READ: its head says the name this page last read for it (the Chats list's or its own earlier read), or nothing yet
      (coming back to a running chat under load drew "New chat" over its skeleton for seconds). */
   const knownName = useKnownName(sessionId);
