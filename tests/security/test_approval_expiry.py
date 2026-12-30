@@ -110,20 +110,22 @@ def test_a_card_whose_run_is_gone_expires_after_a_short_grace(conn):
 
 
 def test_a_card_that_belongs_to_no_run_by_construction_is_not_an_orphan(conn):
-    """A task's run card and a standing offer name a sentinel trace no `runs` row ever has: the run is what approving creates, or there is none."""
+    """A task's run card, a standing offer and a plugin's install or update card name a sentinel trace no `runs` row ever has: the run is what
+    approving creates, or there is none. An install card the owner comes back to after ten minutes still installs."""
     eleven_min = now_ms() - 11 * 60 * 1000
     task = _approval(conn, "task-run:research", requested_at=eleven_min)
     offer = _approval(conn, "offer:job:nightly:work", requested_at=eleven_min)
+    install = _approval(conn, "plugin-install:" + "a" * 32, requested_at=eleven_min)
     _run(conn, "deleted", "needs_approval")
     orphan = _approval(conn, "deleted", requested_at=eleven_min)
     conn.execute("DELETE FROM runs WHERE trace_id = 'deleted'")
     conn.commit()
 
     assert approvals_mod.expire_stale(conn) == [orphan]
-    for card in (task, offer):
+    for card in (task, offer, install):
         assert conn.execute("SELECT decided_at FROM approvals WHERE id = ?",
                             (card,)).fetchone()["decided_at"] is None
-    assert sorted(approvals_mod.expire_stale(conn, now=now_ms() + DAY)) == [task, offer]
+    assert sorted(approvals_mod.expire_stale(conn, now=now_ms() + DAY)) == [task, offer, install]
 
 
 def test_an_expired_card_cannot_be_spent_by_a_tap(conn, tmp_path, monkeypatch):

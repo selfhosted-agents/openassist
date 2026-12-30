@@ -378,8 +378,9 @@ def card_ttl_ms() -> int:
 #: is being written must not be expired by a sweep in between.
 ORPHAN_GRACE_MS = 10 * 60 * 1000
 #: Sentinel traces of cards that belong to no run BY CONSTRUCTION (a task's run, a standing
-#: offer): never orphans, so only the day closes them.
-NO_RUN_TRACES = ("task-run:", "task-create:", "offer:")
+#: offer, a plugin's install or update card, `plugin-install:<job>` in `core/plugins/domain/installcard.py`):
+#: never orphans, so only the day closes them.
+NO_RUN_TRACES = ("task-run:", "task-create:", "offer:", "plugin-install:")
 
 
 def expire_stale(conn: sqlite3.Connection, *, now: int | None = None) -> list[int]:
