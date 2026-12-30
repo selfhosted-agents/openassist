@@ -22,6 +22,25 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - `deploy/backup.sh` of a running stack no longer fails when the vault's spend database checkpoints during the copy
   (`File removed before we read it`): each SQLite database goes into the file as SQLite's own copy. A restore drops a
   leftover journal beside a database it puts back, which SQLite would otherwise replay onto the restored copy.
+- A fresh install no longer picks a model for a job nobody chose. Until a job has one, Settings › Health shows "no
+  model chosen" as a next step, not a FAIL.
+- The model wizard tests whether a model can call tools. A turn where the model wrote a command
+  instead of calling a tool says so instead of reading as done.
+- A plugin's install card and a model-address card wait their full time, show when they close, and say so when nobody
+  answered.
+- On a fresh release install, Today and History no longer count a job as missed before the install's first run. Data's
+  backups go to `~/.openassist/backups`, and its restore line follows a custom install folder.
+- Memory marks a claim from the assistant's own reply as the assistant's, and keeps no one-off request as a fact.
+  Tidy covers today, Changes says who ran it, and a search with no match says so.
+- The installer stops before any pull when Docker's config names a credential helper that is not on PATH
+  (`docker-credential-desktop`, for one), and says how to fix it. A failed pull no longer suggests a login: the images
+  are public.
+- A new chat opened while the last one's run is going no longer takes over that run, which had put its first message
+  back in the box unsent. A chat made in this tab keeps its scroll, open sources and Details when it is read again.
+- On a 768px-high window, the first-run step's buttons and a space's Customize Done stay in view. On a phone, a plugin
+  that is off keeps its name in the Plugins list.
+- Raising the daily cap asks for the password once. A folder given to a plugin shows at once, and its watch rules
+  start at the next pass instead of after their backoff.
 
 ## [0.1.1] - 2026-12-29
 
