@@ -7,6 +7,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / "deploy")]
 SPEC = importlib.util.spec_from_file_location("ui_journeys_under_test", REPO / "deploy" / "ui_journeys.py")
@@ -192,6 +194,23 @@ def test_the_watched_folder_is_a_place_the_rooms_broker_would_give_a_plugin_and_
     (mount,) = mounts("filesystem", [Grant("/mnt", "rw", str(ui.WATCH_PARENT / "oa-watched-abc123"), "rw")], {}, reserved=("/var/lib/docker",))
     assert mount.src == str(ui.WATCH_PARENT / "oa-watched-abc123")
     assert "folder.chmod(0o777)" in (REPO / "deploy" / "ui_journeys.py").read_text(encoding="utf-8")
+
+
+def test_on_docker_desktop_the_watched_folder_is_made_in_the_home_folder_the_broker_gives_a_room_a_folder_in():
+    """Docker Desktop shares only the owner's home with its engine, and the broker refuses any folder outside it (`mount_outside_home`), so a
+    folder under `/var/tmp` left the install, watch and real-stack journeys with nothing to read on a Mac."""
+    from core.rooms.domain.mounts import Grant, mounts
+    from core.workload.spec import Refused
+
+    home = Path("/Users/example")
+    assert ui.watch_parent("Docker Desktop\n", home) == home
+    assert ui.watch_parent("Ubuntu 24.04 LTS", home) == ui.WATCH_PARENT
+    assert ui.watch_parent("", home) == ui.WATCH_PARENT
+    folder = str(ui.watch_parent("Docker Desktop", home) / "oa-watched-abc123")
+    (mount,) = mounts("filesystem", [Grant("/mnt", "rw", folder, "rw")], {}, reserved=("/var/lib/docker",), within=(str(home),))
+    assert mount.src == folder
+    with pytest.raises(Refused, match="inside your home folder"):
+        mounts("filesystem", [Grant("/mnt", "rw", str(ui.WATCH_PARENT / "oa-watched-abc123"), "rw")], {}, reserved=("/var/lib/docker",), within=(str(home),))
 
 
 def test_a_setup_that_raises_still_tears_the_stack_down_and_ends_on_the_ui_journeys_line(monkeypatch, capsys):
