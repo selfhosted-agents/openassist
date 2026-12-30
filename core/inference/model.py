@@ -168,11 +168,11 @@ def account_without_body(text: str) -> str:
 def provider_error_line(model: str, provider: str, *, status: int | str | None,
                         retry_after_s: float | None, said: str = "",
                         silent_s: float | None = None, on_machine: bool = False, by_hostd: bool = False,
-                        model_only: bool = False, guard_down: bool = False, not_sent: bool = False) -> str:
+                        model_only: bool = False, guard_down: bool = False, not_sent: bool = False, host_only: bool = False) -> str:
     """One sentence for a failed call, from status and wait only, so a cloud body never reaches a
     conversation. `said` (local providers only) must be `provider_said`'s redacted text. `on_machine` drops
     the status; `by_hostd` blames the vault service, never a key; `not_sent` is hostd's word that no
-    connection opened; `model_only` blames one model, not the key."""
+    connection opened; `model_only` blames one model, not the key; `host_only` the host this machine reached the endpoint as."""
     name = model.split("/", 1)[-1] if model else "the model"
     if status == SLOW:
         # At the ceiling (`wire`), the wait was cut short of what the prompt's size asked for: say it is the most a first word is waited for, not that the model hung.
@@ -190,6 +190,8 @@ def provider_error_line(model: str, provider: str, *, status: int | str | None,
         why = f"{who} could not be reached" + (" (no connection opened; nothing was sent)" if not_sent else "")
     elif model_only:
         why = f"{who} has not opened this model to your key{code(status)}"
+    elif host_only:
+        why = f"{who} refused this machine{code(status)}"
     elif status in (401, 403):
         why = f"{who} refused the key{code(status)}"
     elif status == 404:
@@ -457,7 +459,8 @@ class ProviderClient:
                     model, self.provider, status=status, retry_after_s=wait,
                     said=provider_said(str(account)) if self.on_machine else "",
                     silent_s=detail.get("idle_s") or first_token_s, on_machine=self.on_machine, by_hostd=by_hostd, guard_down=guard_down,
-                    not_sent=bool(detail.get("not_sent")), model_only=not by_hostd and refusal_mod.about_the_model(status, str(account))),
+                    not_sent=bool(detail.get("not_sent")), model_only=not by_hostd and refusal_mod.about_the_model(status, str(account)),
+                    host_only=not by_hostd and refusal_mod.about_the_host(status, str(account))),
                 spoke=bool(detail.get("spoke")), partial=str(detail.get("partial") or ""),
                 attempts=detail.get("attempts") if isinstance(detail.get("attempts"), list)
                 else None, by_hostd=by_hostd, guard_down=guard_down, before_send=not tried or bool(detail.get("not_sent")), account=str(account),

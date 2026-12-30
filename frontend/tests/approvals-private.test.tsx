@@ -113,6 +113,13 @@ describe("the From line names a plugin as its maker spells it", () => {
   });
 });
 
+describe("a decided model address card", () => {
+  it("reads 'until you revoke it', not 'once': the address stays allowed", () => {
+    expect(decidedReach({ kind: "endpoint", decision: "approved", scope: "once" } as never)).toBe("until you revoke it");
+    expect(decidedReach({ kind: "endpoint", decision: "denied", scope: null } as never)).toBeNull();
+  });
+});
+
 describe("a decided private-data card", () => {
   it("is titled by what it asked and reads 'for this task' when the mark was granted", () => {
     expect(decidedTitle(PRIVATE() as never, [])).toBe("Private data is leaving");

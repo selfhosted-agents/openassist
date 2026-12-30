@@ -13,6 +13,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   computer shows one "Set up on a computer" row with the console's address. The home-screen app's manifest has an `id`
   and `scope`, its bars keep clear of the notch and home indicator, and a repo test fails on any device sniffing.
 
+### Fixed
+- A model address card offers **Allow this endpoint** (revocable under Activity > Permissions), not Allow once; Models shows a refused call's own message, and a 403 naming the host reads "the endpoint refused this machine", not "Key refused".
+
 ## [0.1.2] - 2026-12-30
 
 ### Changed

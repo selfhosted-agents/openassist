@@ -693,6 +693,51 @@ def test_every_model_closed_to_the_key_ends_the_turn_without_blaming_the_key():
     assert one == "This model is not open to your key."
 
 
+# ----------------------------------- a 403 that names the host is the endpoint's word on this machine, not on the key
+
+#: What openai-shim answers a container that reached it as host.docker.internal when it holds no API key.
+HOST_REFUSED = ('the provider answered 403: {"detail":"Host host.docker.internal is not allowed. '
+                'Without an API key this server only answers to localhost"}')
+
+
+@pytest.mark.parametrize("said", [HOST_REFUSED, "the provider answered 403: Invalid Host header", "the provider answered 403: host 'box.lan' is not permitted"])
+def test_a_403_that_names_the_host_is_the_endpoints_word_on_this_machine(said):
+    assert refusal_mod.about_the_host(403, said)
+    assert chain_mod.classify(403, said) == ("host refused", True, False)
+
+
+@pytest.mark.parametrize("status, said", [
+    (401, HOST_REFUSED), (500, HOST_REFUSED), (403, ""), (403, "the provider answered 403: Forbidden"),
+    (403, f"the provider answered 403: {VERIFY_ORG}"), (403, 'the provider answered 403: {"error":"bad or missing bearer token"}')])
+def test_a_refusal_that_does_not_name_the_host_is_not_the_hosts(status, said):
+    assert not refusal_mod.about_the_host(status, said)
+    assert chain_mod.classify(status, said)[0] != "host refused"
+
+
+def test_a_host_refusal_falls_through_without_marking_the_key_and_the_provider_reads_not_answering(db):
+    refused, rest, other = Member("ax", busy(403, text=HOST_REFUSED)), Member("ay"), Member("bz")
+    client = chain(db, (AX, refused), (AY, rest), (BZ, other))
+
+    assert ask(client).text == "y answering", "the next model of the same provider is asked: its key was never at fault"
+    assert [(s["member"], s["status"], s["reason"]) for s in client.drain()] == [(AX, 403, "host refused")]
+    marks = chain_mod.health(db)
+    assert marks[AX.name]["reason"] == "host refused"
+    assert all(row["reason"] != "key refused" for row in marks.values())
+    assert refusal_mod.standing(marks, "alpha") == "ok"
+    assert chain_mod.provider_trouble(marks, "alpha") is None, "the model that answered since is a working provider"
+    assert chain_mod.provider_trouble({AX.name: marks[AX.name]}, "alpha")["reason"] == "host refused"
+
+
+def test_every_member_refused_for_its_host_ends_the_turn_in_those_words():
+    assert _say((AX, "host refused", None))[0] == "alpha refused this machine. Settings → Models says why."
+    assert _say((AX, "host refused", None), (BZ, "host refused", None))[0] == "alpha and beta refused this machine. Settings → Models says why."
+    assert "key" not in _say((AX, "host refused", None))[0]
+
+
+def test_the_chain_read_names_a_host_refusal_in_the_owners_words():
+    assert chain_mod._last_try("host refused") == "the endpoint refused this machine"
+
+
 def test_the_chain_read_says_who_answers_and_why_the_first_choice_did_not(db, monkeypatch):
     from core.inference import resolve as resolve_mod
 

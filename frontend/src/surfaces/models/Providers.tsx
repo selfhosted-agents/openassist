@@ -10,12 +10,13 @@ import { useRevision } from "../../kernel/lib/stream";
 import { useResource, type Resource } from "../../kernel/lib/useResource";
 import { Button, Pill } from "../../kernel/ui/kit";
 import { Icon } from "../../kernel/ui/Icon";
+import { Shown } from "../../kernel/ui/Shown";
 import { Loaded } from "../../kernel/ui/State";
 import { ApprovalCard } from "../../kernel/shell/ApprovalCard";
 import { isHostCard } from "../../kernel/shell/cardWords";
 import type { Approval } from "../../kernel/lib/approvaltypes";
 import { Said, saidOf } from "../../kernel/ui/feedback";
-import { isHeld, kindWord, listingWords, providerWord, proxyRefused, standing, type Listing, type Provider, type Providers as Catalog } from "./parts";
+import { hostRefused, isHeld, kindWord, listingWords, providerWord, proxyRefused, standing, type Listing, type Provider, type Providers as Catalog } from "./parts";
 import { ProviderSheet, type ChainLever } from "./ProviderSheet";
 
 export function Providers({ providers, chain, onChain, onChanged, onListed }: {
@@ -98,9 +99,9 @@ function ProviderRow({ row, waits, cards, known, chain, onChain, onChanged, onLi
   const waiting = !held && waits === true;
   const detail = held
     ? [hostOf(row.base_url), row.has_key && !row.on_machine ? "key in the Vault" : null, ids.length ? `${ids.length} model${ids.length === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")
-    : waiting ? hostOf(row.base_url) || "Its host needs your tap" : "Not set up";
+    : waiting ? hostOf(row.base_url) || "Its host needs your tap" : row.endpoint_denied ? "Its address was not allowed" : "Not set up";
   /* CONNECTED ONLY AFTER IT ANSWERED: the listing is the page's question to the provider, and a provider that is stopped (Ollama) has a key and an approved host all the same. */
-  const state = held || waiting ? standing(row, waits, !held ? undefined : listing.error ? "silent" : listing.first ? "checking" : undefined) : null;
+  const state = held || waiting ? standing(row, waits, !held ? undefined : hostRefused(listing.error) ? "refused-host" : listing.error ? "silent" : listing.first ? "checking" : undefined) : null;
   return (
     <li className="border-t border-line px-4 py-3 first:border-t-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -126,7 +127,7 @@ function ProviderRow({ row, waits, cards, known, chain, onChain, onChanged, onLi
       {known ? <p className="m-0 mt-1 text-meta text-fg-dim">This is {providerWord(known)}. Set up the {providerWord(known)} row with the same key, then forget this one, to use its own fallback.</p> : null}
       {held && listing.error ? (waits === true
         ? <p role="status" className="m-0 mt-1 text-meta text-fg-dim">{listingWords(listing.error, true)}</p>
-        : <p role="alert" className="m-0 mt-1 text-meta text-stop [overflow-wrap:anywhere]">{listingWords(listing.error)}</p>) : null}
+        : <p role="alert" className="m-0 mt-1 text-meta text-stop [overflow-wrap:anywhere]"><Shown text={listingWords(listing.error, false, row.endpoint_denied)} /></p>) : null}
       {refusedAt ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button size="xs" busy={allowing} label={`Allow ${refusedAt.host} for ${row.slug}`} onClick={allow}>Allow {refusedAt.host}:{refusedAt.port}</Button>

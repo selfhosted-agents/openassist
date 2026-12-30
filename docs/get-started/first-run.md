@@ -30,7 +30,7 @@ default, and **Settings > Setup and data** runs them again without deleting anyt
 
 ## 3. Add a model
 
-OpenAssist ships no model, and nothing picks one for you.
+OpenAssist ships no model and picks none for you.
 
 | You have | Pick | You enter |
 |---|---|---|
@@ -40,19 +40,20 @@ OpenAssist ships no model, and nothing picks one for you.
 
 - **The key goes to the vault.** The screen says *configured*, never the key, and it is not kept in your browser, a
   log or the model's context.
-- **A new address files a card first.** It changes where your words may go, so the card shows the exact host and
-  nothing reaches it until you approve.
+- **A new address files a card first.** The card shows the exact host, and nothing reaches it until you press **Allow
+  this endpoint**. That is not Allow once: it stands until you revoke it under **Activity > Permissions**.
+- **A server on this machine is `host.docker.internal`, not localhost.** If it only answers to localhost, give it an
+  API key and paste it on **Models**.
 - **Test before it counts.** The step lists the provider's models, you pick one, and it sends a short test message and
   offers one tool that does nothing. Only an answer makes that model your main chat model; one that calls no tool is
-  told *chats, but cannot use tools*. On Ollama, `ollama pull qwen2.5:14b-instruct` (9 GB) raised the card in
-  section 5; `qwen2.5:7b-instruct` printed the command as text.
+  told *chats, but cannot use tools*.
 
 Add or change models later in **Settings > Models and providers**. Cloud models bill your own key; the
 [daily ceiling](../manual/settings.md) (5 USD a day as shipped) stops a runaway bill.
 
 ## 4. Send a first chat
 
-Open **Chat** and ask something small, such as "What can you do for me here?". Under the answer is one line: the
+Open **Chat** and ask something small, such as "What can you do for me here?". Under the answer, one line: the
 model that ran, seconds, tokens and cost. Tap it to see each step. A model on this machine reads $0.00 because the
 hardware is yours ([the numbers](../manual/the-numbers.md)).
 

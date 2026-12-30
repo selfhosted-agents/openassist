@@ -225,12 +225,14 @@ export function sentenceOf(call: Call): { by: string; verb: string; verdict: str
 export const PERMS = {
   title: "Permissions", intro: "Everything you've allowed, in one place. Revoke any of it.",
   forTask: "For this task", forChat: "This chat", chatEnds: "until Start clean, at most 7 days", once: "Once", used: "Used", revoke: "Revoke", aCall: "a call", notRevoked: "That was not revoked",
+  endpointTag: "Model address", endpoint: (provider: string, host: string) => `${provider} may send your questions to ${host}`,
+  endpointEnds: "until you revoke it", endpointDrops: "Drops its key and its approved address.",
   none: "Nothing is allowed right now. A card you allow for this task, or once, is listed here.",
   cards: [
     { title: "Per-tool switches", body: "Allow, Ask or Off on each plugin", to: "/plugins" },
     { title: "When to ask me", body: "Send, upload and unattended rules", to: "/settings/privacy#levers" },
   ],
-  reads: { grants: "your standing permissions", once: "what you allowed once" },
+  reads: { grants: "your standing permissions", once: "what you allowed once", endpoints: "your model addresses" },
 } as const;
 
 /** "until 14:20", "until Jan 6, 14:20", or "until the task ends" for a grant with no end the gateway named. */

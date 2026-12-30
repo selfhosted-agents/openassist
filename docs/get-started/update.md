@@ -27,15 +27,14 @@ In order, the update:
 !!! note "Chat is down only between steps 4 and 5"
 
     The build is outside that window. A turn that was running finishes or stops with a sentence; a run waiting on your
-    card is untouched and the card is still there afterwards. A message sent during the restart says "The assistant is
-    restarting for an update, so this did not start and nothing ran. Send it again in a minute."
+    card is untouched and the card is still there afterwards. A message sent during the restart did not start, and the
+    reply says to send it again in a minute.
 
 **An install from a release** does the same with a release in place of a commit: it moves to the newest release
 (never an older one; `OPENASSIST_VERSION=X.Y.Z` names one), checks the bundle against `SHA256SUMS`, and pulls its
 images instead of building.
 
-`git pull && ./install.sh` also works and keeps credentials and the vault, but it stops nothing cleanly, takes no copy
-and has no way back. Prefer `update`.
+`git pull && ./install.sh` also works and keeps credentials and the vault, but takes no copy and has no way back.
 
 ## If the new version is not healthy
 

@@ -109,7 +109,7 @@ export function ProviderSheet({ row, word, listing, ids, chain, onChain, onClose
         ) : null}
         {custom ? (
           <Field label="base URL" mono value={url} placeholder={row.suggest_base_url || "https://…/v1"}
-            hint={row.suggest_base_url ? "from inside OpenAssist, your computer is host.docker.internal, not localhost" : undefined}
+            hint="A server on this machine is reached as host.docker.internal, not localhost. If it only answers to localhost, give it an API key and paste that key here."
             onChange={(e) => setUrl(e.target.value)} />
         ) : null}
         {row.needs_key ? (
