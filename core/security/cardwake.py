@@ -7,18 +7,18 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
-__all__ = ["filed", "forget", "listen"]
+__all__ = ["filed", "subscribe", "unsubscribe"]
 
 _log = logging.getLogger(__name__)
 _listeners: set[Callable[[], None]] = set()
 
 
-def listen(wake: Callable[[], None]) -> None:
+def subscribe(wake: Callable[[], None]) -> None:
     """Call `wake` whenever a card is filed. It runs on the filer's thread, so it must only hand the news on (`loop.call_soon_threadsafe`)."""
     _listeners.add(wake)
 
 
-def forget(wake: Callable[[], None]) -> None:
+def unsubscribe(wake: Callable[[], None]) -> None:
     """Stop calling `wake`."""
     _listeners.discard(wake)
 
