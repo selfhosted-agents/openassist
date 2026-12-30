@@ -78,28 +78,26 @@ def test_a_sentinel_that_answers_liveness_only_is_not_reachable_to_the_console(d
 def test_the_probes_run_together_and_each_fits_inside_the_container_checks_patience(door, monkeypatch):
     """The compose check gives `/health` four seconds; silent processes must not use them one after another."""
     import threading
-    import time
 
     monkeypatch.setenv("OPENASSIST_CELL_URL", "http://agent:8081")
     monkeypatch.setenv("OPENASSIST_ROOMS_URL", "http://rooms")
-    in_flight, most = [0], [0]
-    lock = threading.Lock()
+    # Each probe waits at a four-party barrier before it may answer: only probes in flight together get past it, so passing proves they overlap,
+    # however late a worker starts. A wall-clock bound only measured how busy the runner was (#98). 1.5 s stays inside the route's own wait.
+    together = threading.Barrier(4, timeout=1.5)
+    stranded = []
     answered = ready_mod._answer
 
-    def slow(url, headers=None, timeout=None):
-        with lock:
-            in_flight[0] += 1
-            most[0] = max(most[0], in_flight[0])
-        time.sleep(0.2)
-        with lock:
-            in_flight[0] -= 1
+    def held(url, headers=None, timeout=None):
+        try:
+            together.wait()
+        except threading.BrokenBarrierError:
+            stranded.append(url)
         return answered(url, headers, timeout)
 
-    monkeypatch.setattr(ready_mod, "_answer", slow)
-    started = time.monotonic()
+    monkeypatch.setattr(ready_mod, "_answer", held)
     door.get("/api/v1/health")
     assert len(door.asked) == 4 and max(door.asked) <= ready_mod.HEALTH_PROBE_TIMEOUT_S
-    assert most[0] == 4 and time.monotonic() - started < 0.7, "the four probes were asked one after the other"
+    assert not stranded, f"the four probes were asked one after the other: {stranded} waited alone"
 
 
 def test_every_health_call_runs_its_probes_on_the_one_shared_pool(door, monkeypatch):
