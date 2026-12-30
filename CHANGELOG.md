@@ -8,6 +8,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-30
+
 ### Changed
 - The docs site opens on its page map under a Start tab, carries the product's mark, and keeps the design specs behind
   one index. `SECURITY.md` is the reporting policy alone; the security model is `docs/security.md`. The manual's
@@ -52,6 +54,7 @@ The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.
 - Each release scans its images before pushing them: a fixable HIGH or CRITICAL CVE stops the release unless
   `deploy/trivyignore.yaml` accepts it, with a reason and an expiry date.
 
-[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/selfhosted-agents/openassist/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/selfhosted-agents/openassist/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/selfhosted-agents/openassist/releases/tag/v0.1.0
