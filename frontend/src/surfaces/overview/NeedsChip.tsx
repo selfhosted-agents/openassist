@@ -1,9 +1,9 @@
 /* THE NEEDS-YOU CHIP, on the title line, only when something waits. One ask: its words, the exact call under them, and Allow once and Deny on the chip itself. Several: the count, and a short
  * list of one row each (the words, the call, Allow once, Deny), kept to about 240 px and scrolling inside itself; a row opens to the full card for the scopes and the reason. It is the
- * approval card underneath (`ApprovalCard`, compact): a call too long for its line is denied at once and allowed only from the full card, where its end can be read; a tap is held for
+ * approval card underneath (`ApprovalCard`, compact): a call measured too long for its line offers no verb there, and is answered from the full card, where its end can be read; a tap is held for
  * Undo, and a card that is held or answered draws nothing, so the chip closes after the last one. A tap on it is the owner's answer, so the page is live again at once: a decision made
  * while looking at the past is made about now. */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { OverviewCard } from "../../contract/wire";
@@ -46,17 +46,20 @@ function Words({ card, plugins, now, more }: { card: OverviewCard; plugins: Plug
 /** One ask in the list: the line, or the full card where it has no line. */
 function Ask({ card, row, plugins, now, onTap, full, toggle }: { card: OverviewCard; row: Approval | undefined; plugins: Plugins; now: number; onTap: () => void; full: boolean; toggle?: () => void }) {
   const held = useHeld(card.id);
+  // A row whose call is longer than its two lines offers no verb, so it gives way to the full card, once and for good.
+  const [cramped, setCramped] = useState(false);
+  const cram = useCallback((c: boolean) => { if (c) setCramped(true); }, []);
   if (held) return null;
   const words = <Words card={card} plugins={plugins} now={now} />;
   if (!row) return <div className="px-2 py-1.5">{words}</div>;
   if (isInstallCard(row)) {
     return <div className="flex items-center gap-2 px-2 py-1.5">{words}<Link to={cardPath(row)} className="ml-auto flex-none text-meta font-medium text-brand no-underline hover:underline">{NEED.reviewInstall}</Link></div>;
   }
-  const line = compactable(row);
+  const line = compactable(row) && !cramped;
   if (line && !full) {
     return (
       <div className="flex items-center gap-1.5 px-1.5 py-1.5" data-testid={`ask-${card.id}`}>
-        <ApprovalCard row={row} compact="row" lead={words} plugins={plugins} onTap={onTap} />
+        <ApprovalCard row={row} compact="row" lead={words} plugins={plugins} onTap={onTap} onCramped={cram} />
         {toggle ? <button type="button" onClick={toggle} aria-label={NEED.showCard} aria-expanded={false} className="grid size-7 flex-none cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-fg-dim hover:bg-surface-3"><Icon name="chevron-down" size={13} /></button> : null}
       </div>
     );
@@ -104,7 +107,8 @@ export default function NeedsChip({ needs: asked, cards, plugins, now, onTap, el
   }
   const rows = needs.map((card) => ({ card, row: (cards.data ?? []).find((r) => r.id === card.id) }));
   const only = needs.length === 1 ? rows[0]! : null;
-  /* ON THE TITLE LINE ONLY WHERE IT HAS ROOM: a chip squeezed beside the sentence would give Allow once a call it cannot show, so a narrower window gets the words and the way to the row. */
+  /* ON THE TITLE LINE ONLY WHERE IT HAS ROOM: a chip squeezed beside the sentence would give Allow once a call it cannot show, so a narrower window gets the words and the way to the row.
+     The window is only the first guess: a call measured longer than the line offers no verb there (`ApprovalCard`), and Details is the way to the card that scrolls. */
   const inline = roomy && only?.row && compactable(only.row) && !isInstallCard(only.row) ? only.row : null;
   const toggleFull = (id: number) => () => setFull((was) => { const next = new Set(was); if (!next.delete(id)) next.add(id); return next; });
   const oldest = needs.reduce((a, b) => ((a.requested_at ?? Infinity) <= (b.requested_at ?? Infinity) ? a : b));
@@ -117,9 +121,10 @@ export default function NeedsChip({ needs: asked, cards, plugins, now, onTap, el
       ) : (
         <span className="min-w-0 flex-1" data-testid="need-action"><Words card={only?.card ?? oldest} plugins={plugins} now={now} more={needs.length > 1 ? needs.length - 1 : undefined} /></span>
       )}
+      {/* Beside an inline call the toggle is its chevron alone: at 1440 px the words "Details" were the 45 px the call's one line lacked. */}
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={open ? NEED.closeLabel : NEED.openLabel} data-testid="need-toggle"
         className="inline-flex h-7 flex-none cursor-pointer items-center gap-1 rounded-in border border-signal-solid/45 bg-surface px-2 text-meta font-semibold text-fg">
-        <span className="nav:max-[1179px]:sr-only">{open ? NEED.close : inline ? NEED.details : NEED.review}</span><Icon name={open ? "chevron-up" : "chevron-down"} size={12} />
+        <span className={inline ? "sr-only" : "nav:max-[1179px]:sr-only"}>{open ? NEED.close : inline ? NEED.details : NEED.review}</span><Icon name={open ? "chevron-up" : "chevron-down"} size={12} />
       </button>
       {open ? (
         <div role="dialog" aria-label={NEED.group} data-testid="need-card"
