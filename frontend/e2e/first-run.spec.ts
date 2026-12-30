@@ -7,7 +7,7 @@
  * to the first run is never a conflict in `journeys.spec.ts`. */
 import { expect, test } from "@playwright/test";
 
-import { expectOnScreen, shot, signedIn, withOwnersPassword } from "./helpers";
+import { answers, expectOnScreen, shot, signedIn, withOwnersPassword } from "./helpers";
 
 const origin = () => new URL(process.env.UI_JOURNEYS_URL!).origin;
 const PICK = "stub-small";
@@ -50,7 +50,7 @@ test("F1 the setup steps pick a model, test it, set it as the main chat model, a
     await page.getByRole("textbox", { name: "Your first question" }).fill("Say hello");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/chat/);
-    await expect(page.getByText(/answering on the key ending/).first()).toBeVisible({ timeout: 90_000 });
+    await expect(answers(page).first()).toBeVisible({ timeout: 90_000 });
     await shot(page, info, "4-first-answer");
   } finally {
     if (Array.isArray(before)) {

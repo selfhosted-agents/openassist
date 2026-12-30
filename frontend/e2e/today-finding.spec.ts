@@ -1,6 +1,6 @@
 /* TODAY'S ANALYST CARD, in a real browser at both viewports. T2: a critical finding from last night's run is a card under "While you slept"
- * with its sentence and the way to read it; a night with only warnings draws no section. The read is fed through its route so the finding
- * is known; what is asserted is what the owner reads and can reach. */
+ * with its sentence and the way to read it; a night with only warnings draws no section. The reads (the findings and the night) are fed through
+ * their routes so the finding is known and its run is the night's; what is asserted is what the owner reads and can reach. */
 import { expect, test } from "@playwright/test";
 import { expectOnScreen, shot, signedIn } from "./helpers";
 
@@ -18,6 +18,8 @@ test("T2 a critical finding is a card under While you slept that reads the findi
   await signedIn(page);
   let body = run([finding(1), finding(2, { what: "A second one." })]);
   await page.route(/\/api\/v1\/analyst\/findings$/, (route) => route.fulfill({ json: body }));
+  // Today draws a finding only from a run that began in the night it covers (`criticalFindings`, `/today/slept`): the night is answered to hold the run.
+  await page.route(/\/api\/v1\/today\/slept\?/, (route) => route.fulfill({ json: { from_ms: body.run.started_ms - 3_600_000, to_ms: Date.now(), runs: [] } }));
   await page.goto("/app/today");
   const section = page.getByRole("region", { name: "While you slept" });
   const card = section.getByRole("article", { name: "Analyst: a decision came from an unknown source" });
@@ -27,13 +29,13 @@ test("T2 a critical finding is a card under While you slept that reads the findi
   await expectOnScreen(page, card, "the finding card");
   const see = card.getByRole("link", { name: "See findings" });
   await expectOnScreen(page, see, "See findings");
-  await expect(see).toHaveAttribute("href", /\/app\/settings\/security\/analyst$/);
+  await expect(see).toHaveAttribute("href", /\/app\/advanced\/agents\/analyst$/);
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await shot(page, info, `1-finding-${theme}`);
   }
   await see.click();
-  await expect(page).toHaveURL(/\/app\/settings\/security\/analyst$/);
+  await expect(page).toHaveURL(/\/app\/advanced\/agents\/analyst$/);
 
   // Only a warning and a note: the page has nothing from the night to say, so there is no section.
   body = run([finding(3, { tier: "warning" }), finding(4, { tier: "note" })]);

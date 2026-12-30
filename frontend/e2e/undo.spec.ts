@@ -22,9 +22,10 @@ test("U1 a decision is held four seconds with an Undo that sends nothing, reacha
   const decisions: { id: number; body: Record<string, unknown> }[] = [];
   await page.route(/\/api\/v1\/approvals(\?.*)?$/, (route) => {
     if (route.request().method() !== "GET") return route.continue();
-    if (new URL(route.request().url()).searchParams.get("state") === "history") {
-      return route.fulfill({ json: { items: [], total: 0, limit: 25, cursor: null } });
-    }
+    const state = new URL(route.request().url()).searchParams.get("state");
+    if (state === "history") return route.fulfill({ json: { items: [], total: 0, limit: 25, cursor: null } });
+    // No run waits paused on a denied card (`lib/needsyou` reads them apart).
+    if (state === "paused") return route.fulfill({ json: [] });
     return route.fulfill({ json: pending });
   });
   await page.route(/\/api\/v1\/approvals\/\d+\/decide$/, (route) => {
@@ -38,7 +39,7 @@ test("U1 a decision is held four seconds with an Undo that sends nothing, reacha
   const detail = page.getByTestId("queue-detail");
   const toast = page.getByTestId("undo-toast");
   const undo = toast.getByRole("button", { name: "Undo" });
-  const theNewest = () => detail.getByRole("button", { name: "Allow once A", exact: true });
+  const theNewest = () => detail.getByRole("button", { name: "Allow once Y", exact: true });
   const open = async () => {
     await page.goto("/app/approvals");
     await expect(items).toHaveCount(pending.length);
