@@ -27,18 +27,16 @@ flowchart LR
     AGENT[agent] --> STATE
     SENTINEL[sentinel] --> AUDIT[(audit<br/>the decision ledger)]
     CONSOLE --> DERIVED[(anchor, file index,<br/>skills, documents)]
-    classDef kept fill:#dff3e4,stroke:#2f7d4a,color:#000
+    classDef kept stroke:#2e56e0,stroke-width:3px
     class MEMORY,MEMWRITE,POLICY,SECRETS kept
 ```
 
-The four green volumes are what a backup carries, because nothing can rebuild them. The rest is history (a
-[reset](../operating.md#reset) drops it) or derived from your files. Every volume, its owner and how long it keeps data:
+The four volumes drawn with a thick blue edge are what a backup carries, because nothing can rebuild them. The rest is history (a
+[reset](README.md#reset) drops it) or derived from your files. Every volume, its owner and how long it keeps data:
 the [data map](../reference/data-map.md).
 
-!!! danger "Never run `docker compose down -v`"
-
-    The `-v` deletes the volumes, and with them the vault and its only key. `docker compose down` alone stops the
-    stack and keeps everything.
+Never run `docker compose down -v`: it deletes the volumes, the vault and its only key with them
+([Running it](README.md)).
 
 ## Make a backup
 

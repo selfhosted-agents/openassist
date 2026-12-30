@@ -9,6 +9,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 ## [Unreleased]
 
 ### Changed
+- The docs site opens on its page map under a Start tab, carries the product's mark, and keeps the design specs behind
+  one index. `SECURITY.md` is the reporting policy alone; the security model is `docs/security.md`. The manual's
+  Memory, Tasks, Activity and Security screen pages, and Operating (now Running it), moved; their old addresses redirect.
 - The runner's `node` and `npm`, and the UI build, are on Node 24 LTS (24.24.0, npm 11.21.3). The image scan's accepted
   findings drop from 35 to the 22 in the `tar` that every npm release still bundles.
 

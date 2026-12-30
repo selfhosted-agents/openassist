@@ -46,7 +46,7 @@ set up and nowhere else (`docs/decisions.md`, decision 12): any OpenAI-compatibl
 a local model, a metered API key, a router over free tiers, or a bridge over the owner's own subscription (the credential stays
 in the bridge, which this product does not ship or see; the provider's terms are the owner's risk). A metered key still pays the daily ceiling
 (`assert_model_is_priced`, `core/security/admission.py`); an endpoint the owner declared free records its
-tokens at $0 marginal instead (`SECURITY.md`), and its own usage cap is not tracked here.
+tokens at $0 marginal instead, and its own usage cap is not tracked here.
 A model server the owner runs on the host is reachable from hostd only at `host.docker.internal:11434` (Ollama) or
 `:3001` (an OpenAI-compatible router) or `:8766` (a local bridge): the vault's
 egress proxy admits exactly those three, each by address and port (`docker-compose.yml`), so a server on another port is refused with a 407 until the owner adds its address there. The shipped Ollama row is

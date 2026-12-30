@@ -1,10 +1,30 @@
-/* The landing page's hero and its four cards, two by two; the rest is the theme as it ships. */
+/* The brand (core/ui/static/brand/): ink #1D1D1F and blue #2E56E0 in light mode, #F4F4F6 and #7D97FF in dark.
+   The header is the theme's white or black, so the mark keeps its colours; links and the accent take the blue. */
+:root,
+[data-md-color-scheme="default"] {
+  --md-accent-fg-color: #2e56e0;
+  --md-accent-fg-color--transparent: rgb(46 86 224 / 10%);
+  --md-typeset-a-color: #2e56e0;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-accent-fg-color: #7d97ff;
+  --md-accent-fg-color--transparent: rgb(125 151 255 / 10%);
+  --md-typeset-a-color: #7d97ff;
+}
+
+/* The light mark is ink on white; the dark header gets the mark drawn for a dark ground. */
+[data-md-color-scheme="slate"] .md-logo img {
+  content: url("../assets/brand/mark-dark.svg");
+}
+
+/* The landing page's hero. */
 .oa-hero {
   margin: 0 0 1.5rem;
   padding: 1.5rem 1.75rem 1.25rem;
   border-radius: 0.5rem;
   color: #fff;
-  background: linear-gradient(135deg, #3f51b5 0%, #7e57c2 55%, #00897b 120%);
+  background: linear-gradient(135deg, #1d1d1f 0%, #23367f 55%, #2e56e0 100%);
 }
 
 .oa-hero h1,
@@ -19,17 +39,17 @@
 }
 
 .oa-hero .md-button--primary {
-  color: #3f51b5;
+  color: #1d1d1f;
   background: #fff;
   border-color: #fff;
 }
 
 .oa-hero .md-button:hover {
-  color: #3f51b5;
-  background: rgb(255 255 255 / 85%);
+  color: #2e56e0;
+  background: rgb(255 255 255 / 90%);
   border-color: #fff;
 }
 
 [data-md-color-scheme="slate"] .oa-hero {
-  background: linear-gradient(135deg, #311b92 0%, #512da8 55%, #00695c 120%);
+  background: linear-gradient(135deg, #16181d 0%, #1f2d6b 55%, #2e56e0 100%);
 }

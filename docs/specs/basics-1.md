@@ -6,7 +6,7 @@
 
 ## A. Restart and update
 
-The agent drains when it stops: it refuses new turns as `restarting`, waits up to 60 s, then stops what is left. An unhealthy update puts back commit, images and database and never revives a spent approval ([operating](../operating.md)). No checkpoint resume: it is a row the agent writes, so resuming one at boot would let a compromised agent start work nobody asked for.
+The agent drains when it stops: it refuses new turns as `restarting`, waits up to 60 s, then stops what is left. An unhealthy update puts back commit, images and database and never revives a spent approval ([update](../get-started/update.md#if-the-new-version-is-not-healthy)). No checkpoint resume: it is a row the agent writes, so resuming one at boot would let a compromised agent start work nobody asked for.
 
 ## B. One MCP screen
 

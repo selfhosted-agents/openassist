@@ -16,7 +16,7 @@ This is the only account. Whoever can reach the console before it exists can mak
 console to another device ([Remote access](../running/remote-access.md)). The form is gone for good afterwards.
 
 Forgotten the password? Set a new one from the machine that runs OpenAssist:
-[Operating](../operating.md#forgotten-password).
+[Running it](../running/README.md#forgotten-password).
 
 ## 2. Walk the five steps
 
@@ -58,9 +58,9 @@ hardware is yours ([the numbers](../manual/the-numbers.md)).
 
 ## 5. Answer a first approval
 
-By default, edits inside the assistant's own sandbox run without asking; sending your data out asks. A web search or a
-page fetch from an allowed site runs without a card, after the private-data check reads what it sends. To see
-a card now, set the chat's **Mode** control (in the composer) to **Manual**, which asks before every edit and command,
+By default, the assistant changes files in its own scratch folder (the sandbox) without asking, and asks before it
+sends any of your data out. A web search, or a page from an allowed site, needs no card: the private-data check first
+reads what would leave. To see a card now, set the chat's **Mode** control (in the composer) to **Manual**, which asks before every edit and command,
 then send:
 
 > Create a file called hello.txt that says hello.

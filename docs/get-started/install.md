@@ -24,7 +24,7 @@ curl -fsSL https://github.com/selfhosted-agents/openassist/releases/latest/downl
 
 It checks the download against the release's `SHA256SUMS`, pulls the published images and starts them in
 `~/openassist` (`OPENASSIST_DIR` moves it; `OPENASSIST_VERSION=X.Y.Z` picks another release). Open
-<http://127.0.0.1:8080>, make the account, add a model in Settings. The doctor alone needs `python3`.
+<http://127.0.0.1:8080>, make the account, add a model in Settings. The install needs no `python3`; the doctor (`install.sh doctor`) does.
 
 ### What gets installed
 
@@ -34,7 +34,7 @@ scanned for CVEs, and attested.
 
 ### Verify a release
 
-`install.sh` checks the bundle against `SHA256SUMS`: that catches a damaged or swapped download, not a release made by
+`install.sh` checks the bundle against `SHA256SUMS` and refuses one that does not match. That catches a damaged or swapped download, not a release made by
 someone else. With a release's files downloaded, `gh` checks where they were built:
 
 ```sh
@@ -57,21 +57,19 @@ git clone https://github.com/selfhosted-agents/openassist.git && cd openassist
 
 - **Docker Engine:** `./install.sh` writes the socket's group to `.env`. By hand:
   `echo "OPENASSIST_DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> .env`.
-- **Ollama:** give its service `OLLAMA_HOST=<host address install.sh printed>:11434` (the CLI needs it too; every
-  container here can then reach it, the network cannot) and `OLLAMA_CONTEXT_LENGTH=32768`.
+- **Ollama:** it listens on 127.0.0.1 alone by default, which the containers cannot reach. Set
+  `OLLAMA_HOST=<address>:11434` for the Ollama service and for the `ollama` command, using the Docker bridge address
+  `install.sh` printed: the containers reach it, other machines on your network do not. Also set
+  `OLLAMA_CONTEXT_LENGTH=32768`.
 
 ## Stop, back up, update
 
 !!! danger "Never add `-v` to `docker compose down`"
 
-    `docker compose down` stops it. With `-v` it deletes the vault and its only key.
-
-- Back up: `OPENASSIST_PROJECT=openassist bash deploy/backup.sh < passphrase.txt` saves the vault and your notes,
-  encrypted. A restore has not been tried live.
-- Update: `./install.sh update`, from the install's folder; a release install moves to the newest release.
+    `docker compose down` stops it. With `-v` it deletes the vault and its only key. To
+    [back up](../running/backup-restore.md), [update](update.md) or [reset](../running/README.md#reset), read
+    [Running it](../running/README.md).
 
 ## Next
 
-- [Start here](../manual/start-here.md): what the product is and its screens.
-- [Operating](../operating.md): backup, upgrade and recovery, day to day.
-- [Security](../security.md): what a fooled model can and cannot reach.
+[First run](first-run.md): make the account, add a model, send a first chat and answer a first card.

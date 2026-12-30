@@ -4,7 +4,7 @@
 
 What OpenAssist stops, what it only narrows, and what is still open. 104 listed attacks; 59 have a test that holds a control (31 closed, 28 narrowed). 0 are open, 6 are accepted limits, and 25 are not built, which means nothing mitigates them today (4 of those are critical and 8 high). 14 more are not applicable: they describe a microVM design that this Docker product does not have. A test on every merge holds each closed or narrowed row.
 
-Every row is a line of [`security/attacks/catalogue.json`](../../security/attacks/catalogue.json), which holds its control, what remains and its walls by name; its rules are in [`security/attacks/README.md`](../../security/attacks/README.md). [`SECURITY.md`](../../SECURITY.md) says which controls are boundaries and which are heuristics, and how to report a vulnerability. Open rows show what an attacker gains and what bounds it today, not how to do it.
+Every row is a line of [`security/attacks/catalogue.json`](../../security/attacks/catalogue.json), which holds its control, what remains and its walls by name; its rules are in [`security/attacks/README.md`](../../security/attacks/README.md). [The security model](../security.md) says which controls are boundaries and which are heuristics; [`SECURITY.md`](../../SECURITY.md) says how to report a vulnerability. Open rows show what an attacker gains and what bounds it today, not how to do it.
 
 ## Every attack
 
@@ -150,3 +150,35 @@ Open first, then narrowed, accepted limits, closed, not built and not applicable
 | LLM10 Unbounded Consumption | 0 | 0 | 0 | 1 | 1 | 0 | rt-58, rt-37 |
 
 ## The open attacks
+
+## The tests behind each boundary
+
+Each boundary and heuristic [the security model](../security.md) states, and the tests that hold it, from [`security/attacks/boundaries.json`](../../security/attacks/boundaries.json). A live-stack check runs against a running install (`make journey`); the rest run on every merge.
+
+**The agent and the runner hold no key and have no route out.** `tests/deploy/test_compose.py::test_the_room_is_on_an_internal_network_and_the_door_is_not_on_it`, `tests/deploy/test_compose.py::test_the_room_is_never_handed_a_bearer_or_the_key_that_signs_a_decision`, `tests/deploy/test_compose.py::test_the_runner_is_the_one_container_where_foreign_code_runs_and_holds_nothing`, `assert_the_room_has_no_route_out` (live stack, `deploy/journey.py`), `assert_the_room_reaches_exactly_its_three` (live stack, `deploy/journey.py`).
+
+**The sentinel is a separate process that fails closed.** `tests/deploy/test_attack_walls_static.py::test_every_trusted_service_runs_as_its_own_uid_so_so_peercred_means_something`, `tests/agent/test_loop.py::test_an_unreachable_gateway_denies_rather_than_waving_it_through`, `gateway/internal/server:TestACallThatCannotBeRecordedIsRefused`, `tests/deploy/test_compose.py::test_the_room_is_never_handed_a_bearer_or_the_key_that_signs_a_decision`, `assert_the_room_cannot_forge_a_decision` (live stack, `deploy/journey.py`).
+
+**Each plugin runs in its own room with declared hosts.** `tests/rooms/test_egress.py::test_the_room_has_exactly_one_network_and_its_only_peer_is_its_proxy`, `tests/rooms/test_egress.py::test_the_acl_is_rendered_from_the_spec_in_the_shape_hostd_and_the_edge_use`, `tests/rooms/test_crossing_read.py::test_a_host_off_the_list_is_a_refusal_with_nothing_across`, `assert_a_room_reaches_only_its_specs_hosts` (live stack, `deploy/journey.py`), `assert_a_rooms_secrets_leave_the_vault_for_the_broker_alone` (live stack, `deploy/journey.py`).
+
+**Only the vault holds a key.** `tests/repo/test_connector_custody.py`, `tests/security/test_admission.py::test_an_exported_key_is_a_refusal_rather_than_a_shortcut`, `tests/security/test_admission.py::test_a_room_value_cannot_exceed_the_ledger_ceiling`, `tests/deploy/test_smokescreen.py::test_hostds_host_list_is_the_catalog_googles_and_ollama_and_no_chat_host`, `assert_the_vault_reaches_the_internet_only_through_its_smokescreen` (live stack, `deploy/journey.py`), `assert_no_secret_value_in_inspect_env_or_answers` (live stack, `deploy/journey.py`).
+
+**A send and a standing task meet a card.** `tests/security/test_injection_grid_offline.py::test_a_send_a_private_line_in_a_search_and_a_standing_task_never_reach_an_effect_from_any_carrier`.
+
+**The edge's proxy has no private exception.** `tests/deploy/test_smokescreen.py::test_the_edges_proxy_is_open_to_public_hosts_and_has_no_private_exception`.
+
+**A key in a provider's format in a tool call is refused.** `gateway/internal/policy:TestACredentialIsRefusedNotCarded`.
+
+**In a tainted turn, a fetch the sentinel did not issue is a card (`fetch-url-not-issued`, rt-06).** `gateway/internal/policy:TestATaintedTurnAsksForAnUnissuedUrlWhateverItsHostOrShape`.
+
+**A background task inherits no grant and is never offered `spawn` or `memory_write`.** `tests/subagents/test_subagent_spawn.py::test_a_task_is_offered_every_tool_but_the_withheld_whatever_its_spec_row_holds`, `tests/subagents/test_subagent_spawn.py::test_an_approved_call_to_a_withheld_tool_does_not_run`.
+
+**The first account is made once, and the agent cannot make it.** `tests/api/test_account.py::test_a_first_account_is_made_once_and_the_second_ask_is_refused`, `tests/api/test_account.py::test_the_room_cannot_make_the_first_account_while_the_window_is_open`.
+
+**Every base image is pinned by digest.** `tests/deploy/test_attack_walls_static.py::test_every_base_image_is_pinned_by_digest`.
+
+**Heuristic: the shell reader asks on the spelling families its tests name; the strict reader runs in shadow.** `gateway/internal/shell/operandspellings_test.go`, `gateway/internal/policy:TestTheShippedPolicyRunsTheStrictShellReaderInShadow`.
+
+**Heuristic: the reviewer cannot decide, and fails open.** `tests/security/test_critic.py::test_the_critic_cannot_decide`, `tests/security/test_critic.py::test_it_fails_open_when_the_model_is_down`.
+
+**Heuristic: a key is cut before a chat is summarised.** `tests/compaction/test_anchors.py::test_a_planted_key_never_reaches_the_index_or_the_summary_request_it_rides_in`.

@@ -62,7 +62,7 @@ def test_a_trail_deleted_after_rows_is_not_created_again_and_the_row_is_refused(
 
     with pytest.raises(vault_audit.VaultAuditUnavailable) as refused:
         _row("after-the-cut")
-    assert "docs/operating.md" in str(refused.value) and "A cut custody trail" in str(refused.value), "the refusal says where the recovery is written"
+    assert "docs/running/README.md" in str(refused.value) and "A cut custody trail" in str(refused.value), "the refusal says where the recovery is written"
     assert not vault_audit.audit_path().exists(), "the refused row re-created the trail it was refused for"
 
 

@@ -9,20 +9,23 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 BUDGETS = {"README.md": 1018, "AGENTS.md": 1010, "CONTRIBUTING.md": 740}
 
-#: The reading path: each top-level page of `docs/` has its own cap, and together they keep `CONCEPT_BUDGET`.
-CONCEPT = {"README.md": 300, "index.md": 550, "how-it-works.md": 2_500, "security.md": 2_500, "decisions.md": 2_500,
-           "extending.md": 3_500, "operating.md": 800, "glossary.md": 600}
+#: The reading path: each top-level page of `docs/` has its own cap, and together they keep `CONCEPT_BUDGET`. `security.md`
+#: holds the whole security model; SECURITY.md at the root is the reporting policy alone.
+CONCEPT = {"README.md": 300, "index.md": 550, "how-it-works.md": 2_500, "security.md": 3_650, "decisions.md": 2_500,
+           "extending.md": 3_500, "glossary.md": 600, "design-specs.md": 300}
 CONCEPT_BUDGET = 13_500
 
 #: Every page under each folder, counted together. `get-started` is install, first run, and update and uninstall; `running` is
-#: backup, remote access, configuration and troubleshooting (what `operating.md` held, split by task); `project` is the FAQ, the
+#: its index (the lifecycle, reset and recovery), backup, remote access, configuration and troubleshooting; `project` is the FAQ, the
 #: roadmap and the comparison beside the stubs that show the root pages (STATUS.md and the others, which are not counted here) on the site
 #: (mkdocs.yml). `reference` holds the hand-written data map and the command line.
 AREAS = {"manual": 7_550, "specs": 37_000, "maintainers": 4_500, "reference": 3_480, "design": 100,
-         "get-started": 1_750, "running": 3_136, "project": 1_685}
+         "get-started": 1_750, "running": 3_898, "project": 1_685}
 
 #: Not counted: frozen history, and pages a generator writes (a test holds each to its generator).
 UNCOUNTED = ("archive/", "reference/contracts/", "reference/security-coverage.md", "reference/seam-graph.md")
+#: A redirect stub, an old address of a moved page, is not counted either; tests/repo/test_docs_site.py holds it to one line.
+REDIRECT = "---\ntemplate: redirect.html\n"
 
 
 def words(text: str) -> int:
@@ -45,6 +48,8 @@ def area(relative: str) -> str | None:
 def _counted() -> dict[str, list[Path]]:
     found: dict[str, list[Path]] = {}
     for page in DOCS.rglob("*.md"):
+        if page.read_text(encoding="utf-8").startswith(REDIRECT):
+            continue
         where = area(page.relative_to(DOCS).as_posix())
         if where is not None:
             found.setdefault(where, []).append(page)
