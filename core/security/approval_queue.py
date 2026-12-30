@@ -17,7 +17,7 @@ from core.plugins.adapters import policystore
 from core.plugins.domain.effects import label as tool_label
 from core.jobs.scheduler import authored as authored_mod
 from core.security import decision_mac
-from core.security.approval_card import card_view, shown_private, unreadable_call
+from core.security.approval_card import card_view, executor_inputs, shown_private, unreadable_call
 from core.security.approval_decide import CARDLESS_RUN_SAYS, EXPIRED_RUN_SAYS, PLAN_EXPIRED_SAYS, close_paused_run
 from core.db.run_stop import HELD_PLAN
 from core.security.approvals import (
@@ -25,6 +25,7 @@ from core.security.approvals import (
     _safe_action_sentence, said_rule,
 )
 from core.security import audit as audit_mod
+from core.security import admission
 from core.security import parks as parks_mod
 from core.security import modeverdict
 from core.security import presence
@@ -185,6 +186,14 @@ def _spaces_of(conn: sqlite3.Connection, plugin: str, trace_id: str | None) -> t
         return (), ""
 
 
+def _known_host(conn: sqlite3.Connection, item: dict) -> str:
+    """For a model address card: `another` when another provider already points at this host (an approved address, or the catalog's own for a provider it ships one for),
+    `this` when only this provider does, else "" (also when the card, the catalog or the store cannot be read)."""
+    inputs = executor_inputs(conn, item)
+    slugs = admission.providers_at_host(inputs["url"]) if inputs else []
+    return "" if not slugs else "this" if set(slugs) == {inputs["slug"]} else "another"
+
+
 def _card_lines(conn: sqlite3.Connection, item: dict, verdict: str | None, *, ordinary: bool, holds: bool) -> dict | None:
     """`Approval.lines`: the card's four lines (`cardlines`), filled from the console's own facts, never from `reason`."""
     raw = str(item.get("rule") or "")
@@ -195,7 +204,8 @@ def _card_lines(conn: sqlite3.Connection, item: dict, verdict: str | None, *, or
                             plugin=plugin_title(plugin) if plugin and item.get("kind") == "plugin_tool" else "", effect=item.get("effect"),
                             risk=item.get("risk"), checked=said != "unverified", ordinary=ordinary, holds_call=holds,
                             host=cardlines.host_of(_arguments(item.get("preview"))), spaces=spaces, here=here,
-                            said=str(item.get("sentence") or "") if item.get("sentence_source") == "action" else "")
+                            said=str(item.get("sentence") or "") if item.get("sentence_source") == "action" else "",
+                            known_host=_known_host(conn, item) if raw == "PROVIDER:endpoint" else "")
     found = cardlines.lines_for(facts)
     return found.wire() if found is not None else None
 

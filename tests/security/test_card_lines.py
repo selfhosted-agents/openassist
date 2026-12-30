@@ -95,6 +95,13 @@ def test_the_host_comes_from_the_bound_call_and_never_carries_a_login():
     assert cardlines.host_of({"url": 3}) == "" and cardlines.host_of(None) == ""
 
 
+@pytest.mark.parametrize("known, why", [("", "Questions would go to a host you haven't used"), ("another", "Another provider already points at this host"),
+                                         ("this", "This provider already points at this host")])
+def test_a_model_address_card_calls_a_host_new_only_where_no_provider_uses_it(known, why):
+    said = cardlines.lines_for(cardlines.Facts(rule="PROVIDER:endpoint", raw_rule="PROVIDER:endpoint", tool="providers", holds_call=False, known_host=known))
+    assert said.why == why and all(len(line.split()) <= cardlines.MAX_WORDS for line in said.wire().values())
+
+
 def test_a_card_no_one_asks_under_has_no_lines():
     assert cardlines.lines_for(cardlines.Facts(rule="PLUGIN:install", raw_rule="PLUGIN:install", holds_call=False)) is None
 

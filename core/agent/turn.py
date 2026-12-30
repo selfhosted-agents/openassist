@@ -31,6 +31,7 @@ from core.runs import stopwatch as stopwatch_mod
 from core import sandbox
 from core.inference import chain as chain_mod
 from core.inference import cut as cut_mod
+from core.inference import refusal as refusal_mod
 from core.agent import citations
 from core.agent.prompt import SYSTEM_PROMPT
 from core.agent.context_ops import ANSWER_TOKENS, ContextOpsMixin, answer_tokens
@@ -490,7 +491,7 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
                 # THE PROXY'S REFUSAL, AS FACTS FOR THE OWNER'S SCREEN (`core/runs/refusal`): a checkpoint no replay reads, so the model's line above stays "could not be reached".
                 if (where := getattr(exc, "unreached", None)) is not None:
                     self._checkpoint(ctx.trace_id, refusal_facts.KIND, {"reason": refusal_facts.PROXY_REFUSED, **where})
-                elif exc.status in (401, 403) and not exc.by_hostd:
+                elif exc.status in (401, 403) and not exc.by_hostd and not refusal_mod.about_the_host(exc.status, exc.account):
                     self._checkpoint(ctx.trace_id, refusal_facts.KIND, {"reason": refusal_facts.KEY_REFUSED})
                 yield self._terminal(task, ctx, "error", started, str(exc),
                                      detail=str(exc))

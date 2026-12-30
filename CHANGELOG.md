@@ -23,6 +23,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   running on this machine at 127.0.0.1:11434", or that none answered on loopback), and that neither the install nor
   OpenAssist starts Ollama or loads a model.
 
+### Fixed
+- A model address card offers **Allow this endpoint** (revocable under Activity > Permissions), not Allow once; Models shows a refused call's own message, and a 403 naming the host reads "the endpoint refused this machine", not "Key refused".
+
 ## [0.1.2] - 2026-12-30
 
 ### Changed

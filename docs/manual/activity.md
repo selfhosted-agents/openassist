@@ -36,8 +36,7 @@ Verdicts: **answered** (it ran; a thin answer may carry the `constrained` flag, 
 fail a run), **held · waiting on you** (it waited instead of deciding), **refused** (the reason is the rule),
 **blocked** (a job that could not reach a local model; the reason is on the row).
 
-Each run's row says "stayed on this machine" or "left this machine". Most of the ledger records no destination, so
-the page invents none.
+Each run's row says "stayed on this machine" or "left this machine".
 
 ## inside a run
 

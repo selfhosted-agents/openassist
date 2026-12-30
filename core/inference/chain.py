@@ -126,6 +126,8 @@ def classify(status: int | str | None, message: str, *, by_hostd: bool = False, 
     if status in (401, 403) and not by_hostd:
         if refusal_mod.about_the_model(status, text):
             return refusal_mod.NO_ACCESS, True, True          # stays true until the owner acts at the provider: the hour a 404 gets, on that model alone
+        if refusal_mod.about_the_host(status, text):
+            return refusal_mod.HOST_REFUSED, True, False      # the endpoint will not answer this machine's host: no key is blamed
         return refusal_mod.KEY_REFUSED, True, False
     return f"refused ({status})", False, False
 
@@ -224,7 +226,7 @@ def status_of(members, conn, *, now: int | None = None,
 
 #: Reasons that say a provider is not working, as against busy (`rate-limited`), one model's fault or the
 #: key's.
-_PROVIDER_DOWN = ("failing", "unreachable", "timed out", "slow", "dead (503)")
+_PROVIDER_DOWN = ("failing", "unreachable", "timed out", "slow", "dead (503)", refusal_mod.HOST_REFUSED)
 
 
 def provider_trouble(rows: dict[str, dict], slug: str, *, in_use: Collection[str] | None = None) -> dict | None:
@@ -246,6 +248,8 @@ def _last_try(reason: str) -> str:
         return f"its last try failed ({failed[1]})"
     if reason == refusal_mod.KEY_REFUSED:
         return "its key was refused"
+    if reason == refusal_mod.HOST_REFUSED:
+        return "the endpoint refused this machine"
     words = {"unreachable": "could not reach it", "timed out": "timed out", "slow": "was too slow"}
     return f"its last try {words.get(reason, reason)}"
 
@@ -332,6 +336,9 @@ def exhausted_say(tried: list[tuple[Member, str, int | None]], *, now: int) -> t
         sentence = (f"{' and '.join(names)} refused the key. Replace it in Settings → Models."
                     if len(names) == 1 else
                     f"{' and '.join(names)} refused their keys. Replace them in Settings → Models.")
+    elif reasons and all(r == refusal_mod.HOST_REFUSED for r in reasons):
+        names = list(dict.fromkeys(refusal_mod.provider_word(m.slug) for m, _r, _u in tried))
+        sentence = f"{' and '.join(names)} refused this machine. Settings → Models says why."
     elif waits:
         sentence = f"{which} is busy right now."
     elif all(r.startswith(("unreachable", attempt_mod.ENDPOINT_DOWN)) for r in reasons):

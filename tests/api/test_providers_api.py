@@ -154,6 +154,67 @@ def test_a_denied_card_grants_nothing_and_leaves_the_key(client, credentials_pro
     assert _row(client, "custom")["has_key"] is True
 
 
+def test_a_row_says_its_address_was_not_allowed_after_a_no_and_not_after_a_yes(client, credentials_process, no_network, monkeypatch):
+    """The row's `endpoint_denied` is the owner's last answer to its address card, so the screen can say "not allowed" rather than "no address yet"."""
+    _hostd_serving(monkeypatch, ["stub-large"])  # an approval lists the endpoint's models; this one answers here
+    assert _row(client, "custom")["endpoint_denied"] is False, "control: a provider nobody asked about is not denied"
+    filed = client.post("/api/v1/providers/custom/enrol", json={"key": "sk-nope", "base_url": URL}, headers=_auth()).json()
+    assert _row(client, "custom")["endpoint_denied"] is False, "a card still waiting is not a no"
+    client.post(f"/api/v1/approvals/{filed['approval']}/decide", json={"decision": "deny"}, headers=_auth())
+    assert _row(client, "custom")["endpoint_denied"] is True
+    assert _row(client, "openai")["endpoint_denied"] is False, "another provider's row is not touched"
+    again = client.post("/api/v1/providers/custom/enrol", json={"base_url": URL}, headers=_auth()).json()
+    client.post(f"/api/v1/approvals/{again['approval']}/decide",
+                json={"content_sha256": shown(client, again["approval"]), "decision": "approve"}, headers=_auth())
+    assert _row(client, "custom")["endpoint_denied"] is False, "an address the owner then allowed is not one that was refused"
+    assert not no_network, f"this test dialled {no_network!r}"
+
+
+def test_the_card_for_a_host_a_provider_already_points_at_does_not_call_it_unused(client, credentials_process, no_network, monkeypatch):
+    _hostd_serving(monkeypatch, ["stub-large"])  # an approval lists the endpoint's models; this one answers here
+    def lines(slug):
+        filed = client.post(f"/api/v1/providers/{slug}/enrol", json={"key": "sk-x", "base_url": URL}, headers=_auth()).json()
+        card = next(c for c in client.get("/api/v1/approvals", headers=_auth()).json() if c["id"] == filed["approval"])
+        return filed["approval"], card["lines"]
+
+    first, said = lines("custom")
+    assert said["why"] == "Questions would go to a host you haven't used"
+    client.post(f"/api/v1/approvals/{first}/decide", json={"content_sha256": shown(client, first), "decision": "approve"}, headers=_auth())
+    second, said = lines("freellmapi")
+    assert said["why"] == "Another provider already points at this host"
+    assert "haven't used" not in " ".join(said.values())
+    client.post(f"/api/v1/approvals/{second}/decide", json={"decision": "deny"}, headers=_auth())
+    # The same provider saving a changed declaration on its own host is told it is that provider's.
+    again = client.post("/api/v1/providers/custom/enrol", json={"base_url": URL, "free": True}, headers=_auth()).json()
+    card = next(c for c in client.get("/api/v1/approvals", headers=_auth()).json() if c["id"] == again["approval"])
+    assert card["lines"]["why"] == "This provider already points at this host"
+    assert not no_network, f"this test dialled {no_network!r}"
+
+
+def test_the_card_for_a_host_the_catalog_ships_for_another_provider_does_not_call_it_unused_until_that_provider_is_moved(client, credentials_process, no_network, monkeypatch):
+    """OpenAI ships api.openai.com, so Custom pointed at it is a second provider on a host the owner already uses: no approved address needed. An approved address wins over the shipped one."""
+    _hostd_serving(monkeypatch, ["stub-large"])
+
+    def why(slug, url):
+        filed = client.post(f"/api/v1/providers/{slug}/enrol", json={"key": "sk-x", "base_url": url}, headers=_auth()).json()
+        card = next(c for c in client.get("/api/v1/approvals", headers=_auth()).json() if c["id"] == filed["approval"])
+        return filed["approval"], card["lines"]["why"]
+
+    first, said = why("custom", "https://api.openai.com/v1")
+    assert said == "Another provider already points at this host"
+    client.post(f"/api/v1/approvals/{first}/decide", json={"decision": "deny"}, headers=_auth())
+    _, said = why("custom", "https://box.example/v1")
+    assert said == "Questions would go to a host you haven't used", "control: a host no row points at is new"
+
+    moved, _ = why("openai", "https://other.example/v1")
+    client.post(f"/api/v1/approvals/{moved}/decide", json={"content_sha256": shown(client, moved), "decision": "approve"}, headers=_auth())
+    _, said = why("freellmapi", "https://api.openai.com/v1")
+    assert said == "Questions would go to a host you haven't used", "OpenAI's approved address is other.example now, so api.openai.com is nobody's"
+    _, said = why("bridge", "https://other.example/v1")
+    assert said == "Another provider already points at this host"
+    assert not no_network, f"this test dialled {no_network!r}"
+
+
 def _hostd_serving(monkeypatch, names, *, fail: bool = False) -> list[str]:
     """Answer the provider listing from here; every other call reaches the real one."""
     asked: list[str] = []
@@ -438,6 +499,41 @@ def test_the_models_route_says_what_was_refused_and_when_hostd_is_down(client, f
 
     monkeypatch.setattr(sdk, "_transport", lambda: httpx2.MockTransport(down))
     assert client.get("/api/v1/providers/ollama-local/models", headers=_auth()).status_code == 503
+
+
+def test_a_listing_403_that_names_the_host_is_not_a_refused_key_and_still_carries_the_endpoints_words(client, fake_hostd):
+    """openai-shim answers a container that reached it as host.docker.internal with a 403 about the host: the screen says so, and the key is not marked refused for it."""
+    import httpx2
+
+    said = "Host host.docker.internal is not allowed. Without an API key this server only answers to localhost"
+    fake_hostd.on("/v1/openai/ollama-local/models", httpx2.Response(403, json={"detail": said}))
+    host = client.get("/api/v1/providers/ollama-local/models", headers=_auth())
+    assert host.status_code == 400 and said in host.json()["detail"], "the endpoint's own words reach the screen"
+    assert _row(client, "ollama-local")["last_auth"] == "unknown", "a refused host is not a refused key"
+
+    fake_hostd.on("/v1/openai/ollama-local/models", httpx2.Response(403, json={"detail": "bad or missing bearer token"}))
+    assert client.get("/api/v1/providers/ollama-local/models", headers=_auth()).status_code == 400
+    assert _row(client, "ollama-local")["last_auth"] == "refused", "control: a 403 that names nothing is still the key's"
+
+
+def test_the_models_route_keeps_the_endpoints_own_message_when_it_is_failing_and_still_answers_502(client, fake_hostd):
+    """An endpoint that answers a listing with a 500 and says why ("the model is loading"): the screen gets our sentence and the endpoint's words, redacted, in one 502."""
+    import httpx2
+
+    fake_hostd.on("/v1/openai/ollama-local/models", httpx2.Response(500, json={"error": {"message": "the model is loading"}}))
+    failing = client.get("/api/v1/providers/ollama-local/models", headers=_auth())
+    assert failing.status_code == 502
+    said = failing.json()["detail"]
+    assert said.startswith("ollama-local answered 500 when asked what it serves: the endpoint is failing, not your request.")
+    assert said.endswith("It said: \u201cthe model is loading\u201d."), said
+    assert "{" not in said, "the body's braces never reach the screen"
+
+    fake_hostd.on("/v1/openai/ollama-local/models", httpx2.Response(500, json={"error": {"message": "key sk-ant-api03-" + "A" * 40 + " is failing"}}))
+    assert "sk-ant-api03-AAAA" not in client.get("/api/v1/providers/ollama-local/models", headers=_auth()).json()["detail"], "a key in the endpoint's words is struck"
+
+    fake_hostd.on("/v1/openai/ollama-local/models", httpx2.Response(502, text="<html><head><title>502 Bad Gateway</title></head><body>nginx</body></html>"))
+    page = client.get("/api/v1/providers/ollama-local/models", headers=_auth())
+    assert page.status_code == 502 and page.json()["detail"] == "ollama-local answered 502 when asked what it serves: the endpoint is failing, not your request."
 
 
 def test_the_models_route_says_in_a_sentence_that_a_provider_hostd_could_not_reach_is_not_answering(client, fake_hostd):
