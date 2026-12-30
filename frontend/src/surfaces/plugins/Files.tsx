@@ -4,7 +4,7 @@
  * shown in the server's words. The folder itself is checked by the broker at the next start, not here. A folder slot (`many`) is no folder: its row adds one
  * (`POST /plugins/{name}/folders`) and each folder it holds is a row of its own that can be changed or taken back (`DELETE`), by the same rules. A folder taken back is said so in a
  * toast with an Undo, which adds it again with the access it had: the row is gone by then, so the toast and what a failed Undo says belong to the list. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { api } from "../../kernel/lib/api";
@@ -136,6 +136,8 @@ export function FolderRows({ plugin, pick = false }: { plugin: PluginDetail; pic
      was dropped, so the folder just added was not drawn until a reload. */
   const held = JSON.stringify(given);
   const [saved, setSaved] = useState<{ from: string; rows: Folder[] } | null>(null);
+  /* Dropped for good once the page's rows change: a later read that lands back on the old rows (a removal in another tab) must not bring it back. */
+  useEffect(() => { if (saved && saved.from !== held) setSaved(null); }, [held, saved]);
   const rows = saved && saved.from === held ? saved.rows : given;
   const [undo, setUndo] = useState<Folder | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);

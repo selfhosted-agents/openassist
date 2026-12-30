@@ -1015,6 +1015,23 @@ describe("files slot", () => {
       expect(screen.queryByText(/can't see any folder yet/)).toBeNull();
     });
 
+    it("drops the answer to its save once the page is read with the folder, so a removal read later does not bring it back", async () => {
+      let answer: (files: unknown) => void = () => {};
+      mocks.api.mockImplementation((_path: string, init?: Init) => (init?.method === "POST" ? new Promise((done) => { answer = done; }) : Promise.resolve([])));
+      const page = { ...structuredClone(FILESYSTEM), files: [SLOT], needs_folder: true } as unknown as PluginDetail;
+      const docs = at("docs", "/Users/example/docs", "ro");
+      const view = render(<MemoryRouter><Lead plugin={page} pick={false} /></MemoryRouter>);
+      fireEvent.click(await (await files()).findByRole("button", { name: "Add a folder… to /mnt" }));
+      const form = within(screen.getByRole("form", { name: "Add a folder to /mnt" }));
+      fireEvent.change(form.getByRole("textbox", { name: "Folder to add" }), { target: { value: "/Users/example/docs" } });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      await act(async () => { answer({ files: [SLOT, docs] }); });
+      view.rerender(<MemoryRouter><Lead plugin={{ ...structuredClone(page), files: [SLOT, docs], needs_folder: false } as unknown as PluginDetail} pick={false} /></MemoryRouter>);
+      expect(await screen.findByText("/Users/example/docs → /mnt/docs · read-only")).toBeTruthy();
+      view.rerender(<MemoryRouter><Lead plugin={structuredClone(page)} pick={false} /></MemoryRouter>);
+      await waitFor(() => expect(screen.queryByText("/Users/example/docs → /mnt/docs · read-only")).toBeNull());
+    });
+
     it("shows the route's sentence where the add was made when it is refused", async () => {
       world([SLOT], { post: () => Promise.reject(new ApiError(409, "filesystem takes at most 8 folders and has 8. Take one back to add another.", "slot_full")) });
       open();

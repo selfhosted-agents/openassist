@@ -140,9 +140,12 @@ export function Timeline({ steps, stepsGap, thinking, work, settled, traceId, mo
   // a render, and a ref set from an event handler is read by the very next effect run,
   // which a state update racing this same commit would not guarantee.
   const wasLive = useRef(live);
-  const toggled = useRef(kept !== undefined);
+  // `toggled` is a tap in THIS mount (it scrolls the panel into view); `remembered` is one from before the remount, which keeps the fold as
+  // the owner left it but never scrolls: a restored preference is not a gesture.
+  const toggled = useRef(false);
+  const remembered = kept !== undefined;
   useEffect(() => {
-    if (wasLive.current && !live && !toggled.current && !onInspect) setOpen(false);
+    if (wasLive.current && !live && !toggled.current && !remembered && !onInspect) setOpen(false);
     wasLive.current = live;
   }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   // THE NOTE OUTLIVED THE HOLE IT DESCRIBED. `stepsGap` is the PARENT's flag and this

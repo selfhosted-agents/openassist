@@ -92,8 +92,13 @@ describe("the receipt", () => {
     fireEvent.click(screen.getByTestId("timeline-toggle"));
     await screen.findByTestId("trace-inline");
     live.unmount();
+    vi.useFakeTimers();
+    scrolled.mockClear();
     renderIn(<Timeline steps={SETTLED} traceId="t1" onInspect={() => {}} />);
     expect(screen.getByTestId("timeline-toggle").getAttribute("aria-expanded")).toBe("true");
+    act(() => { vi.advanceTimersByTime(1000); });
+    vi.useRealTimers();
+    expect(scrolled).not.toHaveBeenCalled();   // a restored fold is not a tap: the reader stays where they were
     expect(await screen.findByTestId("trace-inline")).toBeTruthy();
   });
 
