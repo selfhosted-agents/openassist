@@ -88,3 +88,34 @@ def test_a_provider_that_answers_an_error_is_a_model_unavailable_naming_its_stat
         probe.probe("ollama-local", "nope", contained=True)
 
     assert caught.value.status == 404 and "404" in str(caught.value)
+
+
+def test_the_tool_test_offers_one_tool_that_does_nothing_and_reads_only_whether_a_call_came_back(fake_hostd):
+    """A call in the answer is a model that can use tools; words are one that cannot. The tool is offered, never run."""
+    fake_hostd.on(LOCAL, openai_completion("", calls=[("c1", "make_file", {"path": "hello.txt", "content": "hello"})]), openai_completion("Let me proceed with that."))
+    assert probe.takes_tools("ollama-local", "qwen3.8", contained=True) is True
+    assert probe.takes_tools("ollama-local", "qwen3.8", contained=True) is False
+    first, second = (json.loads(sent.content) for sent in fake_hostd.sent(LOCAL))
+    assert first["tools"] == second["tools"] == [probe.NOOP_TOOL] and first["messages"] == probe.TOOL_MESSAGES
+    assert first["max_tokens"] == probe.TOOL_MAX_TOKENS > hostd_client.PROBE_MAX_TOKENS
+
+
+def test_a_server_that_turns_the_tools_field_down_says_the_model_cannot_and_any_other_failure_says_nothing(fake_hostd):
+    fake_hostd.on(LOCAL, refusal(400, {"error": {"message": "registry.ollama.ai/library/gemma2:2b does not support tools"}}),
+                  refusal(429, {"error": {"message": "slow down"}}))
+    assert probe.takes_tools("ollama-local", "gemma2:2b", contained=True) is False
+    assert probe.takes_tools("ollama-local", "gemma2:2b", contained=True) is None
+
+
+def test_the_tool_test_the_gate_refuses_sends_nothing_and_says_nothing_about_the_model(fake_hostd):
+    with pytest.raises(admission.NotAdmitted):                      # the route reads it as None
+        probe.takes_tools("openai", PRICED, budget_remaining_usd=10.0, contained=True)
+    assert fake_hostd.requests == []
+
+
+def test_an_unrelated_400_a_cut_off_answer_or_a_call_to_a_tool_never_offered_says_nothing_about_the_model(fake_hostd):
+    fake_hostd.on(LOCAL, refusal(400, {"error": {"message": "max_tokens is too large for this model"}}),
+                  refusal(422, {"error": {"message": "invalid request"}}),
+                  openai_completion("Let me think about where", finish="length"),
+                  openai_completion("", calls=[("c1", "write_file", {"path": "hello.txt"})]))
+    assert [probe.takes_tools("ollama-local", "qwen3.8", contained=True) for _ in range(4)] == [None, None, None, None]

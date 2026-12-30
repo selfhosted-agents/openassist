@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
 import { ApiError } from "../src/kernel/lib/api";
 import Welcome from "../src/surfaces/welcome/Welcome";
-import { chatModels, Trial } from "../src/surfaces/welcome/Trial";
+import { chatModels, noToolsLine, sizeOf, TOOL_MODEL, Trial } from "../src/surfaces/welcome/Trial";
 import { modeWords } from "../src/surfaces/welcome/Steps";
 import { PresenceAsk } from "../src/kernel/shell/PresenceAsk";
 import { PRESENCE_FIELD } from "../src/kernel/lib/presence";
@@ -45,7 +45,7 @@ let choose: (id: string) => Promise<unknown>;
 let kept: string;
 let chainNow: string[];
 let listed: (slug: string) => Promise<unknown>;
-let tested: (slug: string, body: { model: string }) => Promise<unknown>;
+let tested: (slug: string, body: { model: string; tools?: boolean }) => Promise<unknown>;
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -69,7 +69,7 @@ beforeEach(() => {
     if (path === "/plugins/checked") return Promise.resolve(CHECKED);
     if (path === "/account") return Promise.resolve({ username: "robin" });
     if (path.endsWith("/models") && path.startsWith("/providers/")) return listed(path.split("/")[2]!);
-    if (path.endsWith("/test") && init?.method === "POST") return tested(path.split("/")[2]!, init.body as { model: string });
+    if (path.endsWith("/test") && init?.method === "POST") return tested(path.split("/")[2]!, init.body as { model: string; tools?: boolean });
     if (path.startsWith("/providers/") && init?.method === "POST") return enrol(path.split("/")[2]!, init.body);
     if (path === "/plugins/install" && init?.method === "POST") return install(init.body as { source: string });
     return Promise.resolve({});
@@ -267,7 +267,8 @@ describe("the model", () => {
     expect(calls("PUT", "/settings").some(([, init]) => "models.chain" in init.body.values), "nothing is written before the test").toBe(false);
     await press("Send a test message");
     expect((await screen.findByTestId("test-reply")).textContent).toContain("llama3.2:3b answered");
-    expect(calls("POST", "/providers/").map(([p, init]) => [p, init.body])).toEqual([["/providers/ollama-local/test", { model: "llama3.2:3b" }]]);
+    expect(calls("POST", "/providers/").map(([p, init]) => [p, init.body]), "the message, then the tool ask: a call of its own").toEqual([
+      ["/providers/ollama-local/test", { model: "llama3.2:3b" }], ["/providers/ollama-local/test", { model: "llama3.2:3b", tools: true }]]);
     expect(calls("PUT", "/settings").map(([, init]) => init.body).at(-1)).toEqual({ values: { "models.chain": ["ollama-local/llama3.2:3b"] } });
     await next("Continue");
     await next("Continue with nothing");
@@ -279,6 +280,66 @@ describe("the model", () => {
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/chat"));
     expect(JSON.parse(screen.getByTestId("carried").textContent!)).toEqual({ send: "Hello there" });
     expect(chainNow).toEqual(["ollama-local/llama3.2:3b"]);
+  });
+
+  describe("the tool test", () => {
+    const ask = async () => {
+      await toModel();
+      fireEvent.click(screen.getByRole("radio", { name: /Ollama/ }));
+      await screen.findByLabelText("Model");
+      await press("Send a test message");
+      await screen.findByTestId("test-reply");
+    };
+    const answers = (tools: unknown) => { tested = (_slug, body) => Promise.resolve(body.tools ? { ok: true, model: body.model, tools } : { ok: true, model: body.model, said: "ok" }); };
+
+    it("says a model that chats but returned no tool call cannot use tools, names a model that can, and still sets it as the chat model", async () => {
+      answers(false);
+      await ask();
+      const said = screen.getByTestId("no-tools").textContent!;
+      expect(said).toContain("This model chats, but cannot use tools");
+      expect(said).toContain(`ollama pull ${TOOL_MODEL}`);
+      expect(screen.getByTestId("test-reply").textContent, "chat itself answered").toContain("Chat is ready.");
+      expect(screen.queryByTestId("tools-unchecked")).toBeNull();
+      expect(chainNow).toEqual(["ollama-local/qwen2.5:7b-instruct"]);
+    });
+
+    it("says nothing about tools when the model returned a call", async () => {
+      answers(true);
+      await ask();
+      expect(screen.queryByTestId("no-tools")).toBeNull();
+      expect(screen.queryByTestId("tools-unchecked")).toBeNull();
+    });
+
+    it("says it could not check, and goes on, when the ask itself failed: never that the model cannot", async () => {
+      tested = (_slug, body) => (body.tools ? Promise.reject(new ApiError(0, "timed out after 20s")) : Promise.resolve({ ok: true, model: body.model, said: "ok" }));
+      await ask();
+      expect(screen.getByTestId("tools-unchecked").textContent).toBe("Whether it can use tools could not be checked.");
+      expect(screen.queryByTestId("no-tools")).toBeNull();
+      expect(chainNow).toEqual(["ollama-local/qwen2.5:7b-instruct"]);
+    });
+
+    it("offers the pull hint for a model on this machine only", () => {
+      expect(noToolsLine({ on_machine: true, group: "local" })).toContain(`ollama pull ${TOOL_MODEL}`);
+      expect(noToolsLine({ on_machine: false, group: "cloud" })).not.toContain("ollama pull");
+    });
+  });
+
+  it("shows each model's size beside its name, and names a tool-capable model when the provider has none", async () => {
+    expect(["qwen2.5:14b-instruct", "llama3.2:3b", "qwen2.5:0.5b", "qwen3:30b-a3b-instruct-2507-q4_K_M", "gemma-2-9b-it", "mixtral-8x7b-32768", "claude-sonnet-5-5", "gpt-5-mini", "phi3:mini"].map(sizeOf))
+      .toEqual(["14B", "3B", "0.5B", "30B", "9B", "", "", "", ""]);
+    listed = () => Promise.resolve({ models: [{ id: "qwen2.5:7b-instruct" }, { id: "qwen2.5:14b-instruct" }, { id: "phi3:mini" }] });
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /Ollama/ }));
+    const pick = await screen.findByLabelText("Model") as HTMLSelectElement;
+    expect([...pick.options].map((o) => o.textContent)).toEqual(["qwen2.5:7b-instruct · 7B", "qwen2.5:14b-instruct · 14B", "phi3:mini"]);
+    expect([...pick.options].map((o) => o.value), "the value stays the model's own name").toEqual(["qwen2.5:7b-instruct", "qwen2.5:14b-instruct", "phi3:mini"]);
+  });
+
+  it("says, when Ollama has no models, to pull one that can use tools", async () => {
+    listed = () => Promise.resolve({ models: [] });
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /Ollama/ }));
+    expect((await screen.findByRole("alert")).textContent).toContain(`ollama pull ${TOOL_MODEL}`);
   });
 
   it("puts the tested model in place of the chain's first model, never keeping the old one behind it as a fallback", async () => {
