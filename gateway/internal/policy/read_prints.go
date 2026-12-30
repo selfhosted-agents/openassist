@@ -68,7 +68,7 @@ const (
 )
 
 var (
-	ErrReadSourceUnknown = errors.New("a read's source is a plugin (named), memory, shell or web")
+	ErrReadSourceUnknown = errors.New("a read's source is a connector (named), memory, shell or web")
 	ErrReadNotSeen       = errors.New("this session has not made a read of that kind")
 	ErrReadNoSpan        = errors.New("a read is posted under the span of the call that made it")
 	ErrWebSpanUnknown    = errors.New("a web read is posted under the span of a web call the sentinel let through")

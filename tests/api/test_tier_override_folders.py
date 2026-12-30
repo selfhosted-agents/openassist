@@ -61,7 +61,7 @@ def test_taking_the_override_back_writes_the_folders_read_only_in_the_same_renam
     save(high, {**DATA, "mode": "rw"})
     assert modes(world) == ["rw"]
     assert high.put(PUT, json={"tier_override": None}).status_code == 200
-    assert modes(world) == ["ro"] and world.store.read("widgets") is not None, "read-only, and not a plugin that is off"
+    assert modes(world) == ["ro"] and world.store.read("widgets") is not None, "read-only, and not a connector that is off"
     assert high.get("/api/v1/plugins/widgets").json()["state"] == "installed"
     assert "now read-only" in says(high)[0]
 

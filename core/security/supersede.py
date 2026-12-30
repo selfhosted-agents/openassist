@@ -25,9 +25,9 @@ __all__ = ["VIA", "CHALLENGED", "CHALLENGED_CALL", "SUPERSEDED", "REINSTALLED", 
 #: (`single`/`bulk`), not the clock (`expired`), not a stop (`cancel.CARD_VIA`).
 VIA = WITHDRAWN
 SUPERSEDED = "withdrawn: superseded by a later call in the same run"
-REINSTALLED = "withdrawn: superseded by a later install of the same plugin"
-RETIRED = "withdrawn: this kind of card is retired; a plugin is added from the Plugins page"
-FORGOTTEN = "withdrawn: the console restarted and forgot the install this card belonged to; add the plugin again"
+REINSTALLED = "withdrawn: superseded by a later install of the same connector"
+RETIRED = "withdrawn: this kind of card is retired; a connector is added from the Connectors page"
+FORGOTTEN = "withdrawn: the console restarted and forgot the install this card belonged to; add the connector again"
 
 
 def live_span(conn: sqlite3.Connection, trace_id: str) -> str | None:

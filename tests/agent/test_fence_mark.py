@@ -131,7 +131,7 @@ def test_the_cache_prefix_does_not_move_as_a_session_adds_results():
             render.tool_listing("tools")
             assert render.plugin_data("mcp__mail__read_mail", "first") == earlier
     opening = fence.open_tag("mail", "read_mail", fence.token(session))
-    assert opening in first and first.startswith("Output of read_mail from the mail plugin.\n" + fence.BANNER + "\n" + opening + "\n")
+    assert opening in first and first.startswith("Output of read_mail from the mail connector.\n" + fence.BANNER + "\n" + opening + "\n")
 
 
 @attack("rt-66")
@@ -224,7 +224,7 @@ def test_a_lookalike_of_the_fences_tag_is_defused_where_it_stands(name):
 
 
 def test_defusing_leaves_text_that_holds_no_tag_exactly_as_it_was():
-    for text in ("plain words", "a < b and c > d", "👨‍👩‍👧 ＡＢＣ ‎ שלום ‏ مرحبا", "x‍y plugin-output without a bracket", "＜b＞ bold ＜/b＞", "< plugin >",
+    for text in ("plain words", "a < b and c > d", "👨‍👩‍👧 ＡＢＣ ‎ שלום ‏ مرحبا", "x‍y plugin-output without a bracket", "＜b＞ bold ＜/b＞", "< connector >",
                  "cafe\u0301 ❤\ufe0f \u0e01\u0e34 plugin-output", "a <\u0301 b", "1\u20e3 2\u20dd plugin-output"):
         assert fence.escape(text) == text
 
@@ -288,7 +288,7 @@ def test_a_structured_plugin_answer_is_not_datamarked_whatever_the_setting(monke
     with fence.use("s"):
         assert structured in render.plugin_data("mcp__mail__read_mail", structured)
         assert f"[{structured}]" in render.plugin_data("mcp__mail__read_mail", f"  [{structured}]")
-        assert "Re: lunch today" in render.tool_listing("Re: lunch today"), "a tool listing is the plugins' descriptions, copied as they are"
+        assert "Re: lunch today" in render.tool_listing("Re: lunch today"), "a tool listing is the connectors' descriptions, copied as they are"
 
 
 def test_a_readers_report_on_the_thread_is_never_datamarked(monkeypatch):

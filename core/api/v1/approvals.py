@@ -458,7 +458,7 @@ async def decide_approval(request: Request, approval_id: int,
                 "error": "not_paused",
                 "detail": "The run has not paused on this yet — tap again in a moment."})
         if postures and row is not None and row["rule"] != "PLUGIN:install":
-            raise HTTPException(400, {"error": "bad_postures", "detail": "only a plugin's install card takes positions for its tools"})
+            raise HTTPException(400, {"error": "bad_postures", "detail": "only a connector's install card takes positions for its tools"})
         # BEFORE ANYTHING IS RECORDED: a refusal must not have decided anything, or the card is left
         # decided (no longer approvable or deniable) and still holding a run.
         if answer_here and row is not None and not approvals_store.asks_about_sending(

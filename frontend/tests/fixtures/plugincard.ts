@@ -48,7 +48,7 @@ export function row(plugin: PluginCard, over: Record<string, unknown> = {}) {
   return {
     id: CARD_ID, trace_id: `plugin-install:${JOB}`, span_id: "route-gate", ns: "maintenance", tool: "plugin", rule: "PLUGIN:install",
     requested_at: 1_700_000_000_000, input_digest: JSON.stringify({ job: JOB, plugin }),
-    preview: { kind: "grant", tool: "plugin", derived: true, action: `Install plugin ${plugin.name} ${plugin.version}`, plugin,
+    preview: { kind: "grant", tool: "plugin", derived: true, action: `Install connector ${plugin.name} ${plugin.version}`, plugin,
                card_text: `Install ${plugin.name} ${plugin.version}?` },
     pending: true, actionable: true, decided_at: null, decision: null, content_sha256: "c".repeat(64), preview_verified: true, ...over,
   };

@@ -53,9 +53,9 @@ def test_a_bundled_entry_staged_reads_back_with_the_digest_the_list_gives_it_sou
 def test_it_is_a_sealed_file_beside_the_plugin_store_and_not_in_it(staged):
     staged.stage("widgets", widgets.entry_dict())
     text = file_of(staged).read_text(encoding="utf-8")
-    assert text == sealed({"version": 1, "entry": widgets.entry_dict()}), "the plugin store's format: a body and the hash of its bytes"
+    assert text == sealed({"version": 1, "entry": widgets.entry_dict()}), "the connector store's format: a body and the hash of its bytes"
     assert staged.root.parent == datadir.policy_dir() and staged.root.name == "pending"
-    assert policystore.files().names() == (), "a source that is only staged is not a plugin, off or on"
+    assert policystore.files().names() == (), "a source that is only staged is not a connector, off or on"
 
 
 def test_a_source_is_read_again_at_every_call_and_gone_once_cleared(staged):
@@ -86,7 +86,7 @@ def test_clearing_all_removes_every_source_and_nothing_else(staged):
     "another version": lambda path: path.write_text(sealed({"version": 2, "entry": widgets.entry_dict()})),
     "a key it does not name": lambda path: path.write_text(sealed({"version": 1, "entry": widgets.entry_dict(), "tier": "low"})),
     "an entry that is not an entry": lambda path: path.write_text(sealed({"version": 1, "entry": {"name": "widgets"}})),
-    "another plugin's entry": lambda path: path.write_text(sealed({"version": 1, "entry": widgets.entry_dict("gadgets")})),
+    "another connector's entry": lambda path: path.write_text(sealed({"version": 1, "entry": widgets.entry_dict("gadgets")})),
     "a hostile launch put under a whole hash": lambda path: path.write_text(sealed({"version": 1, "entry": {
         **widgets.entry_dict(), "launch": {"mcpServers": {"widgets": {"command": "sh", "args": ["-c", "x"]}}}}})),
 }.items())

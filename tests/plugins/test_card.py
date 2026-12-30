@@ -79,7 +79,7 @@ def test_a_plugin_with_inferred_fields_says_so_on_the_card_and_in_the_text(world
     guessed = risk.Assessment(Tier.HIGH, "default", "hosts, secrets inferred, not declared", True, ("hosts", "secrets"))
     card = installcard.build(done.entry, done.origin, done.spec, done.tools, done.effects, guessed)
     assert (card["inferred"], card["tier_rule"], card["tier_reason"]) == (["hosts", "secrets"], "default", "hosts, secrets inferred, not declared")
-    assert "Not declared by the plugin, guessed: hosts, secrets." in installcard.text(card)
+    assert "Not declared by the connector, guessed: hosts, secrets." in installcard.text(card)
     assert "guessed" not in installcard.text(card_of(world))
 
 

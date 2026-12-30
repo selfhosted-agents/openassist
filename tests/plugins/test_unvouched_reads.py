@@ -45,7 +45,7 @@ def test_an_installed_plugin_from_outside_the_list_has_its_label_only_reads_rewr
     said: list[str] = []
     assert unvouched.migrate(store, said.append) == ("widgets",)
     after = store.read("widgets")
-    assert after is not None, "the plugin stays on: its files are one install again"
+    assert after is not None, "the connector stays on: its files are one install again"
     assert dict(after.spec.directions or ()) == {"get_me": Direction.WRITE, "create_issue": Direction.SEND, "search_code": Direction.WRITE}
     assert intact(after.spec) and after.spec.identity.digest != before.spec.identity.digest, "re-sealed"
     assert after.settings == before.settings and dict(after.settings.tools)["get_me"] is Posture.ALLOW, "every posture kept"

@@ -33,7 +33,7 @@ DRAFT_MS = 86_400_000
 TIER, TIER_REASON = "low", "a space brings no host, secret, folder or code of its own, so nothing is scored"
 #: A packaged space is not scored: no tier gates a space, so its card claims none and names all it arranges.
 PACKAGE_TIER_REASON = "nobody reviewed this package; a space brings no host, secret, folder or code of its own, so nothing is scored"
-CANT = ("install or change a plugin", "call a plugin tool other than one marked as a read and set to Allow", "hold a password or key, or reach the internet on its own", "run code")
+CANT = ("install or change a connector", "call a connector tool other than one marked as a read and set to Allow", "hold a password or key, or reach the internet on its own", "run code")
 
 
 #: Every space field is in `GRANTS` (a `can` line, worded from the manifest the tap writes) or `LOOKS`;
@@ -52,16 +52,16 @@ def can(space: Space, *, area: bool = False) -> list[str]:
     # A template's area is derived from the title, so its card says it has one and the signed text names it.
     lines = [f"keep its notes in a new area of memory of its own, {space.area}" if area else "keep its notes in an area of memory of its own"]
     if space.files:
-        lines.append(f"index the files in the folders you give the plugin {space.files}, so its page and chats can search them")
+        lines.append(f"index the files in the folders you give the connector {space.files}, so its page and chats can search them")
     if space.blocks:
         lines.append(f"show {_count(len(space.blocks), 'widget', 'widgets')} on its page")
         if links := [block.app.open for block in space.blocks if block.app is not None]:
             lines.append(f"link from its page to {', '.join(links)}; your browser opens a link, the space reaches nothing")
     if space.watch:
-        lines.append(f"check {_count(len(space.watch), 'read', 'reads')} of your installed plugins on a schedule; "
+        lines.append(f"check {_count(len(space.watch), 'read', 'reads')} of your installed connectors on a schedule; "
                      "only tools marked as reads and set to Allow run")
     if space.plugins:
-        lines.append(f"suggest {_count(len(space.plugins), 'plugin', 'plugins')}; each asks you on its own card before it installs")
+        lines.append(f"suggest {_count(len(space.plugins), 'connector', 'connectors')}; each asks you on its own card before it installs")
     if space.asks:
         lines.append(f"offer {_count(len(space.asks), 'quick question', 'quick questions')}")
     return lines
@@ -130,7 +130,7 @@ class SpaceInstalls:
         if name in RESERVED:
             raise SpaceRefused(f"{name} is the name of a page of the spaces, so no space is installed under it.")
         if name in self._plugins():
-            raise SpaceRefused(f"{name} is the name of an installed plugin, so no space is installed under it.")
+            raise SpaceRefused(f"{name} is the name of an installed connector, so no space is installed under it.")
         try:
             kept = {item.space.name for item in self._store.installed()}
         except StoreError as exc:
@@ -164,7 +164,7 @@ class SpaceInstalls:
         if name in RESERVED:
             raise SpaceRefused(f"{name} is the name of a page of the spaces, so no space is installed under it.")
         if name in self._plugins():
-            raise SpaceRefused(f"{name} is the name of an installed plugin, so no space is installed under it.")
+            raise SpaceRefused(f"{name} is the name of an installed connector, so no space is installed under it.")
         if refused := packaged.refusals(space):
             raise SpaceRefused(f"{name}'s space.json: {refused[0][0]} {refused[0][1]}, so nothing was installed.")
         try:

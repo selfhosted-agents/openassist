@@ -109,7 +109,7 @@ test("S8 More settings is three pages: the old address lands on the page that ho
     await expectOnScreen(page, page.getByRole("heading", { name, exact: false }).first(), name);
   }
   await page.goto("/app/settings/privacy");
-  await expect(page.getByRole("button", { name: "Plugin risk level and isolation" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Connector risk level and isolation" })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText("Start clean")).toHaveCount(0);
 });
 

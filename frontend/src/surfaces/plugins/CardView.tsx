@@ -83,7 +83,7 @@ function Tool({ tool, switches }: { tool: CardTool; switches?: Switches }) {
         {/* A PLAIN TITLE, and the tool's own name small under it: the owner reads what it does, and can still match the name the model will call. */}
         <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <b className="text-ui font-semibold text-fg [overflow-wrap:anywhere]"><Shown text={toolTitle(tool.name)} /></b>
-          {switches ? null : <Pill outline title="Where it starts. You change it on the plugin's page after you install.">{POSTURE[tool.default_posture] ?? tool.default_posture}</Pill>}
+          {switches ? null : <Pill outline title="Where it starts. You change it on the connector's page after you install.">{POSTURE[tool.default_posture] ?? tool.default_posture}</Pill>}
         </p>
         <p className="m-0 mt-0.5 min-w-0 break-words text-body text-fg-dim"><Shown text={tool.description} /></p>
         <p className="m-0 mt-0.5 flex flex-wrap items-baseline gap-x-2 text-micro text-fg-dimmer">

@@ -360,7 +360,7 @@ def limited_sentence(not_granted: list[str]) -> str:
 def widened_sentence(slug: str, extra: list[str]) -> str:
     """What a grant holds beyond its card, as the owner reads it: the room is refused until the grant is made again."""
     named = ", ".join(f"`{scope.rsplit('/', 1)[-1]}`" for scope in extra)
-    return f"Reconnect {slug}: the stored grant also holds {named}, which this plugin's card never showed."
+    return f"Reconnect {slug}: the stored grant also holds {named}, which this connector's card never showed."
 
 
 def reconnect_sentence(slug: str, missing: list[str]) -> str:
@@ -693,8 +693,8 @@ def api_get(slug: str, path: str, *, token: str) -> dict:
     host = API_HOSTS.get(slug)
     if not host:
         raise CredentialError(
-            f"{slug} has no API host on this side, so nothing will be signed for it. A "
-            f"connector's host is named in hostd and never derived from the path it asks "
+            f"{slug} has no API host on this side, so nothing will be signed for it. An "
+            f"account's host is named in hostd and never derived from the path it asks "
             f"for.")
     request = urllib.request.Request(
         google_url(f"{host}{path}"), method="GET",

@@ -65,8 +65,8 @@ def test_the_tap_writes_one_line_per_entry_naming_the_host_the_address_and_the_p
                   changes=kept)
     assert [plugin for plugin, _ in kept.lines] == ["widgets", "widgets"]
     says = [line for _, line in kept.lines]
-    assert says[0] == "Allowed ha.local at [fd00::7]:8123 (http) on your network for this plugin's room alone, unencrypted across your network."
-    assert says[1] == "Allowed node1.home.arpa at 10.123.0.10:8006 (https) on your network for this plugin's room alone."
+    assert says[0] == "Allowed ha.local at [fd00::7]:8123 (http) on your network for this connector's room alone, unencrypted across your network."
+    assert says[1] == "Allowed node1.home.arpa at 10.123.0.10:8006 (https) on your network for this connector's room alone."
 
 
 def test_a_plugin_with_no_entry_writes_no_line(tmp_path):
@@ -80,7 +80,7 @@ def test_an_install_that_fails_writes_no_line(tmp_path):
     args = args_for(tmp_path, entry_with(secrets=False))
 
     def refuses(*_a, **_k):
-        raise policystore.ConflictError("widgets: the plugin changed since it was read")
+        raise policystore.ConflictError("widgets: the connector changed since it was read")
 
     args["store"].install = refuses
     with pytest.raises(InstallError, match="changed"):
@@ -122,7 +122,7 @@ def test_the_dry_run_and_the_removal_name_the_exception_and_leave_nothing_of_it_
     plan = world.removal.plan("widgets").to_dict()
     assert [(line["kind"], line.get("name", "")) for line in plan["goes"] if line["kind"] == "lan"] == [("lan", "node1.home.arpa")]
     world.removal.remove("widgets")
-    assert world.store.read("widgets") is None and not (world.store.root / "widgets").exists(), "the spec that held the entry is gone with the plugin"
+    assert world.store.read("widgets") is None and not (world.store.root / "widgets").exists(), "the spec that held the entry is gone with the connector"
 
 
 def test_the_taps_collaborators_keep_the_activity_in_the_consoles_own_database(tmp_path):
@@ -133,5 +133,5 @@ def test_the_taps_collaborators_keep_the_activity_in_the_consoles_own_database(t
     db = tmp_path / "s.db"
     fresh_db(db).close()
     for wired in (collaborators(db), update_collaborators(db)):
-        wired["changes"].record("widgets", "Allowed node1.home.arpa at 10.123.0.10:8006 (https) on your network for this plugin's room alone.")
-    assert [change.says for change in collaborators(db)["changes"].recent("widgets", 5)] == ["Allowed node1.home.arpa at 10.123.0.10:8006 (https) on your network for this plugin's room alone."] * 2
+        wired["changes"].record("widgets", "Allowed node1.home.arpa at 10.123.0.10:8006 (https) on your network for this connector's room alone.")
+    assert [change.says for change in collaborators(db)["changes"].recent("widgets", 5)] == ["Allowed node1.home.arpa at 10.123.0.10:8006 (https) on your network for this connector's room alone."] * 2

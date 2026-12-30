@@ -39,7 +39,7 @@ A bypass of a [heuristic](docs/security.md#heuristics-not-boundaries) alone is w
 
 - An escape through the kernel or the container runtime: the containers share one kernel.
 - The host lane (`make serve`), which makes no trust claims.
-- Installing a malicious plugin or skill (a plugin's room and declared hosts are in scope).
+- Installing a malicious connector or skill (a connector's room and declared hosts are in scope).
 - Pointing an instance at a hostile model endpoint.
 - Setting a remote-bind flag (`OPENASSIST_ALLOW_REMOTE_*`) and then treating that network as untrusted.
 - Whoever holds the owner's session cookie or browser, within the limits [the model states](docs/security.md#one-owner).

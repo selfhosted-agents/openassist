@@ -174,7 +174,7 @@ export function Connect({ entries, picks, toggle, none, preset }: { entries: Ent
     <>
       <h1 className={H1}>Connect something, or nothing</h1>
       <p className={LEAD}>{preset ? `${preset} suggests these. ` : ""}Chat, memory and web search work without any.</p>
-      <div className="card mx-auto max-w-[35rem] overflow-hidden p-0" role="group" aria-label="Plugins to connect">
+      <div className="card mx-auto max-w-[35rem] overflow-hidden p-0" role="group" aria-label="Connectors to connect">
         {entries.map((e) => {
           const on = e.installed || picks.includes(e.name);
           return (
@@ -195,7 +195,7 @@ export function Connect({ entries, picks, toggle, none, preset }: { entries: Ent
           <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-pill bg-surface-2 text-fg-dim"><Icon name="spark" size={14} /></span>
           <span className="min-w-0 flex-1">
             <b className="block text-lead font-semibold text-fg">{held ? "Add nothing else" : "Start with nothing connected"}</b>
-            <span className="block text-body text-fg-dimmer">Add plugins later from the Marketplace</span>
+            <span className="block text-body text-fg-dimmer">Add connectors later from the Marketplace</span>
           </span>
         </button>
       </div>
@@ -221,7 +221,7 @@ type Leave = (to: string, state?: { draft?: string; send?: string }) => void;
 
 /** What a plugin started here does next: it asks for the owner's OK before it is installed. Not "a card waits": the card is filed only once its image is pulled and
  *  checked, which can be after this step is drawn. */
-export const pluginsAsk = (n: number): string => `${n} plugin${n === 1 ? "" : "s"} will ask for your OK in Plugins before ${n === 1 ? "it is" : "they are"} installed.`;
+export const pluginsAsk = (n: number): string => `${n} connector${n === 1 ? "" : "s"} will ask for your OK in Connectors before ${n === 1 ? "it is" : "they are"} installed.`;
 
 /** The last step's line on what runs without asking, in the mode new chats start in (`policy/manual.go`, `policy/modes.go`). */
 export function modeWords(mode: string): string {
@@ -255,7 +255,7 @@ export function Ready({ name, got, connected = [], leave, model, busy = false, m
     connected.length ? connectedWords(connected) : "",
   ].filter(Boolean).join(" ") || "Nothing connected yet.";
   const failed = got.failed.length ? (
-    <ul aria-label="plugins that did not start" className="mx-auto mb-4 max-w-[35rem] list-none p-0">
+    <ul aria-label="connectors that did not start" className="mx-auto mb-4 max-w-[35rem] list-none p-0">
       {got.failed.map((f) => <li key={f.title} role="alert" className="text-body text-stop">{`${f.title} did not start: ${f.why}`}</li>)}
     </ul>
   ) : null;

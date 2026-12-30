@@ -227,7 +227,7 @@ def test_a_kept_room_that_is_live_is_joined_while_its_plugin_rests_for_failures_
 
 def test_the_rest_is_read_by_the_console_in_epoch_seconds_beside_the_refusal(broker, fake_docker, images, clock):
     asked = console(broker, images)
-    assert asked.get(ROUTE.format(PLUGIN)).json() == {"refusal": None}, "a plugin that rests not has no rest to read"
+    assert asked.get(ROUTE.format(PLUGIN)).json() == {"refusal": None}, "a connector that rests not has no rest to read"
     rest_n_times(broker, fake_docker, 3)
 
     body = asked.get(ROUTE.format(PLUGIN)).json()
@@ -256,7 +256,7 @@ def test_try_now_ends_the_rest_and_the_next_start_is_tried(broker, fake_docker, 
 
     assert (lifted.status_code, lifted.json()) == (200, {"lifted": True})
     assert broker.rest_of(PLUGIN) is None
-    assert start(broker), "the plugin starts again at once"
+    assert start(broker), "the connector starts again at once"
 
 
 def test_try_now_begins_the_count_again_and_not_only_the_wait(broker, fake_docker, images):
@@ -265,7 +265,7 @@ def test_try_now_begins_the_count_again_and_not_only_the_wait(broker, fake_docke
 
     rest_n_times(broker, fake_docker, 2)
 
-    assert broker.rest_of(PLUGIN) is None, "a plugin the owner said to try again is not one failure from a longer rest"
+    assert broker.rest_of(PLUGIN) is None, "a connector the owner said to try again is not one failure from a longer rest"
 
 
 def test_try_now_for_a_plugin_that_is_not_resting_lifts_nothing(broker, images):

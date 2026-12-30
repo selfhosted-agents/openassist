@@ -46,7 +46,7 @@ def narrowed(text: str, own: Sequence[str]) -> str:
         raise ValueError(f"{_KEY} is not a list of names")
     wanted = (asked or "").replace(",", " ").split()
     if stray := [name for name in wanted if name not in own]:
-        raise ValueError(f"{_KEY} names {stray[0]}, which is not one of this plugin's tools")
+        raise ValueError(f"{_KEY} names {stray[0]}, which is not one of this connector's tools")
     lines = [line for line in match.group(1).splitlines() if not line.startswith(f"{_KEY}:")]
     return "---\n" + "\n".join([*lines, f"{_KEY}: {' '.join(wanted or own)}"]) + "\n---\n" + text[match.end():]
 
@@ -112,7 +112,7 @@ class PluginSkills:
                         rootfd.fill(fd, bundle.name, files)
                         where = self._folder() / bundle.name
                         row = registry.register(conn, registry.read_skill(where, source=source_of(plugin)), installed_by=by,
-                                                source_ref=source_of(plugin), origin_note=f"brought by the plugin {plugin}")
+                                                source_ref=source_of(plugin), origin_note=f"brought by the connector {plugin}")
                         registry.record_review(conn, row, files)
                         grants.accept(bundle.name, row.bundle_sha256, owner=source_of(plugin), loads=bundle.loaded)
                         if bundle.loaded:

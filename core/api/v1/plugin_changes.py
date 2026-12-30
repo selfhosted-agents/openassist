@@ -27,7 +27,7 @@ def plugin_changes(request: Request, plugin: str | None = Query(None, max_length
     """`{items: [{id, plugin, at, says}], next}`, newest first. `plugin` keeps one plugin's lines, `since` (epoch ms) the lines from that moment on, `cursor` is the `next`
     of the page before, and `next` is null on the last page."""
     if plugin is not None and not _NAME.fullmatch(plugin):
-        raise HTTPException(400, {"error": "bad_plugin", "detail": "plugin must be a plugin's name"})
+        raise HTTPException(400, {"error": "bad_plugin", "detail": "plugin must be a connector's name"})
     with contextlib.closing(_conn(request)) as conn:
         rows = reads.plugin_change_rows(conn, plugin=plugin, since=since, cursor=cursor, limit=limit + 1)
     more = len(rows) > limit

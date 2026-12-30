@@ -208,7 +208,7 @@ export default function Welcome() {
       .finally(() => setBusy(false));
   };
 
-  const label = step === STEPS - 1 ? "Open Today" : step === 2 ? modelAct.label : step === 3 ? (picks.length ? `Set up ${picks.length} plugin${picks.length === 1 ? "" : "s"}` : toStart.length ? "Continue" : "Continue with nothing") : "Continue";
+  const label = step === STEPS - 1 ? "Open Today" : step === 2 ? modelAct.label : step === 3 ? (picks.length ? `Set up ${picks.length} connector${picks.length === 1 ? "" : "s"}` : toStart.length ? "Continue" : "Continue with nothing") : "Continue";
   return (
     <div className="grid min-h-full place-items-center px-4 py-8">
       <div className={`w-full ${step === 0 ? "max-w-[56.25rem]" : "max-w-[47.5rem]"}`}>

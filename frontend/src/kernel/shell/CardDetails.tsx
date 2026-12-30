@@ -100,7 +100,7 @@ export function grantWords(row: Pick<Approval, "scopes" | "chat_offer" | "parked
   const scopes = row.parked ? ["once"] : row.scopes ?? ["once", "run"];
   const offer = row.chat_offer;
   if (row.rule === "SPACE:elsewhere" && scopes.includes("chat")) {
-    const name = row.plugin ? pluginTitle(row.plugin, plugins) : "this plugin";
+    const name = row.plugin ? pluginTitle(row.plugin, plugins) : "this connector";
     return ["Allow once: this call only.", `Allow ${name} reads in this chat: reads only, until Start clean.`];
   }
   // Fetched code: Allow once is that line alone, and the task's yes covers any line that runs the download, not one call.

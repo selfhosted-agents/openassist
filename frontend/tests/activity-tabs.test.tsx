@@ -1,4 +1,4 @@
-/* History's frame and its tabs. The frame: a status line whose every figure is a read's own (and absent when its read
+/* Activity's frame and its tabs. The frame: a status line whose every figure is a read's own (and absent when its read
  * failed), tabs that are addresses (the four logs, then what you allowed, what it cost and the nightly check), and the old addresses landing on the tab that now holds what they showed. Permissions lists what
  * the gateway holds and Revoke takes it back; Usage is the ledger, with the cap written only on Save; the nightly check reads and files and
  * nothing here acts on a finding; the Full record tells the calls as sentences under the chain's own verdict. */
@@ -70,13 +70,13 @@ beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: NOON }); });
 afterEach(() => { vi.useRealTimers(); mocks.api.mockReset(); });
 
 const status = () => screen.getByRole("status", { name: "status" });
-const tabs = () => screen.getByRole("navigation", { name: "history" });
+const tabs = () => screen.getByRole("navigation", { name: "activity" });
 
 describe("the frame", () => {
   it("is the head, the status line and the tabs: the four logs first, the Tool calls lit and its readings still the Tool calls", async () => {
     serve();
     await open("/activity");
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("History");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Activity");
     expect(screen.getByText("What it did for you, and what you allowed.")).toBeTruthy();
     expect(within(tabs()).getAllByRole("link").map((a) => a.textContent)).toEqual(["Tool calls", "Chats and runs", "Full record", "Keys", "Permissions", "Usage", "Nightly check"]);
     expect(within(tabs()).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(
@@ -99,7 +99,7 @@ describe("the frame", () => {
     expect(banner.compareDocumentPosition(status()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("keeps the Tool calls lit on a reading of it and on one plugin's calls, and lights the tab the address names", async () => {
+  it("keeps the Tool calls lit on a reading of it and on one connector's calls, and lights the tab the address names", async () => {
     serve();
     const first = await open("/activity/plugin/github/refused");
     expect(within(tabs()).getByRole("link", { name: "Tool calls" }).getAttribute("aria-current")).toBe("page");
@@ -223,7 +223,7 @@ describe("the frame", () => {
   it("keeps the runs reading where a job that failed with no tool call shows, and one task's runs", async () => {
     serve({ runs: { items: [{ trace_id: "t", job: "analyst", started_ts: NOON, status: "failed", task: "analyst" }], total: 1 } });
     const first = await open("/activity/runs");
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("History");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Activity");
     expect(screen.getByTestId("stream").textContent).toContain("failed");
     first.unmount();
     await open("/activity/task/analyst");
@@ -471,7 +471,7 @@ describe("Analyst", () => {
     const link = (i: number) => within(rows[i]!).queryByRole("link");
     expect(link(0)?.textContent).toBe("See the calls");
     expect(link(0)?.getAttribute("href")).toBe("/activity/audit");
-    expect(link(1)?.textContent).toBe("Open Plugins");
+    expect(link(1)?.textContent).toBe("Open Connectors");
     expect(link(1)?.getAttribute("href")).toBe("/plugins");
     expect(link(2)).toBeNull();                         // all-clear is a summary
     expect(link(3)).toBeNull();                         // the model's own words never pick a destination
@@ -529,7 +529,7 @@ describe("Audit", () => {
     expect(rows[3]!.textContent).not.toMatch(/by posture|posture off/);
   });
 
-  it("narrows by who and by verdict, and the plugin goes to the server", async () => {
+  it("narrows by who and by verdict, and the connector goes to the server", async () => {
     serve({ audit: { lines: LINES, total: 4 }, runs: RUNS });
     await open("/activity/audit");
     await screen.findAllByTestId("audit-row");
@@ -541,18 +541,18 @@ describe("Audit", () => {
     fireEvent.change(screen.getByLabelText("Verdict"), { target: { value: "Approved" } });
     expect(await screen.findByText("Nothing matches.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Verdict"), { target: { value: "all" } });
-    fireEvent.change(screen.getByLabelText("Plugin"), { target: { value: "github" } });
+    fireEvent.change(screen.getByLabelText("Connector"), { target: { value: "github" } });
     await waitFor(() => expect(asked("/audit?limit=500&plugin=github")).toHaveLength(1));
   });
 
-  it("links Export CSV to the server's file, under the plugin and the refusals it can filter by", async () => {
+  it("links Export CSV to the server's file, under the connector and the refusals it can filter by", async () => {
     serve({ audit: { lines: LINES, total: 4 }, runs: RUNS });
     await open("/activity/audit");
     await screen.findAllByTestId("audit-row");
     const exp = () => screen.getByRole("link", { name: "Export CSV" });
     expect(exp().getAttribute("href")).toBe("/api/v1/audit/export.csv");
     expect(exp().hasAttribute("download")).toBe(true);
-    fireEvent.change(screen.getByLabelText("Plugin"), { target: { value: "github" } });
+    fireEvent.change(screen.getByLabelText("Connector"), { target: { value: "github" } });
     fireEvent.change(screen.getByLabelText("Verdict"), { target: { value: "Refused" } });
     expect(exp().getAttribute("href")).toBe("/api/v1/audit/export.csv?plugin=github&decision=deny");
   });
@@ -587,16 +587,16 @@ describe("Audit", () => {
   });
 });
 
-describe("the Full record and the Keys are tabs of History, and the agents are not", () => {
-  it("draws the Full record under History's own head and tabs, with the status line above it", async () => {
+describe("the Full record and the Keys are tabs of Activity, and the agents are not", () => {
+  it("draws the Full record under Activity's own head and tabs, with the status line above it", async () => {
     serve();
     await open("/activity/audit");
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("History");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Activity");
     expect(within(tabs()).getByRole("link", { name: "Full record" }).getAttribute("aria-current")).toBe("page");
     expect(status()).toBeTruthy();
   });
 
-  it("sends the old Agents address under History to How it works", async () => {
+  it("sends the old Agents address under Activity to How it works", async () => {
     serve();
     render(<MemoryRouter initialEntries={["/activity/agents"]}>
       <Routes><Route path="/activity/*" element={<Activity />} /><Route path="*" element={<Where />} /></Routes>
@@ -617,7 +617,7 @@ describe("calls", () => {
     line({ ts_ms: T + 7, tool: gmail("send_gmail_message"), span_id: "b", decision: "allow", rule: "approved-by-owner", approval_id: "5", scope: "once", host: "gmail.googleapis.com" }),
     line({ ts_ms: T + 6, tool: gmail("send_gmail_message"), span_id: "b", decision: "executed", rule: "broker-dispatch" }),
     line({ ts_ms: T + 5, tool: "mcp__proxmox__start_vm", span_id: "c", decision: "need_approval", rule: "plugin-ask", host: "node1.home.arpa" }),
-    line({ ts_ms: T + 4, tool: "mcp__discord__send_message", span_id: "d", decision: "deny", rule: "plugin-tool-off", plain: "That plugin tool is switched off." }),
+    line({ ts_ms: T + 4, tool: "mcp__discord__send_message", span_id: "d", decision: "deny", rule: "plugin-tool-off", plain: "That connector tool is switched off." }),
     line({ ts_ms: T + 3, tool: "mcp__github__merge_pull_request", span_id: "e", decision: "deny", rule: "plugin-argument-missing", plain: "It left something out." }),
     line({ ts_ms: T + 2, tool: "mcp__proxmox__list_tasks", span_id: "f", decision: "allow", host: "node1.home.arpa" }),
     line({ ts_ms: T + 1, tool: "read_note", span_id: "g", decision: "allow" }),
@@ -676,7 +676,7 @@ describe("calls", () => {
     it("does not list the sentinel's note that a parked card was closed as a refusal, whichever way the owner decided it", async () => {
       serve([
         line({ ts_ms: T + 3, tool: "mcp__filesystem__write_file", span_id: "p", decision: "deny", rule: "park-closed", plain: "A call a task asked you about overnight was closed." }),
-        line({ ts_ms: T + 2, tool: "mcp__discord__send_message", span_id: "d", decision: "deny", rule: "plugin-tool-off", plain: "That plugin tool is switched off." }),
+        line({ ts_ms: T + 2, tool: "mcp__discord__send_message", span_id: "d", decision: "deny", rule: "plugin-tool-off", plain: "That connector tool is switched off." }),
       ]);
       open("/activity/refused");
       expect(await tools()).toEqual(["send_message"]);
@@ -701,14 +701,14 @@ describe("calls", () => {
       }
     });
 
-    it("names the plugin and the turn, the card's action, and the rule's sentence", async () => {
+    it("names the connector and the turn, the card's action, and the rule's sentence", async () => {
       serve(LINES, { plugins: [{ name: "google-workspace", title: "Google Workspace", state: "installed" }] });
       open("/activity");
       const [draft, , , off] = await rows();
       // The plugin is named once, on the call's own line; the line under it is what the call was about.
       expect(draft!.textContent).toContain("Morning triage · draft to dana");
       expect(draft!.textContent!.split("Google Workspace")).toHaveLength(2);
-      expect(off!.textContent).toContain("That plugin tool is switched off.");
+      expect(off!.textContent).toContain("That connector tool is switched off.");
     });
 
     it("says a call that never ran only would have gone to its host, and one that ran that it stayed or left", async () => {
@@ -766,7 +766,7 @@ describe("calls", () => {
       fireEvent.click(within(draft!).getByRole("button"));
       const sheet = await screen.findByRole("dialog");
       expect(within(sheet).getByRole("link", { name: "Open turn trace" }).getAttribute("href")).toBe("/chat/s1");
-      expect(within(sheet).getByRole("link", { name: "Plugin switches" }).getAttribute("href")).toBe("/plugins/google-workspace");
+      expect(within(sheet).getByRole("link", { name: "Connector switches" }).getAttribute("href")).toBe("/plugins/google-workspace");
       fireEvent.keyDown(sheet, { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       fireEvent.click(within(send!).getByRole("button"));
@@ -916,7 +916,7 @@ describe("calls", () => {
       for (const path of ["/activity/asked", "/activity/refused"]) expect(parentOf(path, VIEWS), path).toBeNull();
     });
 
-    it("is not drawn on a plugin's calls: they are the Log filtered, as the prototype's `activity?p=` is, and the plugin select names which", () => {
+    it("is not drawn on a connector's calls: they are the Log filtered, as the prototype's `activity?p=` is, and the connector select names which", () => {
       expect(parentOf("/activity/plugin/proxmox", VIEWS)).toBeNull();
       expect(parentOf("/activity/plugin/proxmox/refused", VIEWS)).toBeNull();
     });
@@ -981,7 +981,7 @@ describe("changes", () => {
   ];
   const CHANGES = [
     { id: 3, plugin: "github", at: T + 20, says: "Raised the tier to high" },
-    { id: 2, plugin: "proxmox", at: T + 5, says: "Allowed 10.123.0.10 on your network for this plugin's room alone" },
+    { id: 2, plugin: "proxmox", at: T + 5, says: "Allowed 10.123.0.10 on your network for this connector's room alone" },
   ];
 
   function serve(changes: unknown = { items: CHANGES, next: null }, truncated = false) {
@@ -1010,7 +1010,7 @@ describe("changes", () => {
   beforeEach(() => { mocks.api.mockReset(); });
 
   describe("an owner's change in the Log", () => {
-    it("stands among the calls in time order, naming the plugin and what was changed", async () => {
+    it("stands among the calls in time order, naming the connector and what was changed", async () => {
       serve();
       open("/activity");
       const rows = await list();
@@ -1020,7 +1020,7 @@ describe("changes", () => {
       expect(rows[3]!.textContent).toContain("Proxmox");
     });
 
-    it("asks for one plugin's lines on that plugin's address, and for none under Asked or Refused", async () => {
+    it("asks for one connector's lines on that connector's address, and for none under Asked or Refused", async () => {
       serve({ items: [CHANGES[0]], next: null });
       open("/activity/plugin/github");
       await list(1);
@@ -1284,7 +1284,7 @@ describe("footer copy", () => {
   });
 });
 
-describe("plugin filter", () => {
+describe("connector filter", () => {
   const wire = (plugin: string, tool: string) => `mcp__${plugin}__${tool}`;
   const DAY = Date.UTC(2026, 9, 30, 14, 0, 0);
   const line = (plugin: string, tool: string, over: Record<string, unknown> = {}) =>
@@ -1326,7 +1326,7 @@ describe("plugin filter", () => {
       </MemoryRouter>);
   }
 
-  const picker = () => screen.findByRole("combobox", { name: "Plugin" }) as Promise<HTMLSelectElement>;
+  const picker = () => screen.findByRole("combobox", { name: "Connector" }) as Promise<HTMLSelectElement>;
   const choices = (select: HTMLElement) => within(select).getAllByRole("option").map((o) => o.textContent);
   const pick = async (name: string) => fireEvent.change(await picker(), { target: { value: name } });
   const rows = async () => within(await screen.findByRole("list", { name: "calls" })).getAllByTestId("call");
@@ -1337,17 +1337,17 @@ describe("plugin filter", () => {
   });
 
   describe("the select", () => {
-    it("lists the installed plugins by title beneath an all-plugins choice, and is on that choice with no filter", async () => {
+    it("lists the installed connectors by title beneath an all-plugins choice, and is on that choice with no filter", async () => {
       serve();
       open("/activity");
       const select = await picker();
-      await waitFor(() => expect(choices(select)).toEqual(["All plugins", "Filesystem", "Google Workspace"]));
+      await waitFor(() => expect(choices(select)).toEqual(["All connectors", "Filesystem", "Google Workspace"]));
       expect(select.value).toBe("");
       expect(mocks.api).toHaveBeenCalledWith("/plugins");
       expect((await rows()).length).toBe(4);
     });
 
-    it("moves the address to the plugin it names and draws only that plugin's calls", async () => {
+    it("moves the address to the connector it names and draws only that connector's calls", async () => {
       serve();
       open("/activity");
       await waitFor(async () => expect(choices(await picker())).toContain("Filesystem"));
@@ -1368,7 +1368,7 @@ describe("plugin filter", () => {
       expect(screen.getByTestId("where").textContent).toBe("/activity");
     });
 
-    it("keeps the outcome reading when the plugin changes, and the plugin when the reading does", async () => {
+    it("keeps the outcome reading when the connector changes, and the connector when the reading does", async () => {
       serve();
       open("/activity/asked");
       await waitFor(async () => expect(choices(await picker())).toContain("Filesystem"));
@@ -1380,7 +1380,7 @@ describe("plugin filter", () => {
   });
 
   describe("the address is the filter", () => {
-    it("opens on the plugin the address names, as a refresh or a link would, with its choice on", async () => {
+    it("opens on the connector the address names, as a refresh or a link would, with its choice on", async () => {
       serve();
       open("/activity/plugin/google-workspace");
       const list = await rows();
@@ -1390,16 +1390,16 @@ describe("plugin filter", () => {
       expect(choices(await picker())).toContain("Google Workspace");
     });
 
-    it("lists a plugin that was removed when the address names it, since its calls stay in Activity", async () => {
+    it("lists a connector that was removed when the address names it, since its calls stay in Activity", async () => {
       serve({ plugins: () => [PLUGINS[0]], audit: () => ({ lines: MAIL, total: 1 }) });
       open("/activity/plugin/google-workspace");
       const select = await picker();
-      await waitFor(() => expect(choices(select)).toEqual(["All plugins", "Filesystem", "google-workspace"]));
+      await waitFor(() => expect(choices(select)).toEqual(["All connectors", "Filesystem", "google-workspace"]));
       expect(select.value).toBe("google-workspace");
       expect((await rows()).length).toBe(1);
     });
 
-    it("never shows the last plugin's rows under the next one while they are read", async () => {
+    it("never shows the last connector's rows under the next one while they are read", async () => {
       let release: (v: unknown) => void = () => {};
       serve({ audit: (path) => (path.includes("plugin=google-workspace") ? new Promise((r) => { release = r; }) : audit(path)) });
       open("/activity/plugin/filesystem");
@@ -1414,13 +1414,13 @@ describe("plugin filter", () => {
   });
 
   describe("no calls, and calls that cannot be read", () => {
-    it("says the plugin has no calls, as the filter's doing, and the plugin select is the way back to the unfiltered calls (no clear-the-filter button)", async () => {
+    it("says the connector has no calls, as the filter's doing, and the connector select is the way back to the unfiltered calls (no clear-the-filter button)", async () => {
       serve({ audit: () => ({ lines: [], total: 0 }) });
       open("/activity/plugin/filesystem");
       expect(await screen.findByText("No calls from Filesystem yet.")).toBeTruthy();
       expect(screen.queryByRole("list", { name: "calls" })).toBeNull();
       expect(screen.queryByRole("button", { name: "clear the filter" })).toBeNull();
-      fireEvent.change(screen.getByLabelText("Plugin"), { target: { value: "" } });
+      fireEvent.change(screen.getByLabelText("Connector"), { target: { value: "" } });
       expect(screen.getByTestId("where").textContent).toBe("/activity");
     });
 
@@ -1436,10 +1436,10 @@ describe("plugin filter", () => {
       expect(reads().length).toBeGreaterThan(1);
     });
 
-    it("says the plugin list did not load, and the filter still works on the address", async () => {
-      serve({ plugins: () => { throw new ApiError(500, "no plugin store"); } });
+    it("says the connector list did not load, and the filter still works on the address", async () => {
+      serve({ plugins: () => { throw new ApiError(500, "no connector store"); } });
       open("/activity/plugin/filesystem");
-      expect(await screen.findByText(/its plugins: no plugin store/)).toBeTruthy();
+      expect(await screen.findByText(/its connectors: no connector store/)).toBeTruthy();
       expect((await rows()).length).toBe(2);
     });
   });
@@ -1465,7 +1465,7 @@ describe("runs words", () => {
   }
 
   describe("the words", () => {
-    it("name a tool by its plugin and what it does, never by its wire name", () => {
+    it("name a tool by its connector and what it does, never by its wire name", () => {
       expect(toolTitle(WIRE, [{ name: "filesystem", title: "Filesystem" }])).toBe("Filesystem · write file");
       expect(toolTitle("mcp__google-workspace__draft_gmail_message", [])).toBe("Google Workspace · draft gmail message");
       expect(toolTitle("web_fetch", [])).toBe("web fetch");
@@ -1508,14 +1508,14 @@ describe("runs words", () => {
 
     it("names an install or a task's card by what it asks, never by the JSON or the one-word column it is kept in", async () => {
       const install = { id: 11, trace_id: "plugin-install:abc", tool: "plugin", kind: "plugin_install", rule: "PLUGIN:install", plugin: "google-workspace", requested_at: 2_000, decided_at: null,
-        input_digest: '{"job":"4d9cd211234b4558b15630ea15e3d947","plugin":{"name":"google-workspace"}}' };
+        input_digest: '{"job":"4d9cd211234b4558b15630ea15e3d947","connector":{"name":"google-workspace"}}' };
       const turnOn = { id: 12, trace_id: "task-create:list_prs", tool: "task", kind: "task_create", rule: "TASK:create", task: "list_prs", requested_at: 2_500, decided_at: 2_600, decision: "approved",
         input_digest: "Turn on the standing task 'list_prs'? Its instructions, verbatim: List PRs" };
       serve([], [install, turnOn]);
       const table = await screen.findByTestId("stream");
       expect(table.textContent).toContain("Install Google Workspace");
       expect(table.textContent).toContain("Turn on the task “List prs”");
-      expect(table.textContent).not.toMatch(/\{"job"|plugin · |task · Turn on the standing/);
+      expect(table.textContent).not.toMatch(/\{"job"|connector · |task · Turn on the standing/);
     });
 
     it("names a task's run by the task's name in words, not its slug", async () => {

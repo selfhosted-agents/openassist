@@ -220,7 +220,8 @@ _LOST = re.compile(r"Background task '(?P<name>[^\n]*)' was lost when the assist
 _STOP = re.compile(r"(?:Stopped by the user, who pressed Stop before it finished\. No time limit, no join and no step of the assistant's stopped it; \"stopped by you\" in it means the user\."
                    r"|Stopped before it finished, by a stop request(?: \([^\n()]{1,60}\))?; no time limit and no join stopped it\.)(?:\n\n|\Z)")
 _STUCK = re.compile(r"stuck: [^\n]*\n\n")
-_READER = "Report of the reader that read a plugin for: "
+#: The reader label as written now, then before 0.3: reports stored earlier and replayed by `core.sessions.compacthistory` still carry the old one.
+_READERS = ("Report of the reader that read a connector for: ", "Report of the reader that read a plugin for: ")
 #: What `fence.wrap` writes under a reader report's label: the banner, the datamarking note when on, and the opening of a fence for the reader.
 _READER_FENCE = re.compile(rf'{re.escape(fence.BANNER)}\n(?:Each space below[^\n]*\n)?<{fence.STEM}(?:-[0-9a-f]{{16}})? plugin="{re.escape(fence.READER[0])}" ')
 #: The status a stop line sits under (`core.runs.cancel.STATUS`), and the ones a stuck line may (`core.agent.subagents.escalate.STUCK_STATUSES`, pinned equal by test).
@@ -252,8 +253,9 @@ def report_words(text: str, title: str) -> str:
         kept, at = stuck.group(), stuck.end()
     line_end = text.find("\n", at)
     line = text[at:] if line_end < 0 else text[at:line_end]
-    if (line.startswith(_READER) and line_end >= 0 and _READER_FENCE.match(text, line_end + 1)
-            and _named(line[len(_READER):], " ".join(str(title or "").split())[:120] or "a background task")):
+    reader = next((label for label in _READERS if line.startswith(label)), "")
+    if (reader and line_end >= 0 and _READER_FENCE.match(text, line_end + 1)
+            and _named(line[len(reader):], " ".join(str(title or "").split())[:120] or "a background task")):
         # ONLY A LABEL THE CONSOLE WROTE: `render.reader_data` puts the banner and a reader fence's opening under it, which `fence.escape` defuses in any
         # task's own words, so a body line spelled like the label (a long title passes `_named` on its prefix) keeps its words.
         at = line_end + 1

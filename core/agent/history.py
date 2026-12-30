@@ -46,7 +46,7 @@ def _known() -> frozenset[str]:
 
 def _said(tool: object, known: frozenset[str]) -> str:
     name = str(tool or "")
-    return name if name in known else "a plugin's tool" if name.startswith("mcp__") else "a name that is no tool"
+    return name if name in known else "a connector's tool" if name.startswith("mcp__") else "a name that is no tool"
 
 
 def _call_outcome(status: str | None, allowed: int | None) -> str:

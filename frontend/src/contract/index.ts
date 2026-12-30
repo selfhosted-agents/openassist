@@ -49,7 +49,7 @@ export const SLOT_LABEL: Record<SlotId, string> = {
   approvals: "Approvals",
   activity: "Activity",
   spaces: "Spaces",
-  plugins: "Plugins",
+  plugins: "Connectors",
   models: "Models",
   vault: "Vault",
   settings: "Settings",

@@ -96,13 +96,13 @@ export function forgetSays(row: SecretRow): string {
   if (row.kind === "box_credential") return "Nothing reads it now, so nothing stops working.";
   if (row.kind === "oauth") return `${visible(row.plugin?.title ?? row.secret)} cannot start until it is connected again.`;
   if (row.kind === "api_key") return `Chat cannot use ${visible(row.secret)} until you add its key again. Its approved host stays.`;
-  if (!row.users.length) return row.unsure ? "A plugin that could not be read may name it, so something may stop working." : "No installed plugin names it, so nothing stops working.";
-  return `${list(row.users.map((u) => visible(u.title)))} cannot start until you add it again.${row.unsure ? " A plugin that could not be read may need it too." : ""}`
+  if (!row.users.length) return row.unsure ? "A connector that could not be read may name it, so something may stop working." : "No installed connector names it, so nothing stops working.";
+  return `${list(row.users.map((u) => visible(u.title)))} cannot start until you add it again.${row.unsure ? " A connector that could not be read may need it too." : ""}`
     + " A sandbox that is running keeps its copy until it stops.";
 }
 
 export const SCOPE = "a file in its sandbox, lent when it starts";
-export const scopeNone = (unsure: boolean) => (unsure ? "a plugin that could not be read may name it" : "no installed plugin names it");
+export const scopeNone = (unsure: boolean) => (unsure ? "a connector that could not be read may name it" : "no installed connector names it");
 
 /** When it was last read, in the words the line uses. */
 export const lastUsed = (ms: number | null) => (ms ? `last used ${when(ms)}` : "never used");

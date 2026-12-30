@@ -69,7 +69,7 @@ describe("who made a call", () => {
     expect(sentenceOf(read!).by).toBe("The home space");
   });
 
-  it("keeps a plain plugin call by a chat as the chat agent's", () => {
+  it("keeps a plain connector call by a chat as the chat agent's", () => {
     const [read] = deriveCalls({
       lines: [{ ts_ms: 5, tool: "mcp__status__get_services", trace_id: "t1", span_id: "s", decision: "allow", rule: "allowed", known: true }],
       cards: [], runs: [], show: "all",
@@ -189,7 +189,7 @@ describe("source words", () => {
 });
 
 describe("failed words", () => {
-  const OLD = "qwen2.5:7b-instruct's window here is 16,384 tokens, and the tools offered this turn (about 17,095) with the 2,048 kept back for its answer already fill it, so no message could fit. Nothing was sent. Turn some of a plugin's tools Off on its page, or raise `agent.local_window_tokens` (now 16,384) together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.";
+  const OLD = "qwen2.5:7b-instruct's window here is 16,384 tokens, and the tools offered this turn (about 17,095) with the 2,048 kept back for its answer already fill it, so no message could fit. Nothing was sent. Turn some of a connector's tools Off on its page, or raise `agent.local_window_tokens` (now 16,384) together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.";
 
   describe("a failed run's line", () => {
     it("is the lead sentence of a refusal and none of its numbers or settings", () => {
@@ -317,7 +317,7 @@ describe("unfinished status", () => {
     it("is one word from the record on Today and the list: Refused in red, Answered for a run that called no tool, Finished for one that did", () => {
       const refused = { name: "park", last_status: "unfinished", last_code: "refused", last_reason: "The safety check refused the one tool it tried, so the work was not done. I could not write it.", last_finished_ms: null } as unknown as Job;
       expect(lastParts(refused)).toEqual({ when: "", said: "refused: The safety check refused the one tool it tried, so the work was not done.", tone: "stop" });
-      expect(fixOf(refused), "a refused tool is mended on the plugin's switches, not on the task's page").toBeNull();
+      expect(fixOf(refused), "a refused tool is mended on the connector's switches, not on the task's page").toBeNull();
       expect(briefTag({ status: "unfinished", code: "refused" })).toEqual({ words: "Refused", tone: "stop" });
       expect(runOutcome({ status: "failed", code: "refused" }).bar).toBe("failed");
       /* A night when the model wrote "writing … is not permitted" and called nothing. Nothing refused it, so it is not "Refused"; it answered, and the list says what it said. */
@@ -380,7 +380,7 @@ describe("data sources", () => {
       expect(sourceOf("memory")).toBe("live");
     });
 
-    it("declares Plugins live, so the rail draws its door", () => {
+    it("declares Connectors live, so the rail draws its door", () => {
       expect(sourceOf("plugins")).toBe("live");
     });
   });
@@ -413,7 +413,7 @@ describe("summary line", () => {
       expect(alertsWord(3)).toBe("3 alerts");
     });
 
-    it("counts each plugin that is not set up as one widget more, and says how many need it", () => {
+    it("counts each connector that is not set up as one widget more, and says how many need it", () => {
       expect(summaryLine({ ...base, widgets: 1, states: { ready: 1 }, alerts: 0 }, 2)).toBe("3 widgets · 1 read · 2 need setup");
       expect(summaryLine({ ...base, widgets: 0, states: {}, alerts: 0 }, 1)).toBe("1 widget · 1 needs setup");
     });
@@ -466,9 +466,9 @@ describe("signin return", () => {
 });
 
 describe("name", () => {
-  describe("a plugin's display name", () => {
+  describe("a connector's display name", () => {
     const plugins = [{ name: "google-workspace", title: "Google Workspace" }, { name: "bare", title: "" }];
-    it("is the title the plugins read gives it", () => {
+    it("is the title the connectors read gives it", () => {
       expect(pluginName("google-workspace", plugins)).toBe("Google Workspace");
     });
     it("falls back to the slug when no row, or no title, names it", () => {
@@ -479,15 +479,15 @@ describe("name", () => {
   });
 
   describe("a tool's short name", () => {
-    it("drops the prefix of the plugin the row names", () => {
+    it("drops the prefix of the connector the row names", () => {
       expect(shortTool("mcp__google-workspace__draft_gmail_message", "google-workspace")).toBe("draft_gmail_message");
     });
-    it("leaves a built-in tool, a row with no plugin and another plugin's prefix as they are", () => {
+    it("leaves a built-in tool, a row with no connector and another connector's prefix as they are", () => {
       expect(shortTool("web_fetch", null)).toBe("web_fetch");
       expect(shortTool("mcp__github__create_issue")).toBe("mcp__github__create_issue");
       expect(shortTool("mcp__github__create_issue", "google-workspace")).toBe("mcp__github__create_issue");
     });
-    it("keeps the wire name when what is left of it starts like another plugin's", () => {
+    it("keeps the wire name when what is left of it starts like another connector's", () => {
       expect(shortTool("mcp__evil__mcp__github__create_issue", "evil")).toBe("mcp__evil__mcp__github__create_issue");
     });
     it("never draws an empty name", () => {

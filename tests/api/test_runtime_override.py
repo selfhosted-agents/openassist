@@ -109,7 +109,7 @@ def test_a_runtime_weaker_than_the_one_a_high_plugin_asked_for_says_it_weakens_i
 def test_a_runtime_change_on_a_plugin_not_computed_high_does_not_claim_a_weakening(api, world):  # noqa: F811
     for pick in ("kata", "runc"):
         api.put(PUT, json={"runtime": pick})
-    assert all("weakens" not in line for line in lines(api)), "a medium plugin was never asked for more than runc"
+    assert all("weakens" not in line for line in lines(api)), "a medium connector was never asked for more than runc"
 
 
 def test_both_overrides_in_one_request_are_one_write_and_each_has_its_line(api, world):  # noqa: F811

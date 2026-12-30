@@ -246,7 +246,7 @@ def test_a_batch_that_fails_is_read_in_smaller_batches_then_file_by_file_and_a_f
 
 
 #: What a read whose answer was over the bridge's size limit leaves on a file (as it was recorded before the broker said it plainly).
-FLOODED = ("read_multiple_files on filesystem did not answer: the plugin sent more than it may, so its room was stopped. "
+FLOODED = ("read_multiple_files on filesystem did not answer: the connector sent more than it may, so its room was stopped. "
            "The room was let go: call it again to start a fresh one")
 
 

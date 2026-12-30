@@ -51,10 +51,10 @@ export function OffNote({ rows }: { rows: readonly (SpanFrame | TraceStep)[] | u
             <b className="font-semibold">From OpenAssist, not the model.</b>{" "}
             {/* A whole-disk search named no folder: the note says what the command did. */}
             {shellRefusals(rows).every((row) => row.says?.includes(WHOLE_DISK)) ? "A shell command searched the whole disk" : "A shell command named one of your folders"}, and nothing
-            ran: its commands run in a box that holds only its own workspace. Your folders are reached through the plugin you gave them to, and a change
+            ran: its commands run in a box that holds only its own workspace. Your folders are reached through the connector you gave them to, and a change
             there asks you first.
             <div className="mt-1.5">
-              <Link to="/plugins" className="inline-flex min-h-8 items-center text-ui font-semibold text-brand no-underline hover:underline">Your plugins and their folders</Link>
+              <Link to="/plugins" className="inline-flex min-h-8 items-center text-ui font-semibold text-brand no-underline hover:underline">Your connectors and their folders</Link>
             </div>
           </div>
         </div>

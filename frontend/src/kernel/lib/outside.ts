@@ -2,4 +2,4 @@
  * asks before anything it says is sent out (`core/security/provenance.py`, the taint ledger). One spelling for every place that says so. */
 
 /** A step or task that took such text in. */
-export const READ_OUTSIDE = "read web or plugin text";
+export const READ_OUTSIDE = "read web or connector text";

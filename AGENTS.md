@@ -54,7 +54,7 @@ milestone's spec in `docs/specs/` opens with its adopt-before-build table and is
 
 ## The invariants that still bind
 
-1. **A provider key or connector token lives in hostd's vault and is injected at the boundary, or lent to a room
+1. **A provider key or account token lives in hostd's vault and is injected at the boundary, or lent to a room
    whose accepted spec names it, for its life;** the agent holds a per-turn bearer that buys one turn of forwarding.
    Never in the agent's process or environment, a log, the model's context or the repository. A room holds exactly
    what its spec names.

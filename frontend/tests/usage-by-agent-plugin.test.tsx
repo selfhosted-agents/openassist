@@ -20,8 +20,8 @@ const ledger = {
   by_plugin: [{ plugin: "github", calls: 4, failed: 1, refused: 1, tokens_back: 1100 }],
 };
 
-describe("Usage by agent and by plugin", () => {
-  it("names who spent it with spend or local, and each plugin's calls, failures and tokens back", async () => {
+describe("Usage by agent and by connector", () => {
+  it("names who spent it with spend or local, and each connector's calls, failures and tokens back", async () => {
     mocks.api.mockImplementation((path: string) => path.startsWith("/ledger/days") ? Promise.resolve({ days: [] }) : path.startsWith("/ledger") ? Promise.resolve(ledger) : Promise.resolve({ settings: [] }));
     render(<MemoryRouter><Usage /></MemoryRouter>);
     const agents = within(await screen.findByRole("region", { name: "Who spent it, this week" }));
@@ -30,7 +30,7 @@ describe("Usage by agent and by plugin", () => {
     expect(agents.getByText("local")).toBeTruthy();
     // a bare "80%" beside a share of spend read as the share; it is how much of the prompt came from cache.
     expect(agents.getByText("80% cached")).toBeTruthy();
-    const plugins = within(await screen.findByRole("region", { name: "By plugin, this week" }));
+    const plugins = within(await screen.findByRole("region", { name: "By connector, this week" }));
     expect(plugins.getByText("github")).toBeTruthy();
     expect(plugins.getByText("2")).toBeTruthy();
     expect(plugins.getByText("about 1,100")).toBeTruthy();

@@ -132,7 +132,7 @@ describe("a decided card whose step failed", () => {
     expect(screen.getByText(MORNING.tag.failed, { selector: "span, b, i, em" })).toBeTruthy();
     expect(screen.queryByText("Allowed")).toBeNull();
     const said = screen.getByTestId("morning-said");
-    expect(said.textContent).toBe("You allowed this once, but it failed: /workspace/parity-park.txt is outside the folders this plugin can reach.");
+    expect(said.textContent).toBe("You allowed this once, but it failed: /workspace/parity-park.txt is outside the folders this connector can reach.");
     expect(said.className, "the failure is --stop").toContain("text-stop");
     expect(said.textContent).not.toMatch(/reported a failure|Error:|not in \/mnt/);
   });
@@ -179,7 +179,7 @@ describe("a private-data card", () => {
     expect(screen.getByTestId("approval-action").textContent).toContain("working directory: /data/scratch/task-leg");
   });
 
-  it("shows a plugin tool's call without the scratch folder row, and the reason without the wire name", () => {
+  it("shows a connector tool's call without the scratch folder row, and the reason without the wire name", () => {
     card(PRIVATE({ tool: "mcp__github__create_issue", plugin: "github", reason: 'tool "mcp__github__create_issue" is set to Ask',
       preview: { ...(PRIVATE() as unknown as { preview: object }).preview, tool: "mcp__github__create_issue" } }));
     expect(screen.getByTestId("approval-action").textContent).toBe('web_search(query)\nquery: "Thaddeus Bluefinch neighbour"');
@@ -196,7 +196,7 @@ describe("a private-data card", () => {
     expect(fold.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("keeps the folder available on a plugin tool's card too, instead of dropping it", () => {
+  it("keeps the folder available on a connector tool's card too, instead of dropping it", () => {
     card(PRIVATE({ tool: "mcp__github__create_issue", plugin: "github", reason: "held",
       preview: { ...(PRIVATE() as unknown as { preview: object }).preview, tool: "mcp__github__create_issue" } }));
     expect(screen.getByTestId("approval-action").textContent).not.toContain("working directory");
@@ -697,7 +697,7 @@ describe("one card for the file, the Ask card and the password sheet", () => {
     });
   });
 
-  describe("a write in no folder the plugin was given (defect 9)", () => {
+  describe("a write in no folder the connector was given (defect 9)", () => {
     it("is drawn as the product's notice, refused before any card, with the way to Folders", () => {
       const notice = { kind: "folder", code: "folder_not_given", plugin: "filesystem", tool: "write_file",
         what: "That folder is not one filesystem was given, so nothing was written and no approval was asked.",

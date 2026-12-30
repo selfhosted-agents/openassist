@@ -106,9 +106,9 @@ def test_a_big_output_is_read_in_pages_that_say_where_the_next_starts(conn):
 
 def test_a_recalled_page_is_returned_the_way_a_plugin_s_words_first_were_fenced(conn):
     _run(conn, RUN_A, "s1")
-    _kept(conn, RUN_A, "call_2", "a plugin said this", tool="mcp__notes__read")
+    _kept(conn, RUN_A, "call_2", "a connector said this", tool="mcp__notes__read")
     said = _recall(conn, inline.ref_of(RUN_A, "call_2"))
-    assert "a plugin said this" in said and said != "a plugin said this", "plugin output comes back as data, fenced"
+    assert "a connector said this" in said and said != "a connector said this", "connector output comes back as data, fenced"
 
 
 def test_a_ref_is_required(conn):
@@ -147,7 +147,7 @@ def test_the_chat_cannot_pull_the_raw_words_a_reader_was_there_to_quarantine(con
     _run(conn, RUN_A, "s1")
     _run(conn, RUN_B, "s1")
     _run(conn, CHILD, "s1", parent=RUN_A)
-    _kept(conn, CHILD, "call_0", "the plugin's raw page", tool="mcp__notes__read")
+    _kept(conn, CHILD, "call_0", "the connector's raw page", tool="mcp__notes__read")
     assert _recall(conn, inline.ref_of(CHILD, "call_0"), trace=RUN_B).startswith("No output under ")
     assert _recall(conn, "call_0", trace=RUN_B).startswith("No output under "), "a bare ref never resolves to a child's row, however new"
     _kept(conn, RUN_A, "call_0", "the chat's own first output")

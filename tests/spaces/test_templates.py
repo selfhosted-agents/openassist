@@ -116,7 +116,7 @@ def test_every_shipped_template_starts_a_space_with_its_blocks_and_the_ones_that
         made = instance(template, f"{name}-2", f"My {name}", f"{name}-b")
         assert [b.id for b in made.blocks] == [b.id for b in template.space.blocks], f"{name}: a new space keeps the template's blocks"
         if made.blocks:
-            assert any(b.feed is not None for b in made.blocks), f"{name}: a block that needs no plugin (the console's chats, tasks or memory, or the file index) is on from the first minute"
+            assert any(b.feed is not None for b in made.blocks), f"{name}: a block that needs no connector (the console's chats, tasks or memory, or the file index) is on from the first minute"
         for block in made.blocks:
             assert (block.waits is not None) or (block.feed is not None) or block.reads or block.app, f"{name}.{block.id}: a block has a source, or says what it waits on"
 

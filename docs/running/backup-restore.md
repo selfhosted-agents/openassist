@@ -21,7 +21,7 @@ off the machine: a backup on the disk that fails is not one.
 flowchart LR
     CONSOLE[console] --> MEMORY[(memory<br/>your notes, as files)]
     CONSOLE --> MEMWRITE[(memwrite<br/>each note's undo history)]
-    CONSOLE --> POLICY[(policy<br/>rules you approved, plugins)]
+    CONSOLE --> POLICY[(policy<br/>rules you approved, connectors)]
     VAULT[vault] --> SECRETS[(secrets<br/>keys, tokens, spend ledger:<br/>the ONLY copy)]
     CONSOLE --> STATE[(state<br/>chats, approvals, cost history, search index)]
     AGENT[agent] --> STATE

@@ -2,10 +2,10 @@
 last_reviewed: 2026-11-07
 ---
 
-# Connectors
+# Accounts
 
 How to let OpenAssist read and draft your Gmail and read your Calendar. Mail and calendar come through the
-[Google Workspace plugin](plugins.md), and the sign-in it needs is a consent here. Notes under `sources/` are somebody
+[Google Workspace connector](plugins.md), and the sign-in it needs is a consent here. Notes under `sources/` are somebody
 else's words: nothing a turn is handed as memory reads them.
 
 **Proof:** tests. It has not been used live, so expect rough edges and say so in an issue.
@@ -21,9 +21,9 @@ each step with the redirect address already worked out (`docker compose exec con
 credential process and never come back. A Desktop client's secret is not a user credential; your refresh token is, and
 the vault holds it.
 
-**Before any sign-in, the consent.** A connector cannot be connected without a consent file shipped with this build;
+**Before any sign-in, the consent.** An account cannot be connected without a consent file shipped with this build;
 the sign-in runs through the vault, so the credential lands there, never in a room
-and never with the agent. The plugin's room is handed an access token the vault mints when it starts, and it stops working an hour later.
+and never with the agent. The connector's room is handed an access token the vault mints when it starts, and it stops working an hour later.
 
 ## the three states
 
@@ -34,15 +34,15 @@ and never with the agent. The plugin's room is handed an access token the vault 
 - **connected** — Disconnect, confirmed with the manifest's sentence on what it does. It deletes the stored
   credential and revokes the grant with the vendor once no other consent on the same OAuth client holds one.
 
-## what a connector may do
+## what an account may do
 
 Every consent carries a file and the screen shows it word for word, never a
 paraphrase: what it can do (the sentence, then the OAuth scopes), the exact hosts, who holds the credential, and
 what would need asking again.
 
 The Google Workspace consent asks for `gmail.readonly`, `gmail.compose`, `gmail.send` and `calendar.readonly`: reading, drafts and
-sending. Google lets the compose scope send too, so what keeps a send from happening unasked is the approval each plugin tool is
-set to on the plugin's page, not the scope. Offering a wider scope would be a new consent shown again, not a settings change.
+sending. Google lets the compose scope send too, so what keeps a send from happening unasked is the approval each connector tool is
+set to on the connector's page, not the scope. Offering a wider scope would be a new consent shown again, not a settings change.
 
 ## from a terminal
 

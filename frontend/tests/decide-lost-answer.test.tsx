@@ -275,12 +275,12 @@ describe("an Always allow on a card another tab decided first", () => {
 
   it("keeps the failure and the verbs when the server's refusal has a reason of its own", async () => {
     const row = plugin();
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: "conflict", detail: "the plugin changed under the tap" }), { status: 409 }))));
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: "conflict", detail: "the connector changed under the tap" }), { status: 409 }))));
     mount(row);
     fireEvent.click(screen.getByTestId("approval-more"));
     fireEvent.click(screen.getByRole("button", { name: /^Always allow/ }));
     await tick(0);
-    expect(screen.getByRole("alert").textContent).toContain("the plugin changed under the tap");
+    expect(screen.getByRole("alert").textContent).toContain("the connector changed under the tap");
     expect(screen.getByRole("button", { name: /^Always allow/ })).toBeTruthy();
   });
 });

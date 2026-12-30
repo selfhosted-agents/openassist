@@ -46,17 +46,17 @@ describe("the Marketplace's default catalog", () => {
     const pack = within(screen.getByRole("region", { name: "Homelab pack" }));
     const fold = pack.getByTestId("homelab-pack");
     expect(fold.getAttribute("aria-expanded")).toBe("false");
-    expect(fold.textContent).toContain("Homelab pack · 2 plugins");
+    expect(fold.textContent).toContain("Homelab pack · 2 connectors");
     expect(pack.getByText(/running on your own network/)).toBeTruthy();
     expect(pack.queryByRole("list", { name: "Homelab pack" })).toBeNull();
     fireEvent.click(fold);
     expect(within(pack.getByRole("list", { name: "Homelab pack" })).getByText("Proxmox")).toBeTruthy();
   });
 
-  it("opens the group when a search finds only a pack plugin", async () => {
+  it("opens the group when a search finds only a pack connector", async () => {
     visit();
     await screen.findByRole("list", { name: "the checked list" });
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search plugins" }), { target: { value: "proxmox" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search connectors" }), { target: { value: "proxmox" } });
     await waitFor(() => expect(screen.getByTestId("homelab-pack").getAttribute("aria-expanded")).toBe("true"));
     expect(screen.getByText("Proxmox")).toBeTruthy();
   });
@@ -91,7 +91,7 @@ describe("spaces", () => {
     expect(posted).toEqual(["/spaces"]);
   });
 
-  it("still starts the card of a template that installs plugins", async () => {
+  it("still starts the card of a template that installs connectors", async () => {
     serve({ name: "papers", title: "Papers", template: "documents", source: "checked:papers", made: false });
     open("/spaces/new?t=documents");
     fireEvent.click(await screen.findByRole("button", { name: "Create space" }));
@@ -110,8 +110,8 @@ describe("spaces", () => {
   });
 });
 
-describe("after Install, the one step the plugin needs", () => {
-  it("goes to Pick a folder for a plugin that takes its folders one by one", async () => {
+describe("after Install, the one step the connector needs", () => {
+  it("goes to Pick a folder for a connector that takes its folders one by one", async () => {
     const plugin = card({ name: "filesystem", files: [{ path: "/mnt", mode: "rw", host_dir: null, many: true }] as never });
     serveCard(mocks.api, { plugin });
     render(<MemoryRouter initialEntries={[`/plugins/install/${JOB}`]}><Routes><Route path="/plugins/install/:key" element={<InstallPage />} /></Routes></MemoryRouter>);
@@ -122,7 +122,7 @@ describe("after Install, the one step the plugin needs", () => {
   });
 });
 
-describe("a plugin's page leads with what it needs", () => {
+describe("a connector's page leads with what it needs", () => {
   const SLOT = { ...FILESYSTEM, needs_folder: true, files: [{ path: "/mnt", mode: "rw", ceiling: "rw", host_dir: null, many: true, max: 8 }] };
   const open = (path: string) => render(
     <MemoryRouter initialEntries={[path]}><Routes><Route path="/plugins/*" element={<Plugins />} /></Routes></MemoryRouter>);
@@ -154,7 +154,7 @@ describe("a plugin's page leads with what it needs", () => {
       return real(path, init);
     });
     open("/plugins/filesystem");
-    expect((await screen.findByTestId("plugin-image")).textContent).toMatch(/^Preparing: getting this plugin ready/);
+    expect((await screen.findByTestId("plugin-image")).textContent).toMatch(/^Preparing: getting this connector ready/);
     cleanup();
     image = { state: "failed", says: "Filesystem could not be made ready again: offline. Check that this computer is online and press Try again." };
     open("/plugins/filesystem");
@@ -176,7 +176,7 @@ describe("toolsLine", () => {
 describe("Needs a folder", () => {
   const NEEDY: Plugin = { name: "filesystem", title: "Filesystem", state: "installed", needs_folder: true };
 
-  it("is said on the plugin's row, as a link to its picker", () => {
+  it("is said on the connector's row, as a link to its picker", () => {
     render(<MemoryRouter><ul><PluginRow plugin={NEEDY} spaces={[]} room={{ live: false } as never} /></ul></MemoryRouter>);
     expect(screen.getByTestId("needs-folder").getAttribute("href")).toBe("/plugins/filesystem?pick=folder");
     expect(screen.getByTestId("needs-folder").textContent).toBe("Needs a folder");

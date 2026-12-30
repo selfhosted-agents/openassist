@@ -129,7 +129,7 @@ class RoomSession:
             raise McpUnavailable(f"{self.plugin}: this call belongs to no turn, and a room is held for a turn")
         held = self._store.read(self.plugin)
         if held is None:
-            raise McpUnavailable(f"{self.plugin}: it is off: its files in the plugin store are missing, torn or not from one install")
+            raise McpUnavailable(f"{self.plugin}: it is off: its files in the connector store are missing, torn or not from one install")
         try:
             room = hostd_doors.room_of(held)
         except SpecError as exc:
@@ -149,8 +149,8 @@ class RoomSession:
             if exc.code == "drift":
                 # WHAT HAPPENED AND THE ONE PLACE IT IS MENDED: the model repeats this to the owner, so it names no step that is not a control.
                 self.down = (f"{self.plugin} was not started, so none of its tools ran: {exc.msg}. Trying again in this chat will not "
-                             f"change that, and there is nothing to re-sync. The one place to mend it is the plugin's page, Plugins › "
-                             f"{self.plugin}, which shows this refusal: remove the plugin there and install it again to review the tools it "
+                             f"change that, and there is nothing to re-sync. The one place to mend it is the connector's page, Connectors › "
+                             f"{self.plugin}, which shows this refusal: remove the connector there and install it again to review the tools it "
                              f"lists now")
                 raise McpUnavailable(self.down) from None
             # THE BROKER'S OWN FAILURES (the engine would not start the container, an error of its own) may follow work it began; a refusal of the request (busy, a ticket, a spec) did not.

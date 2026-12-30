@@ -384,7 +384,7 @@ def test_after_a_pin_bump_a_room_never_runs_the_old_binary_and_starts_once_the_n
     bumped = DockerEngine(client=fake_docker, owner=OWNER, gate_image=NEXT_GATE_IMAGE)
     before = len(fake_docker.created)
 
-    with pytest.raises(EngineError, match="pull the plugin's image again"):
+    with pytest.raises(EngineError, match="pull the connector's image again"):
         started_on_the_gate(bumped, fake_docker, server)
 
     assert len(fake_docker.created) == before and "roomgate-777777777777" not in fake_docker.volumes.named, "nothing made the new volume empty"
@@ -401,7 +401,7 @@ def test_a_volume_of_the_gates_name_that_this_pin_did_not_fill_is_not_the_gate(k
     fake_docker.volumes.labels[VOLUME] = {"none": {}, "other-pin": {roomgate.GATE_LABEL: NEXT_GATE_IMAGE}, "other-key": {"other": GATE_IMAGE}}[kind]
     before = len(fake_docker.created)
 
-    with pytest.raises(EngineError, match="pull the plugin's image again"):
+    with pytest.raises(EngineError, match="pull the connector's image again"):
         started_on_the_gate(DockerEngine(client=fake_docker, owner=OWNER, gate_image=GATE_IMAGE), fake_docker, server)
 
     assert len(fake_docker.created) == before
@@ -584,7 +584,7 @@ def test_a_room_never_makes_the_gate_volume_by_mounting_it(broker, vault, fake_d
     vault.layout, vault.values["pat"] = tuple(PAT), TOKEN
     before = len(fake_docker.created)
 
-    with pytest.raises(EngineError, match="pull the plugin's image again"):
+    with pytest.raises(EngineError, match="pull the connector's image again"):
         broker.start(PAT_START, "ticket", "turn-1")
 
     assert len(fake_docker.created) == before and VOLUME not in fake_docker.volumes.named and journal.live() == []

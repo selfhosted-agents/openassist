@@ -404,12 +404,12 @@
   "id": "custom",
   "name": "Custom",
   "icon": "settings",
-  "blurb": "Pick any plugins and sources yourself.",
-  "widgets": "Whatever your plugins provide",
+  "blurb": "Pick any connectors and sources yourself.",
+  "widgets": "Whatever your connectors provide",
   "picks": [],
   "reads": {
    "label": "Sources",
-   "value": "Added with each plugin",
+   "value": "Added with each connector",
    "folders": false
   },
   "space": {

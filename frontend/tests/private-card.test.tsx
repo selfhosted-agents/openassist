@@ -212,7 +212,7 @@ describe("read card", () => {
     });
   });
 
-  describe("a plugin write's own pause wears the read it carries", () => {
+  describe("a connector write's own pause wears the read it carries", () => {
     const WRITE = CARD(READ, {
       kind: "plugin_tool", rule: "needs-approval", tool: "mcp__github__create_issue", plugin: "github", sentence: "Create an issue on GitHub",
       scopes: ["once", "run", "always"], preview: { kind: "tool_call", tool: "mcp__github__create_issue", action: "title: site-backup", private: READ },

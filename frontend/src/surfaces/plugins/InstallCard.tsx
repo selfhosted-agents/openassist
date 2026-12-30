@@ -95,7 +95,7 @@ const fitWords = (card: PluginCard, model: string): string =>
 const OpenIt = ({ card, then = false }: { card: PluginCard; then?: boolean }) => (
   <div className="flex flex-wrap justify-center gap-3">
     {card.space ? <Button primary={!then} to={`/spaces/${encodeURIComponent(card.name)}`}>Open space</Button>
-      : <Button primary={!then} to={`/plugins/${encodeURIComponent(card.name)}`}>Open plugin</Button>}
+      : <Button primary={!then} to={`/plugins/${encodeURIComponent(card.name)}`}>Open connector</Button>}
     <Button to="/chat">Try it in chat</Button>
   </div>
 );
@@ -287,7 +287,7 @@ function Waiting({ row, card, job, reload, alongside }: { row: Approval; card: P
             <div role="status" className="flex flex-col gap-2 border-t border-line pt-3">
               <p className="m-0 text-ui text-fg break-words">{out.kind === "denied" ? words.undone : out.text}</p>
               {out.kind === "denied" && out.alongside.length ? <p data-testid="cancelled-alongside" className="m-0 text-body text-fg-dim break-words">{alsoCancelled(out.alongside)}</p> : null}
-              <div><Button to={out.kind === "denied" ? (card.space ? "/spaces" : "/plugins") : card.update ? pageOf(card.name) : again}>{out.kind === "denied" ? (card.space ? "Back to Spaces" : "Back to Plugins") : "Try again"}</Button></div>
+              <div><Button to={out.kind === "denied" ? (card.space ? "/spaces" : "/plugins") : card.update ? pageOf(card.name) : again}>{out.kind === "denied" ? (card.space ? "Back to Spaces" : "Back to Connectors") : "Try again"}</Button></div>
             </div>
           )}
           <Said bad text={said?.text ?? null} />
@@ -301,7 +301,7 @@ function Waiting({ row, card, job, reload, alongside }: { row: Approval; card: P
 
 export function InstallCard({ row, job, reload, alongside = [] }: { row: Approval; job?: Job | null; reload: () => void; alongside?: string[] }) {
   const [stopped, setStopped] = useState(false);
-  if (row.rule !== "PLUGIN:install" && row.rule !== "PLUGIN:update") return <Empty title="That is not an install card." hint="Only a plugin's install or update card is drawn here." />;
+  if (row.rule !== "PLUGIN:install" && row.rule !== "PLUGIN:update") return <Empty title="That is not an install card." hint="Only a connector's install or update card is drawn here." />;
   const decided = row.decided_at != null;
   const card = decided ? recorded(row) : readable(row.preview?.plugin);
   if (card) return decided ? <Decided row={row} card={card} job={job} /> : <Waiting key={row.content_sha256 ?? row.id} row={row} card={card} job={job} reload={reload} alongside={alongside} />;

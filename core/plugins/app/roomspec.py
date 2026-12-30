@@ -76,7 +76,7 @@ def stored_room(spec: WorkloadSpec, tools: Sequence[Mapping[str, Any]], settings
     if not intact(spec):
         raise SpecError(f"{name}: the stored spec does not match its own digest and is not used")
     if spec.launch is None or spec.image is None or spec.tier is None or spec.capabilities is None or spec.pins is None:
-        raise SpecError(f"{name}: the stored spec is not a plugin's: it names no launch, image, tier, capabilities or pins")
+        raise SpecError(f"{name}: the stored spec is not a connector's: it names no launch, image, tier, capabilities or pins")
     if spec.isolation is not Isolation.ROOM:
         raise SpecError(f"{name}: the stored spec is not for a room")
     if spec.fs:

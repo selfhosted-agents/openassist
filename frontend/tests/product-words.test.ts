@@ -31,7 +31,7 @@ describe("what a card is titled", () => {
   });
 
   it("is the server's sentence first, and a tool call by its bare tool name", () => {
-    expect(askTitle(row({ kind: "plugin_install", tool: "plugin", sentence: "Install the Filesystem plugin" }))).toBe("Install the Filesystem plugin");
+    expect(askTitle(row({ kind: "plugin_install", tool: "plugin", sentence: "Install the Filesystem connector" }))).toBe("Install the Filesystem connector");
     expect(askTitle(row({ kind: "plugin_tool", tool: "mcp__filesystem__write_file", plugin: "filesystem" }))).toBe("write_file");
     expect(askTitle(row({ tool: "bash" }))).toBe("bash");
     expect(askTitle(row({ kind: "private_data", tool: "web_search" }))).toBe("Private data is leaving");
@@ -85,7 +85,7 @@ describe("what an agent reported", () => {
 describe("the gateway's working-directory row", () => {
   const call = "mcp__filesystem__write_file\n/mnt/docs/a.txt\ncontent: hello";
   const SCRATCH = "/data/scratch/task-leg:0acd53324b22490dbaf94e7151728080";
-  it("is taken off a plugin call made in the agent's own scratch folder, when the door says that is the call's place and the text ends with exactly that row", () => {
+  it("is taken off a connector call made in the agent's own scratch folder, when the door says that is the call's place and the text ends with exactly that row", () => {
     expect(withoutScratchDir(`${call}\n\nworking directory: ${SCRATCH}`, "mcp__filesystem__write_file", SCRATCH)).toBe(call);
   });
 
@@ -114,8 +114,8 @@ describe("the gateway's working-directory row", () => {
       expect(withoutScratchDir(shell, tool, SCRATCH), `${tool}`).toBe(shell);
       expect(liftedScratchDir(shell, tool, SCRATCH), `${tool}: nothing was taken off, so nothing is said elsewhere`).toBeNull();
     }
-    expect(withoutScratchDir(shell, "mcp__filesystem__write_file", SCRATCH), "a plugin tool runs in its room").toBe("shell: rm -rf ./old");
-    expect(withoutScratchDir(shell, "mcp__x", SCRATCH), "a name that is not mcp__<plugin>__<tool>").toBe(shell);
+    expect(withoutScratchDir(shell, "mcp__filesystem__write_file", SCRATCH), "a connector tool runs in its room").toBe("shell: rm -rf ./old");
+    expect(withoutScratchDir(shell, "mcp__x", SCRATCH), "a name that is not mcp__<connector>__<tool>").toBe(shell);
   });
 
   it("leaves the box for the console's own tools, which a folder changes nothing about, and is said by `liftedScratchDir` and never dropped", () => {
@@ -186,7 +186,7 @@ describe("a space's sources", () => {
     { name: "google-workspace", title: "Google Workspace", state: "needs_accept", source: "checked:google-workspace", job: "job-1" },
     { name: "github", title: "GitHub", state: "installing", source: "checked:github", job: "job-2" },
   ] as never;
-  it("asks the plugin page only of a plugin that is installed: an install on its way has no page, and asking was a 404", () => {
+  it("asks the connector page only of a connector that is installed: an install on its way has no page, and asking was a 404", () => {
     expect(installedOf(["checked:filesystem", "checked:google-workspace", "checked:github"], listed).map((p) => p.name)).toEqual(["filesystem"]);
   });
 });

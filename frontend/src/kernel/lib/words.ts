@@ -52,7 +52,7 @@ export function plainReport(text: string): string {
 export function plainFailure(says: string): string {
   const body = plainReport(says.replace(/^Allowed, but it failed:\s*/i, "")).replace(/^[\w.-]+ reported a failure:\s*/i, "").replace(/^Error:\s*/i, "").trim();
   const outside = /^Access denied\s*[-\u2013\u2014]\s*path outside allowed directories:\s*(\S+)\s+not in\b/i.exec(body);
-  const why = outside ? `${outside[1]} is outside the folders this plugin can reach.` : body;
+  const why = outside ? `${outside[1]} is outside the folders this connector can reach.` : body;
   return `You allowed this once, but it failed${why ? `: ${why}` : "."}`;
 }
 
@@ -65,7 +65,7 @@ export function plainFailure(says: string): string {
 export const ACT_FREE = "Without asking, it reads its workspace and its notes, searches the web, keeps notes, and makes, edits and builds files in its own workspace. Its commands run in a box with no network and none of your files, and that workspace is emptied when the box restarts.";
 
 /** What raises a card: the rules that always hold, the shell checker that can miss spellings (a heuristic, SECURITY.md), and what a web read adds. */
-export const ACT_ASKS = "It asks before a plugin changes or sends something or one of its notes is deleted or moved. In its workspace, a checker also asks before commands it recognises as deleting files or running scripts; it can miss some spellings, so keep nothing there you would miss. Once it has read a web page, it can also ask before saving, searching, or fetching.";
+export const ACT_ASKS = "It asks before a connector changes or sends something or one of its notes is deleted or moved. In its workspace, a checker also asks before commands it recognises as deleting files or running scripts; it can miss some spellings, so keep nothing there you would miss. Once it has read a web page, it can also ask before saving, searching, or fetching.";
 
 /* A failed run's one line, for the places that have room for a line (a task's row, Today's card, a run's history): what the run said first, in
  * words, and never the whole account. A refusal's account is three paragraphs (the lead sentence, the numbers, the old advice with its settings

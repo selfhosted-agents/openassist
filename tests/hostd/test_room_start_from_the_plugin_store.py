@@ -88,7 +88,7 @@ def test_a_changed_command_host_mount_or_env_is_refused_before_any_secret(gatewa
     reply = post(client(), body(mint(gateway, digest, names), digest, names, changed["plugin"]), room=ROOMS[1])
 
     assert reply.status_code == 403 and no_value(reply)
-    assert held == [], "a secret was read for a room the plugin's spec does not make"
+    assert held == [], "a secret was read for a room the connector's spec does not make"
     assert last_outcome().startswith("refused: ")
     # Control: the room the spec makes, on its own ticket, is handed its secret.
     assert start(gateway, room, 2).status_code == 200
@@ -244,7 +244,7 @@ def test_a_plugin_neither_the_store_nor_the_list_knows_derives_nothing(gateway, 
 
     reply = start(gateway, room, 1, names=(), plugin="gadgets")
 
-    assert reply.status_code == 403 and "neither a plugin of the store" in reply.text and held == []
+    assert reply.status_code == 403 and "neither a connector of the store" in reply.text and held == []
 
 
 def test_a_checked_list_that_cannot_be_read_does_not_refuse_a_plugin_of_the_store(gateway, stack, vault, tmp_path, monkeypatch):  # noqa: F811

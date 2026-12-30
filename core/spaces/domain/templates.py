@@ -82,7 +82,7 @@ def parse_template(raw: object) -> Template:
     space = parse(body["space"])
     picks = tuple(_pick(row) for row in _list(body["picks"], "picks", MAX_PICKS))
     if unlisted := [p.source for p in picks if p.source and p.source not in space.plugins]:
-        raise ValueError(f"picks.source: {unlisted[0]} is not one of the manifest's plugins")
+        raise ValueError(f"picks.source: {unlisted[0]} is not one of the manifest's connectors")
     if len({p.name for p in picks}) != len(picks):
         raise ValueError("picks: two with one name")
     return Template(_text(body["id"], NAME, "template.id"), _line(body["name"], TITLE_CHARS, "template.name"), _text(body["icon"], ICON, "template.icon"),

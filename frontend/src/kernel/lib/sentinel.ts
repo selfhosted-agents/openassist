@@ -23,7 +23,7 @@ export function useSentinel(): Sentinel {
   const approvals = useRevision("approvals");
   const { counts } = useStream();
   const read = useResource<Row[]>(() => api<Row[]>("/plugins").then((rows) => {
-    if (!Array.isArray(rows)) throw new Error("the answer was not a list of plugins");
+    if (!Array.isArray(rows)) throw new Error("the answer was not a list of connectors");
     return rows;
   }), [approvals]);
   const runs = useRevision("runs");

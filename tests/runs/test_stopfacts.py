@@ -12,7 +12,7 @@ def test_nothing_cut_says_only_stopped():
 def test_a_command_a_room_and_a_background_task_are_each_said_in_the_owners_words():
     facts = {"cut": [{"cut": "commands", "count": 1}, {"cut": "rooms", "count": 2}], "let_finish": [], "children": 1}
 
-    assert stopfacts.words(facts) == "Stopped. Killed a running command; stopped 2 plugin rooms; 1 background task stopped."
+    assert stopfacts.words(facts) == "Stopped. Killed a running command; stopped 2 connector rooms; 1 background task stopped."
 
 
 def test_a_model_call_that_was_cut_while_it_was_still_working_is_said_so():

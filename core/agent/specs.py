@@ -29,7 +29,7 @@ TOOL_SPECS: list[dict] = [
     _spec("web_search", "Search the web.", {"query": _STR}, ("query",)),
     _spec("fetch_source", "Download untrusted code into /workspace: github:owner/repo[@ref], npm:name[@version] (unpacked) or pypi:name[==version] "
                           "(wheels and dependencies in sources/).", {"source": _STR}, ("source",)),
-    _spec("bash", "Run a shell command in /workspace, your scratch folder; it cannot see the user's folders (/mnt; plugin file tools can), so offer "
+    _spec("bash", "Run a shell command in /workspace, your scratch folder; it cannot see the user's folders (/mnt; connector file tools can), so offer "
                   "to save what you make to a granted folder; irreversible commands are held; no OS sandbox on a host, the cell in containers.",
           {"command": _STR}, ("command",)),
     _spec("system_state", "This machine's models, who answers now, and this chat's tokens and cost."),
@@ -46,8 +46,8 @@ TOOL_SPECS: list[dict] = [
     _spec("spawn", "Run a task in the background; its report lands in this chat.",
           {"task": _STR, "title": _STR, "effort": {"type": "string", "enum": ["light", "standard"]},
            "web": {"type": "boolean", "description": "needs the web"}, "scope": {"type": "string", "description": "memory-read: notes only"},
-           "kind": {"type": "string", "enum": ["task", "reader"], "description": "reader: reads one plugin, no privileges"},
-           "plugin": {"type": "string", "description": "a reader's plugin, as in mcp__<plugin>__<tool>"}},
+           "kind": {"type": "string", "enum": ["task", "reader"], "description": "reader: reads one connector, no privileges"},
+           "plugin": {"type": "string", "description": "a reader's connector, as in mcp__<plugin>__<tool>"}},
           ("task", "title")),
     # Offered only to a chat turn the owner flagged Heavy (`core/agent/subagents/heavy.py`), so a plain turn's prompt never carries it.
     _spec("heavy", "Ask several read-only helpers this question at once; join, then judge their reports.", {"question": _STR}, ("question",)),

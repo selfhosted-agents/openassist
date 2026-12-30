@@ -45,7 +45,7 @@ def test_the_disk_and_the_places_the_system_keeps_are_refused_whatever_their_spe
     asked = lister(HERE)
     got = foldercheck.check(path, asked)
     assert got.ok is False and got.looked is False and asked.asked == [] and got.code in ("whole_disk", "system_folder")
-    assert "plugin" in got.says
+    assert "connector" in got.says
 
 
 @pytest.mark.parametrize("path", ["/home", "/home/", "/home/alice", "/Users", "/Users/alice", "/Users/alice/"])

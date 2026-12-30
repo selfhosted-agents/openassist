@@ -14,7 +14,7 @@ For people changing the code: each spec is the rule a part holds to, close to th
 
 ## By feature
 
-- [Plugins](specs/plugins.md): rooms, admission and per-tool Allow, Ask and Off.
+- [Connectors](specs/plugins.md): rooms, admission and per-tool Allow, Ask and Off.
 - [Skills](specs/skills.md), [spaces](specs/spaces.md), [channels](specs/channels.md) and the
   [browser](specs/browser.md).
 - [Park and resume](specs/park-resume.md): a task's call that waits for the owner.

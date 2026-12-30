@@ -85,9 +85,9 @@ const SHIPPED: ViewDef[] = [
     blurb: "what runs without you" },
 
   // Extensions' door, renamed: one kind of thing, a plugin, and the addresses under it are the install's.
-  { id: "plugins", slot: "plugins", door: true, title: "Plugins", icon: "plugins",
+  { id: "plugins", slot: "plugins", door: true, title: "Connectors", icon: "plugins",
     path: "/plugins", order: 10, nested: true, Component: Plugins, doc: false,
-    blurb: "what each plugin may reach, and what you let it do",
+    blurb: "what each connector may reach, and what you let it do",
     // The page draws its own tab bar (Installed, Marketplace), so the tab is hidden: declared so the palette can jump to it.
     tabs: [{ id: "marketplace", title: "Marketplace", path: "/plugins/marketplace", hidden: true }],
     // An install's page draws its own way back (`InstallPage`, `kernel/shell/BackLink.tsx`): to the Marketplace for an add, to the plugin for an update.
@@ -95,7 +95,7 @@ const SHIPPED: ViewDef[] = [
 
   // History, a page of Advanced: every log in one place. It keeps `/activity` so every old link still opens it; the logs are its first four tabs. It is the slot `activity`, the phone's
   // Activity tab (`TAB_SLOTS`), and no door of the rail: there it lights Advanced.
-  { id: "runs", slot: "activity", lights: "advanced", parent: "advanced", title: "History", icon: "activity",
+  { id: "runs", slot: "activity", lights: "advanced", parent: "advanced", title: "Activity", icon: "activity",
     path: "/activity", order: 20, nested: true, Component: Activity, doc: false,
     blurb: "every chat, tool call and use of a key, and what you allowed",
     // The readings of the calls are the page's own, so they draw no back link and the heading stays where it is between them
@@ -129,7 +129,7 @@ const SHIPPED: ViewDef[] = [
   // The Map, a page of Advanced: the same facts as a picture, so it has no door of its own (`docs/specs/6-interface.md`). Advanced and ⌘K lead to it.
   { id: "grounds", lights: "advanced", parent: "advanced", title: "Map", icon: "grounds",
     path: "/grounds", order: 30, Component: Grounds, doc: false,
-    blurb: "your spaces and plugins at a glance: what is running, where, and what waits at the gate" },
+    blurb: "your spaces and connectors at a glance: what is running, where, and what waits at the gate" },
 
   // Pages of Settings: its Safety section leads to How it works and its Appearance section to Brand, a plugin's sandbox card says "How sandboxes work" there, and ⌘K lists both.
   // How it works also holds the agents (who works for you, and what each may touch): `/agents` and `/advanced/agents` land on it.
@@ -156,7 +156,7 @@ const SHIPPED: ViewDef[] = [
   // First-run steps, drawn alone: `/` opens them on a stack nobody has set up (`kernel/shell/Home`), and Settings › Setup runs them again.
   { id: "welcome", lights: "today", parent: "today", title: "Welcome", icon: "spark",
     path: "/welcome", order: 40, Component: Welcome, doc: false, bare: true,
-    blurb: "the first-run steps: how chatty it is, which model, which plugins" },
+    blurb: "the first-run steps: how chatty it is, which model, which connectors" },
 
   // A page of Settings; its audit (every time a key was lent, replaced or forgotten) is History's Keys tab, `/activity/keys`, and `/vault/audit` lands there.
   { id: "vault", lights: "settings", parent: "settings", title: "Vault", icon: "key",
@@ -166,7 +166,7 @@ const SHIPPED: ViewDef[] = [
   // The Spaces group of the rail: `/spaces` is the index of the spaces and the templates, `/spaces/new` asks for one, `/spaces/<name>` is one installed space (the rail draws a row for each, from `GET /spaces`).
   { id: "spaces", slot: "spaces", door: true, title: "Spaces", icon: "spaces",
     path: "/spaces", order: 10, nested: true, listed: true, levels: ["/new"], Component: Spaces, doc: false,
-    blurb: "a part of your life, arranged from the plugins you have" },
+    blurb: "a part of your life, arranged from the connectors you have" },
 ];
 
 export const VIEWS: ViewDef[] = [...SHIPPED];

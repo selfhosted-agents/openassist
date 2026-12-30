@@ -68,6 +68,6 @@ def test_a_store_that_cannot_be_read_is_a_no_op_too(images, journal):
     from_before(journal)
 
     def unreadable():
-        raise RuntimeError("the plugin store could not be read")
+        raise RuntimeError("the connector store could not be read")
     assert madeback.backfill(images._store, journal, unreadable, lambda _: None) is None
     assert journal.made_keys() == frozenset() and not journal.noted(madeback.DONE)

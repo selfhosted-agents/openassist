@@ -73,7 +73,7 @@ export function Frame({ children }: { children: ReactNode }) {
     <Page title={HEAD.title} subtitle={HEAD.sub} tabs={false}>
       <ServiceBanner />
       <StatusLine />
-      <SubNav items={tabs} label="history" />
+      <SubNav items={tabs} label="activity" />
       {children}
     </Page>
   );

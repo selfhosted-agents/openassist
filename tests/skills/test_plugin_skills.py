@@ -247,7 +247,7 @@ def test_a_plugin_that_cannot_be_written_leaves_none_of_its_skills_behind(tmp_pa
     args = accepting(tmp_path, skills, bundles=[bundle(write(tmp_path / "from", "triage"))])
 
     def refuses(*_args, **_kwargs):
-        raise policystore.ConflictError("widgets: the plugin changed since it was read")
+        raise policystore.ConflictError("widgets: the connector changed since it was read")
 
     args["store"].install = refuses
     with pytest.raises(InstallError, match="changed"):

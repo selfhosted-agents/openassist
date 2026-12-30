@@ -12,7 +12,7 @@ const SEARCH = card({ sentence: "Uses search issues on state:open repo:modelcont
   preview: { kind: "tool_call", tool: "mcp__github__search_issues", action: "state:open repo:modelcontextprotocol/servers\nper_page: 5" } });
 
 describe("a card's plain question", () => {
-  it("names the tool as a verb phrase, the plugin by its title, and the call's own first row", () => {
+  it("names the tool as a verb phrase, the connector by its title, and the call's own first row", () => {
     expect(plainQuestion(SEARCH, [{ name: "github", title: "GitHub" }])).toBe("Search issues on GitHub: state:open repo:modelcontextprotocol/servers?");
     expect(askTitle(SEARCH, [{ name: "github", title: "GitHub" }])).toBe("Search issues on GitHub: state:open repo:modelcontextprotocol/servers?");
   });

@@ -16,7 +16,7 @@
    "recommends": "Couldn't be checked. Read Details first",
    "risk": "It can't be undone",
    "what": "Run a Filesystem tool",
-   "why": "You set this tool to Ask in Plugins"
+   "why": "You set this tool to Ask in Connectors"
   },
   "ns": "work",
   "parent_trace_id": null,
@@ -93,7 +93,7 @@
    "recommends": "Couldn't be checked. Read Details first",
    "risk": "It can't be undone",
    "what": "Run a Filesystem tool",
-   "why": "You set this tool to Ask in Plugins"
+   "why": "You set this tool to Ask in Connectors"
   },
   "ns": "work",
   "parent_trace_id": null,

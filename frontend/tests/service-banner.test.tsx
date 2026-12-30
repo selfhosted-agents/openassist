@@ -30,7 +30,7 @@ describe("what is away, from /health's `reachable`", () => {
     const away = awayOf({ ...ALL, sentinel: false, vault: false, agent: false, runner: false, rooms: false, channels: false });
     expect(away.map((a) => a.key)).toEqual(["sentinel", "vault", "agent", "rooms", "channels"]);
     expect(away.map((a) => a.title)).toEqual([
-      "The safety check is not answering", "The key holder is not answering", "The assistant is not answering", "Plugins cannot start",
+      "The safety check is not answering", "The key holder is not answering", "The assistant is not answering", "Connectors cannot start",
       "Chat channels are offline"]);
   });
 
@@ -69,7 +69,7 @@ describe("the banner", () => {
     const banner = screen.getByTestId("service-banner");
     expect(banner.textContent).toContain("Some parts of OpenAssist are not answering");
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      expect.stringContaining("The key holder is not answering"), expect.stringContaining("Plugins cannot start")]);
+      expect.stringContaining("The key holder is not answering"), expect.stringContaining("Connectors cannot start")]);
   });
 
   it("goes away by itself once the part answers again, on the next read", async () => {

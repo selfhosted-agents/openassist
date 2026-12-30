@@ -55,7 +55,7 @@ export function RemovedCard({ title, left }: { title: string; left: Left[] }) {
             </li>
           ))}
         </ul>
-        <div className="mt-4"><Button to="/plugins">Go to Plugins</Button></div>
+        <div className="mt-4"><Button to="/plugins">Go to Connectors</Button></div>
       </div>
     </Card>
   );

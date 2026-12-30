@@ -271,6 +271,15 @@ def test_only_the_newest_browser_page_is_sent_whole_and_an_older_one_is_a_stale_
     assert again.record is None, "no newer page, no rewrite: the next call's cached prefix holds"
 
 
+def test_a_browser_walk_stored_before_0_3_still_splits_at_its_follow_on_page():
+    """Answers stored before 0.3 open with "from the browser plugin."; the follow-on page in one is still found, so it keeps its own ref."""
+    messages = [{**m, "content": m["content"].replace(" from the browser connector.", " from the browser plugin.")} if m.get("role") == "tool" else m
+                for m in _three_pages()]
+    assert any(" from the browser plugin." in str(m.get("content")) for m in messages)
+    out = engine.run(engine.Request(messages=messages, window=200_000, reserve=1_000), Stub()).messages
+    assert '"Boxes"' in out[5]["content"] and out[5]["ref"] == "a1b2c3d4:c2-then"
+
+
 def test_a_stub_names_a_hostile_pages_title_and_a_results_title_in_ascii():
     """A page's title is a stranger's text: a right-to-left override or a zero-width space it plants is an escape in the stub, never the character."""
     planted = "Home\u202etxt.exe\u200b"

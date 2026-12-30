@@ -72,8 +72,8 @@ class Answer:
 
 
 #: What the bridge's codes that end a session say. A flood is one message over the bridge's size cap: an answer too large to read.
-_ENDED = MappingProxyType({"flood": "the plugin's answer was too large to read", "deadline": "the plugin did not answer in time", "closed": "the plugin went away",
-                           "memory": "the plugin answered more than the bridge can hold", "protocol": "the plugin answered in a way MCP does not allow"})
+_ENDED = MappingProxyType({"flood": "the connector's answer was too large to read", "deadline": "the connector did not answer in time", "closed": "the connector went away",
+                           "memory": "the connector answered more than the bridge can hold", "protocol": "the connector answered in a way MCP does not allow"})
 
 
 def _new_id() -> str:
@@ -214,12 +214,12 @@ class Broker:
         """A bridge failure in plain words for the owner. The server's own words are shown only for its error, and struck."""
         capacity = self._bridge.capacity
         if failed.code == "busy":
-            return f"{capacity} plugin{'s are' if capacity != 1 else ' is'} already running; one must finish first"
+            return f"{capacity} connector{'s are' if capacity != 1 else ' is'} already running; one must finish first"
         if failed.code == "server_error":
-            return "the plugin answered with an error: " + answer.clean(failed.detail, struck, self._clean, {})
+            return "the connector answered with an error: " + answer.clean(failed.detail, struck, self._clean, {})
         if failed.code == "bad_request":
             return "the bridge would not take the request"
-        return f"{_ENDED.get(failed.code, 'the plugin failed')}, so its room was stopped"
+        return f"{_ENDED.get(failed.code, 'the connector failed')}, so its room was stopped"
 
     def boot_id(self, room: str) -> str:
         """What a ticket for a call into `room` names: the broker's boot, then the room."""
@@ -253,7 +253,7 @@ class Broker:
         try:
             return Answer(answer.clean(result, live.struck, self._clean, hits), hits)
         except RecursionError:
-            raise Unavailable("protocol", "the plugin's answer is nested deeper than it can be read") from None
+            raise Unavailable("protocol", "the connector's answer is nested deeper than it can be read") from None
 
     def run_once(self, spec: RoomSpec, timeout_s: float, limit: int) -> Ran:
         """A broker one-shot room run to its end: policy, audit row, start, wait, read, remove, close the row.

@@ -75,13 +75,13 @@ def test_a_run_with_big_plugins_sends_a_search_and_the_pins_and_a_found_tool_is_
 
     first, second = client.lists
     plugin_tools = lambda names: [n for n in names if n.startswith("mcp__") or n == mcptools.SEARCH]   # noqa: E731
-    assert plugin_tools(first) == [mcptools.SEARCH], "a plugin that holds no folder pins nothing"
-    assert first.index("recall_output") < first.index(mcptools.SEARCH), "the registry's own tools lead and the plugins' come last, where a load can only append"
+    assert plugin_tools(first) == [mcptools.SEARCH], "a connector that holds no folder pins nothing"
+    assert first.index("recall_output") < first.index(mcptools.SEARCH), "the registry's own tools lead and the connectors' come last, where a load can only append"
     assert second == [*first, "mcp__acme__fork_repo"], "the found tool joined at the end and nothing before it moved"
     assert [e.status for e in events if e.kind == "tool_call"] == ["ok"]
     found = next(m["content"] for m in client.seen[1] if m.get("role") == "tool")
-    assert found.startswith("Plugin tools found by tool_search") and opens(found, "plugins", "tool_search"), (
-        "the found tools' descriptions are a plugin's words and reach the model fenced as data")
+    assert found.startswith("Connector tools found by tool_search") and opens(found, "plugins", "tool_search"), (
+        "the found tools' descriptions are a connector's words and reach the model fenced as data")
     assert "mcp__acme__fork_repo: Fork a repository" in found and found.count("[loaded]") == 1
 
 

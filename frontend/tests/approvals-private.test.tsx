@@ -51,7 +51,7 @@ const open = () => render(<MemoryRouter initialEntries={["/approvals"]}><Routes>
 beforeEach(() => { mocks.api.mockReset(); setSingleKeys(true); });
 
 describe("a private-data card on the Approvals page", () => {
-  it("is titled by what it is in the list and the header, under its plugin and tool, never by the server's paragraph", async () => {
+  it("is titled by what it is in the list and the header, under its connector and tool, never by the server's paragraph", async () => {
     serve([PRIVATE()]);
     open();
     const item = await screen.findByTestId("queue-item");
@@ -94,8 +94,8 @@ describe("a private-data card on the Approvals page", () => {
   });
 });
 
-describe("the From line names a plugin as its maker spells it", () => {
-  it("reads GitHub, not Github, whether or not the plugins list has a row for it", () => {
+describe("the From line names a connector as its maker spells it", () => {
+  it("reads GitHub, not Github, whether or not the connectors list has a row for it", () => {
     expect(sourceWords("mcp__github__search_issues")).toBe("GitHub · search_issues");
     expect(sourceWords("mcp__github")).toBe("GitHub");
     expect(sourceWords("mcp__google-workspace__get_events")).toBe("Google Workspace · get_events");

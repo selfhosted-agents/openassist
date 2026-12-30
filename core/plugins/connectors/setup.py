@@ -31,7 +31,7 @@ the permission is the Google sign-in screen at the end, and no program may click
   2. APIs & Services → Library → enable the Gmail API and the Google Calendar API.
   3. OAuth consent screen → External. Add yourself as the only user.
      PUBLISH IT. Do not leave it in Testing: Testing-mode refresh tokens expire after
-     seven days, so the connector would stop every week and look like a bug rather than
+     seven days, so the sign-in would stop every week and look like a bug rather than
      like a setting. Published-unverified shows one "unverified app" interstitial and
      then works. `gmail.readonly` and `calendar.readonly` are covered by the personal-use
      exemption, so no CASA security assessment is needed for them.
@@ -65,7 +65,7 @@ the permission is the Google sign-in screen at the end, and no program may click
      app. Your refresh token is the secret, and that goes in OpenAssist's own encrypted store,
      held by hostd, never by this process and never anywhere in the clear.
 
-Then: sign in from the Google Workspace plugin's page, or `openassist connect google`.
+Then: sign in from the Google Workspace connector's page, or `openassist connect google`.
 """
 
 

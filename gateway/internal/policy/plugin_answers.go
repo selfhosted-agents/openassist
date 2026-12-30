@@ -32,7 +32,7 @@ const (
 var (
 	ErrAnswerTooBig       = errors.New("the post is over the bounds on its strings")
 	ErrAnswerNoSession    = errors.New("this trace is bound to no session")
-	ErrAnswerPluginUnread = errors.New("this session has not read that plugin")
+	ErrAnswerPluginUnread = errors.New("this session has not read that connector")
 )
 
 type answerLog struct {

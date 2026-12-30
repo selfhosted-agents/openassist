@@ -81,7 +81,7 @@ def audit_log(request: Request, trace_id: str | None = None, day: str | None = N
         raise HTTPException(400, {"error": "bad_day", "detail": "day must be YYYY-MM-DD"})
 
     if plugin and not re.fullmatch(NAME, plugin):
-        raise HTTPException(400, {"error": "bad_plugin", "detail": "plugin must be a plugin's name"})
+        raise HTTPException(400, {"error": "bad_plugin", "detail": "plugin must be a connector's name"})
 
     directory = audit_mod.audit_dir()
     if not directory.is_dir():
@@ -137,7 +137,7 @@ def audit_export(request: Request, trace_id: str | None = None, day: str | None 
     if day and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
         raise HTTPException(400, {"error": "bad_day", "detail": "day must be YYYY-MM-DD"})
     if plugin and not re.fullmatch(NAME, plugin):
-        raise HTTPException(400, {"error": "bad_plugin", "detail": "plugin must be a plugin's name"})
+        raise HTTPException(400, {"error": "bad_plugin", "detail": "plugin must be a connector's name"})
     directory = audit_mod.audit_dir()
     lines = [] if not directory.is_dir() else _audit_lines(
         directory, CSV_ROWS, trace_id=trace_id, day=day, tool=tool, ns=ns, rule=rule, decision=decision,

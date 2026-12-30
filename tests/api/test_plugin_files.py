@@ -161,7 +161,7 @@ def test_no_plugin_by_that_name_is_a_404_and_one_that_is_off_is_a_409_that_write
     (world.root / "policy" / "plugins" / "widgets" / "tools.json").write_text("{torn")
     reply = save(api, {"path": "/data", "host_dir": "/srv/docs"})
     assert reply.status_code == 409 and reply.json()["error"] == "plugin_off"
-    assert (world.root / "policy" / "plugins" / "widgets" / "tools.json").read_text() == "{torn", "a save does not repair a plugin"
+    assert (world.root / "policy" / "plugins" / "widgets" / "tools.json").read_text() == "{torn", "a save does not repair a connector"
 
 
 def test_a_save_that_lost_a_race_to_another_write_is_made_again_on_what_that_left(api, world, monkeypatch):  # noqa: F811

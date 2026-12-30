@@ -38,7 +38,7 @@ describe("the safety check's card", () => {
     expect((await card([plugin("installed")], 3, [])).textContent).toBe("");
   });
 
-  it("draws nothing when no plugin was asked about, when the only rows are ones the console could not read whole, and while it is still reading", async () => {
+  it("draws nothing when no connector was asked about, when the only rows are ones the console could not read whole, and while it is still reading", async () => {
     expect((await card([])).textContent).toBe("");
     cleanup();
     expect((await card([{ state: "off", code: "spec_refused", servers: [] }, { state: "installing" }])).textContent).toBe("");
@@ -51,7 +51,7 @@ describe("the safety check's card", () => {
   it("says the check is not answering, in plain words, and leads to How it works", async () => {
     const view = await card([plugin("installed", { sentinel: "unreachable" })]);
     const link = view.querySelector("a")!;
-    expect(link.textContent).toBe("Safety check not answeringplugins show what their files say");
+    expect(link.textContent).toBe("Safety check not answeringconnectors show what their files say");
     expect(link.getAttribute("href")).toBe("/security");
   });
 

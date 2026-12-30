@@ -128,7 +128,7 @@ def test_a_plugin_is_offered_from_its_pin_and_starts_a_room_on_its_first_call(wo
     assert [(row["tool"], row["trace_id"]) for row in sentinel] == [("room_start", TRACE)]
     assert sentinel[0]["tool_input"] == {"plugin": "widgets", "spec_digest": body["spec_digest"], "secret_names": ["widgets-token"],
                                          "tools": ["create_issue", "get_me"]}
-    assert attached.boot_id(CREATE_ISSUE) == boot and len(broker.asked("POST", "/v1/rooms")) == 1, "one room per plugin"
+    assert attached.boot_id(CREATE_ISSUE) == boot and len(broker.asked("POST", "/v1/rooms")) == 1, "one room per connector"
 
     broker.answers = [said("octocat")]
     assert attached.call(GET_ME, {"verbose": True}, ticket="call-ticket", ns="work") == "octocat"
@@ -248,18 +248,18 @@ def test_a_call_whose_connection_dropped_keeps_the_hosts_it_could_reach(world, b
 
 
 def test_a_plugin_that_is_not_whole_in_the_store_is_not_offered(world, broker, sentinel):  # noqa: F811
-    assert attach(world, broker).specs == [], "no plugin in the store, nothing offered"
+    assert attach(world, broker).specs == [], "no connector in the store, nothing offered"
 
     world.install()
     (world.root / "policy" / "plugins" / "widgets" / "settings.json").write_text("{torn", encoding="utf-8")
     attached = attach(world, broker)
     assert attached.specs == [] and not attached.handles(GET_ME)
-    assert any("widgets" in line for line in attached.refusals), "it says why a plugin it was asked for is not here"
+    assert any("widgets" in line for line in attached.refusals), "it says why a connector it was asked for is not here"
 
     world.install(settings={**widgets.SETTINGS, "tools": {"get_me": "off", "create_issue": "ask", "search_code": "off"}, "files": []})
     attached = attach(world, broker)
     assert set(offered(attached)) == {CREATE_ISSUE} and not attached.handles(GET_ME), "a tool set Off is not in the offer"
-    assert broker.seen == [] and sentinel == [], "a plugin that is not offered is not started"
+    assert broker.seen == [] and sentinel == [], "a connector that is not offered is not started"
 
 
 def test_a_plugin_the_owner_switched_off_offers_nothing_and_a_call_named_for_it_anyway_reaches_neither_a_ticket_nor_a_room(world, broker, sentinel):  # noqa: F811
@@ -273,7 +273,7 @@ def test_a_plugin_the_owner_switched_off_offers_nothing_and_a_call_named_for_it_
     attached = attach(world, broker)
     assert attached.specs == [] and not attached.handles(GET_ME) and not attached.handles(CREATE_ISSUE)
     assert any("widgets" in line and "no tool of its spec is on" in line for line in attached.refusals)
-    assert broker.seen == [] and sentinel == [], "a plugin that is off is not started, and nobody asks the sentinel for a ticket"
+    assert broker.seen == [] and sentinel == [], "a connector that is off is not started, and nobody asks the sentinel for a ticket"
 
     switch.switch_on(world.store, postures.UNRECORDED, "widgets")
     assert set(offered(attach(world, broker))) == {GET_ME, CREATE_ISSUE}, "on again, it is offered as it was"
@@ -299,12 +299,12 @@ def test_a_tool_the_spec_does_not_name_is_not_offered_and_a_spec_that_makes_no_r
 @attack("rt-34")
 def test_a_live_list_that_differs_stops_the_room_and_offers_nothing_of_the_plugin(world, broker, sentinel):  # noqa: F811
     world.install()
-    broker.start_answer = refused(403, "drift", "the plugin lists other tools than the ones the user accepted, so its room was stopped")
+    broker.start_answer = refused(403, "drift", "the connector lists other tools than the ones the user accepted, so its room was stopped")
     attached = attach(world, broker)
 
     with pytest.raises(session_mod.McpUnavailable, match="tools than the ones the user accepted"):
         attached.boot_id(GET_ME)
-    assert attached.specs == [] and attached.handles(GET_ME), "from now on the model is shown none of this plugin's tools"
+    assert attached.specs == [] and attached.handles(GET_ME), "from now on the model is shown none of this connector's tools"
     with pytest.raises(session_mod.McpUnavailable, match="accepted"):
         attached.boot_id(CREATE_ISSUE)
     assert len(broker.asked("POST", "/v1/rooms")) == 1, "a list that drifted does not drift back inside a turn: no second room"
@@ -322,7 +322,7 @@ def test_the_drift_sentence_says_what_happened_and_names_the_one_place_it_is_men
         attached.boot_id(GET_ME)
     said = str(caught.value)
     assert said.startswith("widgets was not started, so none of its tools ran: the tools its server listed")
-    assert "nothing to re-sync" in said and "Plugins › widgets" in said and "install it again" in said
+    assert "nothing to re-sync" in said and "Connectors › widgets" in said and "install it again" in said
 
 
 def test_a_407_from_the_proxy_reads_as_a_dead_token_and_stops_the_room(world, broker, sentinel):  # noqa: F811
@@ -396,7 +396,7 @@ def test_the_room_stops_when_the_turn_ends(world, broker, sentinel):  # noqa: F8
     world.install()
     idle = attach(world, broker)
     idle.close()
-    assert broker.seen == [], "a plugin the turn never called has no room to stop"
+    assert broker.seen == [], "a connector the turn never called has no room to stop"
 
     attached = attach(world, broker)
     attached.boot_id(GET_ME)
@@ -491,7 +491,7 @@ def test_a_resumed_step_whose_kept_room_closed_runs_nothing_and_says_so(world, b
         workdir=Path("/tmp"), trace_id=TRACE, authorize=lambda **kwargs: asked.append(kwargs), rooms=attached)
     assert broker.asked("POST", "/v1/rooms")[0][3]["X-Room-Expect"] == Broker.room(7)
     assert "The widgets session this step was approved for has closed, so it did not run. Nothing was run anywhere else. Nothing was asked" in told, "one period"
-    assert asked == [] and attached.down_of(CREATE_ISSUE), "the tap is not spent, and the plugin is down for the turn"
+    assert asked == [] and attached.down_of(CREATE_ISSUE), "the tap is not spent, and the connector is down for the turn"
 
 
 def test_a_fresh_room_for_a_chat_whose_kept_room_closed_says_so_on_its_first_answer(world, broker, sentinel):  # noqa: F811
@@ -519,7 +519,7 @@ def test_a_broker_refusal_after_a_restart_restarts_the_room(world, broker, senti
     assert isinstance(attached.call(GET_ME, {}, ticket="t", ns="work"), session_mod.Failure)
     assert attached.boot_id(GET_ME) == Broker.boot(3)
 
-    broker.answers = [refused(502, "server_error", "the plugin answered with an error")]
+    broker.answers = [refused(502, "server_error", "the connector answered with an error")]
     assert isinstance(attached.call(GET_ME, {}, ticket="t", ns="work"), session_mod.Failure)
     assert attached.boot_id(GET_ME) == Broker.boot(3), "a server's own error leaves the room it was in"
 
@@ -553,7 +553,7 @@ def test_a_sentinel_that_forgot_the_room_is_told_of_a_fresh_one(world, broker, s
     """The sentinel keeps its rooms in memory: after its restart the run's first call is `room-tool-unnamed`."""
     world.install()
     attached = attach(world, broker)
-    answers = [Decision("deny", "room-tool-unnamed", "no room was started for plugin \"widgets\" in this run"),
+    answers = [Decision("deny", "room-tool-unnamed", "no room was started for connector \"widgets\" in this run"),
                Decision("allow", "allowed", "ok", exec_ticket="exec-ticket")]
     asked: list[dict] = []
 
@@ -580,7 +580,7 @@ def test_a_room_that_cannot_start_refuses_the_call_before_the_sentinel_is_asked_
     verdict = _decide(attached, lambda **kwargs: asked.append(kwargs) or Decision("allow", "allowed", "ok"))
 
     assert not verdict.allowed and not verdict.needs_approval and verdict.rule == "room-down"
-    assert "engine would not start" in verdict.reason and "Nothing was asked of the plugin" not in verdict.reason, "the engine was asked to start it: that is not known"
+    assert "engine would not start" in verdict.reason and "Nothing was asked of the connector" not in verdict.reason, "the engine was asked to start it: that is not known"
     assert asked == [], "the call that has no room is not put to the sentinel, and no tap is spent on it"
 
 
@@ -613,7 +613,7 @@ def test_a_tapped_call_is_decided_again_in_a_room_of_the_resumed_leg(world, brok
 def test_a_tapped_call_whose_room_cannot_start_is_refused_in_the_rooms_words_and_the_tap_is_not_spent(world, broker, sentinel):  # noqa: F811
     world.install()
     attached = attach(world, broker)
-    broker.start_answer = refused(503, "busy", "1 plugin is already running; one must finish first")
+    broker.start_answer = refused(503, "busy", "1 connector is already running; one must finish first")
     asked: list[dict] = []
 
     told = loopgate.guard_refuses_the_resume(
@@ -634,7 +634,7 @@ def test_the_loop_offers_them_beside_its_own_tools_and_closes_them_after():
     wrapper = inspect.getsource(AgentLoop.run_task)
     assert "_attach_mcp" in wrapper and "finally:" in wrapper and "attached.close()" in wrapper
     assert "self._plugin_specs(attached)" in inspect.getsource(AgentLoop._run_task), "the loop never offers what it attached"
-    assert "attached.specs" in inspect.getsource(AgentLoop._plugin_specs), "the plugin tools it offers are not the attach's"
+    assert "attached.specs" in inspect.getsource(AgentLoop._plugin_specs), "the connector tools it offers are not the attach's"
     assert "attached.handles(call.name)" in inspect.getsource(DispatchMixin._dispatch_tool_calls), "the loop offers them and cannot run one"
 
 
@@ -646,8 +646,8 @@ def test_a_plugin_call_is_decided_before_it_runs_and_a_denied_one_never_does():
 
     body = inspect.getsource(DispatchMixin._dispatch_tool_calls)
     decided, ran = body.index("decision = loopgate.decide("), body.index("attached.handles(call.name)")
-    assert decided < ran, "a plugin tool is executed before the gate has decided about it"
-    assert body.index("if not decision.allowed:") < ran, "a denied plugin call is reachable past the deny branch"
+    assert decided < ran, "a connector tool is executed before the gate has decided about it"
+    assert body.index("if not decision.allowed:") < ran, "a denied connector call is reachable past the deny branch"
 
 
 def test_the_loop_attaches_the_plugins_of_the_store_for_its_turn(monkeypatch):
@@ -843,8 +843,8 @@ def test_a_broker_that_failed_after_taking_the_start_is_a_transport_failure_too(
 
 
 @pytest.mark.parametrize("answer", [
-    refused(503, "busy", "1 plugin is already running; one must finish first"),
-    refused(403, "drift", "the plugin lists other tools than the ones the user accepted, so its room was stopped"),
+    refused(503, "busy", "1 connector is already running; one must finish first"),
+    refused(403, "drift", "the connector lists other tools than the ones the user accepted, so its room was stopped"),
     refused(400, "digest_mismatch", "the ticket is on another spec than the room being started")])
 def test_a_refusal_the_broker_made_before_anything_started_still_says_nothing_was_asked_and_is_not_a_transport_failure(
         world, broker, sentinel, answer):  # noqa: F811
@@ -852,7 +852,7 @@ def test_a_refusal_the_broker_made_before_anything_started_still_says_nothing_wa
     attached = attach(world, broker)
     broker.start_answer = answer
     verdict = _decide(attached, lambda **_: pytest.fail("asked"))
-    assert verdict.transport is False and verdict.reason.endswith("Nothing was asked of the plugin.")
+    assert verdict.transport is False and verdict.reason.endswith("Nothing was asked of the connector.")
 
 
 def test_deleting_a_chat_stops_the_rooms_kept_for_it_and_no_other():

@@ -306,7 +306,7 @@ def test_only_the_console_mounts_policy_rw():
     services = _compose()["services"]
     assert policy_writers(services) == ["console"]
     assert sorted(_holders(services, "policy")) == ["agent", "console", "rooms", "sentinel", "vault"], "who mounts policy at all"
-    assert _env(services, "rooms")["OPENASSIST_POLICY_DIR"] == "/policy", "the broker reads the plugin store"
+    assert _env(services, "rooms")["OPENASSIST_POLICY_DIR"] == "/policy", "the broker reads the connector store"
     assert "volume-init-rails" in INITIALIZERS and "policy" in str(services["volume-init-rails"]["volumes"])
     assert _env(services, "console")["OPENASSIST_POLICY_DIR"] == "/policy"
 

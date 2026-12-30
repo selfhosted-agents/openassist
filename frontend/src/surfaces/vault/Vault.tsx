@@ -73,7 +73,7 @@ export default function Vault({ embedded = false }: { embedded?: boolean }) {
   }
   const add = <Button primary onClick={() => setAdding(true)}>Add secret</Button>;
   return (
-    <Page title="Vault" subtitle="Keys and tokens your plugins and models use. Each goes only to its own sandbox, as a file." actions={add}>
+    <Page title="Vault" subtitle="Keys and tokens your connectors and models use. Each goes only to its own sandbox, as a file." actions={add}>
       <div className="flex flex-col gap-6">
         <Said text={said} />
         <section aria-labelledby="secrets" className="flex flex-col gap-2.5">
@@ -81,7 +81,7 @@ export default function Vault({ embedded = false }: { embedded?: boolean }) {
             Secrets {rows.data ? <span className="text-ui font-normal text-fg-dimmer tnum">{rows.data.rows.length}</span> : null}
           </h2>
           <Loaded resource={rows} read="the vault" says="Reading the vault…" skeleton={3} skeletonShape="row" firstRun isEmpty={(r) => !r.rows.length && !r.unread.length}
-            empty={{ title: "The vault is empty.", hint: "A plugin that needs a token lists it here, and a provider key you add lands here too." }}>
+            empty={{ title: "The vault is empty.", hint: "A connector that needs a token lists it here, and a provider key you add lands here too." }}>
             {(list) => (<>
               <ul aria-label="secrets" className="m-0 list-none overflow-hidden rounded-card bg-surface p-0 shadow-rest">
                 {list.unread.map((one) => <UnreadRow key={one.plugin.name} one={one} retry={rows.reload} />)}

@@ -227,7 +227,7 @@ def test_always_on_a_send_tool_without_confirm_writes_nothing_and_answers_the_wa
         assert reply.json() == {"id": approval_id, "decided": False, "posture": "ask", "warning": {"reason": REASON}}
     assert snapshot() == before and postures()["create_issue"] == "ask", "not even the file's time moved"
     assert pending(db, approval_id) and approval_id in ids(api, state="pending"), "the card is still the owner's to decide"
-    assert put(api, "create_issue", "allow").json()["warning"] == {"reason": REASON}, "the sentence is the Plugins page's own"
+    assert put(api, "create_issue", "allow").json()["warning"] == {"reason": REASON}, "the sentence is the Connectors page's own"
 
     reply = decide(api, approval_id, scope="always", confirm=True)
     assert reply.status_code == 200 and reply.json()["decision"] == "approved", reply.text

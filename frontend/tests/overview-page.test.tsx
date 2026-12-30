@@ -993,7 +993,7 @@ describe("the map on a phone", () => {
     expect(within(stack).getByRole("button", { name: "Sentinel policy gate" })).toBeTruthy();
     expect(within(stack).getByRole("button", { name: "Smokescreen egress gate" })).toBeTruthy();
     fireEvent.click(within(stack).getByRole("button", { name: /^GitHub, busy/ }));
-    expect(screen.getByTestId("panel-kind").textContent).toBe("room · plugin container");
+    expect(screen.getByTestId("panel-kind").textContent).toBe("room · connector container");
   });
 
   it("gives the axis a finger's height and keeps the earlier button out from under it", async () => {

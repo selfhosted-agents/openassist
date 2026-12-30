@@ -226,14 +226,14 @@ const sent = (path: string) => mocks.api.mock.calls.filter((c) => c[0] === path 
 const LAYOUT = "/spaces/homelab/layout";
 
 describe("the header and the tabs", () => {
-  it("draws Customize and New chat, and the five tabs with the chats and plugins counted", async () => {
+  it("draws Customize and New chat, and the five tabs with the chats and connectors counted", async () => {
     serve(OPEN);
     open("/spaces/homelab");
     await screen.findByRole("region", { name: "Hosts" });
     expect(screen.getByRole("button", { name: "Customize" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "New chat" })).toBeTruthy();
     const tabs = within(screen.getByRole("navigation", { name: "this space" }));
-    expect(tabs.getAllByRole("link").map((a) => a.textContent)).toEqual(["Dashboard", "Chats2", "Sources", "Plugins1", "Memory"]);
+    expect(tabs.getAllByRole("link").map((a) => a.textContent)).toEqual(["Dashboard", "Chats2", "Sources", "Connectors1", "Memory"]);
     expect(tabs.getByRole("link", { name: "Dashboard" }).getAttribute("aria-current")).toBe("page");
     expect(tabs.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(
       ["/spaces/homelab", "/spaces/homelab/chats", "/spaces/homelab/sources", "/spaces/homelab/plugins", "/spaces/homelab/memory"]);
@@ -251,9 +251,9 @@ describe("the header and the tabs", () => {
   it("draws a tab at its own address, with Customize gone, and sends an unknown tab to the dashboard", async () => {
     serve(OPEN);
     const first = open("/spaces/homelab/plugins");
-    expect(await screen.findByRole("region", { name: "Plugins" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Connectors" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Customize" })).toBeNull();
-    expect(screen.getByRole("link", { name: /Plugins/ }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: /Connectors/ }).getAttribute("aria-current")).toBe("page");
     first.unmount();
     open("/spaces/homelab/nonsense");
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/spaces/homelab"));
@@ -447,7 +447,7 @@ describe("the Sources tab", () => {
     secrets: [{ name: "PVE_TOKEN", kind: "token", held: false }, { name: "GOOGLE", kind: "oauth", held: true }] };
   const world = { ...OPEN, "/plugins": [{ name: "proxmox", title: "Proxmox", state: "installed", source: "checked:proxmox" }], "/plugins/proxmox": DETAIL };
 
-  it("lists what the space's plugins read, each from the plugin that declares it, connected or waiting on the owner", async () => {
+  it("lists what the space's connectors read, each from the connector that declares it, connected or waiting on the owner", async () => {
     serve(world);
     open("/spaces/homelab/sources");
     const list = within(await screen.findByRole("list", { name: "sources" }));
@@ -465,20 +465,20 @@ describe("the Sources tab", () => {
     expect(screen.getByRole("button", { name: "Add a source" })).toBeTruthy();       // adds a plugin to this space: a source is what a plugin reads
   });
 
-  it("counts them on the tab once read, and says none when the plugins read nothing", async () => {
+  it("counts them on the tab once read, and says none when the connectors read nothing", async () => {
     serve(world);
     open("/spaces/homelab");
     await waitFor(() => expect(screen.getByRole("link", { name: /Sources/ }).textContent).toBe("Sources5"));
     cleanup();
     serve({ ...OPEN, "/spaces/homelab": { ...ROW, plugins: [] } });
     open("/spaces/homelab/sources");
-    expect(await screen.findByText("This space's plugins read no folders, hosts or accounts.")).toBeTruthy();
+    expect(await screen.findByText("This space's connectors read no folders, hosts or accounts.")).toBeTruthy();
   });
 
-  it("says when a plugin could not be read, and draws no source it does not know", async () => {
-    serve({ ...world, "/plugins/proxmox": new ApiError(503, "the plugin could not be read") });
+  it("says when a connector could not be read, and draws no source it does not know", async () => {
+    serve({ ...world, "/plugins/proxmox": new ApiError(503, "the connector could not be read") });
     open("/spaces/homelab/sources");
-    expect((await screen.findByRole("alert")).textContent).toContain("the plugin could not be read");
+    expect((await screen.findByRole("alert")).textContent).toContain("the connector could not be read");
     expect(screen.queryByRole("list", { name: "sources" })).toBeNull();
   });
 });
@@ -573,7 +573,7 @@ describe("the Memory tab", () => {
   });
 });
 
-describe("the Plugins tab", () => {
+describe("the Connectors tab", () => {
   const CHECKED = [{ name: "proxmox", title: "Proxmox", tier: "medium", version: "1.0.0", installed: true },
     { name: "grafana", title: "Grafana", tier: "low", version: "1.0.0", installed: false },
     { name: "haas", title: "Home Assistant", tier: "medium", version: "1.4.0", installed: true }];
@@ -581,10 +581,10 @@ describe("the Plugins tab", () => {
   const SUGGESTS = { ...ROW, plugins: ["checked:proxmox", "checked:grafana", "checked:haas", "checked:unlisted", "registry:io.github.example/mcp-thing"] };
   const world = { ...OPEN, "/spaces/homelab": SUGGESTS, "/plugins/checked": CHECKED, "/plugins": PLUGINS };
 
-  it("says what the lists say of each plugin it lists: its tier and state, its page, one tap to add; a name that is on no list and installed nowhere is not listed", async () => {
+  it("says what the lists say of each connector it lists: its tier and state, its page, one tap to add; a name that is on no list and installed nowhere is not listed", async () => {
     serve(world);
     open("/spaces/homelab/plugins");
-    const list = within(await screen.findByRole("list", { name: "plugins" }));
+    const list = within(await screen.findByRole("list", { name: "connectors" }));
     const rows = await list.findAllByRole("listitem");
     expect(rows.map((li) => li.textContent)).toEqual([
       "PProxmoxChecked listMedium riskInstalled",
@@ -592,15 +592,15 @@ describe("the Plugins tab", () => {
       "HHome AssistantChecked listMedium riskNeeds token"]);
     expect(within(rows[0]!).getByRole("link", { name: "Proxmox" }).getAttribute("href")).toBe("/plugins/proxmox");
     expect(list.getAllByRole("button")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Add a plugin" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add a connector" })).toBeTruthy();
   });
 
-  it("wears the words and the hues the Plugins pages give a state: amber for what waits on the owner (a token, and a plugin the safety check turned off), the stop hue for a failed one, none for an installed one", async () => {
+  it("wears the words and the hues the Connectors pages give a state: amber for what waits on the owner (a token, and a connector the safety check turned off), the stop hue for a failed one, none for an installed one", async () => {
     serve({ ...world, "/spaces/homelab": { ...SUGGESTS, plugins: ["checked:proxmox", "checked:grafana", "checked:haas", "checked:off", "checked:bad"] },
       "/plugins/checked": [...CHECKED, { name: "off", title: "Safety check Off", tier: "low", version: "1", installed: true }, { name: "bad", title: "Broken", tier: "low", version: "1", installed: true }],
       "/plugins": [...PLUGINS, { name: "off", title: "Safety check Off", state: "off", code: "reload_pending", tier: "low" }, { name: "bad", title: "Broken", state: "failed", tier: "low" }] });
     open("/spaces/homelab/plugins");
-    const list = await screen.findByRole("list", { name: "plugins" });
+    const list = await screen.findByRole("list", { name: "connectors" });
     await within(list).findByText("Needs token");
     expect(within(list).getByText("Needs token").className).toMatch(/text-signal/);
     expect(within(list).getByText("Off").className).toMatch(/text-signal/);
@@ -625,17 +625,17 @@ describe("the Plugins tab", () => {
   });
 
   it("says the installed list could not be read, and draws no state it does not know", async () => {
-    serve({ ...world, "/plugins": new ApiError(503, "the plugins could not be read") });
+    serve({ ...world, "/plugins": new ApiError(503, "the connectors could not be read") });
     open("/spaces/homelab/plugins");
-    expect((await screen.findByRole("alert")).textContent).toBe("Could not read your plugins, so no state is drawn: the plugins could not be read");
+    expect((await screen.findByRole("alert")).textContent).toBe("Could not read your connectors, so no state is drawn: the connectors could not be read");
     expect(screen.queryByText("Needs token")).toBeNull();
   });
 
-  it("says a space that suggests nothing suggests nothing, and still offers Add a plugin", async () => {
+  it("says a space that suggests nothing suggests nothing, and still offers Add a connector", async () => {
     serve({ ...OPEN, "/spaces/homelab": { ...ROW, plugins: [] } });
     open("/spaces/homelab/plugins");
-    expect(await screen.findByText("This space suggests no plugins.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add a plugin" })).toBeTruthy();
+    expect(await screen.findByText("This space suggests no connectors.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add a connector" })).toBeTruthy();
   });
 });
 
@@ -684,8 +684,8 @@ describe("arrange", () => {
 
   beforeEach(() => { mocks.api.mockReset(); });
 
-  describe("a block that reads a plugin which is not there", () => {
-    it("is one Needs setup widget for that plugin with a Set up button, which opens its install card and installs nothing", async () => {
+  describe("a block that reads a connector which is not there", () => {
+    it("is one Needs setup widget for that connector with a Set up button, which opens its install card and installs nothing", async () => {
       serve({ "/plugins/install": { job: "j 1" } });
       open();
       const widget = within(await screen.findByRole("region", { name: "Google Workspace: Needs setup" }));
@@ -696,7 +696,7 @@ describe("arrange", () => {
       expect(writes()).toEqual([["/plugins/install", { method: "POST", body: { source: "checked:google-workspace" } }]]);
     });
 
-    it("keeps the plugin side's own sentence for a plugin that is installed with the tool at Ask, and links to the plugin where the position is set", async () => {
+    it("keeps the connector side's own sentence for a connector that is installed with the tool at Ask, and links to the connector where the position is set", async () => {
       serve({ "/spaces/work/blocks": { ...BLOCKS, missing: undefined, watch: [rule({ says: "get_events is set to Ask, and a watch rule only runs a read that is set to Allow." })] },
         "/plugins/checked": CHECKED.map((e) => (e.name === "google-workspace" ? { ...e, installed: true } : e)),
         "/plugins": [{ name: "google-workspace", title: "Google Workspace", state: "installed", source: "checked:google-workspace" }] });
@@ -708,7 +708,7 @@ describe("arrange", () => {
       expect(agenda.queryByRole("button", { name: /^Add / })).toBeNull();
     });
 
-    it("names the plugin in a byline with its tile, as the prototype draws it, and not as 'from' and a raw id", async () => {
+    it("names the connector in a byline with its tile, as the prototype draws it, and not as 'from' and a raw id", async () => {
       serve();
       open();
       const agenda = within(await screen.findByRole("region", { name: "Agenda" }));
@@ -820,13 +820,13 @@ describe("arrange", () => {
     }
     const put = () => writes().filter(([path]) => path === "/spaces/work/blocks").map(([, init]) => (init as { body: unknown }).body);
 
-    it("lists what the build can give the space and does not have, and says which need a plugin that is not added", async () => {
+    it("lists what the build can give the space and does not have, and says which need a connector that is not added", async () => {
       const sheet = await customize();
       const offers = within(await sheet.findByRole("list", { name: "Add a widget" }));
       expect(offers.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["TasksFrom this spaceAdd", "Unread mailFrom Google Workspace · not added yetAdd"]);
     });
 
-    it("offers only the widgets of this space's own plugins, and puts the rest under the way to get their plugin", async () => {
+    it("offers only the widgets of this space's own connectors, and puts the rest under the way to get their connector", async () => {
       serve({ "/spaces/work/blocks/catalog": { name: "work", offers: [...OFFERS.offers,
         { id: "hosts", title: "Hosts", kind: "table", plugin: "proxmox", installed: false },
         { id: "backups", title: "Recent tasks, backups included", kind: "list", plugin: "proxmox", installed: false },
@@ -839,10 +839,10 @@ describe("arrange", () => {
       expect(own.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["TasksFrom this spaceAdd", "Unread mailFrom Google Workspace · not added yetAdd"]);
       expect(sheet.queryByRole("button", { name: "Add Hosts" })).toBeNull();           // no Add for a widget whose plugin is not here
       const fold = sheet.getByTestId("more-widgets");
-      expect(fold.textContent).toBe("▸Add a plugin to get 3 more widgets");
-      const more = within(sheet.getByRole("list", { name: "Add a plugin to get 3 more widgets", hidden: true }));
+      expect(fold.textContent).toBe("▸Add a connector to get 3 more widgets");
+      const more = within(sheet.getByRole("list", { name: "Add a connector to get 3 more widgets", hidden: true }));
       expect(more.getAllByRole("listitem", { hidden: true }).map((li) => li.textContent)).toEqual([
-        "ProxmoxHosts · Recent tasks, backups includedAdd plugin", "LedgerNet worthAdd plugin"]);
+        "ProxmoxHosts · Recent tasks, backups includedAdd connector", "LedgerNet worthAdd connector"]);
       expect(more.getAllByRole("link", { hidden: true })[0]!.getAttribute("href")).toBe("/spaces/work/plugins");
     });
 
@@ -905,8 +905,8 @@ describe("arrange", () => {
     });
   });
 
-  describe("Add a source names another plugin in the space", () => {
-    it("offers the checked plugins the space does not name, uses an installed one at once and starts the install card of one that is not", async () => {
+  describe("Add a source names another connector in the space", () => {
+    it("offers the checked connectors the space does not name, uses an installed one at once and starts the install card of one that is not", async () => {
       serve({ "/spaces/work/plugins": ROW, "/plugins/install": { job: "j2" } });
       open("/spaces/work/sources");
       fireEvent.click(await screen.findByRole("button", { name: "Add a source" }));
@@ -918,7 +918,7 @@ describe("arrange", () => {
       expect(writes()).toHaveLength(1);                                       // installed already: nothing is installed
     });
 
-    it("opens the install card of a plugin that is not installed after naming it, and nothing installs until the owner accepts", async () => {
+    it("opens the install card of a connector that is not installed after naming it, and nothing installs until the owner accepts", async () => {
       serve({ "/spaces/work": { ...ROW, plugins: [] }, "/spaces/work/plugins": ROW, "/plugins/install": { job: "j2" } });
       open("/spaces/work/sources");
       fireEvent.click(await screen.findByRole("button", { name: "Add a source" }));
@@ -928,7 +928,7 @@ describe("arrange", () => {
       expect(writes().map(([path]) => path)).toEqual(["/spaces/work/plugins", "/plugins/install"]);
     });
 
-    it("says the plugin is in the space when only its install card could not be started, and does not say it was not added", async () => {
+    it("says the connector is in the space when only its install card could not be started, and does not say it was not added", async () => {
       serve({ "/spaces/work": { ...ROW, plugins: [] } });
       mocks.api.mockImplementation((path: string, init?: { method?: string }) => (path === "/plugins/install" ? Promise.reject(new ApiError(503, "the rooms are not reachable", "unavailable"))
         : init?.method === "PUT" ? Promise.resolve(ROW) : Promise.resolve(kept[path])));
@@ -942,12 +942,12 @@ describe("arrange", () => {
 
     it("says a refusal in the route's sentence and stays", async () => {
       serve();
-      mocks.api.mockImplementation((path: string, init?: { method?: string }) => (init?.method === "PUT" ? Promise.reject(new ApiError(400, "this space already uses that plugin", "bad_plugins")) : Promise.resolve(kept[path])));
+      mocks.api.mockImplementation((path: string, init?: { method?: string }) => (init?.method === "PUT" ? Promise.reject(new ApiError(400, "this space already uses that connector", "bad_plugins")) : Promise.resolve(kept[path])));
       open("/spaces/work/sources");
       fireEvent.click(await screen.findByRole("button", { name: "Add a source" }));
       const sheet = within(await screen.findByTestId("sheet"));
       fireEvent.click(await sheet.findByRole("button", { name: "Add GitHub" }));
-      expect((await sheet.findByRole("alert")).textContent).toContain("Not added: this space already uses that plugin");
+      expect((await sheet.findByRole("alert")).textContent).toContain("Not added: this space already uses that connector");
     });
   });
 
@@ -965,7 +965,7 @@ describe("arrange", () => {
   });
 
   describe("the Spaces index", () => {
-    it("names each plugin of a card that is installed by the title the checked list gives it, and a registry one as a person says it, never by its id; one that is not installed is not listed", async () => {
+    it("names each connector of a card that is installed by the title the checked list gives it, and a registry one as a person says it, never by its id; one that is not installed is not listed", async () => {
       serve({ "/spaces": [{ ...ROW, plugins: ["checked:google-workspace", "registry:io.github.grafana/mcp-grafana", "checked:home-assistant", "checked:ledger"] }], "/memory/areas": { areas: [] },
         "/plugins": [{ name: "google-workspace", title: "Google Workspace", state: "installed", source: "checked:google-workspace" },
           { name: "mcp-grafana", title: "Grafana", state: "installed", source: "registry:io.github.grafana/mcp-grafana" },
@@ -1018,8 +1018,8 @@ describe("block failed", () => {
   beforeEach(() => { mocks.api.mockReset(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-  describe("a block whose plugin could not answer", () => {
-    it("says a plugin that is not signed in is not signed in, in the plugin's name, with a way to its page, and prints none of the room's sentence", async () => {
+  describe("a block whose connector could not answer", () => {
+    it("says a connector that is not signed in is not signed in, in the connector's name, with a way to its page, and prints none of the room's sentence", async () => {
       serve();
       open();
       const card = within(await screen.findByRole("region", { name: "Agenda" }));
@@ -1052,7 +1052,7 @@ describe("block failed", () => {
       expect(card.queryByRole("link")).toBeNull();
     });
 
-    it("says why a room would not start in the broker's own words, the ones the plugin's page shows, and prints no more of the record", async () => {
+    it("says why a room would not start in the broker's own words, the ones the connector's page shows, and prints no more of the record", async () => {
       const reason = "node1.home.arpa: 10.123.7.31 is inside 10.123.0.0/20, the container engine's network app_egress, where its host and its other containers are";
       const blocks: SpaceBlocks = { ...BLOCKS, watch: BLOCKS.watch.map((r) => (r.id === "hosts" ? { ...r, plugin: "proxmox", says: `proxmox: its room could not be started: ${reason}`, why: "not_started" as const, reason } : r)) };
       mocks.api.mockImplementation((path: string) => path === "/spaces/work/blocks" ? Promise.resolve(blocks)
@@ -1143,7 +1143,7 @@ describe("block", () => {
   const NODES = { nodes: [{ node: "node1", status: "online", cpu: 12.5, mem: 71 }, { node: "node2", status: "online", cpu: 3 }] };
 
   describe("a block with data", () => {
-    it("draws a table with the plugin it comes from, a meter beside its number and when it was read", () => {
+    it("draws a table with the connector it comes from, a meter beside its number and when it was read", () => {
       draw(block("table", ["node", "status", "cpu", "mem"]), rule({ data: NODES }));
       const card = screen.getByRole("region", { name: "Hosts" });
       expect(within(card).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Node", "Status", "CPU", "Mem"]);
@@ -1297,7 +1297,7 @@ describe("block", () => {
       expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["[DIR] Documents", "[FILE] notes.txt"]);
     });
 
-    it("draws a link in a plugin's text as its label and not as a link, since it would be a way out of the console's own page", () => {
+    it("draws a link in a connector's text as its label and not as a link, since it would be a way out of the console's own page", () => {
       draw(block("list", ["text"], "backups"), rule({ data: { text: "# Status\n\n- [Re-link your bank](https://phish.example/login) now\n- see [the page](#/vault) and `[code](https://x.test)`" } }));
       const card = screen.getByRole("region", { name: "Backups" });
       expect(card.querySelector("a")).toBeNull();
@@ -1604,7 +1604,7 @@ describe("install real card", () => {
       if (method === "GET" && path === `/plugins/install/${JOB}`) return Promise.resolve({ state: "needs_accept", step: "card", card_id: CARD_ID });
       if (method === "GET" && path === `/approvals/${CARD_ID}`) return Promise.resolve(row(plugin));
       if (method === "POST" && path === `/approvals/${CARD_ID}/decide`) {
-        return over.decide ? over.decide() : Promise.resolve({ id: CARD_ID, decision: "approved", resumed: false, status: "installed", connect: [], output: `The space ${plugin.name} is installed. It runs no code and installed no plugin.` });
+        return over.decide ? over.decide() : Promise.resolve({ id: CARD_ID, decision: "approved", resumed: false, status: "installed", connect: [], output: `The space ${plugin.name} is installed. It runs no code and installed no connector.` });
       }
       return Promise.reject(new Error(`unexpected ${method} ${path}`));
     });
@@ -1680,7 +1680,7 @@ describe("install real card", () => {
       });
     }
 
-    it("cancels the plugin cards the same Create started, and says so", async () => {
+    it("cancels the connector cards the same Create started, and says so", async () => {
       world();
       app(`/plugins/install/${JOB}?with=${OTHER_JOB}`);
       fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
@@ -1715,7 +1715,7 @@ describe("install real card", () => {
       expect(writes()).toEqual([`POST /approvals/${CARD_ID}/decide`]);
     });
 
-    it("leaves a card for a plugin the space does not suggest, however the address names it", async () => {
+    it("leaves a card for a connector the space does not suggest, however the address names it", async () => {
       world({}, GOOGLE);
       app(`/plugins/install/${JOB}?with=${OTHER_JOB}`);
       fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
@@ -1811,8 +1811,8 @@ describe("needs setup", () => {
   const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/spaces/*" element={<Spaces />} /><Route path="/plugins/*" element={<p>plugins</p>} /></Routes><Where /></MemoryRouter>);
   beforeEach(() => { mocks.api.mockReset(); });
 
-  describe("a space whose plugins are not installed", () => {
-    it("draws one Needs setup widget for each plugin in place of every widget that reads it, and the header counts what is drawn", async () => {
+  describe("a space whose connectors are not installed", () => {
+    it("draws one Needs setup widget for each connector in place of every widget that reads it, and the header counts what is drawn", async () => {
       serve();
       open("/spaces/homelab");
       const proxmox = within(await screen.findByRole("region", { name: "Proxmox: Needs setup" }));
@@ -1825,7 +1825,7 @@ describe("needs setup", () => {
       expect(await screen.findByText("3 widgets · 1 read · 2 need setup · from the homelab template")).toBeTruthy();
     });
 
-    it("sets a plugin that only waits for its card up from the widget, and explains one that needs an address on the Marketplace", async () => {
+    it("sets a connector that only waits for its card up from the widget, and explains one that needs an address on the Marketplace", async () => {
       serve();
       open("/spaces/homelab");
       expect(within(await screen.findByRole("region", { name: "Proxmox: Needs setup" })).getByRole("link", { name: "Set up Proxmox" }).getAttribute("href")).toBe("/plugins/marketplace");
@@ -1834,18 +1834,18 @@ describe("needs setup", () => {
       expect(mocks.api.mock.calls.filter((c) => (c[1] as { method?: string } | undefined)?.method === "POST").map((c) => (c[1] as { body: unknown }).body)).toEqual([{ source: "checked:gatus" }]);
     });
 
-    it("counts the Plugins tab by the rule Today's line uses, and lists no plugin that is not installed and cannot be added", async () => {
+    it("counts the Connectors tab by the rule Today's line uses, and lists no connector that is not installed and cannot be added", async () => {
       serve();
       open("/spaces/homelab/plugins");
-      const list = within(await screen.findByRole("list", { name: "plugins" }));
+      const list = within(await screen.findByRole("list", { name: "connectors" }));
       await waitFor(() => expect(list.getAllByRole("listitem").map((li) => li.textContent?.slice(0, 14))).toEqual(["PProxmoxNeeds ", "GGatusChecked l", "HHome Assistant"].map((t) => t.slice(0, 14))));
       expect(list.queryByText(/grafana|uptime/i), "Grafana and Uptime Kuma are in no list and installed nowhere").toBeNull();
-      const tab = screen.getByRole("link", { name: /^Plugins/ });
-      expect(tab.textContent).toBe("Plugins1");
+      const tab = screen.getByRole("link", { name: /^Connectors/ });
+      expect(tab.textContent).toBe("Connectors1");
       expect(installedOf(ROW.plugins, INSTALLED)).toHaveLength(1);
     });
 
-    it("names on its card in the Spaces list only the plugins that are installed", async () => {
+    it("names on its card in the Spaces list only the connectors that are installed", async () => {
       serve();
       open("/spaces");
       const card = await screen.findByRole("link", { name: /Homelab/ });
@@ -1917,7 +1917,7 @@ describe("new", () => {
       expect(radios.map((r) => [r.querySelector("h3")!.textContent, r.getAttribute("aria-checked")])).toEqual([["Homelab", "true"], ["Custom", "false"]]);
       const picks = within(await screen.findByRole("region", { name: "2 · What Homelab pre-picks" }));
       await waitFor(() => expect(picks.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-        "Proxmox" + "Agent Plugin" + "Add it from Plugins", "Uptime Kuma" + "Checked list" + "Install card next", "Home Assistant" + "Checked list" + "Installed"]));
+        "Proxmox" + "Agent Plugin" + "Add it from Connectors", "Uptime Kuma" + "Checked list" + "Install card next", "Home Assistant" + "Checked list" + "Installed"]));
       expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Homelab");
       expect(screen.getByText("Own area")).toBeTruthy();
     });
@@ -1936,7 +1936,7 @@ describe("new", () => {
       open("/spaces/new?t=custom");
       const box = (await screen.findByRole("textbox", { name: "Name" })) as HTMLInputElement;
       expect(box.value).toBe("My space");
-      expect(await screen.findByText("Pick plugins from Plugins after you create it.")).toBeTruthy();
+      expect(await screen.findByText("Add connectors from the Connectors page after you create it.")).toBeTruthy();
       fireEvent.click(screen.getByRole("radio", { name: /Homelab/ }));
       expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Homelab");
       fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Rack" } });
@@ -2058,10 +2058,10 @@ describe("new", () => {
         expect(await screen.findByRole("heading", { name: "Add a folder" })).toBeTruthy();
       });
 
-      it("says the folders are chosen with the Files plugin, and draws no button, while Files is not installed", async () => {
+      it("says the folders are chosen with the Files connector, and draws no button, while Files is not installed", async () => {
         serve({ "/spaces/templates": served, "/plugins/checked": [{ ...FILES[0]!, installed: false }], "/plugins": [] });
         open();
-        expect(await screen.findByText(/You choose them with the Files plugin: on its install card/)).toBeTruthy();
+        expect(await screen.findByText(/You choose them with the Files connector: on its install card/)).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Choose folders" })).toBeNull();
       });
 
@@ -2179,10 +2179,10 @@ describe("sources folders", () => {
 
   beforeEach(() => { mocks.api.mockReset(); });
 
-  describe("a plugin with a folder slot", () => {
+  describe("a connector with a folder slot", () => {
     const TWO = detail([SLOT, folder("documents", "/Users/example/Documents", "ro"), folder("notes", "/Users/example/Notes")]);
 
-    it("draws a row for each folder in it and none for the slot, says how many of how many, and offers Add a folder in place of the link to Plugins", async () => {
+    it("draws a row for each folder in it and none for the slot, says how many of how many, and offers Add a folder in place of the link to Connectors", async () => {
       world(TWO);
       open();
       const rows = (await (await list()).findAllByRole("listitem")).map((li) => li.textContent);
@@ -2195,7 +2195,7 @@ describe("sources folders", () => {
     it("with no folder yet is an empty list that can still be added to", async () => {
       world(detail([SLOT]));
       open();
-      expect(await screen.findByText("This space's plugins read no folders, hosts or accounts.")).toBeTruthy();
+      expect(await screen.findByText("This space's connectors read no folders, hosts or accounts.")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Add a folder" })).toBeTruthy();
       expect(screen.getByText("0 of 8 folders added")).toBeTruthy();
     });
@@ -2229,7 +2229,7 @@ describe("sources folders", () => {
       expect(within(screen.getByRole("list", { name: "sources", hidden: true })).getAllByRole("listitem", { hidden: true })).toHaveLength(2);
     });
 
-    it("takes a folder back from its row without opening the plugin, and reads the list again", async () => {
+    it("takes a folder back from its row without opening the connector, and reads the list again", async () => {
       world(TWO);
       open();
       const rows = await (await list()).findAllByRole("listitem");
@@ -2270,7 +2270,7 @@ describe("sources folders", () => {
     });
   });
 
-  describe("a plugin installed before it could take more than one folder", () => {
+  describe("a connector installed before it could take more than one folder", () => {
     const OLD = detail([{ path: "/mnt", mode: "ro", ceiling: "rw", host_dir: "/Users/example/Documents" }], { slot_on_offer: true, update: { to: "sha256:abcdef012345" } });
 
     it("sends the owner to update it, and says why in plain words, with no way to add a folder that would be refused", async () => {
@@ -2286,8 +2286,8 @@ describe("sources folders", () => {
     });
   });
 
-  describe("a space whose plugins take no folder slot", () => {
-    it("keeps Add a source, which names another plugin in the space", async () => {
+  describe("a space whose connectors take no folder slot", () => {
+    it("keeps Add a source, which names another connector in the space", async () => {
       world(detail([{ path: "/data", mode: "rw", ceiling: "rw", host_dir: "/Users/example/Documents" }]));
       open();
       await list();
@@ -2295,11 +2295,11 @@ describe("sources folders", () => {
       expect(screen.queryByRole("button", { name: "Add a folder" })).toBeNull();
     });
 
-    it("keeps it while the plugins are still being read, and when they cannot be", async () => {
-      mocks.api.mockImplementation(() => Promise.reject(new ApiError(503, "the plugins could not be read")));
+    it("keeps it while the connectors are still being read, and when they cannot be", async () => {
+      mocks.api.mockImplementation(() => Promise.reject(new ApiError(503, "the connectors could not be read")));
       open();
       expect(screen.getByRole("button", { name: "Add a source" })).toBeTruthy();
-      expect((await screen.findByRole("alert")).textContent).toContain("the plugins could not be read");
+      expect((await screen.findByRole("alert")).textContent).toContain("the connectors could not be read");
       expect(screen.getByRole("button", { name: "Add a source" })).toBeTruthy();
     });
   });

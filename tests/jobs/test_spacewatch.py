@@ -62,7 +62,7 @@ def test_a_watch_paused_on_a_rejected_key_marks_the_plugin_and_tells_the_owner_o
     told = db.execute("SELECT label, detail FROM operations WHERE kind = 'notice'").fetchall()
     assert len(told) == 1 and "proxmox" in told[0]["label"], [dict(r) for r in told]
     assert "/vault?replace=proxmox" in told[0]["detail"] and "paused" in told[0]["detail"]
-    assert "proxmox" in KeyRefusals(lambda: migrations.connect(path)).all(), "the Plugins page says its key was rejected"
+    assert "proxmox" in KeyRefusals(lambda: migrations.connect(path)).all(), "the Connectors page says its key was rejected"
 
 
 def test_a_paused_watch_of_a_plugin_that_signs_in_links_the_bell_to_its_sign_in_not_the_vault(db, monkeypatch):

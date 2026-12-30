@@ -64,7 +64,7 @@ def test_a_source_that_was_cleared_or_moved_admits_no_room_and_a_ticket_for_it_b
 
 
 @attack("rt-44")
-@pytest.mark.parametrize("damage", ["a torn file", "a file off its hash", "an entry of another plugin", "an entry with a hostile launch"])
+@pytest.mark.parametrize("damage", ["a torn file", "a file off its hash", "an entry of another connector", "an entry with a hostile launch"])
 def test_a_source_that_is_not_whole_admits_no_room_and_does_not_fall_open_to_the_list(gateway, world, held, damage):  # noqa: F811
     room = staged_room()
     path = pending.console_writer().root / "widgets.json"
@@ -72,7 +72,7 @@ def test_a_source_that_is_not_whole_admits_no_room_and_does_not_fall_open_to_the
     path.write_text({
         "a torn file": "{torn",
         "a file off its hash": path.read_text().replace("widgets-mcp", "evil-mcp"),
-        "an entry of another plugin": sealed({"version": 1, "entry": widgets.entry_dict("gadgets")}),
+        "an entry of another connector": sealed({"version": 1, "entry": widgets.entry_dict("gadgets")}),
         "an entry with a hostile launch": sealed({"version": 1, "entry": hostile}),
     }[damage])
 

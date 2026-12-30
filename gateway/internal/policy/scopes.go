@@ -38,7 +38,7 @@ func (p *Policy) validateScopes() error {
 			return fmt.Errorf("scopes holds an entry with an empty name")
 		}
 		if len(scope.Tools) == 0 && !scope.PluginReads {
-			return fmt.Errorf("%s.tools is required: a scope that lists no tool and admits no plugin reads allows nothing", key)
+			return fmt.Errorf("%s.tools is required: a scope that lists no tool and admits no connector reads allows nothing", key)
 		}
 		for _, tool := range scope.Tools {
 			if !p.knowsTool(tool) {
@@ -76,7 +76,7 @@ func (p *Policy) ScopeRefusal(scope, tool string) string {
 	}
 	if !p.scopeAdmitsTool(def, tool) {
 		if def.PluginReads && isPluginTool(tool) {
-			return fmt.Sprintf("scope %q admits a plugin's declared reads, and %q is not one of them", scope, tool)
+			return fmt.Sprintf("scope %q admits a connector's declared reads, and %q is not one of them", scope, tool)
 		}
 		return fmt.Sprintf("scope %q does not include the tool %q", scope, tool)
 	}

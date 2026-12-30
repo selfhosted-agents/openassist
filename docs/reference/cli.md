@@ -59,9 +59,9 @@ takes `--help`.
 | `providers [list\|enrol\|test\|models\|forget\|chain] [slug]` | model providers. `test` makes one real, billed call and needs `--model`; `enrol --base-url` files an approval card for a new host. |
 | `vault [status\|audit\|revoke]` | which credentials the machine holds and what touched them; `revoke` removes one |
 | `connect [name] [--setup\|--disconnect]` | list, connect or disconnect an outside account, after reading what it may do |
-| `plugins seed <name>` | install a checked plugin (`--folder`, `--mode`, `--yes`) |
+| `plugins seed <name>` | install a checked connector (`--folder`, `--mode`, `--yes`) |
 | `plugins install <source>` | install from `checked:`, `registry:` or `package:`, through the console's card |
-| `plugins validate\|pack\|pin` | check, pack and pin a plugin package you wrote, offline ([Extending](../extending.md)) |
+| `plugins validate\|pack\|pin` | check, pack and pin a connector package you wrote, offline ([Extending](../extending.md)) |
 | `memory search\|list\|reindex\|curate\|revert\|snapshot\|restore` | work on the notes folder: `restore` lists what it would change until you pass `--yes` |
 | `memory import <folder>` | bring in notes; refuses a live instance without `--prod`; `--dry-run` writes nothing |
 | `schedule [list\|status\|run <job>]` | what runs on its own, and what it did |

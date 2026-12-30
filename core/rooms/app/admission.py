@@ -34,10 +34,10 @@ def admit(spec: RoomSpec, plugins: Plugins, journal: SqliteJournal, engine: Engi
     else:
         listed = plugins.checked(spec.plugin)
         if listed is None or listed.workload != spec.workload or not _is_install_room(spec, listed):
-            raise Refused("not_accepted", "the plugin store holds no accepted spec of this plugin at this digest, and the "
+            raise Refused("not_accepted", "the connector store holds no accepted spec of this connector at this digest, and the "
                                           "checked list has no install room that is this one")
         key, pin, accepted = listed.key or journal.built_key(listed.request) or "", None, None
     if not (key and engine.holds(reference(key))):
-        raise Refused("image_not_held", "this plugin is not ready on this computer yet: its page in Plugins shows whether it is "
+        raise Refused("image_not_held", "this connector is not ready on this computer yet: its page in Connectors shows whether it is "
                                          "being prepared, or how to try again")
     return key, pin, accepted

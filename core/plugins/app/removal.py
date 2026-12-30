@@ -129,8 +129,8 @@ class Plan:
         goes.append(_line("files", self.name, "Its tool settings, and what you allowed it."))
         goes += [_line("lan", line.split(" at ")[0], f"Its place on your network: {line}, the rule that let its room reach it, and the certificate it was given.") for line in self.lan]
         goes += [_line("skill", skill, f"Its skill {skill}.") for skill in self.skills]
-        goes += [_line("token", token, f"Its typed token {token} is forgotten from the vault, so a plugin of the same name from another source is never lent it. "
-                                       "Type it again if you add the plugin back.") for token in self.tokens]
+        goes += [_line("token", token, f"Its typed token {token} is forgotten from the vault, so a connector of the same name from another source is never lent it. "
+                                       "Type it again if you add the connector back.") for token in self.tokens]
         stays = [_line("audit", "", "Its calls stay in Activity."), _line("chats", "", "Chats that used it stay, and say it is gone.")]
         if self.drops_image and self.image:
             goes.append(_line("image", self.image[:12], "Its image, unless another install of OpenAssist on this computer may use it."))
@@ -174,7 +174,7 @@ class Removal:
     def plan(self, name: str) -> Plan:
         """What removing `name` does now, with nothing changed. `Refusal` if there is no such plugin or the broker cannot say which rooms it has."""
         if name not in self._store.names():
-            raise Refusal("missing", "no_such_plugin", "No plugin by that name.")
+            raise Refusal("missing", "no_such_plugin", "No connector by that name.")
         spec, held = self._store.spec(name), self._store.read(name)
         rooms, others = self._live(name), self._others(name)
         key = image_key(spec) if spec else None
@@ -215,10 +215,10 @@ class Removal:
         try:
             self._store.remove(name)
         except LookupError:
-            raise Refusal("missing", "no_such_plugin", "No plugin by that name.") from None
+            raise Refusal("missing", "no_such_plugin", "No connector by that name.") from None
         except OSError as exc:
             raise Refusal("state", "store_not_writable",
-                          f"The plugin store could not be written ({type(exc).__name__}); the plugin is off, and removing it can be asked again.") from None
+                          f"The connector store could not be written ({type(exc).__name__}); the connector is off, and removing it can be asked again.") from None
         left: list[Left] = []
         self._cleanup(name, plan, left)
         return Done(plan, tuple(left))
@@ -230,7 +230,7 @@ class Removal:
             for room in self._rooms.of(name):
                 self._rooms.stop(room.id)
         except Unavailable as exc:
-            left.append(Left("rooms", f"{exc}; a room started while the plugin was being removed may run until the broker's sweep stops it."))
+            left.append(Left("rooms", f"{exc}; a room started while the connector was being removed may run until the broker's sweep stops it."))
         if not self._skills.forget(name):
             left.append(Left("skills", "Its skills could not be taken out of the registry; they stay listed until they are removed there."))
         if not plan.readable:

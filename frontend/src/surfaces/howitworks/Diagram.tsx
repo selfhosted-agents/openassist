@@ -45,7 +45,7 @@ export function Diagram({ rooms, models }: { rooms: DiagramRoom[]; models: strin
   return (
     <svg className="dg" viewBox={`0 0 1000 ${zoneEnd + 14}`} role="img" aria-labelledby="dg-t dg-d">
       <title id="dg-t">OpenAssist architecture</title>
-      <desc id="dg-d">The agent has no keys and no network. Every call goes through the sentinel, then the broker, into a sealed room per plugin that can reach only its listed hosts. Keys stay in the vault. Web search and fetch run at the edge, and a toolless page reader hands the agent a capped answer.</desc>
+      <desc id="dg-d">The agent has no keys and no network. Every call goes through the sentinel, then the broker, into a sealed room per connector that can reach only its listed hosts. Keys stay in the vault. Web search and fetch run at the edge, and a toolless page reader hands the agent a capped answer.</desc>
       <defs>
         <Marker id="dg-ah" color="var(--fg-dimmer)" /><Marker id="dg-aha" color="var(--brand)" />
         <Marker id="dg-ahh" color="var(--here)" /><Marker id="dg-ahs" color="var(--sent)" />
@@ -68,9 +68,9 @@ export function Diagram({ rooms, models }: { rooms: DiagramRoom[]; models: strin
           <text x={room.running ? 632 : 618} y={RC(i) + 4.5} style={{ fontSize: "12.5px" }}>{visible(room.title).slice(0, 18)}</text>
         </g>
       )) : (
-        <g><rect className="box zone" x={604} y={RY(0)} width={152} height={42} rx={10} /><text className="s" x={618} y={RC(0) + 4}>no plugin installed</text></g>
+        <g><rect className="box zone" x={604} y={RY(0)} width={152} height={42} rx={10} /><text className="s" x={618} y={RC(0) + 4}>no connector installed</text></g>
       )}
-      <text className="s" x={604} y={caption}>each plugin: its own sealed box,</text>
+      <text className="s" x={604} y={caption}>each connector: its own sealed box,</text>
       <text className="s" x={604} y={caption + 15}>only its listed hosts</text>
       <Line d="M680 140 V164" />
       {drawn.flatMap((room, i) => (room.reach.length ? named(room.reach) : [null]).map((host, j, all) => {

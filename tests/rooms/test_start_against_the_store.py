@@ -101,7 +101,7 @@ def test_a_spec_that_does_not_hash_to_its_own_digest_or_is_off_is_no_plugin(stoo
     (world.root / "policy" / "plugins" / "widgets" / "spec.json").write_text("{torn")
     with pytest.raises(Refused) as off:
         stood.start(sealed.spec.as_request(), TICKET, TRACE)
-    assert off.value.code == "not_accepted", "a plugin whose files are torn is off and starts nothing"
+    assert off.value.code == "not_accepted", "a connector whose files are torn is off and starts nothing"
 
 
 def test_an_install_room_runs_the_checked_entrys_image_with_its_launch_and_no_host_secret_or_mount(stood, world, fake_docker,  # noqa: F811

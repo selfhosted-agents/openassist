@@ -139,5 +139,5 @@ def start_failure(failed: Exception, delivery: Delivery, gate_image: str) -> str
                 "cannot use because it must log without dropping lines. Remove that option from Docker's settings and start the room again.")
     if not delivery.files:
         return f"the engine did not start the room: {failed}"
-    return ("the engine did not start the room (" + (f"the busybox of the {volume(gate_image)} volume did not run: pull the plugin's image again"
+    return ("the engine did not start the room (" + (f"the busybox of the {volume(gate_image)} volume did not run: pull the connector's image again"
                                                     if delivery.busybox else "a secret's gate needs /bin/sh in the image") + ")")

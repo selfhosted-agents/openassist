@@ -18,7 +18,7 @@ const plugin = {
 };
 const row = {
   id: ID, trace_id: `plugin-install:${JOB}`, span_id: "route-gate", ns: "maintenance", tool: "plugin", rule: "PLUGIN:install", requested_at: 1_700_000_000_000,
-  input_digest: JSON.stringify({ job: JOB, plugin }), preview: { kind: "grant", tool: "plugin", derived: true, action: "Install plugin mail-bridge 1.0.2", plugin, card_text: "Install mail-bridge 1.0.2?" },
+  input_digest: JSON.stringify({ job: JOB, plugin }), preview: { kind: "grant", tool: "plugin", derived: true, action: "Install connector mail-bridge 1.0.2", plugin, card_text: "Install mail-bridge 1.0.2?" },
   pending: true, actionable: true, decided_at: null, decision: null, content_sha256: "c".repeat(64), preview_verified: true,
 };
 
@@ -64,7 +64,7 @@ test("PC1 the card's tools have switches, an Allow that sends waits for its warn
   await install.click();
   await expect(page.getByRole("heading", { name: "Mail Bridge is installed" })).toBeVisible();
   expect(taps).toEqual([{ decision: "approve", content_sha256: "c".repeat(64), postures: { search_mail: { posture: "off" } } }]);
-  await expectOnScreen(page, page.getByRole("link", { name: "Open plugin" }), "Open plugin");
+  await expectOnScreen(page, page.getByRole("link", { name: "Open connector" }), "Open connector");
   await expectOnScreen(page, page.getByRole("link", { name: "Try it in chat" }), "Try it in chat");
   await shot(page, info, "3-installed");
 });

@@ -217,7 +217,7 @@ describe("the switch and Run now", () => {
 });
 
 describe("a failed run's reason on a task's row and its history", () => {
-  const OLD = "qwen2.5:7b-instruct's window here is 16,384 tokens, and the tools offered this turn (about 17,095) with the 2,048 kept back for its answer already fill it, so no message could fit. Nothing was sent. Turn some of a plugin's tools Off on its page, or raise `agent.local_window_tokens` (now 16,384) together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.";
+  const OLD = "qwen2.5:7b-instruct's window here is 16,384 tokens, and the tools offered this turn (about 17,095) with the 2,048 kept back for its answer already fill it, so no message could fit. Nothing was sent. Turn some of a connector's tools Off on its page, or raise `agent.local_window_tokens` (now 16,384) together with Ollama's own `OLLAMA_CONTEXT_LENGTH`, which has to be at least as large.";
   const NEW = "GitHub's tools fill this model's window, so nothing was sent.\n\nqwen2.5:7b-instruct holds 16,384 tokens. Tools offered take about 17,367, and GitHub is the biggest.\n\n" + OLD;
 
   it("is the lead sentence on the row, never the account, and an old account (stored before the lead existed) says the same lead with no number in it", async () => {
@@ -228,7 +228,7 @@ describe("a failed run's reason on a task's row and its history", () => {
     expect(by("old_run").textContent).toContain("failed: The tools offered this turn fill this model's window, so nothing was sent.");
     expect(by("old_run").textContent).not.toMatch(/16,384|17,095|…/);
     expect(by("new_run").textContent).toContain("failed: GitHub's tools fill this model's window, so nothing was sent.");
-    for (const name of ["old_run", "new_run"]) expect(by(name).textContent).not.toMatch(/agent\.local_window_tokens|OLLAMA|Turn some of a plugin/);
+    for (const name of ["old_run", "new_run"]) expect(by(name).textContent).not.toMatch(/agent\.local_window_tokens|OLLAMA|Turn some of a connector/);
   });
 
   it("is the same line in the task's history, where it once ran on to 120 characters and stopped inside a word", async () => {
@@ -252,23 +252,23 @@ describe("what holds for every task, said under how it runs", () => {
 });
 
 describe("where a task shows up", () => {
-  it("says Shows up in: Today for a task that delivers to Today, and History only for one that lists nowhere, never 'Delivers to' or 'Activity'", async () => {
+  it("says Shows up in: Today for a task that delivers to Today, and Activity only for one that lists nowhere, never 'Delivers to' or 'History only'", async () => {
     serve({ jobs: [job("fun_fact", { deliver: ["today"] }), job("quiet_one", { deliver: [] })] });
     await open("/tasks/fun_fact");
     const page = await screen.findByText("Shows up in");
     expect(page.closest("div.flex")!.textContent, "Today draws only the night's runs").toBe("Shows up inToday, for overnight runs");
-    expect(document.body.textContent).not.toMatch(/Delivers to|Activity/);
+    expect(document.body.textContent).not.toMatch(/Delivers to|History only/);
     cleanup();
     await open("/tasks/quiet_one");
-    expect((await screen.findByText("Shows up in")).closest("div.flex")!.textContent).toBe("Shows up inHistory only");
-    expect(document.body.textContent).not.toMatch(/Delivers to|Activity only/);
+    expect((await screen.findByText("Shows up in")).closest("div.flex")!.textContent).toBe("Shows up inActivity only");
+    expect(document.body.textContent).not.toMatch(/Delivers to|History only/);
   });
 
   it("says it in the list's row too", async () => {
     serve({ jobs: [job("quiet_one", { deliver: [] })] });
     await open();
-    expect(rows()[0]!.textContent).toContain("History only");
-    expect(rows()[0]!.textContent).not.toContain("Activity");
+    expect(rows()[0]!.textContent).toContain("Activity only");
+    expect(rows()[0]!.textContent).not.toContain("History");
   });
 });
 
@@ -405,7 +405,7 @@ describe("a task's page", () => {
     await open("/tasks/morning_brief");
     fireEvent.click(screen.getByRole("button", { name: "Delete task" }));
     const sheet = await screen.findByRole("dialog");
-    expect(sheet.textContent).toContain("its runs and what they cost stay in History");
+    expect(sheet.textContent).toContain("its runs and what they cost stay in Activity");
     expect(calls("DELETE", "/schedule/tasks/morning_brief")).toHaveLength(0);
     fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

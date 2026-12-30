@@ -633,11 +633,11 @@ describe("tool call as answer", () => {
 
   describe("the reply that is a call written out", () => {
     it.each([
-      ["a bare object (a plugin tool by its bare name, which the turn was offered)", CALL, "list_directory"],
+      ["a bare object (a connector tool by its bare name, which the turn was offered)", CALL, "list_directory"],
       ["a fenced block", "```json\n" + CALL + "\n```", "list_directory"],
       ["parameters instead of arguments", '{"name": "web_fetch", "parameters": {"url": "https://example.com"}}', "web_fetch"],
       ["OpenAI's function shape, its arguments a JSON string", '{"function": {"name": "web_fetch"}, "arguments": "{\\"url\\": \\"https://example.com\\"}"}', "web_fetch"],
-      ["an MCP tool's wire name, of a plugin the turn was offered", '{"name": "mcp__gmail__search", "arguments": {"q": "x"}}', "mcp__gmail__search"],
+      ["an MCP tool's wire name, of a connector the turn was offered", '{"name": "mcp__gmail__search", "arguments": {"q": "x"}}', "mcp__gmail__search"],
       ["a list of calls", "[" + CALL + ', {"name": "web_search", "arguments": {"query": "x"}}]', "list_directory"],
     ])("is a failed call for %s", (_why, text, tool) => {
       expect(failedToolCall(text, [], new Set([...KNOWN, "web_search"]))).toBe(tool);
@@ -672,7 +672,7 @@ describe("tool call as answer", () => {
       expect(toolsCalled([{ kind: "tool_call", tool: "mcp__filesystem__list_directory" }, { kind: "model_call" }] as never, undefined)).toEqual(new Set(["mcp__filesystem__list_directory"]));
     });
 
-    it("stays an answer for a JSON example naming a plugin that is not installed, whatever the name starts with", () => {
+    it("stays an answer for a JSON example naming a connector that is not installed, whatever the name starts with", () => {
       const example = '{"name": "mcp__gmail__search", "arguments": {"q": "x"}}';
       expect(failedToolCall(example, [], new Set(["memory_search"]))).toBeNull();
       expect(failedToolCall(example, [], new Set(["mcp__filesystem__list_directory"]))).toBeNull();
@@ -801,13 +801,13 @@ describe("tool call as answer", () => {
       render(<Fresh text={text} rows={[]} called={new Set(called)} traceId={traceId}><p>the reply as written</p></Fresh>);
     };
 
-    it("stays an answer for a plugin that is installed now and was never called here: nothing says the turn was offered it", async () => {
+    it("stays an answer for a connector that is installed now and was never called here: nothing says the turn was offered it", async () => {
       await draw(fallback, asks("mcp__github__search_issues"));
       expect(await screen.findByText("the reply as written")).toBeTruthy();
       expect(screen.queryByTestId("failed-tool-call")).toBeNull();
     });
 
-    it("is a failed call for a plugin the conversation called, whether or not it is installed now", async () => {
+    it("is a failed call for a connector the conversation called, whether or not it is installed now", async () => {
       await draw({ ...fallback, plugins: [] }, asks("mcp__files__list_directory"), ["mcp__files__list_directory"]);
       expect(await screen.findByTestId("failed-tool-call")).toBeTruthy();
       cleanup();
@@ -929,7 +929,7 @@ describe("steps", () => {
   });
 
   describe("a call whose key its service refused", () => {
-    it("says Key rejected on its row, with Replace leading to the plugin's key in the Vault, and a plain failure stays Failed", () => {
+    it("says Key rejected on its row, with Replace leading to the connector's key in the Vault, and a plain failure stays Failed", () => {
       const spans = [{ kind: "tool_call", tool: "mcp__github__get_me", allowed: 1, status: "error", reason: "credential_refused" },
                      { kind: "tool_call", tool: "mcp__github__list_issues", allowed: 1, status: "error", reason: "exception" }] as SpanFrame[];
       render(<MemoryRouter><Steps calls={callsOf(spans)} /></MemoryRouter>);
@@ -956,7 +956,7 @@ describe("steps", () => {
       expect(screen.getByText("Asked")).toBeTruthy();
     });
 
-    it("names a plugin's tool as the plugin does, never by its wire name, and keeps two plugins' same-named tools apart", () => {
+    it("names a connector's tool as the connector does, never by its wire name, and keeps two connectors' same-named tools apart", () => {
       render(<Steps calls={[call("mcp__filesystem__write_file", { status: "needs_approval", allowed: 0 }), call("mcp__github__search", {}), call("mcp__gitlab__search", {}), call("web_fetch")]} />);
       fireEvent.click(screen.getByRole("button", { name: /Used 4 tools/ }));
       expect(screen.getByText("write_file")).toBeTruthy();

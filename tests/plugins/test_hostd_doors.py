@@ -143,7 +143,7 @@ def listing(*rows):
 
 
 def never_asked():
-    raise AssertionError("hostd was asked about connectors although the plugin names none")
+    raise AssertionError("hostd was asked about connectors although the connector names none")
 
 
 @attack("rt-43")
@@ -174,7 +174,7 @@ def test_a_typed_secret_is_not_held_by_an_entry_that_is_revoked_unreadable_anoth
 
 def test_a_plugin_with_no_typed_secret_does_not_ask_the_vault_what_it_holds():
     def never():
-        raise AssertionError("hostd was asked what the vault holds for a plugin that types nothing")
+        raise AssertionError("hostd was asked what the vault holds for a connector that types nothing")
 
     assert HostdVault(status(connected=True, scopes=GOOGLE.scopes), never).held([GOOGLE], "widgets", ORIGIN) == frozenset({"google"})
 
@@ -359,7 +359,7 @@ def test_a_typed_secret_is_held_for_the_plugin_and_source_it_was_typed_for_and_t
     assert HostdVault(never_asked, rows).taken([TYPED], "widgets", ORIGIN) == frozenset()
     assert HostdVault(never_asked, rows).held([TYPED], "gadgets", ORIGIN) == frozenset()
     assert HostdVault(never_asked, rows).taken([TYPED], "gadgets", ORIGIN) == frozenset({"widgets-token"})
-    assert HostdVault(never_asked, rows).held([TYPED], "widgets", ANOTHER) == frozenset(), "the same name from another source is another plugin"
+    assert HostdVault(never_asked, rows).held([TYPED], "widgets", ANOTHER) == frozenset(), "the same name from another source is another connector"
     assert HostdVault(never_asked, rows).taken([TYPED], "widgets", ANOTHER) == frozenset({"widgets-token"})
 
 

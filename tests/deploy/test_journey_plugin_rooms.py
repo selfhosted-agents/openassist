@@ -885,7 +885,7 @@ class FakeBroker:
 
     def start(self, raw, ticket, trace):
         spec = parse(raw)
-        assert "image" not in raw and spec.spec_digest == spec.digest() and spec.plugin == "google-workspace", "the room is named by its plugin, and the broker names its image"
+        assert "image" not in raw and spec.spec_digest == spec.digest() and spec.plugin == "google-workspace", "the room is named by its connector, and the broker names its image"
         room, self.trace, self.spec = self.new_id(), trace, spec
         assert self.plugins.accepted(spec.plugin).workload == spec.workload
         self.handover = self.vault.hand_over(room, spec, ticket, trace)
@@ -971,7 +971,7 @@ def test_a_ticket_the_broker_would_not_take_is_said_as_the_claim_it_refused_and_
 
 def test_a_start_the_broker_refuses_prints_the_error_and_calls_nothing(journey, monkeypatch):
     def refuses(self, raw, ticket, trace):
-        raise Refused("image_not_held", "the broker holds no image for this plugin")
+        raise Refused("image_not_held", "the broker holds no image for this connector")
 
     monkeypatch.setattr(FakeBroker, "start", refuses)
     said, events = run_the_witnessed_script(journey, monkeypatch, calls=[{"tool": "search_gmail_messages", "arguments": {}}])

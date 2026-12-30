@@ -190,8 +190,8 @@ export function SessionRail({ page = false }: {
                 hint: "Titles and message text are both searched." }
             : Array.isArray(machine.data) && machine.data.length > 0
               ? { title: "None of your conversations yet.",
-                  hint: "Chats started by an automated browser or a test are kept out of this list. History lists every turn that ran.",
-                  action: <Link to="/activity/runs" className="text-brand no-underline hover:underline">Open History</Link> }
+                  hint: "Chats started by an automated browser or a test are kept out of this list. Activity lists every turn that ran.",
+                  action: <Link to="/activity/runs" className="text-brand no-underline hover:underline">Open Activity</Link> }
               : { title: "No conversations yet.", hint: "Send your first message to start one." }}>
           {body}
         </Loaded>}

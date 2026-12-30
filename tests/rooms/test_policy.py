@@ -23,15 +23,15 @@ def _with(**change):
 
 
 REFUSED = [
-    ("a start that names no plugin", NO_PLUGIN, "plugin_required"),
+    ("a start that names no connector", NO_PLUGIN, "plugin_required"),
     ("an image no list names", _with(image="alpine:latest"), "image_named"),
-    ("the plugin's own image, named", _with(image=IMAGE), "image_named"),
+    ("the connector's own image, named", _with(image=IMAGE), "image_named"),
     ("the same image by another tag", _with(image=IMAGE + "-2"), "image_named"),
-    ("another plugin's image", _with(image=OTHER_IMAGE), "image_named"),
+    ("another connector's image", _with(image=OTHER_IMAGE), "image_named"),
     ("a mount, any", _with(mounts=[{"src": WORKSPACE, "dst": "/workspace"}]), "mounts_named"),
     ("the engine socket as a mount", _with(mounts=[{"src": "/var/run/docker.sock", "dst": "/s"}]), "mounts_named"),
     ("the gate volume as a mount", _with(mounts=[{"src": "roomgate-" + "6" * 12, "dst": "/w", "mode": "rw"}]), "mounts_named"),
-    ("a mount named beside the plugin's own folders", _with(mounts=[{"src": DECLARED, "dst": "/in"}, {"src": "/root", "dst": "/r"}]),
+    ("a mount named beside the connector's own folders", _with(mounts=[{"src": DECLARED, "dst": "/in"}, {"src": "/root", "dst": "/r"}]),
      "mounts_named"),
     ("host networking", _with(network="host"), "host_network"),
     ("another container's network", _with(network="container:abc"), "host_network"),

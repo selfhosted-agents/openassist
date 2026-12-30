@@ -26,7 +26,7 @@ __all__ = ["ON_BEHALF", "Tested", "TestRefused", "WORKED", "run"]
 WORKED, REFUSED, FAILED, TIMED_OUT = "worked", "refused", "failed", "timed_out"
 #: What the sentinel's audit names a test's read by (`space-watch:plugin-test:<plugin>:<nonce>`).
 ON_BEHALF = "plugin-test"
-_SAID = MappingProxyType({WORKED: "worked", REFUSED: "refused by policy", FAILED: "the plugin failed", TIMED_OUT: "timed out"})
+_SAID = MappingProxyType({WORKED: "worked", REFUSED: "refused by policy", FAILED: "the connector failed", TIMED_OUT: "timed out"})
 
 
 class TestRefused(ValueError):  # noqa: N818
@@ -57,7 +57,7 @@ def run(store: PolicyStore, reads: Reads, changes: Changes, name: str, tool: str
     """Check `tool` may be tested and `args` fit its form, then read it once. `TestRefused` before anything runs; after, every outcome is a `Tested`."""
     plugin = store.read(name)
     if plugin is None:
-        raise TestRefused("missing", "no_such_plugin", f"No plugin named {name} is installed whole.")
+        raise TestRefused("missing", "no_such_plugin", f"No connector named {name} is installed whole.")
     if (why := tooltest.refusal(plugin, tool)) is not None:
         raise TestRefused("state", "not_testable", why)
     try:

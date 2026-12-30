@@ -35,7 +35,7 @@ export const TODAY = {
 
 export const MAP = {
   label: "Call flow: runs send tool calls through the Sentinel wall into rooms whose only way out is Smokescreen; model calls go through Keys and out through Smokescreen",
-  runs: "RUNS", rooms: "ROOMS · one container per plugin", hosts: "HOSTS", sentinel: "SENTINEL", sentinelSub: "policy gate", smoke: "SMOKESCREEN", smokeSub: "the only way out",
+  runs: "RUNS", rooms: "ROOMS · one container per connector", hosts: "HOSTS", sentinel: "SENTINEL", sentinelSub: "policy gate", smoke: "SMOKESCREEN", smokeSub: "the only way out",
   smokeUnread: "crossings not read", noRuns: "No runs right now.", noEgress: "no egress", moreRuns: (n: number) => `+${n} more run${n === 1 ? "" : "s"}`, moreReaders: (n: number) => `+${n} readers`,
   keys: "Keys · hostd", provider: "model provider", unwitnessed: "unwitnessed",
   lan: "LAN slot", public: "public", webOnly: "public only", publicHosts: "public hosts",

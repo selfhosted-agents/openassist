@@ -24,9 +24,9 @@ export function RetentionRow({ row, save }: { row: Setting; save: Save }) {
   /* What is actually kept: a value above the ceiling is kept as the ceiling. */
   const kept = days.length && stored > Math.max(...days) ? Math.max(...days) : stored;
   return (
-    <Item id="set-keep-text" data-spec="settings.retention" title="Keep the full text of each run in History" desc={row.help}
+    <Item id="set-keep-text" data-spec="settings.retention" title="Keep the full text of each run in Activity" desc={row.help}
       below={<Said text={said ?? row.inert ?? null} bad={!!said} />}>
-      <Seg label="Keep the full text of each run in History" options={options} value={String(kept)}
+      <Seg label="Keep the full text of each run in Activity" options={options} value={String(kept)}
         onChange={(key) => {
           setSaid(null);
           save(row.key, Number(key)).then(() => say(Number(key) ? `Keeping the full text of each run for ${label(Number(key))}.` : "Not keeping the full text of each run."))

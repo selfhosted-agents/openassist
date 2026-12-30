@@ -1,6 +1,6 @@
 {
   "$comment": [
-    "A CONSENT MANIFEST, for the Google Workspace plugin. The card renders it",
+    "A CONSENT MANIFEST, for the Google Workspace connector. The card renders it",
     "VERBATIM (ADR-007 decision 2): the card may not paraphrase what this file says, because a",
     "paraphrase is where a scope quietly widens.",
     "",
@@ -10,7 +10,7 @@
     "revokes only when this is the last (`hostd/routes/connectors.py::withdraw`).",
     "",
     "A room is handed an access token minted from this consent at each start. Its scopes are the ones",
-    "the Google Workspace plugin's entry on the checked list asks for, and a test holds the two together."
+    "the Google Workspace connector's entry on the checked list asks for, and a test holds the two together."
   ],
   "vendor": "Google",
   "name": "Google Workspace",
@@ -40,7 +40,7 @@
     {
       "id": "drafts",
       "name": "Read and draft",
-      "means": "Also create drafts. Google's draft permission can send too, so whether a send waits for your tap is set per tool on the plugin's page.",
+      "means": "Also create drafts. Google's draft permission can send too, so whether a send waits for your tap is set per tool on the connector's page.",
       "scopes": [
         "https://www.googleapis.com/auth/gmail.readonly",
         "https://www.googleapis.com/auth/gmail.compose",
@@ -50,7 +50,7 @@
     {
       "id": "send",
       "name": "Read, draft and send",
-      "means": "Also send mail. Whether a send waits for your tap is set per tool on the plugin's page.",
+      "means": "Also send mail. Whether a send waits for your tap is set per tool on the connector's page.",
       "scopes": [
         "https://www.googleapis.com/auth/gmail.readonly",
         "https://www.googleapis.com/auth/gmail.compose",
@@ -60,30 +60,30 @@
     }
   ],
   "required_means": "The least a sign-in may be granted and still be kept. Google's consent screen lets you untick any of the scopes above: a grant that holds these is connected with what it holds, and the tools that need a scope it lacks are off. A grant without these, or with a scope above the list, is asked for again.",
-  "scope_means": "Read your mail and its metadata, read your calendars and the events on them, create drafts in your Gmail and send mail from it. The Google Workspace plugin has a send tool that uses the send permission, and Google's API lets the compose permission send too: whether a send waits for your tap is set per tool on the plugin's page, and a permission does not decide it. It cannot trash a message or change a label, and it cannot create, change or delete a calendar event.",
+  "scope_means": "Read your mail and its metadata, read your calendars and the events on them, create drafts in your Gmail and send mail from it. The Google Workspace connector has a send tool that uses the send permission, and Google's API lets the compose permission send too: whether a send waits for your tap is set per tool on the connector's page, and a permission does not decide it. It cannot trash a message or change a label, and it cannot create, change or delete a calendar event.",
   "egress_hosts": [
     "oauth2.googleapis.com",
     "gmail.googleapis.com",
     "www.googleapis.com"
   ],
   "api_host": "gmail.googleapis.com",
-  "api_host_means": "Used once, when you connect, to ask Gmail whose account this is. No read of this consent goes through hostd: the plugin's room reads for itself, from the two hosts the plugin declares.",
+  "api_host_means": "Used once, when you connect, to ask Gmail whose account this is. No read of this consent goes through hostd: the connector's room reads for itself, from the two hosts the connector declares.",
   "custody": [
     "The refresh token is written to OpenAssist's own encrypted store by hostd and read back by hostd alone — AES-256-GCM, with a key file that lives beside the store and never travels with it. There is no other store: it is never handed to the operating system to hold.",
-    "A plugin's room is handed an access token that hostd mints when the room starts and that stops working an hour later. The refresh token and the OAuth client never enter a room, so when the hour ends the plugin fails closed.",
+    "A connector's room is handed an access token that hostd mints when the room starts and that stops working an hour later. The refresh token and the OAuth client never enter a room, so when the hour ends the connector fails closed.",
     "It never reaches core, never reaches a database, and is never written anywhere in the clear."
   ],
   "widening_triggers": [
-    "`gmail.compose` is what lets a draft be created and `gmail.send` is what lets a message be sent. What keeps a send from happening unasked is the approval each plugin tool is set to on the plugin's page, not the scope.",
-    "`gmail.send` is a RESTRICTED scope requiring a CASA security assessment. It is here because the plugin's send tool cannot send without it; a scope beyond these is a new consent, not a settings change.",
+    "`gmail.compose` is what lets a draft be created and `gmail.send` is what lets a message be sent. What keeps a send from happening unasked is the approval each connector tool is set to on the connector's page, not the scope.",
+    "`gmail.send` is a RESTRICTED scope requiring a CASA security assessment. It is here because the connector's send tool cannot send without it; a scope beyond these is a new consent, not a settings change.",
     "Labelling, archiving or trashing needs `gmail.modify`. Creating, changing or deleting an event needs the full `calendar` scope. Same rule: a new manifest version, shown again.",
-    "Another group of the plugin's tools (Drive, Docs, Sheets and the rest of Google Workspace) needs scopes of its own, and each is a new consent."
+    "Another group of the connector's tools (Drive, Docs, Sheets and the rest of Google Workspace) needs scopes of its own, and each is a new consent."
   ],
   "disconnect": "Deletes the stored credential. Google's grant is revoked with Google only when no other Google connection still signs in through the same OAuth client; until the last of them is removed the grant stays, and the others keep working. To sign in at a lower level, disconnect first, then sign in again at that level: a narrower sign-in does not shrink what Google already granted.",
   "publishing_status": {
     "state": "published-unverified",
     "why": [
-      "Testing mode is REJECTED: it expires refresh tokens every 7 days, so the plugin",
+      "Testing mode is REJECTED: it expires refresh tokens every 7 days, so the connector",
       "would silently stop working every week and look like a bug.",
       "Published-unverified shows an 'unverified app' interstitial once. Under the",
       "personal-use exemption `gmail.readonly` and `calendar.readonly` do not require the CASA",

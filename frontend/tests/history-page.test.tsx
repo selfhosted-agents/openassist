@@ -2,7 +2,7 @@
  * Driven through the real shell: a table that names the right rows proves nothing about which of them the router picks.
  *
  * What is held: the old addresses land on the tab that now holds what they showed (the Vault's audit on Keys, the old Audit on the Full record, the old Runs door on Chats and runs); Advanced
- * has one card for the logs and one for How it works, and none for Audit, the Vault's audit or Agents; the tab names are plain; and the Keys tab is the Vault's own log, under History's head. */
+ * has one card for the logs and one for How it works, and none for Audit, the Vault's audit or Agents; the tab names are plain; and the Keys tab is the Vault's own log, under Activity's head. */
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -37,31 +37,31 @@ describe("the old addresses land on the tab that holds what they showed", () => 
     ["/audit", "/activity/audit", "Full record"],
     ["/runs", "/activity/runs", "Chats and runs"],
     ["/runs/anything/under/it", "/activity/runs", "Chats and runs"],
-  ])("%s lands on %s, History's %s tab", async (from, to, tab) => {
+  ])("%s lands on %s, Activity's %s tab", async (from, to, tab) => {
     render(<MemoryRouter initialEntries={[from]}><App /><Where /></MemoryRouter>);
-    expect(await screen.findByRole("heading", { level: 1, name: "History" }, SLOW)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Activity" }, SLOW)).toBeTruthy();
     expect(screen.getByTestId("where").textContent).toBe(to);
-    const bar = screen.getByRole("navigation", { name: "history" });
+    const bar = screen.getByRole("navigation", { name: "activity" });
     expect(within(bar).getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent)).toEqual([tab]);
   });
 
-  it("draws the Vault's own record under History's head, with no page of its own called Vault audit", async () => {
+  it("draws the Vault's own record under Activity's head, with no page of its own called Vault audit", async () => {
     render(<MemoryRouter initialEntries={[`/vault/audit`]}><App /><Where /></MemoryRouter>);
     expect(await screen.findByText("1,204 key events, record intact", {}, SLOW)).toBeTruthy();
     expect(screen.queryByRole("heading", { level: 1, name: "Vault audit" })).toBeNull();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("History");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Activity");
   });
 });
 
 describe("Advanced", () => {
   const open = () => render(<MemoryRouter><Advanced /></MemoryRouter>);
 
-  it("has a card for System view, the Map, History, Trace and How it works, and none for Audit, the Vault's audit or Agents", async () => {
+  it("has a card for System view, the Map, Activity, Trace and How it works, and none for Audit, the Vault's audit or Agents", async () => {
     open();
     const cards = await screen.findAllByTestId("advanced-card");
     expect(cards.map((c) => [c.querySelector("b")!.textContent, c.getAttribute("href")])).toEqual([
-      ["System view", "/overview"], ["Map", "/grounds"], ["History", "/activity"], ["Trace", "/chat"], ["How it works", "/security"]]);
-    for (const gone of ["Activity", "Audit", "Vault audit", "Agents"]) expect(cards.map((c) => c.querySelector("b")!.textContent)).not.toContain(gone);
+      ["System view", "/overview"], ["Map", "/grounds"], ["Activity", "/activity"], ["Trace", "/chat"], ["How it works", "/security"]]);
+    for (const gone of ["History", "Audit", "Vault audit", "Agents"]) expect(cards.map((c) => c.querySelector("b")!.textContent)).not.toContain(gone);
   });
 });
 

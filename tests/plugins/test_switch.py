@@ -70,8 +70,8 @@ def test_the_settings_file_keeps_exactly_the_keys_the_sentinel_reads_and_the_cop
     assert set(settings_body(store)) == before == SENTINEL_KEYS
     assert sorted(p.name for p in (store.root / "widgets").iterdir()) == ["settings.json", "spec.json", "tools.json"]
     kept = store.root.parent / "switched-off" / "widgets.json"
-    assert kept.is_file(), "the console's own copy, in the policy volume and outside what the sentinel reads as a plugin"
-    assert store.names() == ("widgets",), "the copy is not a plugin"
+    assert kept.is_file(), "the console's own copy, in the policy volume and outside what the sentinel reads as a connector"
+    assert store.names() == ("widgets",), "the copy is not a connector"
     assert store.kept_postures("widgets") == {"get_me": ALLOWED, "create_issue": ASKED, "search_code": OFF}
 
 
@@ -87,7 +87,7 @@ def test_off_then_on_restores_each_tool_to_where_it_stood_an_allow_an_ask_and_an
 
 
 def test_on_asks_the_password_for_what_it_puts_back_and_for_nothing_when_nothing_is_to_come_back(store, lines):
-    assert switch.restored_by_on(store, "widgets") == {}, "a plugin that is on has nothing to put back"
+    assert switch.restored_by_on(store, "widgets") == {}, "a connector that is on has nothing to put back"
     switch.switch_off(store, lines, "widgets")
 
     assert switch.restored_by_on(store, "widgets") == {"get_me": ALLOWED, "create_issue": ASKED}

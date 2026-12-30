@@ -161,11 +161,11 @@ def _secret(server: str, row: Secret) -> list[Problem]:
     out = []
     if row.kind is SecretKind.OAUTH:
         out.append(Problem(BLOCK, f"servers.{server}.secrets.{row.name}.kind",
-                           "asks to sign in to a service as you, which a package may not: only the checked list's plugins do",
+                           "asks to sign in to a service as you, which a package may not: only the checked list's connectors do",
                            "use a token the owner types into the vault"))
     if row.label or row.help:
         out.append(Problem(BLOCK, f"servers.{server}.secrets.{row.name}.{'label' if row.label else 'help'}",
-                           "words the card would show beside a password field as its own, which only the checked list's plugins may set",
+                           "words the card would show beside a password field as its own, which only the checked list's connectors may set",
                            "leave them out: the card names a package's secret by its name"))
     return out
 

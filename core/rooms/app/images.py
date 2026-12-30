@@ -246,7 +246,7 @@ class Images:
         if request.kind != "bundled":
             return {}
         if self._sources is None:
-            raise Refused("no_such_source", "this broker ships no first-party plugin source")
+            raise Refused("no_such_source", "this broker ships no first-party connector source")
         return self._sources(request.ref)
 
     def _recipe(self, kind: str) -> _Recipe:
@@ -273,7 +273,7 @@ class Images:
         header = text.split("\n", 1)[0]
         if python is not None and header != f"# python {python}":
             made = header.removeprefix("# python ") if header.startswith("# python ") else "no Python version"
-            raise Refused("lock_stale", f"the lock shipped for this plugin was made for {made}, and its room now builds on Python {python}, so it is not used; "
+            raise Refused("lock_stale", f"the lock shipped for this connector was made for {made}, and its room now builds on Python {python}, so it is not used; "
                                         "a new lock has to be reviewed and shipped")
         return text
 

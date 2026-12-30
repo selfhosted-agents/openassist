@@ -66,7 +66,7 @@ def test_a_card_is_named_by_its_tool_and_an_install_by_its_headline(door, db_con
     card = _held_irreversible_call(db_conn, trace_id="trace-acts")
     asked = _no_bearer(browser, "POST", f"/api/v1/approvals/{card}/decide", headers=ORIGIN, json={"approve": True, "content_sha256": shown(browser, card)})
     assert _detail(asked) == "Allow Bash once to run git push --force origin main"
-    assert presenceacts.card("Install the plugin `filesystem` 1.2", None) == "Install the plugin filesystem 1.2"
+    assert presenceacts.card("Install the connector `filesystem` 1.2", None) == "Install the connector filesystem 1.2"
 
 
 def test_a_cards_password_field_names_the_act_the_refusal_names(door, db_conn):

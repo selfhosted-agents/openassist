@@ -93,7 +93,7 @@ def test_off_now_and_age_are_shown(world):
     install(store, settings={**SETTINGS, "tools": {**SETTINGS["tools"], "create_issue": "off"}})
     assert get(world)["cards"][0]["off_now"] is True, "turned off since the night: the card says so before the tap"
     store_missing = world.park(span="toolu_gone", tool="mcp__removed__thing", args={})
-    assert [c for c in get(world)["cards"] if c["id"] == store_missing.id][0]["off_now"] is True, "a plugin that is gone is off"
+    assert [c for c in get(world)["cards"] if c["id"] == store_missing.id][0]["off_now"] is True, "a connector that is gone is off"
 
 
 def test_a_tried_card_shows_what_the_agent_said_when_it_did_not_run(world):

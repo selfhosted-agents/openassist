@@ -11,7 +11,7 @@ const AllowSheet = lazy(() => import("./AllowSheet"));
 export const cap = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** What the warning says first; the server's reason follows it. */
-export const WARNING_LINE = "Runs without asking you. Your Send setting still applies, and what one plugin read is still checked before another plugin gets it.";
+export const WARNING_LINE = "Runs without asking you. Your Send setting still applies, and what one connector read is still checked before another connector gets it.";
 export const reasonSentence = (reason: string) => (/[.!?]$/.test(reason) ? cap(reason) : `${cap(reason)}.`);
 
 export function AllowWarning({ tool, posture, reason, onConfirm, onKeep, sheet }: {

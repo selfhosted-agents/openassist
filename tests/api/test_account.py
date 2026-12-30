@@ -1912,8 +1912,8 @@ def test_ask_and_plan_ask_for_the_password_whenever_act_would():
         ("a fetch the sentinel lets through", "web_fetch", "other", None, False, ("allow", "allowed", False)),
         ("private data leaving", "web_fetch", "other", None, False, ("need_approval", "private-data", False)),
         ("a memory write with outside words", "memory_write", "other", None, False, ("need_approval", "tainted-turn-asks", False)),
-        ("a plugin read", "mcp__files__read_file", "plugin_tool", "read", False, ("need_approval", "irreversible-needs-approval", False)),
-        ("a plugin tool labelled destructive", "mcp__files__delete", "plugin_tool", "write", True, ("need_approval", "irreversible-needs-approval", False)),
+        ("a connector read", "mcp__files__read_file", "plugin_tool", "read", False, ("need_approval", "irreversible-needs-approval", False)),
+        ("a connector tool labelled destructive", "mcp__files__delete", "plugin_tool", "write", True, ("need_approval", "irreversible-needs-approval", False)),
     ]
     for what, tool, kind, effect, destructive, (decision, rule, irreversible) in calls:
         row = {"trace_id": "t", "span_id": "s", "tool": tool, "input_sha256": "",

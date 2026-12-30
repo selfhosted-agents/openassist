@@ -16,7 +16,7 @@ from core.spaces.domain.failure import WHY, reason, why
     ("list_issues reported a failure: failed to list issues: GET [link removed]: 403 API rate limit exceeded for user ID 1. []", "other"),
     ("proxmox: its room could not be started: the image could not be pulled", "not_started"),
     ("proxmox: the rooms broker could not be reached ([Errno 61] Connection refused)", "not_started"),
-    ("proxmox: it is off: its files in the plugin store are missing, torn or not from one install", "not_started"),
+    ("proxmox: it is off: its files in the connector store are missing, torn or not from one install", "not_started"),
     ("list_directory on filesystem did not answer: the call took too long", "slow"),
     ("pve_cluster_resources reported a failure: Error: Proxmox API GET /cluster/resources \u2192 fetch failed", "unreachable"),
     ("pve_version reported a failure: Error: Proxmox API GET /version \u2192 fetch failed", "unreachable"),

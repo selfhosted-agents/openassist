@@ -61,7 +61,7 @@ def refusal(plugin: Plugin, tool: str) -> str | None:
         how = {Direction.WRITE: "it changes something", Direction.SEND: "it can carry content out"}.get(direction, "it is not labelled a read")  # type: ignore[arg-type]
         return f"Only a read can be tested, and {tool} is not one: {how}."
     if any(label(advertised) == "destructive" for advertised in plugin.tools if advertised.get("name") == tool):
-        return f"The plugin labels {tool} destructive, so it has no Test even though it is sealed as a read."
+        return f"The connector labels {tool} destructive, so it has no Test even though it is sealed as a read."
     position = dict(plugin.settings.tools).get(tool)
     if position is not Posture.ALLOW:
         word = "Ask" if position is Posture.ASK else "Off"

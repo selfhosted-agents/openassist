@@ -97,7 +97,7 @@ def test_the_provider_and_vault_wrappers_return_the_models(hostd):
     entries = hostd_client.vault_entries()
     assert {type(entry) for entry in entries} == {api.VaultEntry}
     assert {entry.id for entry in entries} == {"api_key:anthropic", "secret:payroll"}
-    assert all("plugin" not in entry for entry in entries), "a secret kept for no plugin answers no `plugin`"
+    assert all("plugin" not in entry for entry in entries), "a secret kept for no connector answers no `connector`"
 
     audit = hostd_client.vault_audit(50)
     assert type(audit) is api.VaultAudit and audit.rows and {type(row) for row in audit.rows} == {api.AuditRow}

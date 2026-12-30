@@ -141,10 +141,10 @@ nav:
       - Approvals and tool settings: manual/approvals.md
       - Memory: manual/memory.md
       - Tasks: manual/tasks.md
-      - Activity (History): manual/activity.md
+      - Activity: manual/activity.md
       - Security screen: manual/security-screen.md
-      - Plugins: manual/plugins.md
-      - Connectors: manual/connectors.md
+      - Connectors: manual/plugins.md
+      - Accounts: manual/connectors.md
       - Chat channels:
           - Discord: manual/discord.md
           - Telegram: manual/telegram.md

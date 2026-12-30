@@ -102,7 +102,7 @@ func TestAPluginThatCannotBeReadWholeIsOffWithTheReason(t *testing.T) {
 			spec := widgetsSpec()
 			spec["identity"] = map[string]string{"name": "gadgets"}
 			plugintest.Tamper(t, root, "widgets", "spec.json", plugintest.Seal(spec))
-		}, "another plugin's"},
+		}, "another connector's"},
 		"a spec that is not an object": {func(root string) {
 			plugintest.Tamper(t, root, "widgets", "spec.json", plugintest.Seal([]string{"x"}))
 		}, "does not parse"},

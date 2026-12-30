@@ -30,17 +30,17 @@ def _grant(rows: tuple[Secret, ...], named: object) -> Secret:
     """The `oauth` secret to connect: the one named, else the plugin's only one."""
     grants = [row for row in rows if row.kind is SecretKind.OAUTH]
     if not grants:
-        raise HTTPException(409, {"error": "nothing_to_connect", "hint": "This plugin holds no Google grant: it needs nothing connected."})
+        raise HTTPException(409, {"error": "nothing_to_connect", "hint": "This connector holds no Google grant: it needs nothing connected."})
     if named is None:
         if len(grants) > 1:
-            raise HTTPException(400, {"error": "secret_required", "hint": f"This plugin has several grants ({', '.join(r.name for r in grants)}): name one."})
+            raise HTTPException(400, {"error": "secret_required", "hint": f"This connector has several grants ({', '.join(r.name for r in grants)}): name one."})
         return grants[0]
     if not isinstance(named, str):
-        raise HTTPException(400, {"error": "bad_secret", "hint": "secret is the name of one of the plugin's grants."})
+        raise HTTPException(400, {"error": "bad_secret", "hint": "secret is the name of one of the connector's grants."})
     for row in grants:
         if row.name == named:
             return row
-    raise HTTPException(404, {"error": "no_such_secret", "hint": f"This plugin has no grant named {named[:64]}."})
+    raise HTTPException(404, {"error": "no_such_secret", "hint": f"This connector has no grant named {named[:64]}."})
 
 
 def _part(grant: Secret, body: dict) -> list[str] | None:
@@ -64,7 +64,7 @@ def _part(grant: Secret, body: dict) -> list[str] | None:
         raise HTTPException(400, {"error": "bad_add", "hint": f"{', '.join(beyond)} is not on this sign-in's card, so it cannot be added. It can be added to only what the card holds: {', '.join(grant.scopes)}."})
     held = HostdVault(hostd_client.connector_status).granted([grant])      # hostd's answer now, not what the page read when it was drawn
     if held is None:
-        raise HTTPException(409, {"error": "not_connected", "hint": "Nothing is signed in for this plugin yet (or what is stored has to be made again): sign in first."})
+        raise HTTPException(409, {"error": "not_connected", "hint": "Nothing is signed in for this connector yet (or what is stored has to be made again): sign in first."})
     if set(add) <= held:
         raise HTTPException(409, {"error": "already_granted", "hint": "That permission is already granted."})
     return [scope for scope in dict.fromkeys([*grant.scopes, *add]) if scope in held or scope in add]
@@ -74,10 +74,10 @@ def _part(grant: Secret, body: dict) -> list[str] | None:
 def connect_plugin(name: str, request: Request, body: dict = Body(default={})) -> dict:
     store = policystore.files()
     if name not in store.names():
-        raise HTTPException(404, {"error": "no_such_plugin", "detail": "No plugin by that name."})
+        raise HTTPException(404, {"error": "no_such_plugin", "detail": "No connector by that name."})
     held = store.read(name)
     if held is None:
-        raise HTTPException(409, {"error": "plugin_off", "hint": "This plugin is off: its files are missing, torn or not from one install."})
+        raise HTTPException(409, {"error": "plugin_off", "hint": "This connector is off: its files are missing, torn or not from one install."})
     grant = _grant(held.spec.secrets or (), (body or {}).get("secret"))
     part = _part(grant, body or {})
     try:

@@ -621,7 +621,7 @@ def file_plugin_install(conn: sqlite3.Connection, *, trace: str, job: str, plugi
     cards for the plugin are withdrawn in the same transaction; a decided card is never touched.
     """
     if rule not in PLUGIN_CARDS:
-        raise ValueError(f"{rule} is not a plugin install card")
+        raise ValueError(f"{rule} is not a connector install card")
     if conn.in_transaction:
         conn.commit()
     conn.execute("BEGIN IMMEDIATE")                       # the write lock before the read: two installs of one plugin cannot both see none

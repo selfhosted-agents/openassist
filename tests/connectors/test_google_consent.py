@@ -29,7 +29,7 @@ def google() -> dict:
 
 def test_the_consent_asks_for_gmail_readonly_compose_and_send_and_calendar_readonly_and_nothing_wider():
     raw = google()
-    assert raw["scopes"] == THE_FOUR, "the consent is these four, in this order, and nothing wider: the plugin's send tool fails without `gmail.send`"
+    assert raw["scopes"] == THE_FOUR, "the consent is these four, in this order, and nothing wider: the connector's send tool fails without `gmail.send`"
     assert raw["scopes_verbatim"] is True
 
 
@@ -130,7 +130,7 @@ def test_hostd_asks_google_for_the_scopes_the_card_shows_and_reads_the_account_f
     monkeypatch.setenv("OPENASSIST_GOOGLE_CLIENT_SECRET", "sec")
     assert tuple(hostd_server._oauth_client("google")["scopes"]) == tuple(google()["scopes"])
     assert connectors.API_HOSTS["google"] == f"https://{google()['api_host']}"
-    assert "google" in connectors.ACCOUNT_PROBE, "the plugin's credentials file is named by the account, which is probed on connect"
+    assert "google" in connectors.ACCOUNT_PROBE, "the connector's credentials file is named by the account, which is probed on connect"
 
 
 def test_it_is_the_one_consent_and_syncs_nothing():

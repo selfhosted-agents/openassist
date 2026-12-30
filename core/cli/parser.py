@@ -54,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_connect = sub.add_parser(
         "connect", help="connect an outside account, after reading what it may do")
     p_connect.add_argument("slug", nargs="?", default=None,
-                           help="which connector; omit to list them")
+                           help="which account; omit to list them")
     p_connect.add_argument("--setup", action="store_true",
                            help="what Google needs from you first, once")
     p_connect.add_argument("--disconnect", action="store_true",
@@ -216,24 +216,24 @@ def build_parser() -> argparse.ArgumentParser:
                         help="import: print what would change and write nothing, snapshot included")
     memory.set_defaults(func=_cmd_memory)
 
-    plugins = sub.add_parser("plugins", help="plugins: validate, pack and pin a package you wrote; install one, or seed a checked one (run in the console)")
+    plugins = sub.add_parser("plugins", help="plugins (called connectors in the console): validate, pack and pin a package you wrote; install one, or seed a checked one (run in the console)")
     plugins.add_argument("action", metavar="{validate,pack,pin,install,seed}",
                          help="validate <dir|tgz>: the checks an install makes, offline; pack <dir>: the tarball, the same bytes on any machine; "
                               "pin <https url>: download, validate and print the source line; install <source>: through the console's card; "
-                              "seed NAME: install a checked plugin")
+                              "seed NAME: install a checked connector")
     plugins.add_argument("target", nargs="?", default=None,
                          help="validate: a package folder or .tgz; pack: a folder; pin: an https URL; install: checked:, registry: or package: source; "
-                              "seed: the checked plugin's name")
+                              "seed: the checked connector's name")
     plugins.add_argument("--json", action="store_true", help="validate: print the result as one JSON object, for CI")
     plugins.add_argument("--out", default=None, help="pack: the folder the .tgz is written to (the current one by default; never under "
                                                          "io.openassist/ or skills/)")
     plugins.add_argument("--allow-file", action="append", default=None, metavar="PATH",
                          help="validate, pack: ship this one file although its name or text looks like a credential; repeat per file, "
                               "and pack says so loudly. Never a link or an archive")
-    plugins.add_argument("--folder", default=None, help="seed, install: the host directory the plugin is given (absolute)")
+    plugins.add_argument("--folder", default=None, help="seed, install: the host directory the connector is given (absolute)")
     plugins.add_argument("--mode", choices=["ro", "rw"], default=None,
-                         help="seed, install: with --folder, the folder's mode; never wider than the plugin declared")
-    plugins.add_argument("--yes", action="store_true", help="seed only: answer the checked plugin's card yes; the card is printed whole first. "
+                         help="seed, install: with --folder, the folder's mode; never wider than the connector declared")
+    plugins.add_argument("--yes", action="store_true", help="seed only: answer the checked connector's card yes; the card is printed whole first. "
                               "install never takes it: a package or registry server is answered by you, at the card")
     plugins.set_defaults(func=_cmd_plugins)
 

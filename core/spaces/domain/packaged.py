@@ -23,7 +23,7 @@ def refusals(space: Space) -> list[tuple[str, str, str]]:
                else "name the space with a letter first and at most 32 characters, and write that name as the area too")
         out.append(("memory.area", f"is {space.area}, not the space's own name, and a package's space may name no other area", fix))
     if space.files:
-        out.append(("files", "turns on the indexing of a plugin's folders, which a package's space may not",
+        out.append(("files", "turns on the indexing of a connector's folders, which a package's space may not",
                     "leave files out: only a space of the checked list or a template reads folders"))
     if feeds := sorted({str(block.feed) for block in space.blocks if block.feed in FILE_FEEDS}):
         out.append(("blocks.feed", f"{', '.join(feeds)} is a feed of files, which a package's space may not draw", "use the chats or memory feed"))

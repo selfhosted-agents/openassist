@@ -28,7 +28,7 @@ OWED = {
 #: route -> what keeps it small without a page.
 BOUNDED = {
     "/chat-folders": "folders the owner made by hand", "/models/roles": "the fixed roles", "/models/resolved": "the fixed roles",
-    "/plugins": "plugins the owner installed",
+    "/plugins": "connectors the owner installed",
     "/plugins/checked": "the checked list the build ships", "/rooms": "the rooms that are running now", "/spaces": "spaces the owner made",
     "/spaces/presets": "the presets the build ships", "/spaces/summary": "one row for each space the owner made", "/spaces/templates": "the templates the build ships", "/tokens": "tokens the owner made by hand",
     "/memory/search": "the best few matches of one query: `limit` is its whole answer",

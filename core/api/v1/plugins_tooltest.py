@@ -99,7 +99,7 @@ def _written(said: Any) -> Any:
 def run_tool_test(name: str, tool: str, request: Request, body: Any = Body(default=None)) -> dict:
     if _base.supplied_token(request):
         raise HTTPException(403, {"error": "session_required",
-                                  "detail": "A tool is tested from the plugin's page in a signed-in browser, not with a bearer."})
+                                  "detail": "A tool is tested from the connector's page in a signed-in browser, not with a bearer."})
     args = body.get("args", {}) if isinstance(body, dict) else None
     wired = plugins_pages.collaborators(request.app.state.openassist_db)
     try:

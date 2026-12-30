@@ -485,8 +485,8 @@ def test_a_resumed_approved_mcp_call_runs_on_the_server_that_advertised_it(
     tool_messages = [m for m in client.seen[0] if m.get("role") == "tool"]
     assert tool_messages and "noon UTC" in tool_messages[0]["content"]
     assert tool_messages[0]["content"].startswith(
-        "[Source 1]\nOutput of get_time from the demo plugin."), (
-        "a resumed plugin call hands the model its answer as fenced data too")
+        "[Source 1]\nOutput of get_time from the demo connector."), (
+        "a resumed connector call hands the model its answer as fenced data too")
 
 
 def test_a_resumed_call_the_guard_will_not_verify_does_not_run(brain, monkeypatch):

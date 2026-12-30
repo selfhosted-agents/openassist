@@ -51,7 +51,7 @@ def tokens(text: str) -> int:
 
 
 def install(plugins: int, tools: int, summary: int = 60) -> list[tuple[str, list]]:
-    return [(f"plugin{p:02d}", [(f"p{p}_tool_{t:02d}_name", f"Does the number {t} thing for plugin {p}", t % 3 == 0) for t in range(tools)])
+    return [(f"plugin{p:02d}", [(f"p{p}_tool_{t:02d}_name", f"Does the number {t} thing for connector {p}", t % 3 == 0) for t in range(tools)])
             for p in range(plugins)]
 
 
@@ -67,7 +67,7 @@ def test_the_catalogue_is_in_the_searchs_own_description_one_sorted_line_per_plu
     spec = held.specs[0]
     assert spec["function"]["name"] == mcptools.SEARCH and spec["source"] == "mcp"
     assert catalogue_of(held) == ["acme (8 tools): list_things, create_issue, get_thing, update_issue, search_things, get_file, fork_repo, add_comment — Things and issues for you",
-                                  "zeta (1 tool): ping"], "sorted by plugin, a tool's own order, the summary one line, a plugin with none says none"
+                                  "zeta (1 tool): ping"], "sorted by connector, a tool's own order, the summary one line, a connector with none says none"
     assert "queries" in spec["function"]["parameters"]["properties"] and "gmail search inbox" in spec["function"]["description"]
 
 
@@ -105,24 +105,24 @@ def test_a_plugin_that_cannot_start_a_room_is_in_no_part_of_it():
 
 @pytest.mark.parametrize("plugins, tools, budget", [(3, 5, 1500), (6, 12, 1500), (6, 46, 1500), (12, 30, 600), (40, 8, 409), (120, 20, 300), (1, 200, 40)])
 def test_the_catalogue_is_inside_its_budget_whatever_the_install(plugins, tools, budget):
-    said = {name: ([n for n, *_ in made], "A one line summary of what this plugin is for, " * 3) for name, made in install(plugins, tools)}
+    said = {name: ([n for n, *_ in made], "A one line summary of what this connector is for, " * 3) for name, made in install(plugins, tools)}
     text = discovery.catalogue(said, budget)
     assert tokens(text) <= budget, f"{tokens(text)} tokens over {budget}"
-    assert text.splitlines()[0].startswith("plugin00") or text.startswith("plugin00"), "sorted from the first plugin"
+    assert text.splitlines()[0].startswith("plugin00") or text.startswith("plugin00"), "sorted from the first connector"
 
 
 def test_the_ladder_takes_the_summary_off_the_largest_line_first_then_its_names_then_counts_it():
-    plugins = {"big": ([f"tool_{n}" for n in range(12)], "A big plugin"), "small": (["a", "b"], "A small plugin")}
+    plugins = {"big": ([f"tool_{n}" for n in range(12)], "A big connector"), "small": (["a", "b"], "A small connector")}
     whole = discovery.catalogue(plugins, 1500)
-    assert whole.splitlines() == ["big (12 tools): tool_0, tool_1, tool_2, tool_3, tool_4, tool_5, tool_6, tool_7, tool_8, tool_9, tool_10, tool_11 — A big plugin",
-                                  "small (2 tools): a, b — A small plugin"]
+    assert whole.splitlines() == ["big (12 tools): tool_0, tool_1, tool_2, tool_3, tool_4, tool_5, tool_6, tool_7, tool_8, tool_9, tool_10, tool_11 — A big connector",
+                                  "small (2 tools): a, b — A small connector"]
     just_under = discovery.catalogue(plugins, tokens(whole) - 1)
-    assert just_under.splitlines()[0].endswith("tool_11") and just_under.splitlines()[1].endswith("A small plugin"), "the largest line lost its summary, the small one kept it"
+    assert just_under.splitlines()[0].endswith("tool_11") and just_under.splitlines()[1].endswith("A small connector"), "the largest line lost its summary, the small one kept it"
     counted = discovery.catalogue(plugins, tokens("big (12 tools)\nsmall (2 tools)"))
-    assert counted.splitlines() == ["big (12 tools)", "small (2 tools)"], "each plugin is at least its name and its count while they fit"
+    assert counted.splitlines() == ["big (12 tools)", "small (2 tools)"], "each connector is at least its name and its count while they fit"
     shrunk = discovery.catalogue(plugins, tokens("big (12 tools)\nsmall (2 tools): a, b"))
     assert shrunk.splitlines() == ["big (12 tools)", "small (2 tools): a, b"], "the big one is counted before the small one is touched, and then the small one's summary goes first"
-    assert discovery.catalogue(plugins, 1) == "big (12 tools)\n+1 more plugins", "below that, plugins leave from the end and the line says how many"
+    assert discovery.catalogue(plugins, 1) == "big (12 tools)\n+1 more connectors", "below that, connectors leave from the end and the line says how many"
 
 
 def test_a_long_line_names_twelve_tools_and_counts_the_rest():
@@ -165,7 +165,7 @@ def test_a_posture_flip_changes_the_catalogue_once(world):  # noqa: F811
     held = mcptools.attach(store=world.store)
     held.defer()
     assert catalogue_of(held) == ["widgets (1 tool): get_me"]
-    assert [spec["function"]["name"] for spec in held.specs[1:]] == [], "a plugin that holds no folder pins nothing"
+    assert [spec["function"]["name"] for spec in held.specs[1:]] == [], "a connector that holds no folder pins nothing"
 
 
 def deferred(*plugins, **kw) -> mcptools.Attached:
@@ -218,7 +218,7 @@ def test_a_plugin_that_matched_without_a_tool_is_named_with_its_tools_and_nothin
 
     answer = held.find({"queries": ["net worth"]})
 
-    assert names(held) == before, "a plugin alone loads nothing"
+    assert names(held) == before, "a connector alone loads nothing"
     assert "matched ledger and no tool" in answer and "mcp__ledger__get_accounts" in answer and "Search by a tool's exact name" in answer and "acme" not in answer
     loaded = held.find({"queries": ["create_transaction"]})
     assert names(held) == before + ["ledger__create_transaction"] and "[loaded]" in loaded, "a second search by exact name loads it"
@@ -294,7 +294,7 @@ def test_a_call_to_a_held_back_tool_loads_it_and_runs_nothing_and_the_next_call_
 
     assert said == "Loaded mcp__acme__fork_repo; call it again with arguments that fit its schema." and "acme__fork_repo" in names(held)
     assert held.heal("mcp__acme__fork_repo") == "", "listed now: the repeat is no heal, so it reaches the sentinel like any call"
-    assert held.heal("mcp__acme__no_such_tool") == "" and held.heal("recall_output") == "", "only a real plugin tool of this run"
+    assert held.heal("mcp__acme__no_such_tool") == "" and held.heal("recall_output") == "", "only a real connector tool of this run"
 
 
 def test_a_held_back_tools_first_call_runs_when_its_arguments_fit_the_schema_just_loaded():
@@ -368,12 +368,12 @@ def three_plugins() -> list[tuple[str, list]]:
 def test_no_read_is_pinned_without_a_folder_and_what_the_conversation_called_is_carried():
     fresh = attached(*three_plugins())
     fresh.defer()
-    assert fresh._shown == [], "a pin is paid on every call; a plugin read the owner gave no folder waits in the catalogue"
+    assert fresh._shown == [], "a pin is paid on every call; a connector read the owner gave no folder waits in the catalogue"
 
     again = attached(*three_plugins())
     again.defer([[("mcp__bb__write_it", True), ("mcp__gone__x", True)], [("mcp__bb__write_it", True), ("mcp__cc__read_4", True)]])
     assert [n.removeprefix("mcp__") for n in again._shown] == ["bb__write_it", "cc__read_4"], (
-        "what was called is carried, first called first, once, and a tool the plugin no longer has is not listed")
+        "what was called is carried, first called first, once, and a tool the connector no longer has is not listed")
 
 
 def test_a_conversation_that_called_eighteen_tools_can_still_load_a_new_one_and_call_it():
@@ -550,9 +550,9 @@ def test_the_spaces_tools_are_in_the_list_whole_and_lead_it_and_the_others_are_h
     held.defer()
     listed = names(held)
 
-    assert listed[0] == mcptools.SEARCH and listed[1:7] == [f"files__file_tool_{n:02d}" for n in range(6)], "every tool of the space, first, in the plugin's own order"
-    assert "acme__fork_repo" not in listed, "a plugin outside the space is still searched for"
-    assert not any(line.startswith("files ") for line in catalogue_of(held)), "the space's plugin is no part of the catalogue"
+    assert listed[0] == mcptools.SEARCH and listed[1:7] == [f"files__file_tool_{n:02d}" for n in range(6)], "every tool of the space, first, in the connector's own order"
+    assert "acme__fork_repo" not in listed, "a connector outside the space is still searched for"
+    assert not any(line.startswith("files ") for line in catalogue_of(held)), "the space's connector is no part of the catalogue"
 
 
 def test_a_run_whose_only_plugins_are_the_spaces_has_no_tool_search_however_many_tools_it_has():

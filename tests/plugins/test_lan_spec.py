@@ -174,7 +174,7 @@ def test_the_card_names_the_entry_in_can_and_in_its_own_list_and_does_not_widen_
     text = installcard.text(card)
     assert "reach node1.home.arpa on your own network, at 10.123.0.10 port 8006" in text
     assert "checked at each start, the host's certificate must have this fingerprint: ab:ab:ab:ab" in text, "what is checked and when, not what was read"
-    assert "this host's certificate:" not in text and "is accepted" not in text, "no claim about what else the room trusts: a runtime's own roots stay, and a plugin's code can turn verification off"
+    assert "this host's certificate:" not in text and "is accepted" not in text, "no claim about what else the room trusts: a runtime's own roots stay, and a connector's code can turn verification off"
 
 
 def test_a_plugin_that_reaches_only_the_owners_network_says_so_and_not_that_it_reaches_no_host(tmp_path):

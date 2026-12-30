@@ -70,7 +70,7 @@ def load(directory: Path | None = None, lab: lab_file.Lab | None = None, plugins
         owner = lab if lab is not None else lab_file.read()
         found = {row["name"]: _listed(row, owner, plugins) for row in rows if isinstance(row, dict)}
         if len(found) != len(rows):
-            raise ValueError("checked list: each plugin is an object and is listed once")
+            raise ValueError("checked list: each connector is an object and is listed once")
     except (OSError, ValueError, KeyError) as exc:
         why = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
         raise StoreError(f"the checked list could not be read ({why})") from None

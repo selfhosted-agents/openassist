@@ -216,7 +216,7 @@ def test_a_plugin_that_cannot_be_read_whole_might_use_the_grant_so_the_grant_is_
     world.removal.remove("widgets")
 
     assert world.grants.withdrawn == []
-    assert world.rooms.dropped == ([KEY] if torn != "spec" else []), "an image is kept for a plugin whose spec cannot say it runs another"
+    assert world.rooms.dropped == ([KEY] if torn != "spec" else []), "an image is kept for a connector whose spec cannot say it runs another"
 
 
 def test_a_plugin_whose_other_files_are_gone_but_whose_spec_is_whole_is_counted_by_what_the_spec_names(world):
@@ -499,7 +499,7 @@ def test_a_vault_that_cannot_be_asked_leaves_the_tokens_kept_for_the_plugin_alon
 
     done = world.removal.remove("widgets")
 
-    assert "widgets" not in world.store.names(), "the plugin is removed whatever the vault says"
+    assert "widgets" not in world.store.names(), "the connector is removed whatever the vault says"
     (left,) = [item for item in done.left if item.step == "tokens"]
     assert "not forgotten" in left.says and "own source alone" in left.says and "forget them in the Vault" in left.says
     assert world.vault.keeps[("widgets", "checked:widgets")] == {"widgets-token"}

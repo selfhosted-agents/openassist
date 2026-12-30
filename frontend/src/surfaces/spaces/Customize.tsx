@@ -50,7 +50,7 @@ function noteOf(block: SpaceBlockDef, view: SpaceBlocks, plugins: Plugins, files
   if (block.feed?.startsWith("files-")) return CUSTOMIZE.files(files ? plugins.of(files).title : "Files");
   if (block.feed) return CUSTOMIZE.here;
   const rule = view.watch.find((w) => w.id === block.from);
-  return CUSTOMIZE.from(rule ? plugins.of(rule.plugin).title : "a plugin");
+  return CUSTOMIZE.from(rule ? plugins.of(rule.plugin).title : "a connector");
 }
 
 function Moves({ block, index, count, arrange }: { block: SpaceBlockDef; index: number; count: number; arrange: Arrange }) {

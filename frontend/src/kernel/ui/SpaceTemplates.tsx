@@ -51,7 +51,7 @@ export function TemplateRadio({ template, on, onPick }: { template: SpaceTemplat
 /** The homelab pack's templates: they bring plugins that need services on your own network, so they are folded under one group wherever templates are offered. */
 export const TEMPLATE_PACK = {
   title: "Homelab pack",
-  line: "These bring plugins that need services on your own network, such as a Proxmox server or a budgeting app. Without them they show nothing.",
+  line: "These bring connectors that need services on your own network, such as a Proxmox server or a budgeting app. Without them they show nothing.",
   count: (n: number) => `${n} template${n === 1 ? "" : "s"}`,
 };
 

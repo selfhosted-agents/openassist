@@ -68,7 +68,7 @@ describe("a write refused on a read-only folder", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("draws no button on an old chat whose folder is no longer that read-only folder: it leads to the plugin's folders", async () => {
+  it("draws no button on an old chat whose folder is no longer that read-only folder: it leads to the connector's folders", async () => {
     serve(undefined, FOLDERS.map((f) => (f.path === "/mnt/notes" ? { ...f, host_dir: "/Users/example/other" } : f)));
     show([denied()]);
     expect(await screen.findByRole("link", { name: "Open folders" })).toBeTruthy();
@@ -155,7 +155,7 @@ describe("a write refused on a read-only folder", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(`Not saved: you cancelled “${act}”.`));
   });
 
-  it("offers nothing to widen when the server named no folder it may widen: it leads to the plugin's folders instead", () => {
+  it("offers nothing to widen when the server named no folder it may widen: it leads to the connector's folders instead", () => {
     const { folder: _folder, ...plain } = NOTICE;
     show([denied({ notice: { ...plain, fix: { label: "Open folders", href: "/plugins/filesystem" } } })]);
     expect(screen.queryByRole("button")).toBeNull();
@@ -206,19 +206,19 @@ describe("system notice", () => {
   const step = (over: Record<string, unknown> = {}) => ({ kind: "tool_call", tool: "mcp__github__search_issues", allowed: 1, status: "error", says: "GitHub API error: 401 Bad credentials", ...over });
 
   describe("what a failed call becomes", () => {
-    it("is a credential notice for a refused token, once per plugin, and nothing for a call that worked or was refused", () => {
+    it("is a credential notice for a refused token, once per connector, and nothing for a call that worked or was refused", () => {
       expect(noticesOf([step(), step({ tool: "mcp__github__get_me" })] as never).map((n) => [n.kind, n.plugin])).toEqual([["credential", "github"]]);
       expect(noticesOf([step({ status: "ok" }), step({ allowed: 0, status: "denied" }), step({ status: "needs_approval" })] as never)).toEqual([]);
       expect(noticesOf([step({ tool: "bash" }), step({ says: "timed out" })] as never)).toEqual([]);
       expect(noticesOf(undefined)).toEqual([]);
     });
 
-    it("is a folder notice for a path outside the folders a files plugin was given", () => {
+    it("is a folder notice for a path outside the folders a files connector was given", () => {
       expect(noticesOf([step({ tool: "mcp__filesystem__list_directory", says: "Access denied - path outside allowed directories: /etc not in /mnt/workspace" })] as never)
         .map((n) => [n.kind, n.plugin])).toEqual([["folder", "filesystem"]]);
     });
 
-    it("is nothing for a folder the plugin was given under another name: the server said so with `folder_elsewhere` and told the model the path", () => {
+    it("is nothing for a folder the connector was given under another name: the server said so with `folder_elsewhere` and told the model the path", () => {
       expect(noticesOf([step({ tool: "mcp__filesystem__list_directory", reason: "folder_elsewhere",
         says: "Access denied - path outside allowed directories: /Downloads not in /mnt" })] as never)).toEqual([]);
     });
@@ -227,7 +227,7 @@ describe("system notice", () => {
   describe("the platform's own notice", () => {
     const NOTICE = { kind: "credential", code: "credential_refused", plugin: "github", tool: "search_issues", what: "GitHub rejected the token. Nothing was retried.", fix: { label: "Replace token", href: "/plugins/github" } };
 
-    it("is drawn from the step's `notice`, with its sentence and its one fix, whatever the plugin's text said, once per plugin and kind", () => {
+    it("is drawn from the step's `notice`, with its sentence and its one fix, whatever the connector's text said, once per connector and kind", () => {
       const rows = [step({ notice: NOTICE, says: "something else entirely" }), step({ notice: NOTICE, tool: "mcp__github__get_me" })];
       expect(noticesOf(rows as never)).toHaveLength(1);
       render(<MemoryRouter><SystemNotices rows={rows as never} /></MemoryRouter>);
@@ -247,7 +247,7 @@ describe("system notice", () => {
   });
 
   describe("the notice", () => {
-    it("says it is OpenAssist's, names the plugin by its title, never draws the plugin's own error text, and leads to the fix", () => {
+    it("says it is OpenAssist's, names the connector by its title, never draws the connector's own error text, and leads to the fix", () => {
       render(<MemoryRouter><SystemNotices rows={[step()] as never} /></MemoryRouter>);
       const note = screen.getByTestId("system-notice");
       expect(note.textContent).toContain("From OpenAssist, not the model");
@@ -257,7 +257,7 @@ describe("system notice", () => {
       expect(screen.getByRole("link", { name: "Replace token" }).getAttribute("href")).toBe("/vault");
     });
 
-    it("leads a folder notice to the plugin, where the folders are added", () => {
+    it("leads a folder notice to the connector, where the folders are added", () => {
       render(<MemoryRouter><SystemNotices rows={[step({ tool: "mcp__filesystem__read_file", says: "path outside allowed directories" })] as never} /></MemoryRouter>);
       expect(screen.getByTestId("system-notice").getAttribute("data-kind")).toBe("folder");
       expect(screen.getByRole("link", { name: "Add folder" }).getAttribute("href")).toBe("/plugins/filesystem?pick=folder#plugin-files");

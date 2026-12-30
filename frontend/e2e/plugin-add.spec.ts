@@ -23,13 +23,13 @@ test("PA1 the Marketplace is the one add page: a server the registry search foun
 
   await page.goto("/app/plugins/add");
   await expect(page).toHaveURL(/\/app\/plugins\/marketplace$/);
-  const source = page.getByRole("group", { name: "Where plugins come from" });
+  const source = page.getByRole("group", { name: "Where connectors come from" });
   for (const name of ["All", "Checked list", "MCP registry", "Packages", "GitHub"]) await expectOnScreen(page, source.getByRole("button", { name, exact: true }), `the ${name} source`);
   await shot(page, info, "1-marketplace");
 
   // The registry: searched by name from the one box; the filter and the words are in the address, so a refresh lands on the same search.
   await source.getByRole("button", { name: "MCP registry", exact: true }).click();
-  await page.getByRole("searchbox", { name: "Search plugins" }).fill("server");
+  await page.getByRole("searchbox", { name: "Search connectors" }).fill("server");
   await expect(page).toHaveURL(/\/app\/plugins\/marketplace\?source=registry&q=server$/);
   await page.reload();
   const add = page.getByRole("button", { name: `Add ${SERVER.name}` });

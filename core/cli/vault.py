@@ -111,7 +111,7 @@ def _status(args: argparse.Namespace) -> int:
     held = [(mount, path) for mount in vault_mod.mounts() for path in store.list(mount)]
     if not held:
         print("  nothing stored yet.")
-        print("  a connector's credential arrives here the first time it is read.")
+        print("  an account's credential arrives here the first time it is read.")
         return 0
     print(f"  {'mount':<24} {'name':<14} {'state':<9} {'version':<8} written")
     for mount, path in held:

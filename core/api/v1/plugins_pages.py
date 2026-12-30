@@ -118,7 +118,7 @@ def plugin_detail(name: str, request: Request) -> dict:
     wired = collaborators(request.app.state.openassist_db)
     page = _pages(request, wired).one(name, _activity(request, {name}))
     if page is None:
-        raise HTTPException(404, {"error": "no_such_plugin", "detail": "No plugin by that name."})
+        raise HTTPException(404, {"error": "no_such_plugin", "detail": "No connector by that name."})
     request.app.state.plugin_prepare.glance(name)
     return _with_image(request, name, page)
 
@@ -127,7 +127,7 @@ def plugin_detail(name: str, request: Request) -> dict:
 def plugin_prepare(name: str, request: Request) -> dict:
     """Try again to make the plugin's image ready (`Try again` on its page): `{image: {state, says?} | null}`, null when it is held."""
     if name not in policystore.files().names():
-        raise HTTPException(404, {"error": "no_such_plugin", "detail": "No plugin by that name."})
+        raise HTTPException(404, {"error": "no_such_plugin", "detail": "No connector by that name."})
     request.app.state.plugin_prepare.kick(name, force=True)
     state = request.app.state.plugin_prepare.state(name)
     return {"image": state.to_dict() if state is not None else None}

@@ -153,7 +153,7 @@ def test_a_readers_report_reaches_the_parent_fenced_and_taints_it(room, chained,
     said, reason = join_mod.answer(conn, parent, {"tasks": [reader]}, seconds_left=None, stopped=lambda: False)
 
     assert reason is None
-    assert 'Report of the reader that read a plugin for: time check' in said
+    assert 'Report of the reader that read a connector for: time check' in said
     assert opens(said, "task", "report") and not opens(said, "reader", "report"), "its own fence is defused inside the one the join writes"
     assert said.index("<plugin-output") < said.index("answer to") < said.index("</plugin-output")
     assert _posture_internet(conn, reader) == 1 and _posture_internet(conn, parent) == 1
@@ -198,7 +198,7 @@ def test_the_next_turn_is_handed_every_childs_report_as_a_fenced_tool_result_and
         assert told in [m["content"] for m in results], "the stored row, fenced under the conversation's own mark"
         assert told.rstrip().endswith(fence.close_tag(fence.token(conversation))), "inside the conversation's own fence"
         assert tools_mod.DATA_BANNER in told and opens(told, "task", "report") and not opens(told, "reader", "report")
-        assert ("Report of the reader that read a plugin for" in told) == (trace == reader)
+        assert ("Report of the reader that read a connector for" in told) == (trace == reader)
     for message in replayed:
         assert not (message["role"] == "assistant" and "Background" in message["content"]), "nothing of a report is in the assistant's own voice"
     calls = {c["id"] for m in replayed for c in m.get("tool_calls") or []}

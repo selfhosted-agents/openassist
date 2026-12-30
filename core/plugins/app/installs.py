@@ -104,7 +104,7 @@ def _early(kept: Install, said: str) -> str:
     """The sentence for a tap that came before the install waited: what the owner does next is to add the plugin again, or to tap Update again."""
     if kept.update:
         return f"This update {said}, so nothing was updated. Tap Update again."
-    return f"This install {said}, so nothing was installed. Add the plugin again."
+    return f"This install {said}, so nothing was installed. Add the connector again."
 
 
 @dataclass(frozen=True)
@@ -216,7 +216,7 @@ class Installs:
             kept = self._installs.get(install_id)
             if kept is None:
                 raise InstallError("This console does not remember the install this card belongs to, so nothing was installed. "
-                                   "Add the plugin again.")
+                                   "Add the connector again.")
             if kept.state == INSTALLING:
                 # Filed but not yet waiting: the tap is early; `settle` ends the install when it waits.
                 kept.early.add(card_id)

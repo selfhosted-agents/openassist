@@ -77,7 +77,7 @@ def test_a_number_is_posted_as_written_and_never_ahead_of_a_string(posted):
     with capability_mod.use("turn-cap"):
         _attached("gmail-mcp", json.dumps(rest)).call("mcp__gmail-mcp__read_message", {})
     assert posted[0][1] == {"plugin": "gmail-mcp", "strings": ["id-a", "id-b", "20.0", "false"], "numbers": ["20.0", "0.25", "4417029"]}, \
-        "a number goes as the plugin wrote it, apart from a string of the same text; NaN is no text"
+        "a number goes as the connector wrote it, apart from a string of the same text; NaN is no text"
 
 
 def test_a_failure_and_a_turn_with_no_capability_post_nothing(posted):
@@ -85,7 +85,7 @@ def test_a_failure_and_a_turn_with_no_capability_post_nothing(posted):
         _attached("gmail-mcp", "read_message reported a failure: no such message", fails=True).call(
             "mcp__gmail-mcp__read_message", {})
     _attached("gmail-mcp", '{"id": "18f3a9c2"}').call("mcp__gmail-mcp__read_message", {})
-    assert posted == [], "a failure sentence is not the plugin's answer, and with no capability there is no one to post as"
+    assert posted == [], "a failure sentence is not the connector's answer, and with no capability there is no one to post as"
 
 
 def test_a_post_is_cut_to_what_the_sentinel_takes_and_a_post_that_fails_changes_nothing(posted, monkeypatch):

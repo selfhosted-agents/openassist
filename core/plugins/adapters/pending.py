@@ -35,7 +35,7 @@ def _listed(name: str, body: object) -> Listed:
         raise ValueError("pending: version 1")
     entry = parse_entry(parts["entry"])
     if entry.name != name:
-        raise ValueError("pending: the entry is another plugin's")
+        raise ValueError("pending: the entry is another connector's")
     return Listed(entry, source_digest(parts["entry"]), parts["entry"])
 
 

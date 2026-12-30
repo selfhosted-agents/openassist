@@ -28,11 +28,11 @@ beforeEach(() => {
 
 describe("the private chip", () => {
   it("says what changed for the owner (m19), with what it read and why in its tooltip", async () => {
-    reads = [["your notes or mail", "the github plugin"]];
+    reads = [["your notes or mail", "the github connector"]];
     render(<PrivateChip session="s1" />);
     const chip = await screen.findByTestId("private-chip");
     expect(chip.textContent).toContain("Private · writes and sends ask first in this chat");
-    expect(chip.getAttribute("title")).toContain("your notes or mail; the github plugin");
+    expect(chip.getAttribute("title")).toContain("your notes or mail; the github connector");
     expect(chip.getAttribute("title")).toContain("Start clean");
     expect(chip.getAttribute("title"), "a cloud reader on the chat's own provider may read pages").not.toContain("only a model on this machine");
     expect(chip.getAttribute("title")).toContain("fixed question");

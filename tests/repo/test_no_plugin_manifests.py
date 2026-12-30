@@ -33,5 +33,5 @@ def test_no_make_target_locks_a_pip_closure_and_no_compose_service_builds_one():
 def test_the_policy_names_no_tool_of_a_manifest_lane():
     policy = json.loads((ROOT / "config" / "policy.json").read_text(encoding="utf-8"))
     names = {*policy["allow"], *policy["irreversible_tools"]}
-    assert not [name for name in names if name.startswith("mcp__")], "a plugin tool is decided by the plugin store's posture"
+    assert not [name for name in names if name.startswith("mcp__")], "a connector tool is decided by the connector store's posture"
     assert "bash" in names and "memory_edit_head" in names             # control: the lists are read

@@ -56,7 +56,7 @@ export function planFor(width: number, rooms: readonly RoomInput[]): Plan {
   const backs: { id: Lot["id"]; kind: Kind; name: string }[] = [
     { id: "box", kind: "box", name: "Box" },
     ...shown.map((room) => ({ id: `room:${room.name}` as PlaceId, kind: "room" as const, name: room.title })),
-    hidden ? { id: "more" as const, kind: "more" as const, name: `${hidden} more` } : { id: "add" as const, kind: "add" as const, name: "Add a plugin" },
+    hidden ? { id: "more" as const, kind: "more" as const, name: `${hidden} more` } : { id: "add" as const, kind: "add" as const, name: "Add a connector" },
   ];
   const backRows = Math.ceil(backs.length / cols);
 

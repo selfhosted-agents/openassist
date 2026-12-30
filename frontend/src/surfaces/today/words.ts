@@ -95,7 +95,7 @@ export const REV = { approvals: "approvals", events: "events", ledger: "ledger",
 
 /** What each read is called when it fails: "Could not read <what>: <why>". */
 export const READS = {
-  approvals: "what is waiting on you", parked: "what your tasks kept for you", plugins: "your plugins", ran: "today's tool calls",
+  approvals: "what is waiting on you", parked: "what your tasks kept for you", plugins: "your connectors", ran: "today's tool calls",
   spend: "today's spend", cap: "the day's cap", changes: "today's memory changes",
   analyst: "the analyst's findings", briefs: "what your tasks said", spaces: "your spaces", strip: "your goals and ideas", skills: "the new skills",
 } as const;
@@ -177,10 +177,10 @@ export function lede(waiting: number | null, empty = false, parked = 0, days: { 
 
 /** The prototype's start-empty Today: what works with no plugin, as chips that start a real chat, and the two ways to connect something. */
 export const EMPTY = {
-  lede: "A clean start. Ask anything below.", title: "Nothing is connected, and that's fine", intro: "These work right now, with no plugins:",
+  lede: "A clean start. Ask anything below.", title: "Nothing is connected, and that's fine", intro: "These work right now, with no connectors:",
   chips: ["Remember that I sign emails “Sam”", "Plan a weekend away", "Explain how compound interest works", "Search the web for the latest Python release notes"],
-  space: { title: "Make a space", body: "From a template, with the plugins it needs", to: "/spaces/new" },
-  plugins: { title: "Browse plugins", body: "Community MCP servers, sealed in their own sandboxes", to: "/plugins/marketplace" },
+  space: { title: "Make a space", body: "From a template, with the connectors it needs", to: "/spaces/new" },
+  plugins: { title: "Browse connectors", body: "Community MCP servers, sealed in their own sandboxes", to: "/plugins/marketplace" },
 } as const;
 
 /* ------------------------------------------------------------------------------ the ask box */
@@ -198,7 +198,7 @@ export const NEEDS = {
   planGone: "This plan can no longer be shown. Open it to reject it.",
   /** The line under a run left paused by a Deny that could not carry it on: nothing will run, and a second Deny (in Approvals) closes the run. */
   stuckDetail: "You denied this. The run is still paused until a second Deny closes it.",
-  none: "No card is waiting and no plugin is missing a token.",
+  none: "No card is waiting and no connector is missing a token.",
   /** The cards the night parked are drawn above under Parked for you, and counted here: the count in the title is the lede's. */
   parkedAbove: (n: number): string => `${n === 1 ? "One more card is" : `${word(n)} more cards are`} waiting, above.`,
   onlyParkedAbove: (n: number): string => `${n === 1 ? "The card waiting is" : `The ${word(n).toLowerCase()} cards waiting are`} above.`,
@@ -250,8 +250,8 @@ export const letter = (name: string): string => name.trim().charAt(0).toUpperCas
 /* ------------------------------------------------------------------------------ the quiet line */
 
 export const QUIET = {
-  activity: "History", dot: "·", join: " · ",
-  leftTitle: "Calls that reached a host off this machine's network today, as History marks them: your chats and tasks, and the product's own background work, over the whole day. A call whose destination it did not record is not counted.",
+  activity: "Activity", dot: "·", join: " · ",
+  leftTitle: "Calls that reached a host off this machine's network today, as Activity marks them: your chats and tasks, and the product's own background work, over the whole day. A call whose destination it did not record is not counted.",
   memory: "Memory changes", noMemory: "No memory changes",
   /** The day's limit, said on the spend figure's hover so the line itself stays short. */
   limit: (cap: string): string => `The day's limit is ${cap}.`,
@@ -425,7 +425,7 @@ export function briefSaid(run: Pick<NonNullable<Brief["run"]>, "status" | "code"
 export const SPACES = {
   title: "Spaces", all: "All spaces", to: "/spaces", alert: alertsWord,
   line: (plugins: number | null, chats: number): string =>
-    `${plugins === null ? "" : `${plugins} ${plugins === 1 ? "plugin" : "plugins"} · `}${chats} ${chats === 1 ? "chat" : "chats"}`,
+    `${plugins === null ? "" : `${plugins} ${plugins === 1 ? "connector" : "connectors"} · `}${chats} ${chats === 1 ? "chat" : "chats"}`,
   one: (name: string): string => `/spaces/${encodeURIComponent(name)}`,
 } as const;
 

@@ -117,7 +117,7 @@ def test_no_ticket_no_start_and_nothing_is_asked_or_written(served, fake_docker,
 
 
 def test_a_vault_refusal_starts_no_container_and_closes_the_row(served, fake_docker, vault, journal):
-    vault.refuse = "the plugin's accepted spec has not this digest"
+    vault.refuse = "the connector's accepted spec has not this digest"
     with pytest.raises(Refused) as refused:
         served.start(SPEC, TICKET, TRACE)
     assert refused.value.code == "secret_refused"

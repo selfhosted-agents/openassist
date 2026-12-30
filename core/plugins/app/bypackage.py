@@ -50,12 +50,12 @@ def own_secrets(name: str, rows: Sequence[Secret], beside: Neighbours, what: str
     plugin or none. `accepted` names (an update's) are not asked again. `ValueError` says which;
     `VaultUnavailable` refuses."""
     if shared := sorted({row.name for row in rows} & set(beside.secrets(name))):
-        raise ValueError(f"{name} names the secret {', '.join(shared)}, which the checked list or a plugin already installed declares: {what}'s "
+        raise ValueError(f"{name} names the secret {', '.join(shared)}, which the checked list or a connector already installed declares: {what}'s "
                          "secrets are its own, under names nothing else uses.")
     asked = [row for row in rows if row.name not in accepted]
     if asked and (kept := sorted(beside.taken(asked, name, origin))):
-        raise ValueError(f"{name} names the secret {', '.join(kept)}, which the vault already keeps for another plugin or for none: {what}'s secrets are "
-                         "its own, under names nothing else uses. Forget it on the Vault page if it is not another plugin's to keep.")
+        raise ValueError(f"{name} names the secret {', '.join(kept)}, which the vault already keeps for another connector or for none: {what}'s secrets are "
+                         "its own, under names nothing else uses. Forget it on the Vault page if it is not another connector's to keep.")
 
 
 def _own_secrets(found: Package[Any], beside: Neighbours, origin: str) -> None:
@@ -71,7 +71,7 @@ def read(source: str, fetch: Callable[[str], bytes], beside: Neighbours, space: 
     files = tarball.unpack(fetch(pinned.url), pinned.sha256)
     found: Package[Any] = package.parse(files, space=space)
     if found.name in beside.names or any(room in beside.names for room in found.rooms):
-        raise ValueError(f"{found.name} is the name of a plugin on the checked list or one already installed (or a room of its servers would be), "
+        raise ValueError(f"{found.name} is the name of a connector on the checked list or one already installed (or a room of its servers would be), "
                          "so this package is not installed under it.")
     if problems := lint.rules(found):
         # The owner reads this, not the author: the package and what is wrong, without the author's fix.

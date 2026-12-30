@@ -1,7 +1,7 @@
 # hello-space
 
 A space, and no server: `plugin.json` and `io.openassist/space.json`. A space is data and runs no code. It arranges a page of its own
-(blocks from the closed kit), an area of memory, quick asks, and reads of tools of plugins the owner already installed, which run only while
+(blocks from the closed kit), an area of memory, quick asks, and reads of tools of connectors the owner already installed, which run only while
 that tool is a read at Allow.
 
 `space.json`'s `name` is the package's name, and `memory.area` must be an area that does not exist yet: the install refuses one an installed

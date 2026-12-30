@@ -57,7 +57,7 @@ async function read(page: Page, since: number): Promise<Rule> {
   return last!;
 }
 
-test("W1 a watch rule on the filesystem plugin is read in a real room on the clock, and is off with no data once the read is taken back", async ({ page }, info) => {
+test("W1 a watch rule on the filesystem connector is read in a real room on the clock, and is off with no data once the read is taken back", async ({ page }, info) => {
   // Both viewports run it, since a skipped journey is a red line in `deploy/ui_journeys.py`'s count: it starts from a removed plugin each time and
   // draws the space's page each time. A stack with no folder is a harness that did not set up, which is a failure.
   expect(DIR && MARKER, "the guest made no folder to watch").toBeTruthy();

@@ -61,7 +61,7 @@ describe("a card's title", () => {
 describe("a card's detail", () => {
   const plugins = [{ name: "google-workspace", title: "Google Workspace", state: "installed" }];
   const now = Date.UTC(2026, 10, 5, 12, 0, 0);
-  it("names the plugin as its page does, and falls back to the slug the card carries", () => {
+  it("names the connector as its page does, and falls back to the slug the card carries", () => {
     expect(cardDetail({ id: 1, plugin: "google-workspace", requested_at: now - 3 * MIN }, now, plugins)).toBe("Google Workspace · 3m ago");
     expect(cardDetail({ id: 1, plugin: "github", requested_at: now - 3 * MIN }, now, plugins)).toBe("github · 3m ago");
     expect(cardDetail({ id: 1 }, now, plugins)).toBe("");
@@ -75,7 +75,7 @@ describe("a card's detail", () => {
   });
 });
 
-describe("the plugins that wait on a token", () => {
+describe("the connectors that wait on a token", () => {
   it("are those in state needs_secret, and not an install on its way or one that needs reconnecting", () => {
     const p = (name: string, state: string) => ({ name, title: name, state });
     expect(needsToken([p("a", "needs_secret"), p("b", "installed"), p("c", "needs_reconnect"), p("d", "installing")]).map((x) => x.name))

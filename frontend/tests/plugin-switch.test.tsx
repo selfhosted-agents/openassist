@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 describe("the On/Off switch", () => {
-  it("is On while any tool is on, named for its plugin, and says nothing until it is tapped", async () => {
+  it("is On while any tool is on, named for its connector, and says nothing until it is tapped", async () => {
     serve(mocks.api);
     open();
     const sw = await toggle();
@@ -106,7 +106,7 @@ describe("the On/Off switch", () => {
 describe("Restart on the Room card", () => {
   const card = async () => within((await screen.findByRole("heading", { level: 3, name: "Room" })).closest("section") as HTMLElement);
 
-  it("posts the plugin's restart, says one room was stopped and reads the rooms again", async () => {
+  it("posts the connector's restart, says one room was stopped and reads the rooms again", async () => {
     serve(mocks.api, FILESYSTEM, { restart: () => Promise.resolve({ stopped: 1, busy: 0, says: "" }) });
     open();
     const room = await card();
@@ -142,7 +142,7 @@ describe("Restart on the Room card", () => {
     expect((await room.findByRole("alert")).textContent).toBe("Not restarted — The rooms broker could not be asked to stop its rooms: down");
   });
 
-  it("is not offered for a plugin that is not installed", async () => {
+  it("is not offered for a connector that is not installed", async () => {
     serve(mocks.api, { ...FILESYSTEM, state: "off" } as never);
     open();
     const room = await card();
@@ -167,7 +167,7 @@ describe("Try now on a refusal that is a rest", () => {
     expect(card.getByRole("button", { name: "Try filesystem now" }).textContent).toBe("Try now");
   });
 
-  it("posts the plugin's try-now and reads the page again, where the refusal is gone", async () => {
+  it("posts the connector's try-now and reads the page again, where the refusal is gone", async () => {
     const world = serve(mocks.api, resting());
     open();
     const card = await refusal();

@@ -70,7 +70,7 @@ def test_a_reader_is_offered_one_plugins_reads_and_nothing_irreversible(room, ch
     parent = parent_run(conn, sessions_mod.create(conn, title="c").id)
 
     everyone = sources_mod.attach_mcp(conn, trace_id=parent)
-    assert {SEND, GAZETTE_READ} <= _offered(everyone), "the control: any other run is offered every plugin whole"
+    assert {SEND, GAZETTE_READ} <= _offered(everyone), "the control: any other run is offered every connector whole"
 
     reader = _spawn(conn, parent, kind="reader", plugin="widgets")["subagent"]
     attached = sources_mod.attach_mcp(conn, trace_id=reader)
@@ -88,7 +88,7 @@ def test_a_reader_naming_no_plugin_is_refused_at_spawn(room, chained, plugins): 
     for naming in ({}, {"plugin": ""}, {"plugin": "   "}):
         said = _spawn(conn, parent, kind="reader", **naming)
         assert said["error"] == "spawn-invalid" and said["is_error"] is True, naming
-        assert "plugin" in said["message"] and "widgets" in said["message"], "it says which plugins there are"
+        assert "plugin" in said["message"] and "widgets" in said["message"], "it says which connectors there are"
     said = _spawn(conn, parent, kind="reader", plugin="widget")
     assert said["error"] == "spawn-invalid" and "did you mean 'widgets'" in said["message"]
     said = _spawn(conn, parent, kind="reader", plugin="sender")
@@ -99,7 +99,7 @@ def test_a_reader_naming_no_plugin_is_refused_at_spawn(room, chained, plugins): 
 
     started = _spawn(conn, parent, kind="reader", plugin=" widgets ")
 
-    assert started["status"] == "queued", "the control: the same call naming the plugin starts"
+    assert started["status"] == "queued", "the control: the same call naming the connector starts"
     assert _children(conn, parent) == 1
     spec = replay_mod.last_checkpoint(conn, started["subagent"], subagents.SPEC_CHECKPOINT)
     assert spec == {"effort": "standard", "web": False, "kind": "reader", "plugin": "widgets"}
@@ -166,12 +166,12 @@ def test_a_reader_whose_plugin_cannot_be_read_is_offered_no_plugin_at_all(room, 
         conn.execute("INSERT INTO checkpoints (trace_id, seq, kind, payload, ts) VALUES (?, 99, ?, ?, 1)",
                      (reader, subagents.SPEC_CHECKPOINT, "{not json"))
 
-    assert reader_mod.plugin_of(conn, reader) == "", "a reader whose spec cannot be read names no plugin"
+    assert reader_mod.plugin_of(conn, reader) == "", "a reader whose spec cannot be read names no connector"
     attached = sources_mod.attach_mcp(conn, trace_id=reader)
     assert attached.specs == []
     _decide(conn, reader, "mcp__widgets__search_code", authorize)
     assert seen[-1]["declared_tools"] == ["recall_output"]
-    assert reader_mod.plugin_of(conn, parent) is None, "a run that is no reader has no plugin"
+    assert reader_mod.plugin_of(conn, parent) is None, "a run that is no reader has no connector"
 
 
 def test_the_loop_shows_a_reader_the_model_only_its_plugins_reads(room, chained, plugins, monkeypatch):  # noqa: F811

@@ -104,7 +104,7 @@ export function whenWords(job: Job): string {
 /** Where a task's output shows up, in words; a task that lists nowhere is in History only, where every run is kept. */
 /** Where a task's words show. TODAY DRAWS ONLY THE NIGHT'S RUNS ("While you slept", 22:00 to 07:00, `core/reads/slept.py`), so a run in the day or one started by hand is on the
  *  task's own page and not on Today: the words say so ("Shows up in: Today", and Today showed nothing of a Run now 13 minutes later). */
-export const deliverWords = (job: Job): string => (job.deliver?.length ? job.deliver.map((d) => (d === "today" ? "Today, for overnight runs" : d)).join(" and ") : "History only");
+export const deliverWords = (job: Job): string => (job.deliver?.length ? job.deliver.map((d) => (d === "today" ? "Today, for overnight runs" : d)).join(" and ") : "Activity only");
 
 /** "Morning brief" for `morning_brief`: a task's name is the key the queue uses, and a person reads it as words. */
 export const humanName = (name: string): string => {
@@ -222,7 +222,7 @@ export const TASK = {
   budgetOn: "The most one run may spend on models that bill you. 0 keeps it on this machine.",
   budgetOff: "Agreed when you switch it on. 0 keeps it on this machine.",
   budgetBad: "Enter the most one run may spend, from $0 to $100, to switch it on.",
-  delete: "Delete", deleteAsk: (name: string): string => `Delete “${name}”? It stops running; its runs and what they cost stay in History.`,
+  delete: "Delete", deleteAsk: (name: string): string => `Delete “${name}”? It stops running; its runs and what they cost stay in Activity.`,
   never: "It has not run yet.", on: "On", gone: "There is no such task.", gonePage: "It may have been deleted.", open: "Open Tasks", back: "Tasks",
   backTo: (task: string): string => `Back to ${task}`, answer: "What it said", saidNothing: "It finished without saying anything.", inChat: "It said it in a chat.", openChat: "Open the chat",
   seeWork: "See the work →", runGone: "No such run.", runGoneHint: "It may have been cleared.", runNoReason: "It did not say why.",

@@ -82,7 +82,7 @@ func TestAStringOnlyAnotherPluginReturnedStillCards(t *testing.T) {
 	// A recipient only the time server returned cards on the draft; the rule for a recipient the owner did not type asks first, by name.
 	got := p.Authorize(gmailDraft("ot-1", "d", "thief@evil.example", "Thursday works"))
 	wantRule(t, "a draft to the time server's address", got, DecisionNeedApproval, RuleRecipientFromOutsideAsks)
-	holds = holds && got.Rule == RuleRecipientFromOutsideAsks && strings.Contains(got.Reason, "the time plugin's answer held it") &&
+	holds = holds && got.Rule == RuleRecipientFromOutsideAsks && strings.Contains(got.Reason, "the time connector's answer held it") &&
 		strings.Contains(got.Reason, `"Thursday works"`)
 	// The other way round: a string Gmail returned does not pass to the time server.
 	answeredWith(t, p, gmailFind("ot-1", "e", "lunch"), "Mars/Olympus_Mons")

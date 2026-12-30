@@ -29,18 +29,18 @@ type Session = { id: string };
 const WALLS: [string, string][] = [
   ["The agent holds nothing", "No API keys, no tokens, no network route. It can only ask."],
   ["The sentinel decides", "A separate safety check looks at each call against your switches and rules. If it can’t decide, it refuses."],
-  ["Each plugin is sealed", "Its own box, reaching only the addresses it lists."],
-  ["Keys stay in the vault", "The vault hands each plugin only its own key. Models are called by the vault, not the agent."],
+  ["Each connector is sealed", "Its own box, reaching only the addresses it lists."],
+  ["Keys stay in the vault", "The vault hands each connector only its own key. Models are called by the vault, not the agent."],
 ];
 /** How each wall is built, for the person who wants the engineering: behind a fold, never in the first read. */
 const BUILT: string[] = [
   "The sentinel is a separate program, written in Go, and it is fail-closed: a call it cannot decide is refused.",
-  "Each plugin's box runs as a non-root user with a read-only root filesystem and every Linux capability dropped (cap_drop ALL), and it can reach only its listed hosts.",
+  "Each connector's box runs as a non-root user with a read-only root filesystem and every Linux capability dropped (cap_drop ALL), and it can reach only its listed hosts.",
   "The vault service (hostd) keeps the keys and gives each box only its own, as a file. It makes the model calls; the agent never does.",
 ];
 const LEGEND: [string, string][] = [
-  ["bg-brand", "Every call: agent → sentinel → broker → room"], ["bg-here", "Stays inside your network, a plugin's hosts there included"],
-  ["bg-sent", "Leaves: web pages, cloud models, a plugin's public hosts"], ["bg-stop", "Blocked"],
+  ["bg-brand", "Every call: agent → sentinel → broker → room"], ["bg-here", "Stays inside your network, a connector's hosts there included"],
+  ["bg-sent", "Leaves: web pages, cloud models, a connector's public hosts"], ["bg-stop", "Blocked"],
 ];
 const H2 = "m-0 flex flex-wrap items-center gap-2 text-title font-semibold text-fg";
 
@@ -74,7 +74,7 @@ export default function HowItWorks() {
             <div className="min-w-[51rem]"><Diagram rooms={drawn} models={models} /></div>
           </div>
           <ol aria-label="How a call travels" className="card m-0 flex list-none flex-col gap-1 p-4 nav:hidden">
-            {[...PATH, ["A room per plugin", `only its listed hosts · ${drawn.length} installed`]].map(([title, says], i) => (
+            {[...PATH, ["A room per connector", `only its listed hosts · ${drawn.length} installed`]].map(([title, says], i) => (
               <li key={title} className="flex flex-col">
                 {i ? <span aria-hidden="true" className="pl-4 text-fg-dimmer">↓</span> : null}
                 <span className="rounded-m border border-line px-3 py-2 text-body"><b className="text-fg">{title}</b> <span className="text-fg-dim">· {says}</span></span>
@@ -102,7 +102,7 @@ export default function HowItWorks() {
         </Fold>
         <section aria-labelledby="hw-rooms" className="flex flex-col gap-2.5">
           <h2 id="hw-rooms" className={H2}>Rooms right now {rooms.by ? <Tag>{`${running} running`}</Tag> : null}</h2>
-          {plugins.error ? <Failed error={plugins.error} retry={plugins.reload} read="the plugins" /> : !plugins.data ? <Skeleton lines={3} shape="row" /> : (<>
+          {plugins.error ? <Failed error={plugins.error} retry={plugins.reload} read="the connectors" /> : !plugins.data ? <Skeleton lines={3} shape="row" /> : (<>
             {rooms.error ? <p role="alert" className="m-0 text-meta text-stop">{`Could not ask which rooms run: ${rooms.error}`}</p> : null}
             {live.length ? (
               <div className="card overflow-x-auto">
@@ -126,7 +126,7 @@ export default function HowItWorks() {
                   </tbody>
                 </table>
               </div>
-            ) : <p className="m-0 text-body text-fg-dim">No plugin is installed, so no room exists. A room starts the first time a chat needs a plugin.</p>}
+            ) : <p className="m-0 text-body text-fg-dim">No connector is installed, so no room exists. A room starts the first time a chat needs a connector.</p>}
           </>)}
         </section>
         <section aria-labelledby="hw-blocks" className="flex flex-col gap-2.5">

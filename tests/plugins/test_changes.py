@@ -30,9 +30,9 @@ def test_a_plugins_rows_are_its_own_and_a_limit_cuts_the_oldest(tmp_path, monkey
     log = kept(tmp_path, monkeypatch)
     for n in range(5):
         log.record("widgets", f"line {n}")
-    log.record("gadgets", "another plugin's")
+    log.record("gadgets", "another connector's")
     assert [row.says for row in log.recent("widgets", 2)] == ["line 4", "line 3"]
-    assert [row.says for row in log.recent("gadgets", 20)] == ["another plugin's"] and log.recent("nobody", 20) == ()
+    assert [row.says for row in log.recent("gadgets", 20)] == ["another connector's"] and log.recent("nobody", 20) == ()
 
 
 def test_only_the_newest_rows_of_a_plugin_are_kept_and_another_plugins_are_not_touched(tmp_path, monkeypatch):

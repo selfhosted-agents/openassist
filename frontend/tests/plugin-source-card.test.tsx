@@ -40,7 +40,7 @@ describe("Source", () => {
     expect(source().getByText("mcp/filesystem · v1.0.2 · pinned by digest")).toBeTruthy();
   });
 
-  it("calls a plugin whose checked build has a different one on offer checked when installed, never unchecked, in the phrase and the details alike", async () => {
+  it("calls a connector whose checked build has a different one on offer checked when installed, never unchecked, in the phrase and the details alike", async () => {
     serve(mocks.api, { ...GOOGLE, publisher: "other", update: { to: "2.2.1" }, servers: [image({})] } as never);
     open("google-workspace");
     await screen.findByRole("heading", { name: "Source" });
@@ -48,14 +48,14 @@ describe("Source", () => {
     expect(document.body.textContent).not.toMatch(/\bunchecked\b/);
   });
 
-  it("says a plugin checked at a digest was checked at it, and a pypi image is pinned by lock", async () => {
+  it("says a connector checked at a digest was checked at it, and a pypi image is pinned by lock", async () => {
     serve(mocks.api, { ...GOOGLE, servers: [image({})] } as never);
     open("google-workspace");
     await screen.findByRole("heading", { name: "Source" });
     expect(source().getByText("workspace-mcp==2.2.1 · checked at sha256:0123456789ab · pinned by lock")).toBeTruthy();
   });
 
-  it("says checked at a digest only while the list vouches, and prints the bare digest for a plugin it does not vouch for", async () => {
+  it("says checked at a digest only while the list vouches, and prints the bare digest for a connector it does not vouch for", async () => {
     serve(mocks.api, { ...GOOGLE, publisher: "other", servers: [image({})] } as never);
     open("google-workspace");
     await screen.findByRole("heading", { name: "Source" });
@@ -64,7 +64,7 @@ describe("Source", () => {
     expect(document.body.textContent).not.toContain("checked at");
   });
 
-  it("names the registry and the exact name a registry plugin was looked up by, as unchecked", async () => {
+  it("names the registry and the exact name a registry connector was looked up by, as unchecked", async () => {
     serve(mocks.api, { ...FILESYSTEM, source: "registry:io.github.owner/server", publisher: "other", servers: [image({ ref: "owner-server@1.4.0" })] } as never);
     open();
     await screen.findByRole("heading", { name: "Source" });
@@ -82,7 +82,7 @@ describe("Source", () => {
     expect(source().getByText("mcp/kit · pinned at sha256:4a0b7e1d8e9f · package at example.test · not reviewed · image pinned by digest")).toBeTruthy();
   });
 
-  it("says nothing for a plugin whose files are not whole, which has no source to read", async () => {
+  it("says nothing for a connector whose files are not whole, which has no source to read", async () => {
     serve(mocks.api, { ...FILESYSTEM, source: undefined, version: undefined, servers: [], tools: [] } as never);
     open();
     await screen.findByRole("heading", { level: 1 });
@@ -91,7 +91,7 @@ describe("Source", () => {
 });
 
 describe("Used in", () => {
-  it("lists the spaces that name the plugin, each a link to its page, and none that do not", async () => {
+  it("lists the spaces that name the connector, each a link to its page, and none that do not", async () => {
     serve(mocks.api, FILESYSTEM, { spaces: () => Promise.resolve([space("mac", ["checked:filesystem", "checked:obsidian"]), space("work", ["checked:github"]), space("home", ["checked:filesystem"])]) });
     open();
     const list = await screen.findByRole("list", { name: "spaces that use it" });
@@ -101,7 +101,7 @@ describe("Used in", () => {
     for (const link of links) expect([link.classList.contains("spc"), link.classList.contains("chip")]).toEqual([true, false]);
   });
 
-  it("matches a registry plugin by the exact name it was looked up by, and does not take a checked plugin of the same name for it", async () => {
+  it("matches a registry connector by the exact name it was looked up by, and does not take a checked connector of the same name for it", async () => {
     serve(mocks.api, { ...FILESYSTEM, name: "mcp-grafana", title: "Grafana", source: "registry:io.github.grafana/mcp-grafana" } as never, {
       spaces: () => Promise.resolve([space("home", ["registry:io.github.grafana/mcp-grafana"]), space("work", ["checked:mcp-grafana"])]) });
     open("mcp-grafana");
@@ -109,7 +109,7 @@ describe("Used in", () => {
     expect(within(list).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/spaces/home"]);
   });
 
-  it("draws no card for a plugin no space uses", async () => {
+  it("draws no card for a connector no space uses", async () => {
     serve(mocks.api, FILESYSTEM, { spaces: () => Promise.resolve([space("work", ["checked:github"])]) });
     open();
     await screen.findByRole("heading", { name: "Source" });

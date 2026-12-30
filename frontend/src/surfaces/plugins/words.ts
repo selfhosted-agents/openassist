@@ -160,7 +160,7 @@ export const shown = (text: string) =>
 export const PACK = {
   title: "Homelab pack",
   line: "These need that service running on your own network, such as a Proxmox server or Home Assistant. Without it they cannot work.",
-  count: (n: number) => `${n} plugin${n === 1 ? "" : "s"}`,
+  count: (n: number) => `${n} connector${n === 1 ? "" : "s"}`,
 };
 /** The default catalog: what anyone can run. */
 export const inPack = (entry: { pack?: string | null }): boolean => Boolean(entry.pack);
@@ -172,7 +172,7 @@ export const NEEDS_FOLDER = "Needs a folder";
  * One place, so the page that starts a job and the page that follows it name the same things the same way. */
 
 export const MARKET = {
-  search: "Search plugins by name, or paste a server's npx line, a package or a GitHub address",
+  search: "Search connectors by name, or paste a server's npx line, a package or a GitHub address",
   /** The line under the catalog: the registry is searched from the box above it, and the two typed sources are a tap away. */
   more: "Not here? Search the MCP registry by name, or add a",
   orRepo: "or a",
@@ -232,17 +232,17 @@ export function fetchingWords(image: ImageRef): { line: string; detail: string }
 /** The install's own page (`InstallPage`). */
 export const JOB = {
   adding: (title: string) => `Adding ${title}`,
-  addingSome: "Adding a plugin",
+  addingSome: "Adding a connector",
   updating: (title: string) => `Updating ${title}`,
   /** The title once the job has ended without a card: it was cancelled, or an update wrote (or found nothing to write); the sentence under it says which. */
   stoppedAdding: (title: string) => `Stopped adding ${title}`,
-  stoppedAddingSome: "Stopped adding a plugin",
+  stoppedAddingSome: "Stopped adding a connector",
   stoppedUpdating: (title: string) => `Stopped updating ${title}`,
   updateDone: (title: string) => `${title}: update done`,
   /** What a step is doing, said beside how long it has taken. Pulling says what it fetches instead (`fetchingWords`). */
   stepLine: { resolving: "Reading where it comes from", checking: "Starting it in a sealed room to list its tools", card: "Writing your card" } as Record<string, string>,
   waited: (seconds: number) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`),
-  slow: "A first download or build can take a few minutes. You can leave this page: the install keeps going, and the Plugins list shows it.",
+  slow: "A first download or build can take a few minutes. You can leave this page: the install keeps going, and the Connectors list shows it.",
   /** Twenty seconds with no new line from the pull or build: quiet is said, so it is not taken for stuck. */
   quiet: (seconds: number) => `No new output for ${seconds} s. Still working.`,
   quietNpm: "Still working; npm can be quiet for a while.",
@@ -257,11 +257,11 @@ export const JOB = {
   cancelledUpdate: (title: string) => `Cancelled. ${title} was not changed.`,
   notCancelled: (why: string) => `Not cancelled: ${why}`,
   failed: (title: string) => `Couldn't add ${title}`,
-  failedSome: "Couldn't add this plugin",
+  failedSome: "Couldn't add this connector",
   failedUpdate: (title: string) => `Couldn't update ${title}`,
   tryAgain: "Try again",
   backToMarket: "Marketplace",
-  backToPlugins: "Back to Plugins",
+  backToPlugins: "Back to Connectors",
 };
 
 /** The sheet Update opens (`UpdateSheet`). */
@@ -299,9 +299,9 @@ export const PASTE_TOKEN = "Paste the token.";
 /** What a secret's field and row are called: the checked list's words when it gave some, else the secret's name, and whether Install waits for it. */
 export const secretLabel = (s: { name: string; label?: string; optional?: boolean }) => `${s.label ?? s.name}${s.optional ? " (optional)" : ""}`;
 /** The line under a token field, as the prototype says it. */
-export const TOKEN_NOTE = "Goes straight to the Vault. The plugin reads it as a file; you never see it again.";
+export const TOKEN_NOTE = "Goes straight to the Vault. The connector reads it as a file; you never see it again.";
 export const tokenKept = (names: string[]) => `${names.length === 1 ? "Its token is" : "Its tokens are"} in the Vault.`;
-export const tokenNotKept = (name: string, why: string) => `${name} was not kept: ${why}. The plugin is installed; add it from the plugin's page.`;
+export const tokenNotKept = (name: string, why: string) => `${name} was not kept: ${why}. The connector is installed; add it from the connector's page.`;
 export const INFERRED = "No permission block from the publisher; what it may do is inferred.";
 export const HIGH_TIER = "Every tool starts at Ask, even read-only ones.";
 export const UNCHECKED = "Unchecked code.";
@@ -347,7 +347,7 @@ export const UPDATE_WORDS: Words = {
 /** A space is made, not installed, and has no room to start: its card is worded for a person making a page, and each plugin it suggests asks on its own card. */
 export const SPACE_WORDS: Words = {
   verb: "Create space", yes: "created", no: "not created", doing: "Creating…", keys: "creates", waiting: "New space · waiting for you",
-  done: "Created. Each plugin it suggests asks you on its own card.", undone: "Not created. Nothing was written.", failed: (why) => `Not created: ${why}`,
+  done: "Created. Each connector it suggests asks you on its own card.", undone: "Not created. Nothing was written.", failed: (why) => `Not created: ${why}`,
 };
 export const wordsOf = (card: PluginCard): Words =>
   card.update ? UPDATE_WORDS : card.space ? SPACE_WORDS : card.unadmitted?.length ? { ...INSTALL_WORDS, done: installedOff(card.unadmitted) } : INSTALL_WORDS;
@@ -445,8 +445,8 @@ export const unmatched = (name: string) => `${name} could not be matched to a se
 export function skillLine(s: { loaded: boolean; always?: boolean; allowed_tools?: string[]; verdict?: string; findings?: string }): string {
   const scan = s.verdict === "concern" ? ` · the safety scan flags it: ${s.findings}` : s.verdict ? " · the safety scan found nothing known to be dangerous" : "";
   if (!s.loaded) return `scripts listed, not loaded${scan}`;
-  const uses = s.allowed_tools?.length ? `may use ${s.allowed_tools.join(", ")}` : "may use this plugin's tools only";
+  const uses = s.allowed_tools?.length ? `may use ${s.allowed_tools.join(", ")}` : "may use this connector's tools only";
   return `${s.always ? "applies to every conversation" : "loaded when a request needs it"} · ${uses}${scan}`;
 }
 /** A plugin page whose name nothing has: no head from the address, and the way back. */
-export const PLUGIN_GONE = { title: "Plugins", says: "No plugin by that name.", hint: "It may have been removed.", open: "Open Plugins" };
+export const PLUGIN_GONE = { title: "Connectors", says: "No connector by that name.", hint: "It may have been removed.", open: "Open Connectors" };

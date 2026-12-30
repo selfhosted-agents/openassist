@@ -11,7 +11,7 @@ export function PluginsHere({ space }: { space: string | null }) {
   const line = read.data && !read.error ? pluginsLine(read.data) : null;
   if (!line) return null;
   return space ? (
-    <Link data-testid="plugins-here" to={`/spaces/${encodeURIComponent(space)}/plugins`} title="Which plugins chats in this space use"
+    <Link data-testid="plugins-here" to={`/spaces/${encodeURIComponent(space)}/plugins`} title="Which connectors chats in this space use"
       className="text-fg-dimmer no-underline hover:underline">{line}</Link>
   ) : <span data-testid="plugins-here">{line}</span>;
 }
