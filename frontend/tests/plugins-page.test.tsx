@@ -229,6 +229,18 @@ describe("the list", () => {
     ]) expect(await screen.findByText(said)).toBeTruthy();
   });
 
+  it("draws the sentence of a plugin that is off or drifted under its name on a phone, and a one-word state beside it", async () => {
+    serve({ plugins: () => Promise.resolve([off("spec_refused", "b"), { ...off("spec_refused", "drifted"), state: "drift" }, FILESYSTEM]) });
+    open();
+    const UNDER = ["max-sm:col-span-3", "max-sm:col-start-2", "max-sm:row-start-2"];
+    for (const said of ["off · its spec or tool list is one the safety check refuses", "its tools changed since the pin · see the card"]) {
+      const cell = (await screen.findByText(said)).closest("[data-testid=plugin-state]")!;
+      for (const placed of UNDER) expect(cell.className).toContain(placed);
+    }
+    const files = (await screen.findByRole("link", { name: "Filesystem" })).closest("li")!;
+    for (const placed of UNDER) expect(within(files).getByTestId("plugin-state").className).not.toContain(placed);
+  });
+
   it("names the hosts a plugin is off for when the console could, and says nothing more than it knows", async () => {
     const named = { ...off("host_not_admitted", "d"), unadmitted: ["api.gadgets.example", "cdn.gadgets.example"] };
     serve({ plugins: () => Promise.resolve([named]) });
