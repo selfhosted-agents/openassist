@@ -160,6 +160,14 @@ test("RS1 an installed plugin is used for the first time: the turn calls a read 
   }
 });
 
+/** The card's action box naming `file` and the folder it goes in, in either of its two forms. The audit digest's path (`gateway/internal/digest`)
+ *  is a row of the box, `<folder>/<file>`, with the content under it; where the digest hides a stretch of segments that reads as no words, as a folder
+ *  with a random name can, the box says the card's own sentence instead (`plainOpener`), `write <file> in <folder>`. Either is a whole row. */
+function cardWrites(file: string, folder: string): RegExp {
+  const q = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|\n)(?:${q(folder)}/${q(file)}|write ${q(file)} in ${q(folder)})(?:\n|$)`);
+}
+
 test("RS2 a write tool asks on a card: Approve writes the file into the folder, Deny writes nothing, and a later turn reads back what is there", async ({ page }, info) => {
   test.setTimeout(900_000);
   expect(FOLDER && MARKER, "the guest made no folder").toBeTruthy();
@@ -175,12 +183,10 @@ test("RS2 a write tool asks on a card: Approve writes the file into the folder, 
     const [approved, denied] = [`approved-${stamp}.txt`, `denied-${stamp}.txt`];
     const [yes, no] = [`CODEWORD-APPROVED${Date.now()}`, `CODEWORD-DENIED${Date.now()}`];
 
-    // Approve: the call waits on its card with the file it would write and the folder it goes in, and runs only after the tap. The card's own line
-    // names both; the path under it is the audit digest's, which hides a stretch of segments that reads as no words (`gateway/internal/digest`), as a
-    // folder with a random name can.
+    // Approve: the call waits on its card with the file it would write and the folder it goes in, and runs only after the tap (`cardWrites`).
     await openChat(page);
     await ask(page, call("write_file", { path: `${room}/${approved}`, content: `Written after Approve. ${yes}` }));
-    await expect(page.getByTestId("approval-action").first()).toContainText(`write ${approved} in ${room}`, { timeout: 180_000 });
+    await expect(page.getByTestId("approval-action").first()).toContainText(cardWrites(approved, room), { timeout: 180_000 });
     await expect(page.getByTestId("approval-card")).toHaveCount(1);
     await expectOnScreen(page, verbs, "the card's verb row");
     await shot(page, info, "1-card");
@@ -194,7 +200,7 @@ test("RS2 a write tool asks on a card: Approve writes the file into the folder, 
     await newChat(page);
     await expect(page.getByText("Nothing said yet.")).toBeVisible();
     await ask(page, call("write_file", { path: `${room}/${denied}`, content: `Written after Deny. ${no}` }));
-    await expect(page.getByTestId("approval-action").first()).toContainText(`write ${denied} in ${room}`, { timeout: 180_000 });
+    await expect(page.getByTestId("approval-action").first()).toContainText(cardWrites(denied, room), { timeout: 180_000 });
     await verbs.getByRole("button", { name: "Don't allow N", exact: true }).click();
     await expect(page.getByTestId("approval-card")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "send" })).toBeVisible();
