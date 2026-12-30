@@ -46,8 +46,10 @@ GATE = {False: "check", True: "check-fork"}
 #: Checks the master ruleset requires beside the gate, which must have run on the head as well.
 REQUIRED = ("gitleaks", "pr-text")
 #: Jobs that skip on a pull request by design: the other side's gate, the nightly's two jobs, the docs site's deploy, and
-#: the full-stack journey on a PR that does not change how the stack is built (#66).
+#: the journey on a PR that does not change how the stack is built (when it does, JOURNEY must have passed instead).
 MAY_SKIP = frozenset({"check", "check-fork", "kick", "nightly", "deploy", "journey"})
+#: The full-stack journey's check-run, as ci.yml's `journey` job calls journey-full.yml.
+JOURNEY = "journey / journey-full"
 
 
 class Refused(Exception):
@@ -124,9 +126,9 @@ def sweep(pr: str, env: dict[str, str]) -> tuple[dict, str]:
     return view, head
 
 
-def check_gaps(runs: list[dict], fork: bool) -> list[str]:
+def check_gaps(runs: list[dict], fork: bool, journey: bool = False) -> list[str]:
     """What stops a merge in the head commit's check-runs (`id`, `name`, `status`, `conclusion`); each name counts by its
-    newest run. An empty list lands."""
+    newest run. `journey`: the change needs the full-stack journey passed too. An empty list lands."""
     newest: dict[str, dict] = {}
     for run in runs:
         if run["name"] not in newest or run["id"] > newest[run["name"]]["id"]:
@@ -134,6 +136,8 @@ def check_gaps(runs: list[dict], fork: bool) -> list[str]:
     gate = GATE[fork]
     gaps = [] if (newest.get(gate) or {}).get("conclusion") == "success" else [f"`{gate}` has not passed on the head"]
     gaps += [f"`{name}` did not run on the head" for name in REQUIRED if name not in newest]
+    if journey and JOURNEY not in newest:
+        gaps.append(f"`{JOURNEY}` did not run on the head, and this change touches how the stack is built")
     for name, run in sorted(newest.items()):
         conclusion = run.get("conclusion")
         if name == gate or conclusion == "success" or (conclusion == "skipped" and name in MAY_SKIP):
@@ -144,10 +148,17 @@ def check_gaps(runs: list[dict], fork: bool) -> list[str]:
     return gaps
 
 
-def _checks_pass(head: str, fork: bool) -> None:
+def _needs_journey(master: str, head: str) -> bool:
+    """Whether the PR's change needs the full-stack journey, by this checkout's (master's) repo_sets, never the PR's."""
+    sys.path.insert(0, str(REPO / "tools"))
+    import repo_sets  # noqa: PLC0415  (a sibling module, read from master's checkout)
+    return repo_sets.pr_journey([p for p in _git("diff", "--no-renames", "--name-only", "-z", f"{master}...{head}").split("\0") if p])
+
+
+def _checks_pass(head: str, fork: bool, journey: bool = False) -> None:
     listed = _run("gh", "api", "--paginate", f"repos/{{owner}}/{{repo}}/commits/{head}/check-runs?per_page=100",
                   "--jq", ".check_runs[] | {id, name, status, conclusion}")
-    gaps = check_gaps([json.loads(line) for line in listed.splitlines() if line.strip()], fork)
+    gaps = check_gaps([json.loads(line) for line in listed.splitlines() if line.strip()], fork, journey)
     if gaps:
         raise Refused(f"the checks of {head[:12]} do not allow a merge: {'; '.join(gaps)}")
 
@@ -258,7 +269,7 @@ def merge(pr: str, view: dict, head: str, master: str, env: dict[str, str], with
         raise Refused(f"PR #{pr} at {head[:12]} was checked without master {master[:12]}: bring master into the branch "
                       "(git merge origin/master, then push), which runs CI on the tree that would land, and merge again")
     name, _ = _identity()
-    _checks_pass(head, view["isCrossRepository"])
+    _checks_pass(head, view["isCrossRepository"], _needs_journey(master, head))
     _reviewed(pr, head, without_copilot, name, env)
     subject = f"{view['title']} (#{pr})"
     author = (view.get("author") or {}).get("login") or name   # the squash's author; everyone else is credited

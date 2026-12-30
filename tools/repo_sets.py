@@ -178,6 +178,19 @@ def pr_marks(changed: list[str] | None) -> str:
     return " and ".join(["not real_engine", *(f"not {m}" for m in off)])
 
 
+#: A change to one of these runs the full-stack journey (`journey-full.yml`, the stub model, no secret) on its pull request:
+#: what builds the images or wires the stack, the journey itself, the wire, and the locked dependencies a security bump
+#: moves. A Dockerfile anywhere counts by its name. The weekly run on master covers every other change.
+JOURNEY_PATHS = ("docker-compose.yml", "deploy/journey.py", "deploy/journey.override.yml", "deploy/uids.table",
+                 "frontend/src/contract/wire.ts", "uv.lock", "frontend/package-lock.json", "gateway/go.mod", "gateway/go.sum")
+
+
+def pr_journey(changed: list[str] | None) -> bool:
+    """Whether a pull request touching `changed` runs the full-stack journey. None (the change cannot be read) runs it."""
+    return changed is None or any(path.rsplit("/", 1)[-1].endswith("Dockerfile") or any(covers(p, path) for p in JOURNEY_PATHS)
+                                  for path in changed)
+
+
 def pr_go_suite(changed: list[str] | None) -> bool:
     """Whether a pull request touching `changed` runs the gateway's Go suite: it touches the gateway or how the suite runs."""
     return changed is None or any(covers(p, path) for p in (*GO_SUITE_PATHS, *CHECK_ALL_PATHS) for path in changed)

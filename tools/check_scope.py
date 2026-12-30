@@ -7,7 +7,7 @@ that is the PR merged with master, so a PR touching tools/repo_sets.py runs the 
 base, no git, `--all` or OPENASSIST_CHECK_ALL=1: nothing is left out. The sets are in tools/repo_sets.py. A crash prints
 nothing, and nothing left out is the safe side. `--lanes` prints instead which of ci.yml's toolchain lanes a pull request
 needs (`repo_sets.ci_lanes`), one `name=true|false` line each for $GITHUB_OUTPUT, then the PR tier's Python test paths
-(`tests=`), their marker expression (`marks=`) and whether the Go suite runs (`gosuite=`).
+(`tests=`), their marker expression (`marks=`), whether the Go suite runs (`gosuite=`) and the journey (`journey=`).
 
 CI RUNS `--lanes` FROM THE BASE BRANCH'S COPY of this file and repo_sets.py, in the PR's checkout: a PR cannot choose its
 own lanes or tests by editing them.
@@ -51,7 +51,8 @@ def lanes(argv: list[str]) -> int:
           f"python tests: {' '.join(tests)}", file=sys.stderr)
     print("".join(f"{name}={'true' if on else 'false'}\n" for name, on in chosen.items()), end="")
     print(f"tests={' '.join(tests)}\nmarks={repo_sets.pr_marks(changed)}\n"
-          f"gosuite={'true' if repo_sets.pr_go_suite(changed) else 'false'}")
+          f"gosuite={'true' if repo_sets.pr_go_suite(changed) else 'false'}\n"
+          f"journey={'true' if repo_sets.pr_journey(changed) else 'false'}")
     return 0
 
 

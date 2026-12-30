@@ -99,7 +99,8 @@ class _Calls:
         self.ran: list[tuple[str, ...]] = []
         monkeypatch.setattr(premerge, "_holds", lambda master, head: holds)
         monkeypatch.setattr(premerge, "_identity", lambda: (ME, f"1+{ME}{premerge.NOREPLY}"))
-        monkeypatch.setattr(premerge, "_checks_pass", lambda head, fork: None)
+        monkeypatch.setattr(premerge, "_checks_pass", lambda head, fork, journey=False: None)
+        monkeypatch.setattr(premerge, "_needs_journey", lambda master, head: False)
         monkeypatch.setattr(premerge, "_reviews", lambda pr: pull)
         monkeypatch.setattr(premerge, "_sweep", lambda text, what, env: clean)
         monkeypatch.setattr(premerge, "_run", lambda *args: self.ran.append(args) or "")
@@ -208,6 +209,38 @@ def test_the_checks_of_the_head_land_only_with_the_gate_passed_and_nothing_else_
     assert premerge.check_gaps([*GREEN, _run_of("check", "failure", id=2)], fork=False) == ["`check` has not passed on the head"]
     for required in premerge.REQUIRED:                     # the ruleset's other checks: absent is no pass
         assert premerge.check_gaps([r for r in GREEN if r["name"] != required], fork=False) == [f"`{required}` did not run on the head"]
+
+
+def test_a_change_to_how_the_stack_is_built_lands_only_with_the_journey_passed():
+    skipped = [*GREEN, _run_of("journey", "skipped")]
+    assert premerge.check_gaps(skipped, fork=False) == []                    # no such change: the skipped call is fine
+    assert premerge.check_gaps(skipped, fork=False, journey=True) == [
+        f"`{premerge.JOURNEY}` did not run on the head, and this change touches how the stack is built"]
+    assert premerge.check_gaps([*GREEN, _run_of(premerge.JOURNEY)], fork=False, journey=True) == []
+    assert premerge.check_gaps([*GREEN, _run_of(premerge.JOURNEY, "failure")], fork=False, journey=True) == [
+        f"{premerge.JOURNEY} is failure"]
+    assert premerge.check_gaps([*GREEN, _run_of(premerge.JOURNEY, None, "in_progress")], fork=False, journey=True) == [
+        f"{premerge.JOURNEY} is in_progress"]
+
+
+def test_the_journey_merge_requires_is_the_one_ci_starts_from_the_base_branchs_scope():
+    import yaml
+    workflows = Path(__file__).resolve().parents[2] / ".github" / "workflows"
+    job = yaml.safe_load((workflows / "ci.yml").read_text(encoding="utf-8"))["jobs"]["journey"]
+    called = yaml.safe_load((workflows / "journey-full.yml").read_text(encoding="utf-8"))["jobs"]
+    assert job["uses"] == "./.github/workflows/journey-full.yml" and job["needs"] == ["check", "check-fork"]
+    assert job["if"].startswith("!cancelled() && github.event_name == 'pull_request'"), "a skipped kick must not skip it"
+    assert "needs.check.outputs.journey == 'true'" in job["if"] and "needs.check-fork.outputs.journey == 'true'" in job["if"]
+    assert premerge.JOURNEY == f"journey / {called['journey-full']['name']}"
+
+
+def test_whether_a_merge_needs_the_journey_is_read_from_masters_paths_on_the_prs_diff(monkeypatch):
+    asked = []
+    monkeypatch.setattr(premerge, "_git", lambda *a: asked.append(a) or "deploy/openassist.Dockerfile\0README.md\0")
+    assert premerge._needs_journey("m" * 40, HEAD) is True
+    assert asked == [("diff", "--no-renames", "--name-only", "-z", f"{'m' * 40}...{HEAD}")]
+    monkeypatch.setattr(premerge, "_git", lambda *a: "core/agent/loop.py\0README.md\0")
+    assert premerge._needs_journey("m" * 40, HEAD) is False
 
 
 def test_a_skipped_journey_lands_and_a_failed_or_running_one_does_not():
