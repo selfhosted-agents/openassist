@@ -310,8 +310,11 @@ def providers_test(slug: str, request: Request, body: dict = Body(default={})) -
     if body.get("tools"):
         # `{"tools": true}` ASKS THE OTHER QUESTION INSTEAD, after the first answered (a call of its own, so each keeps the client's wait): whether the model answers with a call when
         # offered one tool that does nothing. Nothing runs and no card is filed (`probe.NOOP_TOOL`); `null` is "could not be checked", never "cannot".
-        return {"slug": slug, "model": model,
-                "tools": probe_mod.takes_tools(slug, model, budget_remaining_usd=body.get("budget_remaining_usd", 1.0))}
+        try:
+            tools = probe_mod.takes_tools(slug, model, budget_remaining_usd=body.get("budget_remaining_usd", 1.0))
+        except admission_mod.NotAdmitted:
+            tools = None                                                    # the gate said no: nothing is known about the model
+        return {"slug": slug, "model": model, "tools": tools}
     try:
         answer = probe_mod.probe(slug, model, budget_remaining_usd=body.get("budget_remaining_usd", 1.0))
     except admission_mod.NotAdmitted as exc:

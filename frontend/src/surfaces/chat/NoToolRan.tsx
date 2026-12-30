@@ -16,8 +16,8 @@ import { useSavedToMemory } from "./MemorySaved";
 export const NO_TOOL_RAN = "No tool ran in this turn, so nothing was changed.";
 export const NO_TOOL_CALLED = "No tool was called in this turn, so no command ran and nothing was changed.";
 
-/** A fenced block whose language names a shell and that holds something: a command written out as text, which nothing ran. A fence with no language is a sample, not a command. */
-const SHELL_FENCE = /^[ \t]*```[ \t]*(?:bash|sh|zsh|shell|console|terminal|powershell|pwsh|cmd)\b[^\n]*\n\s*[^\s`]/im;
+/** A fenced block whose language names a shell and that holds something: a command written out as text, which nothing ran. A fence with no language is a sample, not a command. Three backticks or more, as the chat draws one (`Markdown.tsx`). */
+const SHELL_FENCE = /^[ \t]*`{3,}[ \t]*(?:bash|sh|zsh|shell|console|terminal|powershell|pwsh|cmd)\b[^\n]*\n\s*[^\s`]/im;
 
 /** Does this answer hold a fenced shell command? */
 export function printsCommand(answer: string | null | undefined): boolean {

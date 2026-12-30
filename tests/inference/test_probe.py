@@ -108,5 +108,14 @@ def test_a_server_that_turns_the_tools_field_down_says_the_model_cannot_and_any_
 
 
 def test_the_tool_test_the_gate_refuses_sends_nothing_and_says_nothing_about_the_model(fake_hostd):
-    assert probe.takes_tools("openai", PRICED, budget_remaining_usd=10.0, contained=True) is None
+    with pytest.raises(admission.NotAdmitted):                      # the route reads it as None
+        probe.takes_tools("openai", PRICED, budget_remaining_usd=10.0, contained=True)
     assert fake_hostd.requests == []
+
+
+def test_an_unrelated_400_a_cut_off_answer_or_a_call_to_a_tool_never_offered_says_nothing_about_the_model(fake_hostd):
+    fake_hostd.on(LOCAL, refusal(400, {"error": {"message": "max_tokens is too large for this model"}}),
+                  refusal(422, {"error": {"message": "invalid request"}}),
+                  openai_completion("Let me think about where", finish="length"),
+                  openai_completion("", calls=[("c1", "write_file", {"path": "hello.txt"})]))
+    assert [probe.takes_tools("ollama-local", "qwen3.8", contained=True) for _ in range(4)] == [None, None, None, None]

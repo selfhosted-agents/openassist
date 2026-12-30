@@ -4,6 +4,8 @@ The call takes the turn path (gate, then SDK through hostd), so a pass proves th
 
 from __future__ import annotations
 
+import re
+
 from core.clients import hostd as hostd_client
 from core.inference import model as model_mod
 from core.inference.model import ModelUnavailable
@@ -36,17 +38,22 @@ def probe(slug: str, model: str, *, contained: bool = False, budget_remaining_us
     return {"model": result.model, "wire": (catalog_row(slug) or {}).get("wire"), "tokens_in": result.tokens_in,
             "tokens_out": result.tokens_out, "latency_ms": result.latency_ms, "text": result.text,
             "priced": "on-machine" if client.on_machine else "book" if client.metered else "declared-free",
-            **({"tool_calls": [call.name for call in result.tool_calls]} if tool else {})}
+            **({"tool_calls": [call.name for call in result.tool_calls], "status": result.status} if tool else {})}
+
+
+#: A server's own words that it will not take the `tools` field (Ollama: "... does not support tools"). Any other 400 or 422 says nothing about the model.
+REFUSES_TOOLS = re.compile(r"(?:does not|doesn't|do not|cannot) (?:support|use|accept) tools|tools? (?:are|is) not supported|tool[ _-]?(?:use|calling|choice)\b.{0,40}\bnot supported", re.I)
 
 
 def takes_tools(slug: str, model: str, *, contained: bool = False, budget_remaining_usd: float | None = None) -> bool | None:
-    """Whether the model answers with a call when offered `NOOP_TOOL`: True when it did, False when it answered in words or its server turned the `tools` field down
-    (Ollama answers 400 "does not support tools"), None when the test could not be made (the gate, a timeout, a server error: nothing said about the model)."""
-    from core.security.admission import NotAdmitted
-
+    """Whether the model answers with a call to `NOOP_TOOL` when offered it: True when it called that tool, False when it answered in words or its server
+    said it takes no tools (`REFUSES_TOOLS`), None when the test said nothing about the model (an answer cut off by its length, a call to a tool never
+    offered, a timeout, any other error). The gate's refusal (`NotAdmitted`) is the caller's to read: the route turns it into None."""
     try:
-        return bool(probe(slug, model, contained=contained, budget_remaining_usd=budget_remaining_usd, tool=NOOP_TOOL)["tool_calls"])
+        answer = probe(slug, model, contained=contained, budget_remaining_usd=budget_remaining_usd, tool=NOOP_TOOL)
     except ModelUnavailable as exc:
-        return False if not exc.by_hostd and exc.status in (400, 422) else None
-    except NotAdmitted:
-        return None
+        refused = not exc.by_hostd and exc.status in (400, 422) and REFUSES_TOOLS.search(f"{exc.account} {exc}")
+        return False if refused else None
+    if NOOP_TOOL["function"]["name"] in answer["tool_calls"]:
+        return True
+    return None if answer["tool_calls"] or answer["status"] == "truncated" else False

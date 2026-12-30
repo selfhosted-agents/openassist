@@ -109,7 +109,7 @@ describe("a turn that made no call but printed the command as text", () => {
     expect(note.className).not.toMatch(/text-stop|text-signal|text-here|bg-/);
   });
 
-  it.each(["```bash\nls -la\n```", "```sh\nls\n```", "```shell\nls\n```", "```zsh\nls\n```", "```console\n$ ls\n```", "Try:\n  ```BASH\nls\n```"])("prints a command: %s", (said) => {
+  it.each(["```bash\nls -la\n```", "```sh\nls\n```", "```shell\nls\n```", "```zsh\nls\n```", "```console\n$ ls\n```", "Try:\n  ```BASH\nls\n```", "````bash\necho hello > hello.txt\n````"])("prints a command: %s", (said) => {
     expect(printsCommand(said)).toBe(true);
     expect(showsNoToolRan(said, [model()])).toBe(true);
   });
