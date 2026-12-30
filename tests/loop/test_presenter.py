@@ -6,6 +6,7 @@ import json
 import pytest
 
 from core.agent.loop import presenter
+from core.memory.door import NO_MATCH_ROW
 
 
 def test_composing_takes_no_client_and_can_take_none():
@@ -178,6 +179,67 @@ def test_did_lines_names_the_model_the_memory_block_was_sent_to(db):
     ], model="unit-test-model")
     assert presenter.did_lines(db, "t-model") == ["sent 1 claim from 1 note to unit-test-model"]
 
+
+
+def _seen_by_the_door(conn, trace_id: str, kind: str, *, namespace: str = "", paths: tuple[str, ...] = (), size: int = 10) -> None:
+    """A `memory_access` row as the door writes it (`core.memory.adapters.access.record`)."""
+    conn.execute("INSERT INTO memory_access (ts, run, turn, kind, tool, namespace, path, paths, line, text_hash, claim_id, bytes, posture) "
+                 "VALUES (1, ?, 'c1', ?, ?, ?, '', ?, 0, '', '', ?, 'clean')",
+                 (trace_id, kind, "digest" if kind == "digest" else "memory_search", namespace, json.dumps(list(paths)) if paths else "", size))
+    conn.commit()
+
+
+def _a_search(conn, trace_id: str) -> None:
+    conn.execute("INSERT INTO events (trace_id, span_id, kind, ts, tool, status, allowed) VALUES (?, 'c1', 'tool_call', 1, 'memory_search', 'ok', 1)", (trace_id,))
+    conn.commit()
+
+
+def test_the_receipt_reads_the_mark_the_memory_door_writes():
+    assert presenter._NO_MATCH_ROW == NO_MATCH_ROW
+
+
+def test_an_answer_that_searched_memory_and_found_nothing_says_so(db):
+    """The turn's own search of the owner's words matched no note: the receipt says it looked, not nothing at all."""
+    _seed_memory_run(db, "t-miss", [])
+    _seen_by_the_door(db, "t-miss", "digest", namespace="no-match")
+    assert presenter.did_lines(db, "t-miss") == ["searched your memory, nothing matched"]
+
+
+def test_nothing_matched_follows_what_was_sent_and_a_run_with_no_row_says_nothing(db):
+    _seed_memory_run(db, "t-head", [{"path": "MEMORY.md", "line_no": 0, "claim": "", "bytes": 900, "reason": "head"}])
+    _seen_by_the_door(db, "t-head", "digest", namespace="no-match")
+    assert presenter.did_lines(db, "t-head") == ["sent MEMORY.md", "searched your memory, nothing matched"]
+    _seed_memory_run(db, "t-skip", [])
+    _seen_by_the_door(db, "t-skip", "digest")                     # the turn did not search
+    assert presenter.did_lines(db, "t-skip") == []
+
+
+def test_a_memory_search_the_model_made_that_found_nothing_says_so_on_its_own_line(db):
+    _seed_memory_run(db, "t-tool", [])
+    _a_search(db, "t-tool")
+    _seen_by_the_door(db, "t-tool", "search", size=40, namespace="no-match")
+    assert presenter.did_lines(db, "t-tool") == ["searched your memory, nothing matched"]
+
+
+def test_a_search_of_past_conversations_that_found_some_is_never_nothing_matched(db):
+    """Conversation hits come back as `<note source="conversations">`, with no path: only the door's own mark says a search found nothing."""
+    _seed_memory_run(db, "t-conv", [])
+    _a_search(db, "t-conv")
+    _seen_by_the_door(db, "t-conv", "search", size=400)
+    assert not any("nothing matched" in line for line in presenter.did_lines(db, "t-conv"))
+
+
+@pytest.mark.parametrize("why, rows, used", [
+    ("a search handed a note over", [("search", {"paths": ("memory/2026-09-01.md",), "size": 300})], []),
+    ("a search that failed said nothing", [("search", {"size": 0})], []),
+    ("the digest handed a hit and the model's search was empty", [("search", {"size": 40})], [{"path": "memory/2026-09-01.md", "line_no": 2, "claim": "a fact", "bytes": 12, "reason": "hit"}]),
+])
+def test_it_never_says_nothing_matched_when_a_note_was_handed_over_or_the_search_said_nothing(db, why, rows, used):
+    _seed_memory_run(db, "t-x", used)
+    _a_search(db, "t-x")
+    for kind, extra in rows:
+        _seen_by_the_door(db, "t-x", kind, **extra)
+    assert not any("nothing matched" in line for line in presenter.did_lines(db, "t-x")), why
 
 
 def test_did_lines_say_how_many_of_a_tools_runs_failed_and_count_only_what_ran(db):

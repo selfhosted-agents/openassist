@@ -151,6 +151,21 @@ describe("new controls", () => {
       expect((screen.getByRole("button", { name: "Tidy memory now" }) as HTMLButtonElement).disabled).toBe(false);
     });
 
+    it("says which notes it read when nothing needs tidying, so nothing is read as nothing anywhere", async () => {
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      let answer: unknown = { preview: true, plan: "p-0", day: today, status: "ok", decisions: [] };
+      world({ "GET /memory/persona": PERSONA, "GET /settings": { settings: [] }, "POST /memory/curate": () => answer });
+      at("/memory/persona");
+      fireEvent.click(await screen.findByRole("button", { name: "Tidy memory now" }));
+      expect((await screen.findByRole("status")).textContent).toBe("Nothing needs tidying in today's notes.");
+      cleanup();
+      answer = { preview: true, plan: "p-0", day: "", status: "ok", decisions: [] };
+      at("/memory/persona");
+      fireEvent.click(await screen.findByRole("button", { name: "Tidy memory now" }));
+      expect((await screen.findByRole("status")).textContent).toBe("Nothing needs tidying in the notes.");
+    });
+
     it("Not now leaves memory as it was", async () => {
       const posts: unknown[] = [];
       world({ "GET /memory/persona": PERSONA, "GET /settings": { settings: [] },

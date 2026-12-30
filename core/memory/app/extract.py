@@ -5,7 +5,7 @@ takes them to `MEMORY.md` through its usual checks. This never writes `MEMORY.md
 
 It applies curation's checks (secret shape, grounding, echo, forget, cap), with grounding per message so
 a model cannot borrow a quote from another one; it also drops claims about the box
-(`dropped-trivia`) and quotes that were only asked (`dropped-question`).
+(`dropped-trivia`) and quotes that were only asked or are a one-off task (`dropped-question`).
 
 The transcript is untrusted and these checks are not a wall: it is framed as data, the output is only
 proposals, and an assistant message restating a page was "said". What stands against injection is the
@@ -19,8 +19,10 @@ mid-write sets `failed`; decisions already made stand.
 from __future__ import annotations
 
 import logging
+import functools
 import re
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from core.memory import ports
@@ -30,12 +32,12 @@ from core.memory.app import curate as curate_mod
 from core.memory.adapters import folder
 from core.memory.domain import lineage as lineage_mod
 from core.memory.app import proposal, spacescope
-from core.memory.domain import claimtext, ownerfacts
+from core.memory.domain import claimtext, oneoff, ownerfacts
 from core.memory.adapters import safe_write as sw
 from core.security import provenance as provenance_mod
 from core.sessions import store as sessions_mod
 
-__all__ = ["Extracted", "extract", "transcript", "cut_listing", "MAX_EXTRACTED", "MAX_TRANSCRIPT_CHARS",
+__all__ = ["Extracted", "extract", "transcript", "cut_listing", "ASSISTANT_WORDS", "MAX_EXTRACTED", "MAX_TRANSCRIPT_CHARS",
            "NO_MODEL", "UNUSABLE"]
 
 log = logging.getLogger(__name__)
@@ -50,6 +52,11 @@ MAX_TRANSCRIPT_CHARS = 24_000
 NO_MODEL = "nothing extracted: no local model"
 #: What a run says when the local model answered with something that is not the JSON asked for.
 UNUSABLE = proposal.UNUSABLE["extract"]
+
+#: What a source says after the conversation when the assistant's message made the claim in a chat that read no outside text, so no web page is blamed
+#: for words the model composed (`frontend/src/kernel/ui/claims/words.ts` draws it). The label stays `tainted-derived`: only a message the owner typed in
+#: such a chat is `[own]`.
+ASSISTANT_WORDS = "assistant's reply"
 
 _WS = re.compile(r"\s+")
 
@@ -158,11 +165,12 @@ def _short(session_id: str) -> str:
 
 def extract(conn: sqlite3.Connection, *, day: str, trace_id: str,
             asker: ports.Asker | None = None, session_id: str = "", since_ms: int = 0,
-            tainted: bool = False) -> Extracted:
+            tainted: bool | Callable[[str], bool] = False) -> Extracted:
     """Extract a day's passing facts into that day's note.
 
     `asker` None is `NO_MODEL`. `session_id` reads one conversation after `since_ms` instead (the flush);
-    `tainted` means its runs read outside content, so nothing it yields is `[own]`."""
+    `tainted` means its runs read outside content, so nothing it yields is `[own]`: a bool for that one
+    conversation, or, for a whole day, a function of a conversation's id (asked once for each)."""
     report = Extracted(day=day)
     messages = transcript(conn, day=day, session_id=session_id, since_ms=since_ms)
     if not messages:
@@ -195,10 +203,11 @@ def extract(conn: sqlite3.Connection, *, day: str, trace_id: str,
                  if c.struck and (c.struck_on or "") >= day]
 
     facts_per_day = caps_mod.caps()["facts_per_day"]
+    read_outside = functools.cache(tainted) if callable(tainted) else (lambda _session: tainted)
     try:
         for item in claims_list[:facts_per_day]:
             _decide(conn, item, day=day, trace_id=trace_id, by_message=by_message,
-                    standing=standing, forgotten=forgotten, report=report, tainted=tainted)
+                    standing=standing, forgotten=forgotten, report=report, read_outside=read_outside)
         for item in claims_list[facts_per_day:]:
             item = item if isinstance(item, dict) else {}
             claim = _WS.sub(" ", str(item.get("claim") or "")).strip()
@@ -212,7 +221,7 @@ def extract(conn: sqlite3.Connection, *, day: str, trace_id: str,
 
 
 def _decide(conn, item, *, day: str, trace_id: str, by_message: dict, standing: list[str],
-            forgotten: list[str], report: Extracted, tainted: bool = False) -> None:
+            forgotten: list[str], report: Extracted, read_outside: Callable[[str], bool] = lambda _session: False) -> None:
     """One proposed claim through the checks, written when it passes; appends one decision to `report`."""
     item = item if isinstance(item, dict) else {}
     origin = by_message.get(str(item.get("message") or ""))
@@ -233,8 +242,8 @@ def _decide(conn, item, *, day: str, trace_id: str, by_message: dict, standing: 
         report.decisions.append({"claim": claim, "decision": "dropped-ungrounded",
                                  "audit_id": ""})
         return
-    if claimtext.asked(quote, str(origin.get("content") or "")):
-        # A question's presupposition is not a fact, whoever asked it.
+    if claimtext.asked(quote, str(origin.get("content") or "")) or oneoff.requested(quote, str(origin.get("content") or "")):
+        # A question's presupposition is not a fact, whoever asked it, nor is a one-off task ("create a file ...").
         report.asked += 1
         report.decisions.append({"claim": claim, "decision": "dropped-question", "audit_id": ""})
         return
@@ -250,10 +259,13 @@ def _decide(conn, item, *, day: str, trace_id: str, by_message: dict, standing: 
         report.forgotten += 1
         report.decisions.append({"claim": claim, "decision": "dropped-struck", "audit_id": ""})
         return
-    source = spacescope.tagged(conn, f"extracted from conversation {_short(origin.get('session_id') or '')}", session=str(origin.get("session_id") or ""))
+    session = str(origin.get("session_id") or "")
+    # Only the owner's own message is the owner's word; an assistant's may paraphrase a page. Where the chat read none, the source says whose words it is: no page is blamed.
+    outside = read_outside(session)
+    owners_word = origin.get("role") == "user" and not outside
+    said_by = "" if owners_word or outside else f", {ASSISTANT_WORDS}"
+    source = spacescope.tagged(conn, f"extracted from conversation {_short(session)}{said_by}", session=session)
     try:
-        # Only the owner's own message is the owner's word; an assistant's may paraphrase a page.
-        owners_word = origin.get("role") == "user" and not tainted
         written = folder.append_claim(
             conn, day, claim, source, actor="curation", trace_id=trace_id,
             lineage=lineage_mod.OWN if owners_word else lineage_mod.DERIVED)

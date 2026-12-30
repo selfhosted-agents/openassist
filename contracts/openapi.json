@@ -3249,7 +3249,7 @@
     },
     "/api/v1/memory/curate": {
       "post": {
-        "description": "Queue the curation job now, once (it runs in the room), or, given `day`, run extraction and\ncuration SYNCHRONOUSLY for that day; the nightly run and the Run-now button never send `day`.\n\"Tidy memory now\" plans then acts, each step a job off the request (`core.jobs.tidyplan.start`), since a local model takes minutes:\n`{preview: true}` starts the preview, writing nothing (`builtin.preview_tidy`); `{plan}` starts making exactly that plan, or 409s at\nonce when the preview is gone. Either answers the job at once; `GET /memory/curate/jobs/{job}` reads it back until it is done. While another\nstep runs, a step of the other kind is a 409 `busy` and the plan stays confirmable: the page waits and sends it again.",
+        "description": "Queue the curation job now, once (it runs in the room), or, given `day`, run extraction and\ncuration SYNCHRONOUSLY for that day; the nightly run and the Run-now button never send `day`.\n\"Tidy memory now\" plans then acts, each step a job off the request (`core.jobs.tidyplan.start`), since a local model takes minutes:\n`{preview: true}` starts the preview of today's note, writing nothing (`builtin.preview_tidy`), and answers the `day` it read; `{plan}` starts making exactly that plan, or 409s at\nonce when the preview is gone. Either answers the job at once; `GET /memory/curate/jobs/{job}` reads it back until it is done. While another\nstep runs, a step of the other kind is a 409 `busy` and the plan stays confirmable: the page waits and sends it again.",
         "operationId": "memory_curate_api_v1_memory_curate_post",
         "requestBody": {
           "content": {
