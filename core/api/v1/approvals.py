@@ -150,7 +150,8 @@ def get_approval(request: Request, approval_id: int) -> dict:
             raise HTTPException(404, "no such approval")
         # WHAT A DECISION RECORDED, in the words the list uses: a client whose decide POST got no answer
         # reads the card back to learn whether it landed, and for which scope.
-        return {**found, **_decided_fields(c, approval_id)}
+        # WHEN IT CLOSES UNANSWERED, as the list says it (`expires_at`): an install's page draws this one card, never the list.
+        return {**found, **_decided_fields(c, approval_id), "expires_at": approvals_store.next_expiry(c, approval_id) if found["actionable"] else None}
 
 
 def _stated_decision(body: dict) -> str:

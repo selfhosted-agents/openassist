@@ -491,3 +491,96 @@ def test_a_card_for_a_room_kept_for_its_chat_closes_when_the_room_would(conn, mo
     said = conn.execute("SELECT decided_reason FROM approvals WHERE id = ?", (cards["kept"],)).fetchone()[0]
     assert said == "expired — the browser session this step was for closed after 10 minutes idle, so nothing ran"
 
+
+
+def _filed_at(conn, at, *, slug="custom"):
+    """An install card and a model-address card, the two with no run by construction, as the console files them, both filed at `at`."""
+    from core.plugins.domain.installcard import TRACE_PREFIX
+    from core.security import audit as audit_mod
+
+    install = audit_mod.file_plugin_install(conn, trace=f"{TRACE_PREFIX}job-1", job="job-1", plugin={"name": "widgets", "spec_digest": "ab" * 32}, by="console")
+    endpoint = audit_mod.file_provider_endpoint(conn, slug=slug, base_url="https://stub.example/v1", host="stub.example", by="console")
+    conn.execute("UPDATE approvals SET requested_at = ?", (at,))
+    conn.commit()
+    return install, endpoint
+
+
+def test_an_install_card_and_a_model_address_card_live_as_long_as_the_card_ttl_and_close_naming_no_run(conn, tmp_path, monkeypatch):
+    """Both belong to no run, so the ten minutes an orphan gets were theirs too, closing them with "the run this card paused no longer exists"."""
+    assert card_ttl_ms() == 6 * 3600_000, "the shipped ttl"
+    at = now_ms() - 11 * 60_000
+    install, endpoint = _filed_at(conn, at)
+
+    assert approvals_mod.expire_stale(conn) == [], "eleven minutes in, past an orphan's grace"
+    assert {card["id"]: card["expires_at"] for card in approvals_mod.pending_approvals(conn)} == {install: at + card_ttl_ms(), endpoint: at + card_ttl_ms()}
+    from fastapi.testclient import TestClient
+
+    from core.api import create_app
+
+    monkeypatch.setenv("OPENASSIST_API_TOKEN", "expiry-token")
+    client = TestClient(create_app(conn.execute("PRAGMA database_list").fetchone()["file"]), headers={"Authorization": "Bearer expiry-token"})
+    assert client.get(f"/api/v1/approvals/{install}").json()["expires_at"] == at + card_ttl_ms(), "the install's own page asks for one card, not the list"
+    assert approvals_mod.next_expiry(conn, endpoint) == at + card_ttl_ms()
+
+    assert approvals_mod.expire_stale(conn, now=at + card_ttl_ms() - 1) == []
+    assert sorted(approvals_mod.expire_stale(conn, now=at + card_ttl_ms())) == sorted([install, endpoint])
+    for card in (install, endpoint):
+        said = conn.execute("SELECT decided_reason FROM approvals WHERE id = ?", (card,)).fetchone()[0]
+        assert said == "expired — nobody answered this card in time, so it is closed and nothing was approved"
+        assert "run" not in said
+    assert client.get(f"/api/v1/approvals/{install}").json()["expires_at"] is None, "decided: no clock"
+
+    # An orphan, a run's card whose run is gone, still says so.
+    orphan = _approval(conn, "no-such-run", requested_at=now_ms() - 3600_000)
+    approvals_mod.expire_stale(conn)
+    assert "the run this card paused no longer exists" in conn.execute("SELECT decided_reason FROM approvals WHERE id = ?", (orphan,)).fetchone()[0]
+
+
+def test_filing_a_card_tells_the_listeners_once_it_is_filed_and_not_when_it_was_already_waiting(conn):
+    from core.security import cardwake
+
+    told = []
+    cardwake.listen(lambda: told.append(1))
+    cardwake.listen(boom := lambda: 1 / 0)                       # a listener that fails costs the others nothing, and the filing nothing
+    try:
+        install, _endpoint = _filed_at(conn, now_ms())
+        assert install and told == [1, 1]
+        _filed_at(conn, now_ms())
+        assert told == [1, 1], "the same two cards were already waiting"
+    finally:
+        cardwake.forget(boom)
+        cardwake._listeners.clear()
+
+
+def test_a_card_filed_while_the_door_sweep_sleeps_wakes_it_and_closes_at_its_deadline(conn, tmp_path, monkeypatch):
+    """The sweep slept an hour with nothing to wait for; a card filed then, due in less, stayed open (and Plugins said "Waiting for your OK") until it woke."""
+    import threading
+
+    from fastapi.testclient import TestClient
+
+    from core.api import create_app, door
+    from core.security import approval_queue
+
+    (tmp_path / "audit").mkdir()
+    for key, value in {"OPENASSIST_DATA_DIR": tmp_path, "OPENASSIST_AUDIT_DIR": tmp_path / "audit", "OPENASSIST_API_TOKEN": "sweep-token"}.items():
+        monkeypatch.setenv(key, str(value))
+    monkeypatch.setattr(approval_queue, "card_ttl_ms", lambda: 200)
+    monkeypatch.setattr(door, "APPROVAL_SWEEP_MIN_S", 0.05)
+    asleep, real = threading.Event(), door.sweep_wait
+
+    def noted(due, now):
+        asleep.set() if due is None else None
+        return real(due, now)
+
+    monkeypatch.setattr(door, "sweep_wait", noted)
+    db = conn.execute("PRAGMA database_list").fetchone()["file"]
+    with TestClient(create_app(db)):
+        assert asleep.wait(10), "the first sweep found no card and went to sleep for the hour"
+        install, endpoint = _filed_at(conn, now_ms())
+        for _ in range(100):
+            if all(conn.execute("SELECT decided_at FROM approvals WHERE id = ?", (card,)).fetchone()[0] for card in (install, endpoint)):
+                break
+            threading.Event().wait(0.1)
+    rows = conn.execute("SELECT decision, decided_by, decided_reason FROM approvals WHERE id IN (?, ?)", (install, endpoint)).fetchall()
+    assert [tuple(row)[:2] for row in rows] == [("expired", "system")] * 2
+    assert all("nobody answered this card in time" in row["decided_reason"] for row in rows)

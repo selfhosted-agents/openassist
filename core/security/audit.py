@@ -23,6 +23,7 @@ from pathlib import Path
 
 from core import datadir
 from core.workload.canonical import canonical
+from core.security import cardwake
 from core.security import ledger_anchor
 from core.security import vault_anchor
 from core.security import supersede as supersede_mod
@@ -176,6 +177,8 @@ def ingest(conn: sqlite3.Connection) -> dict:
         conn.commit()
         summary["withdrawn"] = _withdraw_what_the_runs_moved_past(conn, summary)
         summary["parks_filed"] = _the_parks_have_their_cards(conn)
+        if summary.get("new_approvals") or summary["parks_filed"]:
+            cardwake.filed()
         return summary
 
 
@@ -437,6 +440,7 @@ def file_cloud_ask(conn: sqlite3.Connection, *, trace_id: str, ns: str,
          reason or f"namespace {ns!r} asks before using the cloud; your allow grants it standing",
          now_ms(), digest, principal))
     conn.commit()
+    cardwake.filed()
     return int(cur.lastrowid or 0)
 
 
@@ -463,6 +467,7 @@ def file_asked_again(conn: sqlite3.Connection, *, prior_id: int) -> int:
         "SELECT trace_id, span_id, ns, tool, rule, reason, ?, input_digest, input_sha256,"
         " cwd, principal FROM approvals WHERE id = ?", (now_ms(), prior_id))
     conn.commit()
+    cardwake.filed()
     return int(cur.lastrowid or 0)
 
 
@@ -490,6 +495,7 @@ def file_cloud_offer(conn: sqlite3.Connection, *, ns: str, principal: str,
          "locally until you do — and you can revoke the grant any time from Data.",
          principal))
     conn.commit()
+    cardwake.filed()
     return int(cur.lastrowid or 0)
 
 
@@ -567,6 +573,7 @@ def file_provider_endpoint(conn: sqlite3.Connection, *, slug: str, base_url: str
              free=_FREE_CLAUSE.format(mark=_FREE_MARK) if free else ""),
          by))
     conn.commit()
+    cardwake.filed()
     return int(cur.lastrowid or 0)
 
 
@@ -625,6 +632,7 @@ def file_plugin_install(conn: sqlite3.Connection, *, trace: str, job: str, plugi
     except BaseException:
         conn.rollback()
         raise
+    cardwake.filed()
     return int(cur.lastrowid or 0)
 
 
@@ -667,5 +675,6 @@ def file_task_run(conn: sqlite3.Connection, *, job) -> int | None:
          f"{job.task}",
          f"job:{job.name}"))
     conn.commit()
+    cardwake.filed()
     return int(cur.lastrowid or 0)
 

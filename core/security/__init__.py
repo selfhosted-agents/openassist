@@ -13,7 +13,7 @@ from __future__ import annotations
 
 __all__ = [
     "account", "admission", "api_token", "approval_card", "approval_decide", "approval_kind", "approval_telemetry",
-    "approvals", "audit", "audit_read", "bind", "capability", "card_for_call", "cardframe", "client_tokens", "critic", "criticgoal", "decision_mac", "exec_outcome",
+    "approvals", "audit", "audit_read", "bind", "capability", "card_for_call", "cardframe", "cardwake", "client_tokens", "critic", "criticgoal", "decision_mac", "exec_outcome",
     "gateway_client", "gateway_execute", "hooks", "hoststore", "jobledger", "keyproof", "ledger_anchor",
     "metered", "modehold", "modeverdict", "pagewords", "parks", "posture", "presence", "previews", "privatemarks", "provenance", "rails", "reviewer", "route_binding", "rulewords", "standing_grants", "supersede", "taskcard", "taskterms", "turn", "vault",
     "vault_anchor", "vault_audit", "roomticket", "signedout", "firstrun", "presenceacts", "approval_card",

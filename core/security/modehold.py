@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from core.security import cardwake
 from core.types import now_ms
 
 __all__ = ["file_mode_hold"]
@@ -31,4 +32,5 @@ def file_mode_hold(conn: sqlite3.Connection, *, rule: str, reason: str, trace_id
         (trace_id, span_id, ns, tool, rule, reason, now_ms(), input_digest, input_sha256, cwd,
          "owner:interactive"))
     conn.commit()
+    cardwake.filed()
     return int(cur.lastrowid or 0)
