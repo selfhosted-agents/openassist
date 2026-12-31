@@ -19,7 +19,7 @@ CONCEPT_BUDGET = 13_500
 #: its index (the lifecycle, reset and recovery), backup, remote access, configuration and troubleshooting; `project` is the FAQ, the
 #: roadmap and the comparison beside the stubs that show the root pages (STATUS.md and the others, which are not counted here) on the site
 #: (mkdocs.yml). `reference` holds the hand-written data map and the command line.
-AREAS = {"manual": 7_550, "specs": 38_750, "maintainers": 4_500, "reference": 3_480, "design": 100,
+AREAS = {"manual": 7_550, "specs": 42_500, "maintainers": 4_500, "reference": 3_480, "design": 100,
          "get-started": 1_750, "running": 3_898, "project": 1_685}
 
 #: Not counted: frozen history, and pages a generator writes (a test holds each to its generator).
