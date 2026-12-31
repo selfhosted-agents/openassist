@@ -36,8 +36,9 @@ case "$*" in
   "compose version --short") echo v2.32.1 ;;
   "compose ps --status running -q console") echo abc123 ;;
   "compose pull"*) echo "pull COMPOSE_PROGRESS=${COMPOSE_PROGRESS-}" >> "$FAKE_STATE/progress"; [ "${FAKE_PULL_RC:-0}" -eq 0 ] && : > "$FAKE_STATE/pulled"; exit "${FAKE_PULL_RC:-0}" ;;
-  "image inspect --format {{.Id}} "*) case "$5" in *:local) echo "${FAKE_LOCAL_ID-}" ;; *) echo "${FAKE_RELEASE_ID-}" ;; esac ;;
+  "image inspect --format {{.Id}} "*) case "$5" in *:local) echo "${FAKE_LOCAL_ID-sha256:id-${5%:local}}" ;; *) echo "${FAKE_RELEASE_ID-}" ;; esac ;;
   "ps --filter ancestor="*) printf '%s\n' "${FAKE_PS-}" ;;
+  "ps -a --filter label="*) ;;
   "compose port console 8080") [ -z "${FAKE_PUBLISHED-}" ] || echo "127.0.0.1:$FAKE_PUBLISHED" ;;
   "compose logs"*|"compose -p "*" logs"*) ;;
   "image inspect"*|"tag "*) ;;
@@ -350,10 +351,14 @@ def test_update_moves_a_release_install_to_the_newest_release_in_the_specs_order
     assert (box.dir / "install.sh").stat().st_ino != inode, "the script that ran was replaced by rename, never written in place"
     assert "MINE=1" in (box.dir / ".env").read_text(encoding="utf-8") and (box.dir / "notes.txt").is_file()
     assert (box.dir / ".release-previous" / "VERSION").read_text(encoding="utf-8").strip() == "0.1.0"
+    assert (box.dir / ".release-previous-images").read_text(encoding="utf-8").splitlines() == [
+        f"{name} sha256:id-{name}" for name in ("openassist", "openassist-gateway", "openassist-smokescreen")], "the rollback's images, by id, beside .release-previous"
+    assert not any(":previous" in line for line in box.calls()), "no engine-wide :previous tag is made"
+    assert "docker tag sha256:id-openassist openassist:rollback-openassist" in box.calls(), "each is also held by a tag of this project, which a prune leaves alone"
     assert not (box.dir / ".release-next").exists()
     log = box.calls()
     order = [_at(log, step) for step in (
-        "docker tag openassist:local openassist:previous", "docker compose pull console sentinel smokescreen", "docker tag ghcr.io/selfhosted-agents/openassist@",
+        "docker image inspect --format {{.Id}} openassist:local", "docker compose pull console sentinel smokescreen", "docker tag ghcr.io/selfhosted-agents/openassist@",
         "docker compose exec -T console python -m core.cli update busy", "docker compose stop agent", "docker compose stop",
         "docker compose run --rm --no-deps -T console python -m core.cli update copy", "docker compose up -d")]
     assert order == sorted(order), log
@@ -365,7 +370,17 @@ def test_update_with_nothing_newer_changes_nothing(tmp_path):
     done = box.run(box.dir / "install.sh", "update", cwd=box.dir)
     assert done.returncode == 0 and "already at the newest release" in done.stdout
     assert not any(line.startswith(("docker compose pull", "docker compose stop", "docker compose up")) for line in box.calls())
-    assert not (box.dir / ".release-previous").exists()
+    assert not (box.dir / ".release-previous").exists() and not (box.dir / ".release-previous-images").exists()
+    assert not any(line.startswith(("docker tag", "docker image inspect")) for line in box.calls()), "a no-op update touches no image name"
+
+
+def test_a_no_op_update_leaves_the_last_updates_rollback_target_alone(tmp_path):
+    box = _installed(tmp_path, at="0.2.0")
+    kept = "openassist sha256:" + "d" * 64 + "\n"
+    (box.dir / ".release-previous-images").write_text(kept, encoding="utf-8")
+    done = box.run(box.dir / "install.sh", "update", cwd=box.dir)
+    assert done.returncode == 0 and "already at the newest release" in done.stdout
+    assert (box.dir / ".release-previous-images").read_text(encoding="utf-8") == kept
 
 
 def test_update_drops_a_file_the_new_release_no_longer_has_and_keeps_every_other(tmp_path):
@@ -404,7 +419,7 @@ def test_an_unhealthy_new_release_is_rolled_back_files_images_and_database(tmp_p
     log = box.calls()
     first_up = _at(log, "docker compose up -d")
     after = log[first_up + 1:]
-    steps = ["docker compose stop", "docker tag openassist:previous openassist:local",
+    steps = ["docker compose stop", "docker tag sha256:id-openassist openassist:local",
              f"docker compose run --rm --no-deps -T console python -m core.cli update restore --sha256 {'c' * 64}", "docker compose up -d"]
     where = [next(i for i, line in enumerate(after) if line.startswith(step)) for step in steps]
     assert where == sorted(where), after
@@ -416,7 +431,7 @@ def test_a_failed_pull_changes_nothing_that_runs(tmp_path):
     done = box.run(box.dir / "install.sh", "update", cwd=box.dir, FAKE_PULL_RC="1")
     assert done.returncode == 1 and "the pull failed" in done.stderr
     assert box.version() == "0.1.0" and f"openassist@{_digests('0.1.0')['openassist']}" in (box.dir / "docker-compose.yml").read_text(encoding="utf-8")
-    assert "docker tag openassist:previous openassist:local" in box.calls()
+    assert "docker tag sha256:id-openassist openassist:local" in box.calls()
     assert not any(line.startswith(("docker compose stop", "docker compose up", "docker compose run")) for line in box.calls())
 
 

@@ -6,7 +6,7 @@ description: Make the owner account, walk the setup steps and add a model.
 # First run
 
 You have the stack running and <http://127.0.0.1:8080> open. If the page does not load, run
-`./install.sh doctor` and read [Doctor and troubleshooting](../running/troubleshooting.md).
+`./install.sh doctor` ([troubleshooting](../running/troubleshooting.md)).
 
 ## 1. Make the owner account
 
@@ -14,7 +14,7 @@ The first screen says **Make your account**: a username and a password of 8 char
 only account, and whoever reaches the console first can make it, so do this before you open the console to
 another device ([Remote access](../running/remote-access.md)). The form is gone afterwards.
 
-Forgotten the password? [Running it](../running/README.md#forgotten-password) sets a new one from the machine that runs it.
+Forgotten the password? [Running it](../running/README.md#forgotten-password) sets a new one.
 
 ## 2. Walk the five steps
 

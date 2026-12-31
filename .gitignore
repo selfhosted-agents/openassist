@@ -30,6 +30,9 @@ __pycache__/
 # The documentation site, built from `docs/` by mkdocs.yml (.github/workflows/docs.yml).
 /site/
 
+# `./install.sh update` writes the ids of the images it can roll back to here (install.sh, UPDATE_IMAGES_FILE).
+/.release-previous-images
+
 # Env / secrets: never commit a secret
 .env
 .env.*
