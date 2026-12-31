@@ -630,10 +630,10 @@ describe("the model", () => {
   it("offers the endpoints you run after the rows these steps can finish", async () => {
     const was = mocks.api.getMockImplementation()!;
     mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/providers" ? Promise.resolve({ providers: [
-      { slug: "bridge", name: "Subscription bridge (an endpoint you run)", group: "custom", needs_key: true, state: "needs-endpoint" }, ...PROVIDERS] }) : was(path, init)));
+      { slug: "bridge", name: "CLI bridge (an endpoint you run)", group: "custom", needs_key: true, state: "needs-endpoint" }, ...PROVIDERS] }) : was(path, init)));
     await toModel();
     const names = within(screen.getByRole("radiogroup", { name: "Model provider" })).getAllByRole("radio").map((r) => r.querySelector("b")!.textContent);
-    expect(names).toEqual(["Ollama", "Anthropic", "Subscription bridge", "FreeLLMAPI", "Custom endpoint"]);
+    expect(names).toEqual(["Ollama", "Anthropic", "CLI bridge", "FreeLLMAPI", "Custom endpoint"]);
   });
 
   it("changing your mind replaces the model these steps set; it does not leave it behind as a fallback", async () => {

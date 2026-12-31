@@ -179,7 +179,7 @@ def test_a_local_models_words_reach_a_watcher_of_the_run_piece_by_piece_while_th
     assert names.index("done") > max(i for i, name in enumerate(names) if name == "delta"), "every piece before the end"
 
 
-#: a subscription bridge's streamed answer and the same answer written again into its structured tool, which it adds after a blank line.
+#: a CLI bridge's streamed answer and the same answer written again into its structured tool, which it adds after a blank line.
 _SAID_AGAIN = Path(__file__).resolve().parents[1] / "fixtures" / "said-again"
 
 

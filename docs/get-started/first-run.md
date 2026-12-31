@@ -36,7 +36,7 @@ OpenAssist ships no model. It never installs or starts Ollama or downloads a mod
 |---|---|---|
 | An Anthropic or OpenAI API key | **Anthropic** or **OpenAI** | the key |
 | An Ollama already running on this machine | **Ollama on this machine** | nothing (Linux: [Install](install.md#on-linux)) |
-| A gateway or server you run: FreeLLMAPI, a subscription bridge, or any OpenAI-compatible one | **FreeLLMAPI**, **Subscription bridge** or **Custom OpenAI-compatible endpoint** | its address and key, finished on **Models** (**Skip for now** goes on) |
+| A gateway or server you run: FreeLLMAPI, a CLI bridge, or any OpenAI-compatible one | **FreeLLMAPI**, **CLI bridge** or **Custom OpenAI-compatible endpoint** | its address and key, finished on **Models** (**Skip for now** goes on) |
 
 - **The key goes to the vault, and a new address files a card first.** The screen says *configured*, never the key;
   nothing reaches the address until you press **Allow this endpoint** ([Settings](../manual/settings.md) has the rest).

@@ -13,6 +13,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   integration) in Ubuntu, the one-liner in the Ubuntu terminal, the `.wslconfig` setting that keeps an idle distro
   running, and where Ollama must run for the containers to reach it. `install.sh` under WSL prints a note
   about both once, at install. CI runs it under Git Bash on a hosted Windows runner (`install-windows.yml`).
+
+### Changed
+- The Subscription bridge model row is now called CLI bridge, and the FAQ says to run one on the vendor's API key: a
+  subscription plan's sign-in behind a bridge is governed by the provider's terms, which change.
+
 ## [0.2.1] - 2026-12-31
 
 ### Fixed

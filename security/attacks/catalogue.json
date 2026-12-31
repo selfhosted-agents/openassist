@@ -1464,7 +1464,7 @@
       "severity": "medium",
       "origin": "design-review",
       "position": "lan",
-      "control": "only the vault's smokescreen admits a host private address, as three exact address-and-port flags (the host's Ollama at 11434, an owner-run router at 3001 and an owner-run subscription bridge at 8766); the edge's proxy admits none and a room cannot reach any; hostd dials the router at 3001 or the bridge at 8766 only after an approved endpoint card for that exact scheme, host and port, an enrolled key and a free declaration (Ollama's shipped row at 11434 is on this machine to the admission gate and needs none of them)",
+      "control": "only the vault's smokescreen admits a host private address, as three exact address-and-port flags (the host's Ollama at 11434, an owner-run router at 3001 and an owner-run CLI bridge at 8766); the edge's proxy admits none and a room cannot reach any; hostd dials the router at 3001 or the bridge at 8766 only after an approved endpoint card for that exact scheme, host and port, an enrolled key and a free declaration (Ollama's shipped row at 11434 is on this machine to the admission gate and needs none of them)",
       "status": "interim",
       "owasp": ["LLM02"],
       "walls": ["tests/deploy/test_smokescreen.py::test_the_edges_proxy_is_open_to_public_hosts_and_has_no_private_exception"],

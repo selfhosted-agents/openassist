@@ -130,7 +130,7 @@ def test_an_answer_a_bridge_wrote_twice_keeps_its_final_write_and_the_earlier_on
         assert markup.clean(kept) == markup.Cleaned(kept)
 
 
-#: the shapes a subscription bridge stored, its streamed answer and then the same answer written again into its structured tool.
+#: the shapes a CLI bridge stored, its streamed answer and then the same answer written again into its structured tool.
 SAID_AGAIN = Path(__file__).resolve().parents[1] / "fixtures" / "said-again"
 
 
@@ -155,7 +155,7 @@ def test_a_closing_summary_and_a_second_section_are_not_the_answer_said_again():
         assert markup.clean(kept) == markup.Cleaned(kept)
 
 
-#: a "hi" a subscription bridge stored. The model answered in words, the bridge's CLI told it "The previous response failed to produce a
+#: a "hi" a CLI bridge stored. The model answered in words, the bridge's CLI told it "The previous response failed to produce a
 #: valid tool call. Please retry the tool call now.", and the bridge added the retry's write, with the model's note about it, after the streamed one.
 HI_RETRIED = ("Hey! How's it going? What can I help you with today?\n\nHi! 👋 Ready to help. What can I do for you?\n\n"
               "(Note: There's no previous response to retry, so this is a fresh start.)")
@@ -221,7 +221,7 @@ def test_a_bridges_note_in_a_long_answer_goes_alone_when_no_later_write_says_the
     assert (cleaned.text, cleaned.restated) == ("\n\n".join([*paragraphs[:2], paragraphs[3]]), note)
 
 
-#: "Which one would you pick for me, in one sentence?" through a subscription bridge, one model call, stored as three paragraphs,
+#: "Which one would you pick for me, in one sentence?" through a CLI bridge, one model call, stored as three paragraphs,
 #: the last two the same write.
 PICKED = ("Start with SQLite unless you know your app will have heavy concurrent writes or complex queries, in which case PostgreSQL is worth "
           "the extra operational burden.")
