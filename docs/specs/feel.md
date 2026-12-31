@@ -22,7 +22,7 @@ worse:
 **Not goals:** memory that keeps itself (#103: expiry, auto-replace, rollover), the morning brief (#106), push, a
 character or a name.
 
-## Decisions (owner, 2026-12-30)
+## Decisions (2026-12-30)
 
 1. **Digest:** a card on Today, built from the night's memory changes and the agreement. At most 5 lines, each with
    Undo and "That's wrong". No card on a quiet night.
@@ -35,7 +35,7 @@ character or a name.
 8. **Phone:** tabs Today, Chat, Activity, Memory, More; the mark works there too.
 9. **Approvals:** send tools always ask, Allow once only (#123). "Waiting" is how a pending card shows on the mark.
 
-The choices this spec makes beyond those are marked **(here)**.
+The choices this spec makes beyond those are marked **(here)**; all were accepted as written on 2026-12-30.
 
 ## The digest
 
