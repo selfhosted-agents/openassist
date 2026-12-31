@@ -365,21 +365,22 @@ describe("the model", () => {
       expect(said).toContain("This model chats, but cannot use tools");
       expect(said).toContain(`ollama pull ${TOOL_MODEL}`);
       expect(screen.getByTestId("test-reply").textContent, "chat itself answered").toContain("Chat is ready.");
-      expect(screen.queryByTestId("tools-unchecked")).toBeNull();
+      expect(screen.getByTestId("test-reply").textContent, "and the line says the tool test failed before it says so").toContain("The tool test failed. Chat is ready.");
       expect(chainNow).toEqual(["ollama-local/qwen2.5:7b-instruct"]);
     });
 
-    it("says nothing about tools when the model returned a call", async () => {
+    it("says in the test line that the tool test passed, before 'Chat is ready.', when the model returned a call", async () => {
       answers(true);
       await ask();
       expect(screen.queryByTestId("no-tools")).toBeNull();
-      expect(screen.queryByTestId("tools-unchecked")).toBeNull();
+      expect(screen.getByTestId("test-reply").textContent).toMatch(/answered: .*The tool test passed\. Chat is ready\.$/);
     });
 
-    it("says it could not check, and goes on, when the ask itself failed: never that the model cannot", async () => {
+    it("says it could not run the tool test, and goes on, when the ask itself failed: never that the model cannot", async () => {
       tested = (_slug, body) => (body.tools ? Promise.reject(new ApiError(0, "timed out after 20s")) : Promise.resolve({ ok: true, model: body.model, said: "ok" }));
       await ask();
-      expect(screen.getByTestId("tools-unchecked").textContent).toBe("Whether it can use tools could not be checked.");
+      expect(screen.getByTestId("test-reply").textContent).toContain("The tool test could not be run. Chat is ready.");
+      expect(screen.queryByTestId("tools-unchecked")).toBeNull();
       expect(screen.queryByTestId("no-tools")).toBeNull();
       expect(chainNow).toEqual(["ollama-local/qwen2.5:7b-instruct"]);
     });

@@ -27,7 +27,7 @@ from core.views.reads.overview_walls import WALL_MARKS_DAY, Walls, latest
 from core.rooms.domain.ticket import plugin_of
 from core.db.run_stop import HELD_PLAN
 from core.runs.cancel import PARKED, UNSETTLED
-from core.types import LOADED
+from core.types import LOADED, WAITS
 from core.runs.states import run_state
 from core.security.rulewords import plain_rule
 from core.settings.budget import spent_today, start_of_today_ms
@@ -59,7 +59,7 @@ def _in(*words: str) -> str:
 _CALLS = (f"kind IN ('model_call', 'tool_call') AND NOT (kind = 'model_call' AND status IN ({_in(*_MARKS)})) "
           f"AND NOT (kind = 'tool_call' AND status = '{LOADED}')")
 _SKIPS = "kind = 'model_skip'"
-_HELD = ("needs_approval", "parked")
+_HELD = WAITS
 #: `challenged`: the loop's critic sent the call back to the model, so it never ran: it bounces like a refusal.
 _REFUSED = ("denied", "challenged")
 _DECISIONS = {"allow": "allow", "executed": "allow", "deny": "deny", "need_approval": "need_approval"}

@@ -120,9 +120,11 @@ class ContextOpsMixin:
         """The tools this call offers: the registry's, `recall_output`, then the plugins', on every call.
 
         The same bytes all run long, so the provider's prefix cache hits. Plugins come last because a deferred
-        run appends loaded tools there, keeping every earlier byte."""
+        run appends loaded tools there, keeping every earlier byte. A tool this turn was refused `repeats.CAP` times for the same reason is the one change: it is gone from here on."""
         plugins = [spec for spec in tools if spec.get("source") == mcp_tools.SPEC_SOURCE]
-        return [*(spec for spec in tools if spec.get("source") != mcp_tools.SPEC_SOURCE), toolspecs.RECALL_SPEC, *plugins]
+        away = self._refusals.names()
+        return [spec for spec in [*(spec for spec in tools if spec.get("source") != mcp_tools.SPEC_SOURCE), toolspecs.RECALL_SPEC, *plugins]
+                if spec.get("function", {}).get("name") not in away]
 
     def _cannot_fit(self, tools: list[dict]) -> str:
         """The sentence for a turn that will not fit in one request, or "" when it will.

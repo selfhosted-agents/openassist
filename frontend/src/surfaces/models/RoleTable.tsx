@@ -21,6 +21,8 @@ export type Resolved = {
 };
 
 const LEVEL_WORDS: Record<string, string> = { none: "Off", low: "Low", medium: "Medium", high: "High" };
+/** What a row's star says, written once under the table rather than in each cell. */
+const NOT_TAKEN = "this model does not take the setting";
 
 /** "Thinking: Auto (low)" and the levels; a write goes through `PUT /settings`, and the table reads it back. */
 function Thinking({ row, save }: { row: Resolved; save?: (key: string, value: string) => Promise<unknown> }) {
@@ -36,7 +38,7 @@ function Thinking({ row, save }: { row: Resolved; save?: (key: string, value: st
         <option value="auto">Auto ({auto})</option>
         {Object.entries(LEVEL_WORDS).map(([value, word]) => <option key={value} value={value}>{word}</option>)}
       </select>
-      {effort.refused ? <span className="text-meta text-fg-dimmer">this model does not take the setting</span> : null}
+      {effort.refused ? <span className="text-meta text-fg-dimmer" role="img" aria-label={NOT_TAKEN} title={NOT_TAKEN}>*</span> : null}
       <Said text={said?.text ?? null} bad={said?.bad} plain />
     </div>
   );
@@ -57,6 +59,7 @@ function when(ts: number): string {
 export function RoleTable({ rows: data, save }: { rows: readonly Resolved[]; save?: (key: string, value: string) => Promise<unknown> }) {
   if (!data.length) return null;
   return (
+    <>
     <div className="overflow-x-auto rounded-card bg-surface shadow-rest" data-testid="role-table">
       <table className="w-full border-collapse text-left text-meta">
         <thead>
@@ -87,6 +90,8 @@ export function RoleTable({ rows: data, save }: { rows: readonly Resolved[]; sav
         </tbody>
       </table>
     </div>
+    {data.some((row) => row.effort?.refused) ? <p data-testid="role-not-taken" className="m-0 text-meta text-fg-dimmer">* {NOT_TAKEN}</p> : null}
+    </>
   );
 }
 
@@ -245,7 +250,7 @@ function ChosenList({ pairs, changed }: { pairs: NonNullable<Chosen["pairs"]>; c
       .finally(() => setBusy(""));
   };
   return (
-    <Fold label={`Models calls may use (${pairs.length})`} testId="chosen-list">
+    <Fold label={`Models your calls may use (${pairs.length})`} testId="chosen-list">
       <ul className="m-0 flex list-none flex-col gap-1 p-0 pt-2">
         {pairs.map(({ slug, model, roles }) => (
           <li key={`${slug}/${model}`} className="flex flex-wrap items-baseline gap-2" data-testid="chosen-pair">

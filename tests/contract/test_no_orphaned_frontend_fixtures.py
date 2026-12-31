@@ -35,6 +35,9 @@ _CONSUMED = frozenset({
     # One table of model-call rows and what each says of its price, held by both halves of the rule: tests/agent/test_self_state.py reads it through
     # core/cost/pricestate.py, frontend/tests/clock-and-price.test.ts through kernel/lib/price.ts.
     Path("price-rule.json"),
+    # One table of tool-call rows and whether each is a refused call, held by both halves of the rule: tests/api/test_events_refusals.py reads it through
+    # core/runs/toolrefused.py and GET /events?refused=1, frontend/tests/refused-everywhere.test.tsx through kernel/lib/calls.ts.
+    Path("refused-rule.json"),
     # The mark's rules cut out of src/index.css, imported by mark.test.tsx so jsdom can compute each state's still pose.
     Path("css.ts"),
     # Imported by the memory and agents roster (including analyst) screen tests.

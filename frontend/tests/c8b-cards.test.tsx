@@ -5,13 +5,13 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRef, useState } from "react";
-import { CONTINUES_WORDS, COVERED_WORDS, useBoxSeen, type BoxSeen } from "../src/kernel/lib/boxseen";
+import { CONTINUES_WORDS, COVERED_TITLE, COVERED_WORDS, UNSEEN_WORDS, useBoxSeen, type BoxSeen } from "../src/kernel/lib/boxseen";
 import { DecidedCard, MorningCard } from "../src/kernel/ui/MorningCard";
 import { ApprovalCard } from "../src/kernel/shell/ApprovalCard";
 import { MORNING } from "../src/kernel/lib/morning";
 import { dropHolds, setHoldMs, undoHold } from "../src/kernel/lib/decidehold";
 import { Page } from "../src/kernel/ui/kit";
-import { ScrollNav, maskOf } from "../src/kernel/ui/ScrollNav";
+import { EARLIER_TABS, MORE_TABS, ScrollNav } from "../src/kernel/ui/ScrollNav";
 import { SubNav } from "../src/kernel/ui/SubNav";
 import { Streaming } from "../src/surfaces/chat/Streaming";
 import { Tabs } from "../src/surfaces/spaces/Tabs";
@@ -230,6 +230,34 @@ describe("a private-data card", () => {
     expect(screen.getByTestId("approval-body").getAttribute("tabindex"), "the part that scrolls can be reached by key").toBe("0");
   });
 
+  it("never says 'longer than its box' of a box that does not scroll: the tooltip on a dimmed Allow is the out-of-sight words", () => {
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const t = this.getAttribute("data-testid");
+      return { top: t === "approval-verbs" ? 600 : 0, bottom: t === "approval-action" ? 700 : 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON() {} } as DOMRect;
+    };
+    card(PRIVATE());
+    const allow = screen.getByRole("button", { name: /^Allow once/ }) as HTMLButtonElement;
+    expect(allow.disabled).toBe(true);
+    expect(allow.title).toBe(COVERED_TITLE);
+    expect(allow.title).not.toContain("longer than its box");
+    expect(screen.queryByTestId("approval-continues"), "and the foot does not say it either").toBeNull();
+  });
+
+  it("keeps 'longer than its box' for a box that is", () => {
+    Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get() { return this.getAttribute("data-testid") === "approval-action" ? 620 : 0; } });
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get() { return this.getAttribute("data-testid") === "approval-action" ? 200 : 0; } });
+    try {
+      card(PRIVATE());
+      const allow = screen.getByRole("button", { name: /^Allow once/ }) as HTMLButtonElement;
+      expect(allow.disabled).toBe(true);
+      expect(allow.title).toBe(UNSEEN_WORDS);
+      expect(screen.getByTestId("approval-continues").textContent).toBe(CONTINUES_WORDS);
+    } finally {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight;
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight;
+    }
+  });
+
   it("says nothing of it when the call is in sight", () => {
     card(PRIVATE());
     expect(screen.queryByTestId("approval-covered")).toBeNull();
@@ -361,23 +389,14 @@ describe("the card's layout", () => {
     { id: "import", label: "Import", to: "/memory/import" }];
 
   describe("a row of tabs wider than the screen", () => {
-    it("fades the edge where a tab is cut, and says which, so 'Persona' off the edge is not a tab nobody knows is there", () => {
+    it("says which edge has more tabs, so 'Persona' off the edge is not a tab nobody knows is there", () => {
       strip({ scrollWidth: 520, clientWidth: 300 });
       render(<MemoryRouter initialEntries={["/memory"]}><SubNav items={ITEMS} label="memory" /></MemoryRouter>);
       const nav = screen.getByRole("navigation", { name: "memory" });
       expect(nav.getAttribute("data-cut"), "cut on the right at the start of the strip, nothing cut on the left").toBe("after");
     });
 
-    it("leaves the cut tab dimmed at the edge and not gone, so it reads as more strip and not as the end of one", () => {
-      for (const cut of [{ before: false, after: true }, { before: true, after: false }, { before: true, after: true }]) {
-        const mask = maskOf(cut)!;
-        expect(mask).toContain("rgba(0,0,0,0.4)");
-        expect(mask).not.toContain("transparent");
-      }
-      expect(maskOf({ before: false, after: false })).toBeUndefined();
-    });
-
-    it("fades the other edge once it has been scrolled, and no edge at the end of it", () => {
+    it("says the other edge once it has been scrolled, and no edge at the end of it", () => {
       strip({ scrollWidth: 520, clientWidth: 300 });
       render(<MemoryRouter initialEntries={["/memory"]}><SubNav items={ITEMS} label="memory" /></MemoryRouter>);
       const nav = screen.getByRole("navigation", { name: "memory" });
@@ -387,12 +406,13 @@ describe("the card's layout", () => {
       expect(nav.getAttribute("data-cut"), "at the end, nothing more is hidden on the right").toBe("before");
     });
 
-    it("draws no fade for a strip that fits", () => {
+    it("draws no chevron and no cut-off tab for a strip that fits", () => {
       strip({ scrollWidth: 300, clientWidth: 300 });
       render(<MemoryRouter initialEntries={["/memory"]}><SubNav items={ITEMS} label="memory" /></MemoryRouter>);
       const nav = screen.getByRole("navigation", { name: "memory" });
       expect(nav.hasAttribute("data-cut")).toBe(false);
-      expect(nav.getAttribute("style")).toBeNull();
+      expect(screen.queryByRole("button", { name: MORE_TABS })).toBeNull();
+      expect(nav.querySelector("[data-cut-off]")).toBeNull();
     });
 
     it("keeps every tab reachable: it scrolls, one line, and is the same strip for a space's tabs", () => {
@@ -405,16 +425,97 @@ describe("the card's layout", () => {
       expect(nav.getAttribute("data-cut")).toBe("after");
     });
 
-    it("brings the lit tab into view at start, so the tab you are on is never the one off screen", () => {
-      strip({ scrollWidth: 520, clientWidth: 300 });
-      const proto = HTMLAnchorElement.prototype as unknown as Record<string, unknown>;
-      Object.defineProperty(proto, "offsetLeft", { configurable: true, get() { return (this as HTMLElement).textContent === "Import" ? 440 : 0; } });
-      Object.defineProperty(proto, "offsetWidth", { configurable: true, get() { return (this as HTMLElement).textContent === "Import" ? 80 : 60; } });
-      try {
+    /* AT 390 PX A TAB ROW NEVER CUTS A LABEL MID-WORD ("Pers…" read as a bug): a tab that does not fit whole between the chevrons is drawn clear, and a chevron at the edge
+       steps to it. The tabs below are laid out as a browser would, each `[x, width]` in the strip, the strip 300 wide and scrolled by `nav.scrollLeft`. */
+    const LAID = { Stored: [0, 70], Held: [74, 60], Persona: [138, 80], Import: [222, 70] } as Record<string, [number, number]>;
+    function lay(width: () => number = () => 300): void {
+      const rect = (left: number, width: number) => ({ left, right: left + width, top: 0, bottom: 44, width, height: 44, x: left, y: 0, toJSON() {} }) as DOMRect;
+      HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+        if (this.tagName === "NAV") return rect(0, width());
+        const at = LAID[this.textContent ?? ""];
+        return at ? rect(at[0] - (this.closest("nav")?.scrollLeft ?? 0), at[1]) : rect(0, 0);
+      };
+    }
+    const cutOff = () => Object.keys(LAID).filter((name) => screen.getByRole("link", { name }).hasAttribute("data-cut-off"));
+
+    it("shows whole tabs only: the tab that does not fit before the right chevron is drawn clear, and the chevron says there are more", () => {
+      strip({ scrollWidth: 360, clientWidth: 300 });
+      lay();
+      render(<MemoryRouter initialEntries={["/memory"]}><SubNav items={ITEMS} label="memory" /></MemoryRouter>);
+      expect(cutOff(), "Import ends at 292, past the 264 the chevron leaves").toEqual(["Import"]);
+      expect(screen.getByRole("button", { name: MORE_TABS })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: EARLIER_TABS })).toBeNull();
+      expect(screen.getByRole("navigation", { name: "memory" }).className).toContain("[&>[data-cut-off]]:opacity-0");
+    });
+
+    it("steps with the chevron to the hidden tab, whole, first after the left chevron; and the left chevron steps back", () => {
+      strip({ scrollWidth: 360, clientWidth: 300 });
+      lay();
+      render(<MemoryRouter initialEntries={["/memory"]}><SubNav items={ITEMS} label="memory" /></MemoryRouter>);
+      const nav = screen.getByRole("navigation", { name: "memory" });
+      fireEvent.click(screen.getByRole("button", { name: MORE_TABS }));
+      expect(nav.scrollLeft, "Import's left edge (222) lands 36px in, where the left chevron ends").toBe(222 - 36);
+      expect(cutOff(), "the tabs before it are drawn clear, none cut").toEqual(["Stored", "Held", "Persona"]);
+      expect(screen.queryByRole("button", { name: MORE_TABS }), "it is the end of the strip").toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: EARLIER_TABS }));
+      expect(nav.scrollLeft, "back to the start").toBe(0);
+      expect(cutOff()).toEqual(["Import"]);
+      expect(screen.queryByRole("button", { name: EARLIER_TABS })).toBeNull();
+    });
+
+    it("brings the lit tab into view whole at start, so the tab you are on is never the one off screen", () => {
+      strip({ scrollWidth: 360, clientWidth: 300 });
+      lay();
+      render(<MemoryRouter initialEntries={["/memory/import"]}><SubNav items={ITEMS} label="memory" /></MemoryRouter>);
+      const nav = screen.getByRole("navigation", { name: "memory" });
+      expect(nav.scrollLeft, "scrolled until the lit tab is first after the left chevron").toBe(222 - 36);
+      expect(screen.getByRole("link", { name: "Import" }).hasAttribute("data-cut-off")).toBe(false);
+    });
+
+    describe("a row narrowed under its lit tab (a window turned, a sidebar opened)", () => {
+      /** The metrics move with the test: `width` is the strip's, and the tabs run 360 wide whatever it is. */
+      const metrics = { scrollWidth: 360, clientWidth: 400 };
+      const watchers: Array<() => void> = [];
+      beforeEach(() => {
+        watchers.length = 0;
+        vi.stubGlobal("ResizeObserver", class { constructor(cb: () => void) { watchers.push(cb); } observe() {} disconnect() {} });
+      });
+      afterEach(() => { vi.unstubAllGlobals(); });
+      const narrow = (to: number) => act(() => { metrics.clientWidth = to; watchers.forEach((measure) => measure()); });
+
+      it("brings the lit tab back when the strip is narrowed until it would be drawn clear and could not be tapped", () => {
+        metrics.clientWidth = 400;
+        strip(metrics);
+        lay(() => metrics.clientWidth);
         render(<MemoryRouter initialEntries={["/memory/import"]}><SubNav items={ITEMS} label="memory" /></MemoryRouter>);
         const nav = screen.getByRole("navigation", { name: "memory" });
-        expect(nav.scrollLeft, "scrolled until the lit tab ends a margin inside the right edge").toBe(440 + 80 - 300 + 24);
-      } finally { delete proto.offsetLeft; delete proto.offsetWidth; }
+        const lit = screen.getByRole("link", { name: "Import" });
+        expect(nav.scrollLeft, "it fits at 400: nothing moved").toBe(0);
+        expect(lit.hasAttribute("data-cut-off")).toBe(false);
+        narrow(300);                                      // Import ends at 292, past the 264 the right chevron leaves
+        expect(lit.hasAttribute("data-cut-off"), "the lit tab is whole again").toBe(false);
+        expect(nav.scrollLeft, "first after the left chevron").toBe(222 - 36);
+        expect(screen.getByRole("button", { name: EARLIER_TABS })).toBeTruthy();
+      });
+
+      it("leaves the strip where the reader put it when the lit tab was already scrolled away before the resize", () => {
+        metrics.clientWidth = 300;
+        strip(metrics);
+        lay(() => metrics.clientWidth);
+        render(<MemoryRouter initialEntries={["/memory"]}><SubNav items={ITEMS} label="memory" /></MemoryRouter>);
+        const nav = screen.getByRole("navigation", { name: "memory" });
+        act(() => { nav.scrollLeft = 186; fireEvent.scroll(nav); });          // the reader swiped to the end: Stored, the lit tab, is off to the left
+        expect(screen.getByRole("link", { name: "Stored" }).hasAttribute("data-cut-off")).toBe(true);
+        narrow(280);
+        expect(nav.scrollLeft, "a resize does not pull the strip back to a tab the reader left").toBe(186);
+      });
+    });
+
+    it("leaves a lit tab that is already whole where it is", () => {
+      strip({ scrollWidth: 360, clientWidth: 300 });
+      lay();
+      render(<MemoryRouter initialEntries={["/memory/held"]}><SubNav items={ITEMS} label="memory" /></MemoryRouter>);
+      expect(screen.getByRole("navigation", { name: "memory" }).scrollLeft).toBe(0);
     });
 
     it("is a nav of any layout: the caller's classes are kept (Settings' sidebar is a column on a desktop)", () => {
@@ -608,6 +709,112 @@ describe("Allow waits until the whole box was on screen", () => {
       expect(seen.atEnd).toBe(true);
       for (let k = 0; k < 5; k++) frame(-400 - k);
       expect(seen.atEnd).toBe(true);
+    });
+
+    describe("a box that moves with no scroll and no resize (a card that slides in, a page that lays out under it)", () => {
+      /** An `IntersectionObserver` that says nothing until the test says the box moved. */
+      class Watcher {
+        static all: Watcher[] = [];
+        seen: Element[] = [];
+        constructor(public tell: () => void, public options?: IntersectionObserverInit) { Watcher.all.push(this); }
+        observe(el: Element) { this.seen.push(el); }
+        disconnect = vi.fn();
+        unobserve() {}
+        takeRecords() { return []; }
+        moved() { act(() => this.tell()); }
+      }
+      beforeEach(() => { Watcher.all = []; vi.stubGlobal("IntersectionObserver", Watcher); });
+      afterEach(() => { vi.unstubAllGlobals(); });
+
+      it("is read once the observer says it came into view whole, with no scroll event: a card fully in view on load is allowable without a scroll", () => {
+        world.boxTop = 600; world.slot = 500;             // laid out below the slot on the first draw
+        render(<Probe />);
+        expect(seen).toMatchObject({ atEnd: false, covered: true });
+        world.boxTop = 100;                               // the page settled: the box is in view, and nothing scrolled
+        Watcher.all[0]!.moved();
+        expect(seen).toMatchObject({ atEnd: true, covered: false });
+      });
+
+      it("watches the box itself, at steps of how much of it is in view, and lets go of it when the card goes", () => {
+        const view = render(<Probe />);
+        const box = document.querySelector('[data-testid="box"]');
+        expect(Watcher.all).toHaveLength(1);
+        expect(Watcher.all[0]!.seen).toEqual([box]);
+        expect(Watcher.all[0]!.options?.threshold).toEqual([0, 0.25, 0.5, 0.75, 1]);
+        view.unmount();
+        expect(Watcher.all[0]!.disconnect).toHaveBeenCalled();
+      });
+
+      it("hands the observer the readable window as its root: the viewport less the phone's tab bar, and less a pinch zoom's hidden part", () => {
+        world.bar = 330;
+        render(<Probe />);
+        expect(Watcher.all.at(-1)!.options?.rootMargin, "768 - 330 of the window is under the bar").toBe("0px 0px -438px 0px");
+      });
+
+      it("makes the observer again when the window's edge moves (a bar that changes height), and only then", () => {
+        world.bar = 330; world.slot = 700;
+        render(<Probe />);
+        const first = Watcher.all.length;
+        act(() => { window.dispatchEvent(new Event("scroll")); });
+        expect(Watcher.all, "a scroll that moves no edge keeps the observer").toHaveLength(first);
+        world.bar = 400;
+        act(() => { window.dispatchEvent(new Event("resize")); });
+        expect(Watcher.all.length).toBe(first + 1);
+        expect(Watcher.all.at(-1)!.options?.rootMargin).toBe("0px 0px -368px 0px");
+        expect(Watcher.all[first - 1]!.disconnect, "the old one is let go").toHaveBeenCalled();
+      });
+
+      it("does not read a box that moved but is still partly out of view", () => {
+        world.boxTop = 600; world.slot = 500;
+        render(<Probe />);
+        world.boxTop = 470;                               // 30px of the 64 are inside the slot
+        Watcher.all[0]!.moved();
+        expect(seen).toMatchObject({ atEnd: false, covered: true });
+      });
+    });
+
+    describe("an observer that speaks only when a threshold is crossed, as a browser's does", () => {
+      /** The box's share of the observer's root: the viewport (768 tall in jsdom) cut by `rootMargin`, the box measured as the page lays it out. A frame is `frame()`: nothing is said
+       *  unless the share has moved to another side of a threshold, so a box that stays whole inside the root says nothing. */
+      class Crossing {
+        static all: Crossing[] = [];
+        target: Element | null = null;
+        step = -1;
+        constructor(public tell: () => void, public options: IntersectionObserverInit = {}) { Crossing.all.push(this); }
+        observe(el: Element) { this.target = el; this.step = this.stepNow(); this.tell(); }     // a browser notifies once when it starts to watch
+        disconnect() { this.target = null; }
+        unobserve() {}
+        takeRecords() { return []; }
+        private share() {
+          const at = this.target!.getBoundingClientRect();
+          const [top, , bottom] = (this.options.rootMargin ?? "0px 0px 0px 0px").split(" ").map((m) => parseFloat(m));
+          const root = [-top!, window.innerHeight + bottom!];
+          const shown = Math.max(0, Math.min(at.bottom, root[1]!) - Math.max(at.top, root[0]!));
+          return shown / (at.bottom - at.top);
+        }
+        private stepNow() { const share = this.share(); return (this.options.threshold as number[]).filter((t) => share >= t).length; }
+        frame() { if (!this.target) return; const now = this.stepNow(); if (now !== this.step) { this.step = now; this.tell(); } }
+      }
+      beforeEach(() => { Crossing.all = []; vi.stubGlobal("IntersectionObserver", Crossing); });
+      afterEach(() => { vi.unstubAllGlobals(); });
+      const frames = () => act(() => { Crossing.all.forEach((one) => one.frame()); });
+
+      it("reads a box that moves clear of the fixed phone bar while it stays whole inside the viewport: Allow does not stay dimmed with no scroll", () => {
+        world.slot = 700; world.bar = 330; world.boxTop = 300;     // 30 of its 64px are over the bar, and all of it is inside the 768px viewport
+        render(<Probe />);
+        expect(seen).toMatchObject({ atEnd: false, covered: true });
+        world.boxTop = 250;                                       // the page laid out above it: clear of the bar, no scroll and no resize
+        frames();
+        expect(seen, "its share of the readable window went from under a half to all of it").toMatchObject({ atEnd: true, covered: false });
+      });
+
+      it("still needs the whole exact call: a move that clears only part of it reads none of the rest", () => {
+        world.slot = 700; world.bar = 330; world.boxTop = 310;     // 20 of 64px visible
+        render(<Probe />);
+        world.boxTop = 290;                                       // 40 visible: the share moved, the call is still not all seen
+        frames();
+        expect(seen).toMatchObject({ atEnd: false, covered: true });
+      });
     });
 
     it("is limited to what a pinch zoom shows: only the visual viewport is on screen", () => {

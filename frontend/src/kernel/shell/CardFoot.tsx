@@ -54,7 +54,8 @@ export function CardFoot({ verbsRef, verbs, held, approvable, whyNot, busy, need
           className={i === 0 ? LEAD : verb === "always" ? ALWAYS : OTHER}>
           {label}
           {needsPassword(verb) ? <Icon name="lock" size={12} title="Asks for your password" /> : null}
-          {hint ? <>{" "}<span className="text-meta text-fg-dimmer">{hint}</span></> : null}
+          {/* The lead verb is drawn on the brand colour, where the dimmer ink is unreadable: its sub-label wears the button's own ink. */}
+          {hint ? <>{" "}<span className={`text-meta ${i === 0 ? "text-brand-ink" : "text-fg-dimmer"}`}>{hint}</span></> : null}
           {key ? <>{" "}<Kbd>{key}</Kbd></> : null}
         </button>
       ))}

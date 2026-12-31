@@ -786,7 +786,7 @@ describe("persona", () => {
       expect((screen.getByRole("textbox", { name: "Standing instructions" }) as HTMLTextAreaElement).value).toBe("Never before 9:00.");
       expect(screen.getByTestId("persona-preview").textContent).toBe("Hi Sam. I'm Ada. What can I help with?");
       expect(screen.getByTestId("persona-tone").textContent).toBe("Tone: Plain and short.");
-      expect(screen.getByText(/Your persona adds about 140 tokens to every turn\./)).toBeTruthy();
+      expect(screen.getByText(/Your tone and instructions add about 140 tokens to every turn\./)).toBeTruthy();
       expect(screen.getByText(/Permissions live in the switches, never here\./)).toBeTruthy();
       expect((screen.getByRole("button", { name: "Save persona" }) as HTMLButtonElement).disabled).toBe(true);
     });
@@ -804,11 +804,19 @@ describe("persona", () => {
       fireEvent.change(await screen.findByRole("textbox", { name: /Assistant name/ }), { target: { value: "Comet" } });
       expect(screen.getByTestId("persona-preview").textContent).toBe("Hi Sam. I'm Comet. What can I help with?");
       expect(screen.getByText("A sample of how the next chat opens, with your changes.")).toBeTruthy();
-      await waitFor(() => expect(screen.getByText(/Your persona adds about 7 tokens to every turn\./)).toBeTruthy());
+      await waitFor(() => expect(screen.getByText(/Your tone and instructions add about 7 tokens to every turn\./)).toBeTruthy());
       const asks = mocks.api.mock.calls.filter(([p]) => p === "/memory/persona/preview");
       expect(asks).toHaveLength(1);
       expect(asks[0]![1].body).toMatchObject({ name: "Comet", you: "Sam", tone: "Plain and short." });
       expect(puts()).toHaveLength(0);
+    });
+
+    it("says an empty tone and instructions add nothing, never 'about 0 tokens' of a persona that has a name", async () => {
+      open({ ...DOC, tone: "", rules: "", tokens: 0 });
+      await screen.findByRole("textbox", { name: /Assistant name/ });
+      expect(screen.getByText("Your tone and instructions are empty, so they add nothing to a turn.")).toBeTruthy();
+      expect(screen.queryByText(/about 0 tokens/)).toBeNull();
+      expect(screen.queryByText(/Your persona adds/)).toBeNull();
     });
 
     it("greets without a name for you when it is blank, and never says the owner", async () => {
@@ -833,9 +841,9 @@ describe("persona", () => {
     it("says the count is the saved one when the changes could not be counted, and still shows the greeting", async () => {
       open(DOC, { "POST /memory/persona/preview": new Error("the preview is down") });
       const name = await screen.findByRole("textbox", { name: /Assistant name/ });
-      expect(screen.getByText(/Your persona adds about 140 tokens/)).toBeTruthy();
+      expect(screen.getByText(/Your tone and instructions add about 140 tokens/)).toBeTruthy();
       fireEvent.change(name, { target: { value: "Comet" } });
-      expect(await screen.findByText(/Your changes could not be counted, so this is the saved persona: about 140 tokens on every turn\./)).toBeTruthy();
+      expect(await screen.findByText(/Your changes could not be counted, so this is the saved count\. Your tone and instructions add about 140 tokens to every turn\./)).toBeTruthy();
       expect(screen.getByTestId("persona-preview").textContent).toBe("Hi Sam. I'm Comet. What can I help with?");
     });
 

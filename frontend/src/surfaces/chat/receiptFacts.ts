@@ -23,6 +23,7 @@
  * ASKED AND WAITING ARE DIFFERENT WORDS (`docs/specs/6-interface.md`): a call that stopped on a card is asked whatever you
  * then decided; it is waiting only while the card is pending.
  */
+import { isRefused } from "../../kernel/lib/calls";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 import { madeCall, NOT_PRICED, noPrice, notPricedWhy } from "../../kernel/lib/price";
 import { contextOf, usageMissing, type ContextFacts } from "./contextFacts";
@@ -326,7 +327,7 @@ export function receiptOf(rows: readonly Row[], model: string | null, pending: n
     out.calls += 1;
     if (held) {
       if (row.decision) out.asked += 1; else undecided += 1;
-    } else if (row.allowed === 0) {
+    } else if (isRefused(row)) {
       out.refused += 1;
     } else {
       reached(out, row);

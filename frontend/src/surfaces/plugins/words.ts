@@ -299,6 +299,8 @@ export const INSTALLED = "Its sandbox starts the first time a chat needs it.";
 export const installedOff = (hosts: string[]) => `Installed · off: this machine does not admit ${hosts.join(", ")}.`;
 export const NOT_INSTALLED = "Not installed. Nothing was written.";
 export const PICK_A_FOLDER = "Pick a folder.";
+/** The Folders row of a card whose folders are added one by one (`many`): it takes none on the card, so the row says what happens, where it would have said "none". */
+export const PICK_NEXT = { summary: "you pick next", body: "You pick a folder next, on the page that opens after Install. Until you do, it can see none." };
 export const PASTE_TOKEN = "Paste the token.";
 /** What a secret's field and row are called: the checked list's words when it gave some, else the secret's name, and whether Install waits for it. */
 export const secretLabel = (s: { name: string; label?: string; optional?: boolean }) => `${s.label ?? s.name}${s.optional ? " (optional)" : ""}`;

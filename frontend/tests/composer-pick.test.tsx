@@ -278,6 +278,38 @@ describe("phone run", () => {
   });
 });
 
+/* AT 390 PX THE MODEL PICK AND SEND NEVER OVERLAP. jsdom lays nothing out, so the classes that keep them apart are read (the real widths are walked at 390 in a browser): the
+   mode, the pill and Send are one row that does not wrap; Send and the mode hold their size, and the pill is the one that gives way, by cutting its name short. */
+describe("the model pick and Send at phone width", () => {
+  const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
+
+  function draw(over: Partial<React.ComponentProps<typeof Composer>> = {}) {
+    render(
+      <TurnProvider><MemoryRouter>
+        <Composer draft="" onDraft={() => {}} onSend={() => {}} onStop={() => {}} onMode={() => {}} busy={false} pinned onJumpToLatest={() => {}} mode="accept_edits"
+          pick={<ModelPick model="custom/gemini-3.6-pro-a-long-name" onModel={() => {}} chain={CHAIN} models={LISTED} />} {...over} />
+      </MemoryRouter></TurnProvider>);
+    return screen.getByTestId("ask-row");
+  }
+
+  it("keeps the mode, the pill and Send in one row that never wraps, so the pill cannot drop under Send", () => {
+    const row = draw();
+    expect(classes(row)).toEqual(expect.arrayContaining(["flex", "basis-full", "min-w-0", "items-center"]));
+    expect(classes(row)).not.toContain("flex-wrap");
+    expect(classes(row.firstElementChild!), "the mode keeps its size").toContain("shrink-0");
+  });
+
+  it("lets the pill give way, cut short at 9rem with an ellipsis, while Send stays a 44px circle that does not shrink", () => {
+    const row = draw();
+    const pill = within(row).getByRole("combobox", { name: "model" });
+    expect(classes(pill)).toEqual(expect.arrayContaining(["min-w-0", "max-nav:max-w-[9rem]"]));
+    expect(pill.querySelector(".truncate"), "the name is the part that is cut").toBeTruthy();
+    const send = within(row).getByRole("button", { name: "send" });
+    expect(classes(send)).toEqual(expect.arrayContaining(["shrink-0", "max-nav:size-11"]));
+    expect(classes(send.parentElement!), "the controls shrink around Send, never over it").toEqual(expect.arrayContaining(["min-w-0", "items-center"]));
+  });
+});
+
 describe("scope act", () => {
   function drawAct() {
     render(

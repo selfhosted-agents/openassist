@@ -124,6 +124,25 @@ describe("a connector that declares a folder slot", () => {
     expect(writes()).toEqual([`POST /approvals/${CARD_ID}/decide`]);
   });
 
+  it("says 'You pick a folder next' on its Folders row, where it said 'none' with nothing behind it", async () => {
+    serve(mocks.api, { plugin: slotted() });
+    open();
+    await screen.findByRole("heading", { name: "Folder Reader" });
+    const row = screen.getByRole("button", { name: /^Folders/ });
+    expect(row.textContent).toContain("you pick next");
+    expect(row.textContent).not.toMatch(/none/i);
+    expect(screen.getByText(/^You pick a folder next, on the page that opens after Install\. Until you do, it can see none\./)).toBeTruthy();
+    expect(within(row.parentElement!).queryByText("None.")).toBeNull();
+  });
+
+  it("keeps 'none' for a card with no folder slot and no folder", async () => {
+    serve(mocks.api, { plugin: card({ files: [] }) });
+    open();
+    await screen.findByRole("heading", { name: "Folder Reader" });
+    expect(screen.getByRole("button", { name: /^Folders/ }).textContent).toContain("none");
+    expect(screen.queryByText(/You pick a folder next/)).toBeNull();
+  });
+
   it("still asks for the folder of a single path declared beside the slot", async () => {
     serve(mocks.api, { plugin: card({ files: [{ path: "/mnt", mode: "rw", host_dir: null, many: true }, { path: "/data", mode: "ro", host_dir: null }] }) });
     open();
