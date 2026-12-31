@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -40,6 +42,72 @@ def test_a_green_run_is_one_short_line_and_a_red_one_names_failures_and_screensh
 def test_a_run_that_ran_nothing_is_never_green():
     assert ui.summarise({}) == (0, 0, [])
     assert "FAILED none ran" in ui.last_line(0, 0, [], Path("/o"))
+
+
+#: The list reporter's own lines from the 2026-12-29 weekly: a run that Playwright never finished (the 2400 s limit killed it) and so wrote no report.
+CUT_OFF = """\
+Running 214 tests using 1 worker
+
+  ✓    1 [desktop] › e2e/answer-bar.spec.ts:6:1 › TH1 the answer bar opens the trace, copies the answer and asks it again (2.9s)
+  ✘    2 [desktop] › e2e/card-box.spec.ts:25:3 › C1 a command padded with zero-width spaces, written out as six columns (46.2s)
+  ✘    3 [phone] › e2e/card-box.spec.ts:56:1 › C3 on a phone a command that wraps (2.0m)
+  -    4 [phone] › e2e/journeys.spec.ts:61:1 › J2 a held head edit (0ms)
+\x1b[32m  ✓    5 [desktop] › e2e/chat-composer.spec.ts:57:1 › the model pick sits beside Send (816ms)\x1b[39m
+"""
+
+
+def _tally(text):
+    tally = ui.Tally()
+    for line in text.splitlines(keepends=True):
+        tally.feed(line)
+    return tally
+
+
+def test_a_run_cut_off_before_its_report_is_still_counted_from_its_progress_lines(tmp_path):
+    tally = _tally(CUT_OFF)
+    assert (tally.planned, tally.passed, tally.failed) == (214, 2, ["desktop C1", "phone C3", "phone J2"])
+    assert ui.count(tmp_path / "report.json", tally) == (2, 5, ["desktop C1", "phone C3", "phone J2"], 214)
+
+
+def test_the_report_wins_when_there_is_one_and_an_unreadable_one_falls_back_to_the_lines(tmp_path):
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps(REPORT), encoding="utf-8")
+    assert ui.count(report, _tally(CUT_OFF)) == (4, 6, ["phone J1", "desktop J3"], 6)
+    report.write_text("{ cut off", encoding="utf-8")
+    assert ui.count(report, _tally(CUT_OFF))[1:] == (5, ["desktop C1", "phone C3", "phone J2"], 214)
+
+
+def test_the_last_line_of_a_cut_off_run_says_what_ran_what_never_did_and_why_it_stopped():
+    """The old line read `0/0 journeys passed; FAILED none ran` for a run in which 38 journeys finished."""
+    line = ui.last_line(2, 5, ["desktop C1", "phone C3", "phone J2"], Path("/o"), 214, "Playwright did not finish within 2400s")
+    assert line == ("ui-journeys: 2/5 journeys passed; 209 of 214 never ran; Playwright did not finish within 2400s; "
+                    "FAILED desktop C1, phone C3, phone J2; screenshots /o")
+    assert "none ran" not in line
+    # Everything that ran passed but the rest never started: red, with no FAILED list to invent.
+    assert ui.last_line(5, 5, [], Path("/o"), 214, "x") == "ui-journeys: 5/5 journeys passed; 209 of 214 never ran; x; screenshots /o"
+    # Nothing finished at all is the one case that says so.
+    assert ui.last_line(0, 0, [], Path("/o"), 214) == "ui-journeys: 0/0 journeys passed; 214 of 214 never ran; FAILED none ran; screenshots /o"
+
+
+def _fake_npx(tmp_path, monkeypatch, body):
+    """An `npx` first on PATH that prints `body` and then hangs, standing in for a Playwright that outlives its limit."""
+    fake = tmp_path / "bin" / "npx"
+    fake.parent.mkdir()
+    fake.write_text(f"#!/bin/sh\ncat <<'EOF'\n{body}EOF\nsleep 60\n", encoding="utf-8")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake.parent}:{os.environ['PATH']}")
+    monkeypatch.setattr(ui, "OUT", tmp_path / "out")
+
+
+def test_a_playwright_past_its_limit_is_killed_whole_and_what_it_printed_is_still_counted(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(ui, "RUN_TIMEOUT_SECS", 1)
+    _fake_npx(tmp_path, monkeypatch, "Running 3 tests using 1 worker\n  ✓    1 [desktop] › e2e/a.spec.ts:1:1 › A1 one (1ms)\n")
+    started = time.monotonic()
+    code, tally, stopped = ui.run_playwright("cookie", 1)
+    assert time.monotonic() - started < 30, "the `sleep` under the shell was killed with it, not waited for"
+    assert (code, stopped) == (1, "Playwright did not finish within 1s")
+    assert (tally.planned, tally.passed, tally.failed) == (3, 1, [])
+    assert "A1 one" in capsys.readouterr().out, "its lines still reach the log as they come"
 
 
 def test_the_one_teardown_names_the_journeys_own_project_in_its_vector():
