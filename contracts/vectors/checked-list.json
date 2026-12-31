@@ -1949,7 +1949,8 @@
         "verbs": {
           "create_issue": "File an issue"
         }
-      }
+      },
+      "parser_only": true
     },
     {
       "name": "a verb that does not start with a capital",

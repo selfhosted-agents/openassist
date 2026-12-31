@@ -47,8 +47,8 @@ CHECKED_TOOL_KEYS = ("direction", "default", "card_requires", "ask_only", "off_o
 BLURB = r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,160}"
 #: A tool's note for the model: one line, up to two sentences.
 NOTE = r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,320}"
-#: A tool's verb for the mark and the chat's live line, as the owner reads it ("Searching your mail"): 3 to 40 letters, digits, spaces, hyphens and apostrophes, a capital first, the first word ending "ing".
-VERB = r"(?=[A-Za-z0-9' -]{3,40}$)[A-Z][A-Za-z0-9'-]*ing(?: [A-Za-z0-9' -]*)?"
+#: A tool's verb for the mark and the chat's live line, as the owner reads it ("Searching your mail"): 3 to 40 letters, digits, spaces, hyphens and apostrophes, a capital first. The reader also needs its first word to end "ing".
+VERB = r"[A-Z][A-Za-z0-9' -]{2,39}"
 #: The words that say a tool reads: the verb of a tool that writes or sends never uses one, so the mark never says a send is a look.
 READING = ("Reading", "Searching", "Looking", "Checking", "Listing", "Finding")
 #: An example ask the installed plugin's card shows: one plain line of 1 to 100 characters, and one or two of them.
@@ -278,6 +278,8 @@ def _verbs(raw: object, directions: Mapping[str, Direction | None]) -> tuple[tup
     if stray := sorted(set(raw) - set(directions)):
         raise ValueError(f"entry.verbs.{stray[0]}: a tool the block does not name")
     found = tuple((tool, text(line, VERB, f"entry.verbs.{tool}")) for tool, line in sorted(raw.items()))
+    if unfinished := [tool for tool, line in found if not line.split(" ")[0].endswith("ing")]:
+        raise ValueError(f"entry.verbs.{unfinished[0]}: its first word does not end in -ing")
     reading = {word.casefold() for word in READING}
     if lying := [tool for tool, line in found if directions[tool] in PACKAGE_DIRECTIONS and reading & {word.casefold() for word in line.split()}]:
         raise ValueError(f"entry.verbs.{lying[0]}: a tool that changes something is never said to read")
