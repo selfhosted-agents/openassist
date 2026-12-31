@@ -140,6 +140,7 @@ class _Plan:
     block: str                        # its frontmatter
     adds: list[tuple[str, str]] = field(default_factory=list)       # (text, source) to append
     held: list[tuple[int, str, str]] = field(default_factory=list)  # (line in the file, text, label) of an order-shaped line
+    long: set[int] = field(default_factory=set)                     # the lines of `held` that were too long to read: held cut
     present: int = 0
     conflicts: int = 0
     skipped: int = 0
@@ -246,8 +247,9 @@ def _is_its_name(note: _Note, title: str) -> bool:
     return title.strip().strip("\"'").replace("-", " ").casefold() == stem
 
 
-def _frontmatter(note: _Note, block: str, report: ImportReport) -> tuple[str, list[tuple[int, str, str]]]:
-    """`(frontmatter, questions)` of a new note: the block cut to its structural keys, and `(line, text, value)` of each `question`.
+def _frontmatter(note: _Note, block: str, report: ImportReport) -> tuple[str, list[tuple[int, str, str, bool]]]:
+    """`(frontmatter, questions)` of a new note: the block cut to its structural keys, and `(line, text, value, long)` of each
+    `question` (its words as written, and whether a raw line of it was too long to read).
 
     Nothing else may stay: the head carries the block whole and the registry prints a title and a question every turn.
     The head keeps only `as_of` and `volatility`, a date and one word: its tags and aliases would ride every turn as
@@ -262,12 +264,14 @@ def _frontmatter(note: _Note, block: str, report: ImportReport) -> tuple[str, li
         else:
             groups.append([(number, line)])
     kept: list[str] = []
-    questions: list[tuple[int, str, str]] = []
+    questions: list[tuple[int, str, str, bool]] = []
     for group in groups:
         number = group[0][0]
         key, values = _group_value(group) if ":" in group[0][1] else ("line", [])
         if key == "question" and values:
-            questions.append((number, _fact(f"question: {', '.join(values)}"), _fact(", ".join(values))))
+            long = any(instruction.too_long(ln) for _, ln in group)
+            said = f"question: {', '.join(values)}"
+            questions.append((number, said[:instruction.MAX_LINE] if long else said, ", ".join(values), long))
         elif key in (_HEAD_STRUCTURAL if note.layer == "head" else _STRUCTURAL):
             clean = _clean(key, values)
             if clean:
@@ -296,9 +300,14 @@ def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportRepor
     first = block.count("\n") + 1
     seen = {ln.strip() for ln in live.split("\n")}
 
-    def take(number: int, claim_text: str, source: str, ordered: bool = False) -> None:
-        """One claim: left if it stands, held if it reads like an order (`ordered`: a heading or question's words did), else added."""
+    def take(number: int, claim_text: str, source: str, ordered: bool = False, long: bool = False) -> None:
+        """One claim: left if it stands, held if it reads like an order (`ordered`: a heading or question's words did, `long`:
+        its raw line was too long to read, so `claim_text` is that line cut), else added."""
         fact = _fact(claim_text)
+        if long:
+            plan.held.append((number, fact + "…", lineage_mod.IMPORTED))
+            plan.long.add(number)
+            return
         said = lineage_mod.bare(source)
         whole = _fact(f"{fact} — {said}")       # a held line whose source is the order is kept whole
         same = {fact.casefold(), f"{MARK} {fact}".casefold(), whole.casefold()}
@@ -306,9 +315,9 @@ def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportRepor
             plan.present += 1
             return
         label = lineage_mod.weakest([lineage_mod.of(source), lineage_mod.IMPORTED])
-        if ordered or instruction.shaped(fact) or instruction.shaped(said):
-            held = fact if ordered or instruction.shaped(fact) else whole
-            plan.held.append((number, held[:instruction.MAX_LINE] + "…" if instruction.too_long(held) else held, label))
+        reads = instruction.shaped(claim_text)  # as written: `_fact` turns an em dash into a hyphen, which opens nothing
+        if ordered or reads or instruction.shaped(said):
+            plan.held.append((number, fact if ordered or reads else whole, label))
             return
         beside = [(t, n) for t, n in standing if claimtext.restates(t, fact, pct)]
         text = f"{MARK} {fact}" if beside else fact
@@ -323,12 +332,21 @@ def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportRepor
 
     if fresh:
         plan.block, questions = _frontmatter(note, block, report)
-        for number, text, value in questions:
-            take(number, text, default, instruction.shaped(value, label=True))
+        for number, text, value, long in questions:
+            take(number, text, default, instruction.shaped(value, label=True), long)
     for number, line in enumerate(body.split("\n"), start=first):
         bare = line.strip()
         if folder.is_struck(bare):
             plan.skipped += 1
+            continue
+        if instruction.too_long(line):          # the raw line, before the claim pattern or the whitespace collapse reads it
+            if not re.search(r"\w", bare):
+                continue                        # no words in it: nothing to carry, nothing to fear
+            if fresh or bare.startswith("- "):
+                words = bare[2:] if bare.startswith("- ") else _HEADING_MARK.sub("", bare, count=1) if _HEADING.match(bare) else bare
+                take(number, words[:instruction.MAX_LINE], default, long=True)
+            else:
+                _left_in_place(note, number, bare, seen, report, long=True)
             continue
         found = folder.claims("", bare)
         heading = False
@@ -362,17 +380,19 @@ def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportRepor
     return plan
 
 
-def _left_in_place(note: _Note, number: int, bare: str, seen: set[str], report: ImportReport) -> None:
-    """List a line of words in a note that already exists: it is left out, and flagged when it reads like an order."""
+def _left_in_place(note: _Note, number: int, bare: str, seen: set[str], report: ImportReport, long: bool = False) -> None:
+    """List a line of words in a note that already exists: it is left out, and flagged when it reads like an order (`long`: a
+    raw line too long to read, said so)."""
     heading = bool(_HEADING.match(bare))
     if (not re.search(r"\w", bare) or _FENCE.match(bare) or bare in seen or bare == "## Claims"
             or (heading and (bare == folder.MEMORY_HEADING or (bare.startswith("# ") and _is_its_name(note, bare[2:]))))):
         return
-    text = _fact(_HEADING_MARK.sub("", bare, count=1) if heading else _BULLET.sub("", bare, count=1))
+    words = _HEADING_MARK.sub("", bare, count=1) if heading else _BULLET.sub("", bare, count=1)
+    text = _fact(words[:instruction.MAX_LINE])
     flag = ""
-    if instruction.too_long(text):
+    if long:
         flag = f", and it is too long to check: {text[:HELD_TEXT]}"
-    elif instruction.shaped(text, label=heading):
+    elif instruction.shaped(words, label=heading):
         flag = f", and it reads like an order: {text[:HELD_TEXT]}"
     report.skipped.append(f"{note.rel}:{number}: text in a note that already exists{flag}")
 
@@ -486,7 +506,7 @@ def run(conn: sqlite3.Connection, source: Path, *, apply: bool = True,
         row["files"] += 1
         row["added"] += len(plan.adds)
         row["held"] += len(plan.held)
-        report.held += [f"{plan.rel}:{number}: {_LONG if instruction.too_long(text) else ''}{text[:HELD_TEXT]}"
+        report.held += [f"{plan.rel}:{number}: {_LONG if number in plan.long else ''}{text[:HELD_TEXT]}"
                         for number, text, _label in plan.held]
         row["present"] += plan.present
         row["conflicts"] += plan.conflicts
