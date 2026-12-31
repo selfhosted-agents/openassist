@@ -24,6 +24,7 @@ case "$*" in
     # a build moves `:local` to the new image: the id the rollback needs is the one `:local` had before it
     if [ -f "$FAKE_STATE/built" ]; then gen=new; else gen=old; fi
     echo "sha256:$gen-${5%:local}" ;;
+  "tag sha256:"*":local") [ -z "${FAKE_IDS_GONE-}" ] || { echo "Error: No such image" >&2; exit 1; } ;;
   "image inspect"*|"tag "*) ;;
   "compose config --volumes") printf '%s\n' $FAKE_VOLUMES ;;
   "compose build"*) touch "$FAKE_STATE/built"; exit "${FAKE_BUILD_RC:-0}" ;;
@@ -55,7 +56,8 @@ IMAGES = ("openassist", "openassist-gateway", "openassist-smokescreen")
 
 
 def _update(tmp_path: Path, *args: str, busy: str = "0", up: str = "0", build_rc: int = 0, new: str = NEW,
-            volumes: str | None = None, record: str | None = None) -> tuple[subprocess.CompletedProcess, list[str]]:
+            volumes: str | None = None, record: str | None = None, project: str | None = None,
+            ids_gone: bool = False) -> tuple[subprocess.CompletedProcess, list[str]]:
     fakes, state, repo = tmp_path / "bin", tmp_path / "state", tmp_path / "repo"
     for folder in (fakes, state, repo / "deploy"):
         folder.mkdir(parents=True, exist_ok=True)
@@ -78,6 +80,10 @@ def _update(tmp_path: Path, *args: str, busy: str = "0", up: str = "0", build_rc
     env = {"PATH": f"{fakes}:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(tmp_path), "FAKE_LOG": str(log), "FAKE_STATE": str(state),
            "FAKE_NEW": new, "FAKE_DIGEST": DIGEST, "FAKE_BUILD_RC": str(build_rc),
            "FAKE_VOLUMES": volumes if volumes is not None else " ".join(sorted(set().union(*known.values())))}
+    if project:
+        env["COMPOSE_PROJECT_NAME"] = project
+    if ids_gone:
+        env["FAKE_IDS_GONE"] = "1"
     done = subprocess.run(["bash", str(copy), "update", *args], cwd=repo, capture_output=True, text=True, check=False, env=env)
     return done, log.read_text(encoding="utf-8").splitlines()
 
@@ -110,6 +116,9 @@ def test_every_image_the_build_makes_is_kept_by_id_beside_the_install_and_never_
     assert done.returncode == 0, done.stderr
     assert (tmp_path / "repo" / ".release-previous-images").read_text(encoding="utf-8").splitlines() == [f"{image} sha256:old-{image}" for image in IMAGES]
     assert not any(":previous" in line for line in log), "image names are shared by every install on the engine, so none is made"
+    kept = [line for line in log if ":rollback-" in line]
+    assert kept == [f"docker tag sha256:old-{image} {image}:rollback-openassist" for image in IMAGES], "each is kept under a tag of this project, which a prune leaves alone"
+    assert _at(log, "docker tag sha256:old-openassist openassist:rollback-openassist") < _at(log, "docker compose build")
     assert _at(log, "docker image inspect --format {{.Id}} openassist:local") < _at(log, "docker compose build"), "the ids are read before the build moves :local"
 
 
@@ -119,6 +128,41 @@ def test_a_no_op_update_leaves_the_last_updates_rollback_target_alone(tmp_path):
     assert done.returncode == 0 and "already at the newest commit" in done.stdout
     assert (tmp_path / "repo" / ".release-previous-images").read_text(encoding="utf-8") == kept
     assert not any(line.startswith(("docker tag", "docker image inspect")) for line in log), "a no-op update touches no image name"
+
+
+def test_a_successful_update_leaves_the_rollback_tags_in_place_and_removes_nothing(tmp_path):
+    """The tags are the next update's rollback target: nothing `rmi`s them, and a prune cannot, because they name the image."""
+    done, log = _update(tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert not any(line.startswith(("docker image rm", "docker rmi", "docker image prune")) for line in log)
+    assert [line for line in log if ":rollback-" in line] == [f"docker tag sha256:old-{image} {image}:rollback-openassist" for image in IMAGES]
+
+
+def test_a_second_install_on_the_engine_cannot_move_the_first_ones_rollback_tags(tmp_path):
+    first, first_log = _update(tmp_path / "one", project="alice-home")
+    second, second_log = _update(tmp_path / "two", project="bob-lab")
+    assert first.returncode == 0 and second.returncode == 0, first.stderr + second.stderr
+    tags = lambda log: {line.split()[-1] for line in log if ":rollback-" in line}   # noqa: E731
+    assert tags(first_log) == {f"{image}:rollback-alice-home" for image in IMAGES}
+    assert tags(second_log) == {f"{image}:rollback-bob-lab" for image in IMAGES}
+    assert not tags(first_log) & tags(second_log), "one install's update names no tag of the other's"
+
+
+def test_a_rollback_goes_back_by_the_projects_tag_when_the_recorded_id_is_gone(tmp_path):
+    """A `docker image prune` between the update and the rollback removed the id; the tag held the image."""
+    done, log = _update(tmp_path, up="1 0", project="alice-home", ids_gone=True)
+    assert done.returncode == 1 and "Rolled back" in done.stderr, done.stderr
+    after = log[_at(log, "docker compose up -d") + 1:]
+    tags = [line for line in after if line.startswith("docker tag")]
+    assert tags == [line for image in IMAGES for line in (f"docker tag sha256:old-{image} {image}:local", f"docker tag {image}:rollback-alice-home {image}:local")]
+    assert "could not put the previous images back" not in done.stderr
+
+
+def test_the_uninstall_steps_remove_this_projects_rollback_tags():
+    """There is no uninstall command, only the page's: it must name the tags an update leaves, or they keep the old images for ever."""
+    page = (REPO / "docs" / "get-started" / "update.md").read_text(encoding="utf-8")
+    steps = page.split("## Uninstall", 1)[1]
+    assert ":rollback-<project>" in steps
 
 
 def test_a_new_update_replaces_the_target_of_the_one_before_it(tmp_path):

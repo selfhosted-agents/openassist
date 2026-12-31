@@ -353,6 +353,7 @@ def test_update_moves_a_release_install_to_the_newest_release_in_the_specs_order
     assert (box.dir / ".release-previous-images").read_text(encoding="utf-8").splitlines() == [
         f"{name} sha256:id-{name}" for name in ("openassist", "openassist-gateway", "openassist-smokescreen")], "the rollback's images, by id, beside .release-previous"
     assert not any(":previous" in line for line in box.calls()), "no engine-wide :previous tag is made"
+    assert "docker tag sha256:id-openassist openassist:rollback-openassist" in box.calls(), "each is also held by a tag of this project, which a prune leaves alone"
     assert not (box.dir / ".release-next").exists()
     log = box.calls()
     order = [_at(log, step) for step in (

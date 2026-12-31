@@ -787,8 +787,9 @@ UPDATE_IDLE_MAX_S=600
 UPDATE_IDLE_EVERY_S=10
 #: The images the build makes; their ids, as the update starts, are the rollback's target.
 UPDATE_IMAGES="openassist openassist-gateway openassist-smokescreen"
-#: One line per image, `<name> <image id>`, in the install's folder. Not a `:previous` tag: image names belong to the whole Docker engine, so a second
-#: install's update would move the tag and take this one's rollback target (tests/deploy/test_install_update.py).
+#: One line per image, `<name> <image id>`, in the install's folder: the rollback's record. Each id is also tagged `<name>:rollback-<project>`, because
+#: an image `:local` has moved off is untagged and `docker image prune` deletes it. The tag carries the project, so a second install on the same engine
+#: cannot move it (a bare `:previous` was shared by all). tests/deploy/test_install_update.py holds both.
 UPDATE_IMAGES_FILE=".release-previous-images"
 # THE VOLUMES A ROLLBACK KNOWS. A new version's start may write only UPDATE_WRITES: `state` (the copy puts it back), `policy` (additive,
 # kept), `audit` and the rooms broker's journal `roomslog` (append-only, kept). UPDATE_LEAVES are not migrated by a start and are left as
@@ -802,22 +803,28 @@ UPDATE_FROM=""
 # version running; in a checkout it is the commit. tests/deploy/test_install_release.py drives that path.
 UPDATE_RELEASE=0
 
-# Writes the id of each running `<image>:local` of UPDATE_IMAGES to UPDATE_IMAGES_FILE; an image with no `:local` is left out.
+# Writes the id of each running `<image>:local` of UPDATE_IMAGES to UPDATE_IMAGES_FILE and tags it `<image>:rollback-<project>`; an image with no
+# `:local` is left out. A successful update leaves the tags: they are the next rollback's target.
 update_images_keep() {
-  local image id
+  local image id project
+  project="$(compose_project)"
   : > "$UPDATE_IMAGES_FILE" || return 1
   for image in $UPDATE_IMAGES; do
     id="$(docker image inspect --format '{{.Id}}' "$image:local" 2>/dev/null)" || continue
-    [ -z "$id" ] || printf '%s %s\n' "$image" "$id" >> "$UPDATE_IMAGES_FILE" || return 1
+    [ -n "$id" ] || continue
+    printf '%s %s\n' "$image" "$id" >> "$UPDATE_IMAGES_FILE" || return 1
+    docker tag "$id" "$image:rollback-$project" || return 1
   done
 }
 
-# Tags each image UPDATE_IMAGES_FILE names `:local` again, by the id written there. Fails when there is no file or an image is gone.
+# Tags each image UPDATE_IMAGES_FILE names `:local` again, by the id written there, or by its `:rollback-<project>` tag when the id is gone.
+# Fails when there is no file or an image is in neither place.
 update_images_back() {
-  local image id rc=0
+  local image id rc=0 project
   [ -f "$UPDATE_IMAGES_FILE" ] || return 1
+  project="$(compose_project)"
   while read -r image id; do
-    docker tag "$id" "$image:local" || rc=1
+    docker tag "$id" "$image:local" || docker tag "$image:rollback-$project" "$image:local" || rc=1
   done < "$UPDATE_IMAGES_FILE"
   return "$rc"
 }
@@ -868,7 +875,7 @@ update_back() {
   docker compose stop || true
   update_files_back
   update_images_back || warn "could not put the previous images back as :local" \
-    "docker tag <id> <name>:local, for each line of $UPDATE_IMAGES_FILE"
+    "docker tag <name>:rollback-$(compose_project) <name>:local, for each image of $UPDATE_IMAGES"
   if [ -n "$digest" ]; then
     carried="$(docker compose run --rm --no-deps -T console python -m core.cli update restore --sha256 "$digest" | tail -n 1)" \
       || die "the database copy could not be put back, so the stack is left stopped" \
@@ -972,7 +979,7 @@ update() {
   # Only now, with a newer version known: a no-op update leaves the last one's target where it is.
   if ! update_images_keep; then
     update_files_back
-    die "could not write the running images' ids to $UPDATE_IMAGES_FILE; nothing was changed" "./install.sh doctor checks Docker itself"
+    die "could not keep the running images for a rollback ($UPDATE_IMAGES_FILE and their :rollback- tags); nothing was changed" "./install.sh doctor checks Docker itself"
   fi
   say OK "the running images are kept for a rollback"
   mint first >/dev/null || true

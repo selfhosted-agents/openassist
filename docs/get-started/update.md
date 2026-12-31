@@ -17,7 +17,8 @@ Run `./install.sh update` in the install's folder. It keeps your data and waits 
 
 In order, the update:
 
-1. records the running commit and, once a newer one exists, the running images' IDs (`.release-previous-images`);
+1. records the running commit and, once a newer one exists, keeps the running images under `:rollback-<project>` (IDs in
+   `.release-previous-images`) so a prune cannot remove them;
 2. pulls (`git pull --ff-only`) and builds while the old version keeps serving;
 3. waits until no turn or task runs, at most 10 minutes, then goes on anyway;
 4. stops the agent, then the rest, and copies the state database with SQLite's backup call;
@@ -39,9 +40,9 @@ The update does this by itself: it stops the new version, puts back the commit, 
 database copy (every approval the new version spent stays spent), starts the old version and names the step that
 failed. Its logs are in `<OPENASSIST_HOME>/logs/<project>/last/` (`~/.openassist` as shipped). Rollback reaches back one update.
 
-A compose file that names a volume the installer does not know is refused before anything stops.
+A compose file naming a volume the installer does not know is refused before anything stops.
 A broker refuses a data file newer than it knows: if an update raises one's version (the rooms journal, `rooms.db`, is
-at 10), copy it first; to roll back, stop the stack (the broker holds it open) and put the copy back.
+at 10), copy it first; to roll back, stop the stack and put the copy back.
 
 ## Uninstall
 
@@ -54,7 +55,7 @@ at 10), copy it first; to roll back, stop the stack (the broker holds it open) a
 2. **Stop it:** `docker compose down` in the install's folder (`~/openassist` for a release). If you are sure,
    delete the data too: `docker compose down -v`.
 3. **Delete the images:** `docker image rm openassist:local openassist-gateway:local openassist-smokescreen:local`
-   (and any older `:previous` tags). A release install's `ghcr.io/selfhosted-agents/*` images (`docker image ls
+   and the three `:rollback-<project>` tags (and any older `:previous`). A release install's `ghcr.io/selfhosted-agents/*` images (`docker image ls
    'ghcr.io/selfhosted-agents/*'`): remove each by ID.
 4. **Delete what the installer wrote outside that folder:** `~/.openassist` holds the services' credentials, backups and
    logs. A backup in it is encrypted; delete it only when you do not need it.
