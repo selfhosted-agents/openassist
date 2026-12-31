@@ -8,7 +8,9 @@ from fastapi.testclient import TestClient
 from core.api import create_app
 from core.memory.adapters import folder
 from core.memory.adapters import index as index_mod
+from core.memory import ports as memory_errors
 from core.memory.app import curate as curate_mod
+from core.memory.app.claim_actions import ForgetClaim
 from core.memory.factory import service as memory_service
 from core.views.reads import digest
 from tests.doubles import fresh_db, set_cap
@@ -172,6 +174,40 @@ def test_wrong_counts_in_the_agreement_and_undo_does_not(api):
     assert memory.agreement(days=7)["restored"] == {"wrong": 1, "undone": 1, "total": 2}
 
 
+def test_a_race_after_the_first_write_takes_it_back_and_acts_again_from_the_night_as_it_stands(api, monkeypatch):
+    a_night(api)
+    line = lines(api)["learned:MEMORY.md"]
+    real, raced = ForgetClaim._struck_origins, []
+
+    def racing(self, at, why, trace_id):
+        if not raced:
+            raced.append(trace_id)
+            raise memory_errors.WriteConflict("the day note moved")
+        return real(self, at, why, trace_id)
+
+    monkeypatch.setattr(ForgetClaim, "_struck_origins", racing)
+    answered = act(api, line, "wrong")
+    body = answered.json()
+    assert answered.status_code == 200 and body["line"]["state"] == "wrong"
+    assert body["trace_id"] and body["trace_id"] != raced[0], "the answer holds the trace that wrote, so Undo that still works"
+    assert struck("MEMORY.md", THEO) and struck(folder.daily_path(DAY), THEO)
+    assert api.post(f"/api/v1/memory/changes/{body['trace_id']}/revert").status_code == 200
+    assert lines(api)["learned:MEMORY.md"]["state"] == "open"
+
+
+def test_a_race_that_keeps_winning_leaves_nothing_written_and_says_changed(api, monkeypatch):
+    a_night(api)
+    line, before = lines(api)["learned:MEMORY.md"], folder.read(folder.MEMORY_FILE)
+
+    def racing(self, at, why, trace_id):
+        raise memory_errors.WriteConflict("the day note moved")
+
+    monkeypatch.setattr(ForgetClaim, "_struck_origins", racing)
+    answered = act(api, line, "wrong")
+    assert answered.status_code == 409 and answered.json()["error"] == "changed"
+    assert folder.read(folder.MEMORY_FILE) == before and lines(api)["learned:MEMORY.md"]["state"] == "open"
+
+
 def test_a_second_press_writes_nothing(api):
     a_night(api)
     line = lines(api)["learned:MEMORY.md"]
@@ -218,6 +254,8 @@ def test_a_line_the_night_does_not_have_is_a_404_and_a_bad_body_a_400(api):
     assert api.post(ACT, json={"line": "dg_0000000000000000", "act": "undo"}).status_code == 404
     assert api.post(ACT, json={"line": "dg_0000000000000000", "act": "nope"}).status_code == 400
     assert api.post(ACT, json={"act": "undo"}).status_code == 400
+    for act_word in ([], {}, 7, None):
+        assert api.post(ACT, json={"line": "dg_0000000000000000", "act": act_word}).status_code == 400
 
 
 def test_a_stopped_line_has_nothing_to_undo(api):

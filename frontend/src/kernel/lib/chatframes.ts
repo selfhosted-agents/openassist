@@ -110,7 +110,7 @@ export function applyFrame(name: string, payload: unknown, sink: FrameSink): voi
      must not end a rate-limit wait the way every other frame does, just below. */
   if (name === "ping") return;
   /* THE MARK WATCHES EVERY FRAME GO BY, live, rejoined or replayed, and decides what it shows (`markstate`); a turn is still made here and only here. */
-  feed({ on: "frame", name, payload });
+  feed({ on: "frame", name, payload }, sink.patch);
   /* A RATE-LIMIT WAIT IS SAID UNTIL THE NEXT FRAME, whichever frame that is: the chain asks
      again the moment the wait is over, so anything arriving after it is the wait having
      ended. The line names the model it waits on and why, never a countdown the server did

@@ -239,6 +239,31 @@ describe("closing the card", () => {
   });
 });
 
+describe("the night rolling over in an open tab", () => {
+  const HOUR = 3_600_000;
+
+  it("reads the digest again once the next night may have begun, and keeps looking every ten minutes until the night is a new one", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ now: NOON });
+    let tonight = night([line(1)]);
+    serve({}, { digest: () => tonight });
+    await open();
+    const reads = () => mocks.api.mock.calls.filter(([path]) => String(path).startsWith("/today/digest")).length;
+    expect(card()).toBeTruthy();
+    expect(reads()).toBe(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(NIGHT.from_ms + 23 * HOUR - NOON - 1_000); });
+    expect(reads(), "not before it may have begun").toBe(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    expect(reads()).toBe(2);
+    expect(card(), "the same night still: the card stays").toBeTruthy();
+    tonight = { ...night([]), night: { from_ms: NIGHT.from_ms + 24 * HOUR, to_ms: NIGHT.to_ms + 24 * HOUR } };
+    await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
+    expect(reads()).toBe(3);
+    expect(screen.queryByRole("region", { name: TITLE })).toBeNull();
+    expect(screen.getByRole("link", { name: "4 memory changes" })).toBeTruthy();
+  });
+});
+
 describe("a read that fails", () => {
   it("says so in the card's place, with Retry, and the quiet line keeps its memory count", async () => {
     let up = false;

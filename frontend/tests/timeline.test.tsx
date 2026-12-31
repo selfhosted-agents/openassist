@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Timeline } from "../src/surfaces/chat/Timeline";
 import TimelineBody from "../src/surfaces/chat/TimelineBody";
-import { reduce } from "../src/kernel/lib/tracesteps";
+import { applySpan, reduce } from "../src/kernel/lib/tracesteps";
 import type { SpanFrame, TraceStep, ConversationCard, ConversationTrace, Trace } from "../src/contract/wire";
 import { TurnProvider } from "../src/kernel/lib/TurnStore";
 import Chat from "../src/surfaces/chat/Chat";
@@ -1046,6 +1046,12 @@ describe("steps", () => {
       expect(screen.getByRole("button", { name: "Searching your mail · 1 so far" })).toBeTruthy();
       rerender(<Steps calls={[{ tool: "web_fetch" }, { tool: "web_fetch" }]} live />);
       expect(screen.getByRole("button", { name: "Reading a web page · 2 so far" })).toBeTruthy();
+    });
+
+    it("live, takes the verb from the span the call arrives in, so the line and the mark say the same words", () => {
+      const span = { kind: "tool_call", span_id: "s1", tool: "mcp__google-workspace__search_gmail_messages", status: "ok", doing: "Searching your mail" } as SpanFrame;
+      render(<Steps calls={callsOf(applySpan([], span))} live />);
+      expect(screen.getByRole("button", { name: "Searching your mail · 1 so far" })).toBeTruthy();
     });
 
     it("live, is one line naming the newest tool, and opens only when tapped: a list growing above the answer pushed the words being read down", () => {

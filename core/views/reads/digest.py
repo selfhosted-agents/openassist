@@ -206,6 +206,8 @@ def _chats(conn: sqlite3.Connection, memory: memory_types.MemoryService, writes:
             if write["reverts_audit_id"] or not write["committed"] or write["path"] == "INDEX.md" or write["path"].startswith("sources/"):
                 continue
             edit, when = writes.edit(write["audit_id"])
+            if not begin <= when <= end:        # a chat that kept writing past the night's edge: only what it wrote inside is the night's
+                continue
             found += [_Seen("learned", write["path"], t, row["by"], row["run"], when, source=s) for t, s in edit.added]
             found += [_Seen("let_go", write["path"], t, row["by"], row["run"], when, why=w) for t, w in edit.removed if w != "deleted"]
     return found
@@ -222,6 +224,8 @@ def _line(notes: _Notes, seen: _Seen) -> Line:
     claim_id = found[0] if found else memory_types.claim_ids(seen.path, [seen.text])[0]
     state = "open" if live else (memory_types.fate.owner_word(struck[1].struck_why) or "changed") if struck else "changed"
     olds = [notes.find(seen.path, text, struck=True, why=why) for text, why in seen.olds]
+    if state == "open" and not all(olds):
+        state = "changed"           # an input the owner or a later run edited or removed cannot be put back, so the act would restore part and strike the rest
     return Line(seen.kind, seen.text, seen.path, seen.by, seen.run, claim_id, state,
                 was="; ".join(text for text, _ in seen.olds), olds=tuple(old[0] for old in olds if old))
 
@@ -267,9 +271,10 @@ def of_night(conn: sqlite3.Connection, zone: ZoneInfo, now: int) -> Night:
     seen: list[_Seen] = []
     held: list[str] = []
     if clock is not None:
+        # A run that did not finish can still have curated: extraction failing does not stop curation, so what it decided keeps its lines beside the stopped one.
         seen = _stopped(clock, conn)
-        if not seen:
-            seen, held = _curated(conn, writes, clock["trace_id"])
+        curated, held = _curated(conn, writes, clock["trace_id"])
+        seen += curated
     live = {memory_types.normalise(h.claim) for h in memory.held_claims()}
     seen += _chats(conn, memory, writes, begin, end)
     ranked = _rank([(_line(notes, s), s.when) for s in seen])

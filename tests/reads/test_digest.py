@@ -15,6 +15,9 @@ from core.views.reads import digest
 from tests.doubles import fresh_db, scripted_asker, write_note
 from tests.night import DAY, NOW, UTC, Model, at, chat_wrote, clock_ran, curate_night, day_note, head, promote, record_run
 
+THEO = "Theo starts at the library on Monday"
+
+
 @pytest.fixture
 def mem(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
@@ -199,6 +202,43 @@ def test_nine_changes_give_five_lines_with_one_of_each_kind_present_and_four_mor
     shown = found.public()
     assert [line["kind"] for line in shown["lines"]] == ["updated", "updated", "updated", "let_go", "learned"]
     assert shown["more"] == 4 and len(found.lines) == 9
+
+
+def test_a_chat_that_wrote_across_the_nights_edge_keeps_only_what_it_wrote_inside(mem):
+    """Its trace is picked by any write inside the night, and each write is the night's by its own time."""
+    service = memory_service(mem)
+    for trace, first, second in (("t-late", at(21, 59, day=13), at(22, 1, day=13)), ("t-early", at(6, 59), at(7, 1))):
+        for claim in (f"{trace} first", f"{trace} second"):
+            service.append_claim(DAY, claim, "you, chat, " + DAY, actor="assistant", trace_id=trace)
+        ids = [row[0] for row in mem.execute("SELECT audit_id FROM memory_writes WHERE trace_id = ? ORDER BY rowid", (trace,))]
+        for audit_id, when in zip(ids, (first, second), strict=True):
+            mem.execute("UPDATE memory_writes SET committed_ms = ?, intent_ms = ? WHERE audit_id = ?", (when, when, audit_id))
+    mem.commit()
+    assert sorted(text for _, text in lines_of(night(mem))) == ["t-early first", "t-late second"]
+
+
+def test_an_updated_line_whose_old_input_is_gone_is_changed_and_so_is_not_acted_on(mem):
+    head("Tea is liked", "Tea is liked a lot", "Tea is the owner's drink")
+    record_run(mem, "r1")
+    report = curate_mod.Curated(day=DAY)
+    curate_mod._merge(mem, folder.claims(folder.MEMORY_FILE), "The owner likes tea", "r1", report)
+    builtin._write_decisions(mem, "r1", report.decisions)
+    clock_ran(mem, "r1")
+    assert night(mem).lines[0].state == "open"
+    kept = [line for line in folder.read(folder.MEMORY_FILE).splitlines() if "Tea is liked a lot" not in line]
+    write_note("MEMORY.md", "\n".join(kept))
+    [line] = night(mem).lines
+    assert (line.kind, line.state) == ("updated", "changed")
+
+
+def test_a_run_that_failed_after_curating_keeps_what_it_learned_beside_the_stopped_line(mem):
+    """Extraction failing does not stop curation: the job writes its decisions, then fails."""
+    day_note(THEO)
+    record_run(mem, "r1", "failed", "extraction failed: the model is down")
+    done = curate_mod.curate(mem, trace_id="r1", day=DAY, asker=scripted_asker(Model({"promote": [promote(1, THEO, THEO)], "supersede": []})), attended=True)
+    builtin._write_decisions(mem, "r1", done.decisions)
+    clock_ran(mem, "r1", status="failed")
+    assert [kind for kind, _ in lines_of(night(mem))] == ["stopped", "learned"]
 
 
 def test_a_run_that_did_not_finish_is_a_stopped_line_with_no_claim(mem):

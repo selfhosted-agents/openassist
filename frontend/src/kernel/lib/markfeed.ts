@@ -14,10 +14,21 @@ const watchers = new Set<() => void>();
 const same = (a: MarkView, b: MarkView): boolean =>
   a.state === b.state && a.by === b.by && a.more === b.more && a.text === b.text && a.tool === b.tool && a.doing === b.doing && a.until === b.until;
 
-/** Something happened: the model takes it, the clock is set for what ends next, and a watcher is told if what is drawn changed. */
-export function feed(event: MarkEvent): void {
+/** THE RUN EACH STREAM NAMED LAST. A frame that names no run (`routed`, `delta`, `waiting`) belongs to the run its own stream last named, never to whatever another chat's stream named
+ *  last: with two chats going, one's refusal must not stop the other's mark. A stream is whatever object its frames are applied through, and it goes with it. */
+const named = new WeakMap<object, string>();
+
+function inStream(event: MarkEvent, stream: object | undefined): MarkEvent {
+  if (event.on !== "frame" || !stream) return event;
+  const own = (event.payload as { trace_id?: string } | null)?.trace_id;
+  if (own) named.set(stream, own);
+  return { ...event, trace: own || named.get(stream) };
+}
+
+/** Something happened: the model takes it, the clock is set for what ends next, and a watcher is told if what is drawn changed. A frame says which stream it came in on. */
+export function feed(event: MarkEvent, stream?: object): void {
   const now = Date.now();
-  model = reduce(model, event, now);
+  model = reduce(model, inStream(event, stream), now);
   const next = view(model, now);
   clearTimeout(timer);
   timer = next.until ? setTimeout(() => feed({ on: "tick" }), Math.max(0, next.until - now)) : undefined;

@@ -270,6 +270,10 @@ export const DIGEST = {
 /** The most of a claim a button's name repeats. */
 const CLIP = 40;
 
+/** WHEN A NIGHT'S CARD IS READ AGAIN WITH NO EVENT TO SAY SO: the next night begins at the owner's 22:00, 24 hours on give or take the hour a clock change moves it, so the read is
+ *  made `after` the night began and again every `every` until the night it names is a new one. */
+export const DIGEST_ROLLOVER = { after: 23 * 3_600_000, every: 10 * 60_000 } as const;
+
 /** "Undo: learned Theo starts at the library…": the act, the kind of line and its claim, cut at a word. */
 export function actName(act: DigestAct, line: Pick<DigestLine, "kind" | "text">): string {
   const claim = line.text.length > CLIP ? `${line.text.slice(0, CLIP + 1).replace(/\s+\S*$/, "") || line.text.slice(0, CLIP)}…` : line.text;

@@ -59,6 +59,8 @@ function toolCallStep(span: SpanFrame, steps: TraceStep[]): TraceStep {
     allowed: span.allowed ?? null, status: span.status || "",
     latency_ms: span.latency_ms || 0, step,
     ...(span.input_summary ? { input_summary: span.input_summary } : {}),
+    // WHAT IT WAS DOING, in the connector's own verb (`core/tools/doing.py`), so the live line and the mark say the same words.
+    ...(span.doing ? { doing: span.doing } : {}),
     // WHY THE CALL FAILED, the same word `steps_of` reads back off
     // `tool_outputs.reason` — absent, never null, on a call that worked, matching the
     // fixture's own discipline for every optional key on this step.

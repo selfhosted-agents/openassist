@@ -40,8 +40,6 @@ type Brief = { state: "done" | "noted" | "stopped"; until: number; run?: string;
 export type MarkModel = {
   /** The runs this tab has frames for, by trace id. */
   runs: Record<string, Run>;
-  /** The run a frame with no trace id of its own belongs to: the last one named. */
-  last: string;
   /** The tray's working rows (a trace id, or the row's id where it has none) that this tab has no frames for. */
   rows: readonly string[];
   /** The cards waiting on the owner, not counting one held for Undo (`needsyou`). */
@@ -57,7 +55,8 @@ export type MarkModel = {
 };
 
 export type MarkEvent =
-  | { on: "frame"; name: string; payload: unknown }
+  /** `trace` is the run the frame's own stream named last (`markfeed`), for a frame that names none (`routed`, `delta`, `waiting`). */
+  | { on: "frame"; name: string; payload: unknown; trace?: string }
   | { on: "rows"; working: readonly string[] }
   | { on: "finished"; run: string }
   | { on: "cards"; n: number }
@@ -86,7 +85,7 @@ export type MarkView = Detail & {
   until: number;
 };
 
-export const fresh = (): MarkModel => ({ runs: {}, last: "", rows: [], cards: 0, offline: false, briefs: [], ended: [], shown: "rest", shownSince: 0, detail: { more: 0 } });
+export const fresh = (): MarkModel => ({ runs: {}, rows: [], cards: 0, offline: false, briefs: [], ended: [], shown: "rest", shownSince: 0, detail: { more: 0 } });
 
 type Fields = {
   trace_id?: string; status?: string; tool?: string; doing?: string; kind?: string; reason?: string; allowed?: boolean;
@@ -98,8 +97,8 @@ const MAX_ENDED = 50;
 /** One run's phase set, the run made if it was not there. A call under way is not taken back to thinking by a word: only its end does that (`thinking: false`). */
 function setPhase(m: MarkModel, trace: string, phase: Phase, now: number, extra: Partial<Run> = {}): MarkModel {
   const was = m.runs[trace];
-  if (was && was.phase === phase && !Object.keys(extra).length) return { ...m, last: trace };
-  return { ...m, last: trace, runs: { ...m.runs, [trace]: { ...was, phase, since: was?.phase === phase ? was.since : now, ...extra } } };
+  if (was && was.phase === phase && !Object.keys(extra).length) return m;
+  return { ...m, runs: { ...m.runs, [trace]: { ...was, phase, since: was?.phase === phase ? was.since : now, ...extra } } };
 }
 
 const thinking = (m: MarkModel, trace: string, now: number): MarkModel => (m.runs[trace]?.phase === "working" ? m : setPhase(m, trace, "thinking", now, { tool: undefined, doing: undefined }));
@@ -117,9 +116,9 @@ function ended(m: MarkModel, trace: string): MarkModel {
   return { ...m, runs: without(m.runs, trace), ended: [...m.ended.filter((t) => t !== trace), trace].slice(-MAX_ENDED) };
 }
 
-function frame(m: MarkModel, name: string, payload: unknown, now: number): MarkModel {
+function frame(m: MarkModel, name: string, payload: unknown, streamTrace: string | undefined, now: number): MarkModel {
   const f = (payload ?? {}) as Fields;
-  const trace = f.trace_id || m.last;
+  const trace = f.trace_id || streamTrace || "";
   switch (name) {
     case "accepted":
       /* A message this tab sent names its row; a run followed from its stream names the run alone. */
@@ -212,7 +211,7 @@ export function view(m: MarkModel, now: number): MarkView {
 export function reduce(m: MarkModel, event: MarkEvent, now: number): MarkModel {
   const live = { ...m, briefs: m.briefs.filter((b) => b.until > now) };
   switch (event.on) {
-    case "frame": return settle(frame(live, event.name, event.payload, now), now);
+    case "frame": return settle(frame(live, event.name, event.payload, event.trace, now), now);
     case "rows": return settle({ ...live, rows: event.working }, now);
     case "finished": return settle(live.ended.includes(event.run) ? live : brief(live, "done", now, { run: event.run }), now);
     case "cards": {

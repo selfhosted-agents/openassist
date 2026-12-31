@@ -146,7 +146,7 @@ def _change(conn, memory: memory_types.MemoryService, writes: list, reverted_of:
 def memory_changes(conn: sqlite3.Connection, memory: memory_types.MemoryService, *, job: str, limit: int,
                    between: tuple[int, int] = (0, _EVER)) -> list[dict]:
     """The feed, newest first: the runs of `job` that changed or held something, then every other trace's committed writes.
-    `between` keeps the rows whose time (`when`) is inside it, so a window is not crowded out by newer rows."""
+    `between` keeps a run that ended inside it and a trace with any write inside it, so a window is not crowded out by newer rows; each row still holds all of its writes."""
     since, until = between
     # A RUN THAT FINISHED AND KEPT NOTHING IS NOT A CHANGE (one "Looked over memory and kept nothing new" row per chat turn, five in eight minutes, while
     # the summary below counts none of them). A run that did not finish still has its row, since the owner may need to act on it, and so has a run that
@@ -159,10 +159,10 @@ def memory_changes(conn: sqlite3.Connection, memory: memory_types.MemoryService,
         "AND COALESCE(ended_ts, started_ts) BETWEEN ? AND ? "
         "ORDER BY started_ts DESC LIMIT ?", (job, since, until, limit)).fetchall()
     others = [r["trace_id"] for r in conn.execute(
-        "SELECT trace_id, MAX(committed_ms) AS at FROM memory_writes WHERE committed_ms IS NOT NULL "
+        "SELECT trace_id, MAX(committed_ms) AS at FROM memory_writes WHERE committed_ms BETWEEN ? AND ? "
         "AND reverts_audit_id IS NULL AND path NOT LIKE 'sources/%' AND path != ? AND trace_id NOT IN "
-        "(SELECT trace_id FROM runs WHERE job = ?) GROUP BY trace_id HAVING at BETWEEN ? AND ? ORDER BY at DESC LIMIT ?",
-        (_REGISTRY, job, since, until, limit))]
+        "(SELECT trace_id FROM runs WHERE job = ?) GROUP BY trace_id ORDER BY at DESC LIMIT ?",
+        (since, until, _REGISTRY, job, limit))]
     traces = [r["trace_id"] for r in runs] + others
     writes = _trace_writes(conn, traces)
     undone = reverted_of(conn, [w["audit_id"] for ws in writes.values() for w in ws])

@@ -12,7 +12,7 @@ import type { HeldPlan, ParkedRead, SpaceRow, SpaceSummary } from "../../contrac
 import { readSummaries } from "../../kernel/lib/spaces";
 import type { AnalystRead, Approval, Brief, Chain, Digest, Levers, MemoryChanges, NightRead, Plugin, RanRead, Spent, SpaceLine, StripRead } from "./types";
 import { midnight, sinceMidnight } from "../../kernel/ui/clock";
-import { closedNight, closeNight, deliversToday, LEAVING, markSeen, READ, REV, RUN_GONE, seenSince, UNFINISHED } from "./words";
+import { closedNight, closeNight, deliversToday, DIGEST_ROLLOVER, LEAVING, markSeen, READ, REV, RUN_GONE, seenSince, UNFINISHED } from "./words";
 
 type NightRun = NonNullable<Brief["run"]>;
 
@@ -89,6 +89,16 @@ export function useDigest(read: Resource<Digest>): { shown: Digest | null; close
   const night = read.error || !Array.isArray(read.data?.lines) ? null : read.data;
   const shown = night && night.lines.length > 0 && night.night.from_ms !== closed ? night : null;
   const close = () => { if (night) { closeNight(night.night.from_ms); setClosed(night.night.from_ms); } };
+  /* THE CARD ENDS WHEN THE NEXT NIGHT BEGINS, which no event says: a tab left open past it would hold last night's lines, whose buttons the server no longer knows. */
+  const from = night?.night.from_ms;
+  const { reload } = read;
+  useEffect(() => {
+    if (from === undefined) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const look = () => { reload(); timer = setTimeout(look, DIGEST_ROLLOVER.every); };
+    timer = setTimeout(look, Math.max(0, from + DIGEST_ROLLOVER.after - Date.now()));
+    return () => clearTimeout(timer);
+  }, [from, reload]);
   return { shown, close };
 }
 

@@ -49,11 +49,17 @@ def _write(memory: ClaimVerbs, line: digest_mod.Line, word: str, trace_id: str) 
     return memory.restore_claim([line.claim_id], trace_id=trace_id, why=word).trace_id
 
 
+def _take_back(memory: memory_errors.MemoryService, trace_id: str) -> None:
+    """What an act wrote before a race stopped it, undone: the line is acted on whole or not at all, never left half done with its undo lost."""
+    with contextlib.suppress(memory_errors.RevertRefused):      # refused when the race came before its first write
+        memory.revert_trace(trace_id, actor="owner:api")
+
+
 def act(request: Request, zone: ZoneInfo, now: int, line_id: str, kind: str) -> dict:
     """`{line, trace_id}` (and `remains` for a "wrong"): the line as it now stands, and the trace that undoes the act, null when nothing was written."""
     word = WORDS[kind]
-    trace_id = new_id()
     with contextlib.closing(_writable(request)) as conn:
+        memory = memory_service(conn)
         for attempt in (1, 2):
             line = _line(conn, zone, now, line_id)
             if line.state in digest_mod.SETTLED:
@@ -62,10 +68,12 @@ def act(request: Request, zone: ZoneInfo, now: int, line_id: str, kind: str) -> 
                 raise _bad("that line has nothing to undo")
             if line.state == "changed":
                 raise _changed()
+            trace_id = new_id()
             try:
-                written = _write(memory_service(conn), line, word, trace_id)
+                written = _write(memory, line, word, trace_id)
                 break
             except (ClaimGone, memory_errors.WriteConflict):
+                _take_back(memory, trace_id)
                 if attempt == 2:
                     raise _changed() from None
             except NoRoom as exc:
