@@ -83,8 +83,15 @@ def summarise(report: dict) -> tuple[int, int, list[str]]:
 
 #: A test the list reporter has finished, as it prints it: `  ✓    1 [desktop] › e2e/answer-bar.spec.ts:6:1 › TH1 the answer bar opens ... (2.9s)`.
 #: ✓ passed, ✘ failed, - skipped (which counts as a failure, as in `summarise`). A test inside `describe` blocks has their titles between the file and
-#: its own (`… › overview.spec.ts:53:7 › 1440 light › OV2 three chats ...`): the journey is the first word of the LAST title, so every title before it is skipped.
-_FINISHED = re.compile(r"^\s*(?P<mark>[✓✘-])\s+\d+\s+\[(?P<project>[^\]]+)\]\s+›\s+\S+\s+›\s+(?:[^›]*›\s+)*(?P<journey>[^\s›]+)")
+#: its own (`… › overview.spec.ts:53:7 › 1440 light › OV2 three chats ...`): the journey is the first word of the LAST title, so every title before it is
+#: skipped. The titles are split in Python, not by a repeated group, which could backtrack without end on a long line.
+_FINISHED = re.compile(r"^\s*(?P<mark>[✓✘-])\s+\d+\s+\[(?P<project>[^\]]+)\]\s+›\s+\S+\s+›(?P<titles>.*)")
+
+
+def _journey(titles: str) -> str:
+    """The first word of the last ` › ` title: `" 1440 light › OV2 three chats (2s)"` gives `OV2`."""
+    words = titles.rsplit("›", 1)[-1].split()
+    return words[0] if words else "?"
 _PLANNED = re.compile(r"^Running (?P<n>\d+) tests? using")
 _COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -103,7 +110,7 @@ class Tally:
             if done.group("mark") == "✓":
                 self.passed += 1
             else:
-                self.failed.append(f"{done.group('project')} {done.group('journey')}")
+                self.failed.append(f"{done.group('project')} {_journey(done.group('titles'))}")
 
     @property
     def total(self) -> int:
