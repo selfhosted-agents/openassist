@@ -11,7 +11,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 ### Added
 - The install page has a Windows section, community-tested: `wsl --install`, Docker Engine (or Docker Desktop's WSL
   integration) in Ubuntu, the one-liner in the Ubuntu terminal, and the two `.wslconfig` settings a first tester needed
-  (WSL stopping an idle distro, and Ollama on Windows not being visible from Ubuntu). `install.sh` under WSL prints a note
+  (WSL stopping an idle distro, and where Ollama must run for the containers to reach it). `install.sh` under WSL prints a note
   about both once, at install. CI runs it under Git Bash on a hosted Windows runner (`install-windows.yml`).
 
 ### Fixed

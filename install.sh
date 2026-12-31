@@ -69,7 +69,7 @@ is_wsl() { grep -qi microsoft "${1:-/proc/version}" 2>/dev/null; }
 # Once, at install: the two things that go wrong under WSL2 that no check here sees.
 note_wsl() {
   is_wsl "${1:-}" || return 0
-  say NOTE "this is WSL: it stops an idle distro, and OpenAssist with it; and Ollama installed on Windows is not visible from here"
+  say NOTE "this is WSL: it stops an idle distro, and OpenAssist with it; and the containers may not reach an Ollama on Windows"
   printf '        the .wslconfig settings for both: %s\n' "$WINDOWS_DOCS"
 }
 

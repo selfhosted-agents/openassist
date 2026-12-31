@@ -75,16 +75,11 @@ Put these in `%UserProfile%\.wslconfig`, then run `wsl --shutdown`:
 ```ini
 [general]
 instanceIdleTimeout=-1
-
-[wsl2]
-networkingMode=mirrored
 ```
 
-- **WSL stops an idle distro, and OpenAssist with it** (after 15 seconds); `vmIdleTimeout` under `[wsl2]` is the VM's
-  own timer. Both need a current WSL (`wsl --version`).
-- **Ollama on Windows is not visible from Ubuntu.** `mirrored` (Windows 11 22H2 or later) lets Ubuntu reach it at
-  `127.0.0.1`; otherwise install Ollama in Ubuntu ([On Linux](#on-linux)). `./install.sh doctor` shows whether the
-  containers reach it.
+- **WSL stops an idle distro after 15 seconds, and OpenAssist with it.** This needs a current WSL (`wsl --version`).
+- **Ollama:** with Docker Engine in Ubuntu, run Ollama in Ubuntu on the Docker bridge ([On Linux](#on-linux)); the
+  containers cannot reach one on Windows. With Docker Desktop, one on Windows works, as on a Mac. `./install.sh doctor` checks.
 
 ## Check, watch, stop, update
 

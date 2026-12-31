@@ -707,7 +707,7 @@ def test_under_wsl_the_install_says_the_idle_shutdown_and_the_ollama_on_windows_
     done = _note_wsl(tmp_path, kernel)
     assert done.returncode == 0 and done.stderr == "", done.stderr
     assert done.stdout.count("NOTE") == 1 and "stops an idle distro, and OpenAssist with it" in done.stdout
-    assert "Ollama installed on Windows is not visible from here" in done.stdout
+    assert "the containers may not reach an Ollama on Windows" in done.stdout
     assert done.stdout.count("get-started/install/#on-windows-community-tested") == 1
 
 
