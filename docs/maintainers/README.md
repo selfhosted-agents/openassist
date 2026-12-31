@@ -92,8 +92,10 @@ Every job runs on a GitHub-hosted runner.
 - **The nightly** runs `make check` on master if anything landed in 25 hours; red opens the one
   `ci-nightly` issue, which means master is red: fix it first.
 - **The weekly** (`weekly.yml`, Monday and by dispatch) runs on master what a PR cannot: the journey, the real-engine
-  tests, the UI journeys, ten minutes of each Go fuzz target, and gitleaks over every commit and the tree. Red opens
-  the `ci-nightly` issue titled "Weekly proof on master is red".
+  tests, the UI journeys, ten minutes of each Go fuzz target, gitleaks over every commit and the tree, an upgrade (the
+  previous release installed, given data, moved by its own `./install.sh update` to this commit's images, and the data
+  found again) and this commit's images started on GitHub's arm64 runner. Red opens the `ci-nightly` issue titled
+  "Weekly proof on master is red". gitleaks reads the one `.gitleaksignore` (exact fingerprints of the reviewed fixtures), as a PR's scan does.
 - **A public repository never registers self-hosted runners** (`tests/repo/test_workflow_hygiene.py`).
 
 ## The local lanes

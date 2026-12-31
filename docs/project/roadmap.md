@@ -19,7 +19,6 @@ Add a thumbs-up or a use case on an item's issue, or ask in
 
 ## Next
 
-- **Scheduled tests:** an upgrade from the last release, and arm64 (the weekly run on master has the rest). [#9](https://github.com/selfhosted-agents/openassist/issues/9)
 - **The release trust chain:** the install checks the build attestation. [#24](https://github.com/selfhosted-agents/openassist/issues/24)
 - **Every screen in the docs,** and a cleaner demo. [#37](https://github.com/selfhosted-agents/openassist/issues/37)
 - **An organisation profile** and a way in for contributors. [#11](https://github.com/selfhosted-agents/openassist/issues/11)

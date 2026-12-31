@@ -11,6 +11,7 @@ syntax: the workflow runs it on a bare runner and the maintainer runs it on what
   tags --registry R --image N VERSION
                                 the tags one image gets: `X.Y.Z`, `X.Y`, and `latest` unless this is a pre-release
   bundle --version V --registry R --digests DIR --out DIR [--unreleased]
+                                (`--unreleased`: a rehearsal, notes from `[Unreleased]`, however little it holds)
                                 `docker-compose.yml` with every built service pinned by the digests in DIR
                                 (`digest-<image>.txt`, one `sha256:<hex>` each), the tarball, `install.sh` with V baked in,
                                 `SHA256SUMS` and `RELEASE_NOTES.md`, in DIR/out
@@ -337,7 +338,13 @@ def build_release(repo: Path, version: str, registry: str, digests: dict[str, st
     parse_version(version)
     compose = release_compose((repo / "docker-compose.yml").read_text(encoding="utf-8"), registry, digests, version)
     install = bake_install((repo / "install.sh").read_text(encoding="utf-8"), version)
-    notes = release_notes((repo / "CHANGELOG.md").read_text(encoding="utf-8"), version, unreleased)
+    try:
+        notes = release_notes((repo / "CHANGELOG.md").read_text(encoding="utf-8"), version, unreleased)
+    except ReleaseError:
+        # A rehearsal (`--unreleased`) is made from any commit, and `[Unreleased]` is empty right after a release: its notes then say so.
+        if not unreleased:
+            raise
+        notes = "A rehearsal: `[Unreleased]` holds no notes yet.\n"
     members: dict[str, tuple[bytes, int]] = {
         "docker-compose.yml": (compose.encode("utf-8"), 0o644),
         "install.sh": (install.encode("utf-8"), 0o755),
