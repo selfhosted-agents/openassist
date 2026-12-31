@@ -14,7 +14,7 @@
  * refused or parked: any row of a call means the turn did something the receipt names, bar one that only loaded its tool), and its answer claims a change, by naming a path or by saying it did a write in the
  * past tense ("I wrote", "has been saved", "successfully created"). A turn whose calls include one that is not a read never shows it. The line is quiet and neutral: it is a fact about the turn, not a warning.
  */
-import type { SpanFrame, TraceStep } from "../../contract/wire";
+import type { CallOutcome, SpanFrame, TraceStep } from "../../contract/wire";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 
 import { useSavedToMemory } from "./MemorySaved";
@@ -66,7 +66,7 @@ export function claimsSearch(answer: string | null | undefined): boolean {
   return I_SEARCHED.test(String(answer ?? "").replace(/```[\s\S]*?```/g, " "));
 }
 
-type Row = { kind?: string; status?: string | null; allowed?: number | null; tool?: string | null };
+type Row = { kind?: string; status?: string | null; outcome?: CallOutcome; tool?: string | null };
 
 /** The tools that only look: the built-ins that read memory, the web, the skills and the machine's own state. A connector's tool is a read by its name (`READ_VERB`), nothing else is. */
 const READ_TOOLS = new Set(["memory_search", "memory_read", "recall_output", "load_skill", "tool_search", "system_state", "history_read", "web_search", "web_fetch", "cve_lookup"]);

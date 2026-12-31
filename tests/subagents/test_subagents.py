@@ -1443,6 +1443,7 @@ def test_a_database_behind_092_still_runs_a_turn_and_a_command(tmp_path, monkeyp
     db_path = tmp_path / "old.db"
     conn = migrations.connect(db_path)
     migrations.migrate(conn)
+    conn.execute("ALTER TABLE events ADD COLUMN outcome TEXT")   # the sink writes today's columns: this database is behind 169 only in what the test is about
     assert "parent_trace_id" not in {r["name"] for r in conn.execute("PRAGMA table_info(runs)")}
     runbus._reset_for_tests()
     script = Script()

@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from core.outcome import of as outcome_of
 from core.agent import history
 from core.agent.gate import OUTSIDE_SOURCES
 from core.sessions import store as sessions_mod
@@ -32,8 +33,8 @@ def _run(db, trace: str, *, day=YESTERDAY, status: str = "ok", job=None, convers
 
 
 def _call(db, trace: str, span: str, tool: str, status: str = "ok", allowed: int = 1, day=YESTERDAY) -> None:
-    db.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status, input_summary) VALUES (?, ?, 'tool_call', ?, ?, ?, ?, ?)",
-               (trace, span, tool, _ms(day, "09:30:00"), allowed, status, PLANTED))
+    db.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status, input_summary, outcome) VALUES (?, ?, 'tool_call', ?, ?, ?, ?, ?, ?)",
+               (trace, span, tool, _ms(day, "09:30:00"), allowed, status, PLANTED, outcome_of(allowed, status).value))
 
 
 def _task(name: str, made_in_session: str = "") -> None:

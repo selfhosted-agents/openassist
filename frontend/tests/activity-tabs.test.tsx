@@ -1450,8 +1450,8 @@ describe("connector filter", () => {
 
 describe("runs words", () => {
   const WIRE = "mcp__filesystem__write_file";
-  const PAUSED = { id: 1, trace_id: "t-1", span_id: "s-1", ts: 3_000, kind: "tool", tool: WIRE, allowed: 0, status: "denied", input_summary: "/mnt/docs/local.txt" };
-  const REFUSED = { id: 2, trace_id: "t-2", span_id: "s-2", ts: 2_000, kind: "tool", tool: "shell", allowed: 0, status: "denied", input_summary: "rm -rf x" };
+  const PAUSED = { outcome: "refused", id: 1, trace_id: "t-1", span_id: "s-1", ts: 3_000, kind: "tool", tool: WIRE, allowed: 0, status: "denied", input_summary: "/mnt/docs/local.txt" };
+  const REFUSED = { outcome: "refused", id: 2, trace_id: "t-2", span_id: "s-2", ts: 2_000, kind: "tool", tool: "shell", allowed: 0, status: "denied", input_summary: "rm -rf x" };
   const CARD = { id: 9, trace_id: "t-1", span_id: "s-1", tool: WIRE, plugin: "filesystem", requested_at: 2_900, decided_at: 3_100, decision: "denied", input_digest: "write_file /mnt/docs/local.txt" };
 
   function serve(events: unknown[], cards: unknown[]) {
@@ -1474,10 +1474,10 @@ describe("runs words", () => {
       expect(toolTitle("web_fetch", [])).toBe("web fetch");
     });
     it("say a refusal, a failure and a card's story apart", () => {
-      expect(toolVerdict({ allowed: 0 })).toBe("refused");
-      expect(toolVerdict({ allowed: 1, status: "error" })).toBe("failed");
-      expect(toolVerdict({ allowed: 1, status: "ok" })).toBe("ran");
-      expect(toolVerdict({ allowed: null, status: "loaded" })).toBe("loaded, not run");
+      expect(toolVerdict({ outcome: "refused", allowed: 0 })).toBe("refused");
+      expect(toolVerdict({ outcome: "failed", allowed: 1, status: "error" })).toBe("failed");
+      expect(toolVerdict({ outcome: "ran", allowed: 1, status: "ok" })).toBe("ran");
+      expect(toolVerdict({ outcome: "loaded", allowed: null, status: "loaded" })).toBe("loaded, not run");
       expect(cardVerdict({ decided_at: null })).toBe("waiting on you");
       expect(cardVerdict({ decided_at: 1, decision: "approved" })).toBe("you allowed it");
       expect(cardVerdict({ decided_at: 1, decision: "denied" })).toBe("you denied it");
@@ -1501,7 +1501,7 @@ describe("runs words", () => {
     });
 
     it("says a tool the assistant only loaded was loaded and not run, not 'not recorded'", async () => {
-      const loaded = { id: 3, trace_id: "t-3", span_id: "s-3", ts: 4_000, kind: "tool", tool: WIRE, allowed: null, status: "loaded", input_summary: "/mnt/docs/local.txt" };
+      const loaded = { outcome: "loaded", id: 3, trace_id: "t-3", span_id: "s-3", ts: 4_000, kind: "tool", tool: WIRE, allowed: null, status: "loaded", input_summary: "/mnt/docs/local.txt" };
       serve([loaded], []);
       const table = await screen.findByTestId("stream");
       const row = within(table).getAllByRole("row").slice(1).find((r) => r.textContent!.includes("Filesystem · write file"))!;
@@ -1563,7 +1563,7 @@ describe("runs words", () => {
 
 describe("tool status", () => {
   const EVENT = {
-    id: 7, trace_id: "t-1", ts: 2_000, kind: "tool", tool: "shell", allowed: 1, status: "error",
+    id: 7, trace_id: "t-1", ts: 2_000, kind: "tool", tool: "shell", outcome: "failed", allowed: 1, status: "error",
   };
 
   describe("Activity's tool row honours the call's status", () => {

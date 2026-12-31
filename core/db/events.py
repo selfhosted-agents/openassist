@@ -8,6 +8,7 @@ import json
 import logging
 import sqlite3
 
+from core import outcome as outcome_mod
 from core.db import call_text
 from core.db.run_stop import (PARKED, STATUS, close_cards, stopped_while_waiting,
                               withdraw_ended)
@@ -28,6 +29,8 @@ _EVENT_COLUMNS = (
     # 077. Where the wait went, as compact JSON. NULL when not reported, never `{}`.
     "timings"
 )
+#: 169. What a tool call came to (`core.outcome`), written on a `tool_call` row only.
+_OUTCOME = "outcome"
 #: 136. Whether the call ran on this machine as the admission gate measured it, 1 or 0; NULL when unrecorded,
 #: never the slug's guess.
 _ON_MACHINE = "on_machine"
@@ -70,9 +73,13 @@ class SqliteEventSink:
         # The model's words are kept whole in the run's output, so no durable row is needed here.
         if event.kind == "answer_text":
             return
+        if event.kind == "tool_call" and event.outcome is None:
+            raise ValueError(f"a tool_call row is written with an outcome (core.outcome): {event.span_id}")
         columns, extra = _EVENT_COLUMNS, ()
+        if event.kind == "tool_call":
+            columns, extra = f"{columns}, {_OUTCOME}", (event.outcome,)
         if event.on_machine is not None:
-            columns, extra = f"{columns}, {_ON_MACHINE}", (int(event.on_machine),)
+            columns, extra = f"{columns}, {_ON_MACHINE}", (*extra, int(event.on_machine))
         if event.units is not None:
             columns, extra = f"{columns}, {_UNITS}", (*extra, int(event.units))
         placeholders = ", ".join("?" * len(columns.split(", ")))
@@ -270,8 +277,8 @@ class SqliteEventSink:
                     "UPDATE runs SET constrained = 1 WHERE trace_id = ? AND EXISTS ("
                     "  SELECT 1 FROM events WHERE events.trace_id = runs.trace_id "
                     "    AND events.kind = 'tool_call' "
-                    "    AND (events.status IN ('denied','needs_approval') OR events.allowed = 0)"
-                    "    AND NOT (events.status = 'needs_approval' AND EXISTS ("
+                    f"    AND {outcome_mod.sql((*outcome_mod.REFUSALS, *outcome_mod.WAITS), 'events')}"
+                    f"    AND NOT ({outcome_mod.sql(outcome_mod.Outcome.HELD, 'events')} AND EXISTS ("
                     "      SELECT 1 FROM events later WHERE later.trace_id = events.trace_id "
                     "        AND later.span_id = events.span_id AND later.kind = 'tool_call' "
                     "        AND later.id > events.id)))",

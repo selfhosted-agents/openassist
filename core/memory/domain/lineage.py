@@ -16,6 +16,7 @@ import sqlite3
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from core import outcome as outcome_mod
 from core.memory.domain import origins
 from core.memory.adapters import store
 from core.skills import registry
@@ -173,14 +174,13 @@ down(t) AS (
     SELECT ? UNION SELECT r.trace_id FROM runs r JOIN down ON r.parent_trace_id = down.t)
 """
 
-# `'loaded'` is `core.runs.record.LOADED` (a load ran nothing); `test_claim_lineage.py` keeps them equal.
-_TREE_CALLS = _TREE_CTE + """
+_TREE_CALLS = _TREE_CTE + f"""
 SELECT e.tool, COALESCE(o.output, ''), COALESCE(i.input, '')
 FROM events e
 LEFT JOIN tool_outputs o ON o.trace_id = e.trace_id AND o.event_id = e.id
 LEFT JOIN tool_inputs i ON i.trace_id = e.trace_id AND i.event_id = e.id
 WHERE e.trace_id IN (SELECT t FROM up UNION SELECT t FROM down)
-  AND e.kind = 'tool_call' AND COALESCE(e.allowed, 1) != 0 AND COALESCE(e.status, '') != 'loaded'
+  AND e.kind = 'tool_call' AND {outcome_mod.sql(outcome_mod.PERFORMED, 'e')}
 """
 
 _TREE_USED = _TREE_CTE + """

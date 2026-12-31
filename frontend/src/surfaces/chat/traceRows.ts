@@ -18,6 +18,7 @@ import { stayed } from "./Timeline";
 import { usageMissing } from "./contextFacts";
 import { deciderWords } from "./words";
 import { isLoaded } from "../../kernel/lib/loadedCall";
+import { isHeldCall, isParkedCall, isRefusal, OUTCOMES } from "../../kernel/lib/calls";
 
 import type { Approval, TraceStep } from "../../contract/wire";
 import { sideCallLabel, sideCallSetting } from "../../kernel/lib/sidecalls";
@@ -43,23 +44,23 @@ export const PAGE_HELD = "it held instructions for an assistant; the page reader
 const words = (reason: string): string => reason.replace(/_/g, " ");
 
 function toolVerdict(step: ToolStep): Pick<TraceRow, "verdict" | "stop" | "needs"> {
-  if (step.status === "needs_approval") {
+  if (isHeldCall(step)) {
     const decided = decidedAs(step);
-    if (!decided) return { verdict: "held for your tap", stop: false, needs: true };
+    if (!decided) return { verdict: OUTCOMES.held.verdict, stop: false, needs: true };
     const by = decided.unverified || decided.closed ? null : deciderWords(step.decided_by);
     return { verdict: `${decided.words}${by ? ` by ${by}` : ""}`, stop: decided.tone === "stop",
              needs: false };
   }
   // A CALL THAT ONLY LOADED ITS TOOL ran nothing and was decided by nobody: neither a failure nor a wait.
-  if (isLoaded(step)) return { verdict: "loaded, not run", stop: false, needs: false };
-  if (step.allowed === 0) return { verdict: "refused", stop: true, needs: false };
+  if (isLoaded(step)) return { verdict: OUTCOMES.loaded.verdict, stop: false, needs: false };
+  if (isRefusal(step)) return { verdict: OUTCOMES.refused.verdict, stop: true, needs: false };
   // A TASK'S STEP THE SENTINEL KEPT FOR THE MORNING waits on the owner: it is not a failure, so it is not drawn as one.
-  if (step.status === "parked") return { verdict: "parked · becomes a morning card", stop: false, needs: true };
-  if (step.status && step.status !== "ok" && step.status !== "running") {
+  if (isParkedCall(step)) return { verdict: OUTCOMES.parked.verdict, stop: false, needs: true };
+  if (step.outcome === "failed" || step.outcome === "skipped") {
     const why = step.reason ? ` · ${words(step.reason)}` : "";
     return { verdict: `${words(step.status)}${why}`, stop: true, needs: true };
   }
-  return { verdict: step.allowed === 1 ? "allowed" : "no gate decision", stop: false,
+  return { verdict: step.allowed === 1 ? OUTCOMES.ran.verdict : "no gate decision", stop: false,
            needs: false };
 }
 
@@ -171,7 +172,7 @@ export function traceRows(steps: TraceStep[], dial: TraceDial,
         key: `s${step.seq}`, kind: "tool", line: "execute_tool", sub: false,
         name: step.input_summary ? `${step.tool || "a tool"} · ${mask(step.input_summary)}`
           : step.tool || "a tool",
-        held: step.status === "needs_approval", child: !!step.subagents?.length,
+        held: isHeldCall(step), child: !!step.subagents?.length,
         outside: !!step.subagents?.some((task) => task.outside),
         where: step.box ? "box" : null, ...verdict,
         atMs: at(step), durMs: step.latency_ms || 0, tokens: null, args: args && mask(args),
@@ -182,7 +183,7 @@ export function traceRows(steps: TraceStep[], dial: TraceDial,
         why: step.reason ? mask(words(step.reason)) : known?.reason ? mask(known.reason) : step.why ? mask(step.why)
           : step.ignored ? PAGE_HELD : undefined,
         rule: known?.rule || step.rule || undefined, step,
-        ...(step.status === "needs_approval" && criticWords(known)
+        ...(isHeldCall(step) && criticWords(known)
           ? { critic: mask(criticWords(known)!) } : {}),
       });
       return;

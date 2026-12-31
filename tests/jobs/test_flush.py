@@ -225,8 +225,8 @@ def test_a_tainted_run_holds_its_fact_as_tainted_derived(mem):
     """The wall: a conversation whose run read a page keeps nothing as the owner's own word."""
     _say(mem, "T", "user", QUOTE, ago_min=30)
     _say(mem, "T", "assistant", "noted", ago_min=29, trace="dirty")
-    cur = mem.execute("INSERT INTO events (trace_id, span_id, kind, tool, allowed, status, ts) "
-                      "VALUES ('dirty', 's', 'tool_call', 'web_fetch', 1, 'ok', 1)")
+    cur = mem.execute("INSERT INTO events (trace_id, span_id, kind, tool, allowed, status, outcome, ts) "
+                      "VALUES ('dirty', 's', 'tool_call', 'web_fetch', 1, 'ok', 'ran', 1)")
     mem.execute("INSERT INTO tool_outputs (event_id, span_id, trace_id, output) "
                 "VALUES (?, 's', 'dirty', 'a page')", (cur.lastrowid,))
     mem.commit()
@@ -248,8 +248,8 @@ def test_the_assistants_words_in_a_chat_that_read_a_page_keep_the_labels_own_wor
     """Fail closed: where outside text was read, nothing says the claim is the assistant's alone."""
     _say(mem, "T", "user", "read this page", ago_min=31)
     _say(mem, "T", "assistant", QUOTE, ago_min=30, trace="dirty")
-    cur = mem.execute("INSERT INTO events (trace_id, span_id, kind, tool, allowed, status, ts) "
-                      "VALUES ('dirty', 's', 'tool_call', 'web_fetch', 1, 'ok', 1)")
+    cur = mem.execute("INSERT INTO events (trace_id, span_id, kind, tool, allowed, status, outcome, ts) "
+                      "VALUES ('dirty', 's', 'tool_call', 'web_fetch', 1, 'ok', 'ran', 1)")
     mem.execute("INSERT INTO tool_outputs (event_id, span_id, trace_id, output) "
                 "VALUES (?, 's', 'dirty', 'a page')", (cur.lastrowid,))
     mem.commit()
@@ -261,8 +261,8 @@ def test_the_assistants_words_in_a_chat_that_read_a_page_keep_the_labels_own_wor
 def test_the_nights_extraction_asks_each_chat_whether_it_read_a_page_as_the_flush_does(mem, monkeypatch):
     """The night used to call every typed word `[own]`, whatever the chat had read."""
     _say(mem, "T", "user", QUOTE, ago_min=30, trace="dirty")
-    cur = mem.execute("INSERT INTO events (trace_id, span_id, kind, tool, allowed, status, ts) "
-                      "VALUES ('dirty', 's', 'tool_call', 'web_fetch', 1, 'ok', 1)")
+    cur = mem.execute("INSERT INTO events (trace_id, span_id, kind, tool, allowed, status, outcome, ts) "
+                      "VALUES ('dirty', 's', 'tool_call', 'web_fetch', 1, 'ok', 'ran', 1)")
     mem.execute("INSERT INTO tool_outputs (event_id, span_id, trace_id, output) "
                 "VALUES (?, 's', 'dirty', 'a page')", (cur.lastrowid,))
     mem.commit()

@@ -23,7 +23,8 @@
  * ASKED AND WAITING ARE DIFFERENT WORDS (`docs/specs/6-interface.md`): a call that stopped on a card is asked whatever you
  * then decided; it is waiting only while the card is pending.
  */
-import { isRefused } from "../../kernel/lib/calls";
+import type { CallOutcome } from "../../contract/wire";
+import { isHeldCall, isRefusal, isWait } from "../../kernel/lib/calls";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 import { madeCall, NOT_PRICED, noPrice, notPricedWhy } from "../../kernel/lib/price";
 import { contextOf, usageMissing, type ContextFacts } from "./contextFacts";
@@ -31,7 +32,7 @@ import { pluginOf } from "../../kernel/lib/pluginName";
 import { sideCallLabel } from "../../kernel/lib/sidecalls";
 
 type Row = {
-  kind?: string; tool?: string; span_id?: string; status?: string | null; allowed?: number | null;
+  kind?: string; tool?: string; span_id?: string; status?: string | null; outcome?: CallOutcome;
   hosts?: string[]; decision?: string; cost?: number; model?: string | null; provider?: string | null;
   local?: boolean; overhead?: boolean; purpose?: string;
   /** What a model call read: `tokens_in` is the part not from the cache, so what it read is that plus `cache_read`. `timings.ttft_ms` is its first word (`core/inference/sdk.py`). */
@@ -229,7 +230,7 @@ function modelCall(out: Facts, row: Row): void {
 
 /** Where a call that RAN could have gone. A call held on a card or refused reached nothing, so it names no host. */
 function reached(out: Facts, row: Row): void {
-  if (row.status === "needs_approval" || row.allowed === 0 || isLoaded(row)) return;
+  if (isWait(row) || isRefusal(row) || isLoaded(row)) return;
   if (row.tool && WEB.has(row.tool)) {
     added(out.left, "web");
     if (row.tool === "web_search") out.searched = true;
@@ -261,7 +262,7 @@ function startedATask(says: string | undefined): boolean {
 /** How many tasks a `spawn` call started that are not over. A card it stopped on, or a call refused, started none. A stored row counts them (`unfinished`, 0 for
  *  none); a row only watched has no count, so a spawn whose answer names a task is one task nobody has seen end. */
 export function openTasks(row: Row): number {
-  if (row.kind !== "tool_call" || row.tool !== SPAWN || row.status === "needs_approval" || row.allowed === 0) return 0;
+  if (row.kind !== "tool_call" || row.tool !== SPAWN || isHeldCall(row) || isRefusal(row)) return 0;
   if (typeof row.unfinished === "number") return row.unfinished;
   return startedATask(row.says) ? 1 : 0;
 }
@@ -296,12 +297,12 @@ export function withStoredReach<T extends Row>(rows: readonly T[], stored: reado
   if (!stored?.length) return rows;
   const counted = new Map<string, Row>();
   for (const line of stored) {
-    if (line.kind === "tool_call" && line.tool === SPAWN && line.status !== "needs_approval" && typeof line.unfinished === "number" && line.span_id) counted.set(line.span_id, line);
+    if (line.kind === "tool_call" && line.tool === SPAWN && !isHeldCall(line) && typeof line.unfinished === "number" && line.span_id) counted.set(line.span_id, line);
   }
   if (!counted.size) return rows;
   let changed = false;
   const laid = rows.map((row) => {
-    const line = row.kind === "tool_call" && row.tool === SPAWN && row.status !== "needs_approval" && row.span_id ? counted.get(row.span_id) : undefined;
+    const line = row.kind === "tool_call" && row.tool === SPAWN && !isHeldCall(row) && row.span_id ? counted.get(row.span_id) : undefined;
     if (!line) return row;
     changed = true;
     return { ...row, unfinished: line.unfinished, ...(line.reach ? { reach: line.reach } : {}) };
@@ -321,13 +322,13 @@ export function receiptOf(rows: readonly Row[], model: string | null, pending: n
   calls.forEach((row, i) => {
     out.cost += Number(row.cost || 0);
     out.open += openTasks(row);
-    const held = row.status === "needs_approval";
+    const held = isHeldCall(row);
     // A held call that ran later is one call: the pause is the card it stopped on, the later row is the call itself.
     if (held && row.span_id && (last.get(row.span_id) ?? i) > i) { out.asked += 1; return; }
     out.calls += 1;
     if (held) {
       if (row.decision) out.asked += 1; else undecided += 1;
-    } else if (isRefused(row)) {
+    } else if (isRefusal(row)) {
       out.refused += 1;
     } else {
       reached(out, row);

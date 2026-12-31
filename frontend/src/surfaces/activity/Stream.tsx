@@ -15,7 +15,8 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../../kernel/lib/api";
 import { backgroundOf } from "../../kernel/lib/background";
 import { cachedShare, cost, num, usd } from "../../kernel/lib/format";
-import type { Price } from "../../contract/wire";
+import type { CallOutcome, Price } from "../../contract/wire";
+import { isRefusal, isWait } from "../../kernel/lib/calls";
 import { isParked } from "../../kernel/lib/parked";
 import { useLink, useRevision } from "../../kernel/lib/stream";
 import { useResource } from "../../kernel/lib/useResource";
@@ -33,7 +34,7 @@ import type { Approval, HistoryPage } from "../../kernel/lib/approvaltypes";
 
 type Event = {
   id: number; trace_id: string; span_id?: string | null; ts: number; kind: string; tool?: string | null;
-  model?: string | null; allowed?: number | null; cost?: number | null; status?: string | null;
+  model?: string | null; allowed?: number | null; outcome?: CallOutcome; cost?: number | null; status?: string | null;
   input_summary?: string | null;
   /** Where a tool call ran, when the row says (`WhereChip`); absent means no claim. */
   isolated?: boolean; box?: string;
@@ -117,16 +118,16 @@ function runRow(run: Run): Row {
 }
 
 function toolRow(event: Event, plugins: readonly Named[]): Row {
-  const failed = event.allowed !== 0 && event.status === "error";
+  const failed = event.outcome === "failed";
   return {
     key: `tool:${event.id}`, at: Number(event.ts || 0), kind: "tool",
     what: `${toolTitle(event.tool, plugins)}${event.input_summary ? ` · ${firstLine(summaryWords(event.input_summary), 72)}` : ""}`,
-    verdict: toolVerdict(event), tone: event.allowed === 0 || failed ? "stop" : "neutral",
+    verdict: toolVerdict(event), tone: isRefusal(event) || failed ? "stop" : "neutral",
     cost: event.cost ? Number(event.cost) : null, trace: event.trace_id,
     decision: true, error: failed,
     ...(event.box ? { box: event.box } : {}),
     ...(event.isolated === false ? { isolated: false } : {}),
-    raw: [["tool", event.tool || "—"], ["status", event.status || "—"], ["gate", event.allowed === 0 ? "refused" : event.allowed === 1 ? "allowed" : "no decision"], ["trace", event.trace_id]],
+    raw: [["tool", event.tool || "—"], ["status", event.status || "—"], ["gate", isRefusal(event) ? "refused" : event.allowed === 1 ? "allowed" : "no decision"], ["trace", event.trace_id]],
   };
 }
 
@@ -181,7 +182,7 @@ export default function Stream() {
   /* A CALL THAT PAUSED FOR THE OWNER'S CARD IS NOT A REFUSAL: the gate wrote it as a held call (allowed 0), and the card says how it ended. The card is the row; the call is not
      listed a second time as "refused". */
   const paused = new Set(cards.filter((card) => card.trace_id && card.span_id).map((card) => `${card.trace_id}:${card.span_id}`));
-  const calls = (tools.data?.events || []).filter((event) => !(event.allowed === 0 && event.span_id && paused.has(`${event.trace_id}:${event.span_id}`)));
+  const calls = (tools.data?.events || []).filter((event) => !((isRefusal(event) || isWait(event)) && event.span_id && paused.has(`${event.trace_id}:${event.span_id}`)));
   let rows: Row[] = [...(runs.data?.items || []).map(runRow),
     ...calls.map((event) => toolRow(event, plugins)), ...approvals];
   if (taskName) rows = rows.filter((r) => r.job === taskName);

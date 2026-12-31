@@ -57,7 +57,7 @@ _MOOT = "r.trace_id IS NOT NULL AND r.status NOT IN ('needs_approval', 'running'
 # Nor one whose call the critic sent back (`CHALLENGED_CALL`), whatever the run does next: the model was told "Not run". NULL-safe on
 # purpose: a card whose run row is not visible yet must stay listed (`_MOOT`), and `NOT (NULL AND ...)` is NULL.
 _IN_FLIGHT = ("(COALESCE(r.status, '') = 'running' AND COALESCE(a.input_sha256, '') != '' AND NOT EXISTS (SELECT 1 FROM events e "
-              "WHERE e.trace_id = a.trace_id AND e.span_id = a.span_id AND e.kind = 'tool_call' AND e.status = 'needs_approval')) "
+              "WHERE e.trace_id = a.trace_id AND e.span_id = a.span_id AND e.kind = 'tool_call' AND e.outcome = 'held')) "
               f"OR {CHALLENGED_CALL}")
 
 

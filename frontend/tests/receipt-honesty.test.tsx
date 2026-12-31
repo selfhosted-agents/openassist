@@ -38,7 +38,7 @@ const model = (over: Record<string, unknown> = {}): TraceStep => ({
   tier: "fast", tokens_in: 10, tokens_out: 5, cache_read: 0, cost: 0, allowed: 1, latency_ms: 100, status: "ok", ...over,
 }) as TraceStep;
 const tool = (span: string, name: string, over: Record<string, unknown> = {}): TraceStep => ({
-  seq: 2, kind: "tool_call", ts: T0 + 200, span_id: span, parent_id: null, tool: name, input: {}, says: "ok", allowed: 1, status: "ok", latency_ms: 20, step: 1, ...over,
+  seq: 2, kind: "tool_call", ts: T0 + 200, span_id: span, parent_id: null, tool: name, input: {}, says: "ok", outcome: "ran", allowed: 1, status: "ok", latency_ms: 20, step: 1, ...over,
 }) as TraceStep;
 
 beforeEach(() => {
@@ -95,8 +95,8 @@ describe("a turn that ran no tool but says it changed something", () => {
   it("never shows on a turn that ran a call, however the call ended", () => {
     const claim = "I wrote the file /mnt/docs/a.txt and saved it.";
     for (const call of [tool("c1", "mcp__filesystem__write_file"),
-      tool("c2", "mcp__filesystem__write_file", { status: "needs_approval", allowed: 0 }),
-      tool("c3", "mcp__filesystem__write_file", { allowed: 0, status: "denied" }),
+      tool("c2", "mcp__filesystem__write_file", { outcome: "held", status: "needs_approval", allowed: 0 }),
+      tool("c3", "mcp__filesystem__write_file", { outcome: "refused", allowed: 0, status: "denied" }),
       tool("c4", "spawn", { status: "ok" })]) {
       expect(showsNoToolRan(claim, [model(), call]), String((call as { status?: string }).status)).toBe(false);
     }
@@ -121,8 +121,8 @@ describe("a turn that only read but says it wrote", () => {
 
   it("is quiet once a call that is not a read ran, however it ended, and for a turn that is only reads when the answer claims no write", () => {
     const said = "I wrote todo.txt for you.";
-    for (const call of [tool("w1", "mcp__filesystem__write_file"), tool("w2", "mcp__filesystem__write_file", { status: "needs_approval", allowed: 0 }),
-      tool("w3", "mcp__filesystem__edit_file", { allowed: 0, status: "denied" }), tool("w4", "bash"), tool("w5", "spawn"), tool("w6", "memory_write"),
+    for (const call of [tool("w1", "mcp__filesystem__write_file"), tool("w2", "mcp__filesystem__write_file", { outcome: "held", status: "needs_approval", allowed: 0 }),
+      tool("w3", "mcp__filesystem__edit_file", { outcome: "refused", allowed: 0, status: "denied" }), tool("w4", "bash"), tool("w5", "spawn"), tool("w6", "memory_write"),
       tool("w7", "mcp__github__create_issue")]) {
       expect(noToolLine(said, [model(), ...READS, call]), String(call.tool)).toBeNull();
     }
@@ -161,7 +161,7 @@ describe("a turn that only read but says it wrote", () => {
   });
 
   it("does not count a call that only loaded its tool as one that ran, and counts a memory read as a read", () => {
-    const loaded = tool("l1", "mcp__filesystem__write_file", { status: "loaded", allowed: null });
+    const loaded = tool("l1", "mcp__filesystem__write_file", { outcome: "loaded", status: "loaded", allowed: null });
     expect(noToolLine("I created todo.txt.", [model(), ...READS, loaded])).toBe(ONLY_READS_RAN);
     expect(noToolLine("I saved todo.txt for you.", [model(), tool("m1", "memory_search")])).toBe(ONLY_READS_RAN);
   });
@@ -205,8 +205,8 @@ describe("a turn that says it searched the web", () => {
 
   it("is quiet once a web search, a page fetch or a browser call ran, whatever its end", () => {
     const said = "I searched the web for today's top technology news.";
-    for (const call of [tool("c1", "web_search"), tool("c2", "web_fetch"), tool("c3", "web_search", { status: "needs_approval", allowed: 0 }),
-      tool("c4", "mcp__browser__browser_navigate"), tool("c5", "web_search", { allowed: 0, status: "denied" })]) {
+    for (const call of [tool("c1", "web_search"), tool("c2", "web_fetch"), tool("c3", "web_search", { outcome: "held", status: "needs_approval", allowed: 0 }),
+      tool("c4", "mcp__browser__browser_navigate"), tool("c5", "web_search", { outcome: "refused", allowed: 0, status: "denied" })]) {
       expect(noToolLine(said, [model(), tool("r1", "memory_search"), call]), String(call.tool)).toBeNull();
     }
   });
@@ -264,7 +264,7 @@ describe("a turn that made no call but printed the command as text", () => {
   });
 
   it("never shows on a turn that ran a call, and keeps the change-claim line for an answer with no command", () => {
-    for (const call of [tool("c1", "bash"), tool("c2", "bash", { status: "needs_approval", allowed: 0 })]) expect(showsNoToolRan(PRINTED, [model(), call])).toBe(false);
+    for (const call of [tool("c1", "bash"), tool("c2", "bash", { outcome: "held", status: "needs_approval", allowed: 0 })]) expect(showsNoToolRan(PRINTED, [model(), call])).toBe(false);
     render(<NoToolRan answer="The line has been updated in /mnt/docs/lab.txt." rows={[model()]} />);
     expect(screen.getByTestId("no-tool-ran").textContent).toBe(NO_TOOL_RAN);
   });
@@ -387,10 +387,10 @@ describe("where a call that left went", () => {
 /* ------------------------------------------------------------------------------------------------------ 5 */
 
 describe("the strip's count is the receipt's", () => {
-  const held = tool("c1", "mcp__filesystem__write_file", { status: "needs_approval", allowed: 0, decision: "approved" });
-  const ran = tool("c1", "mcp__filesystem__write_file", { status: "ok", allowed: 1 });
-  const denied = tool("c2", "bash", { status: "needs_approval", allowed: 0, decision: "denied" });
-  const refused = tool("c2", "bash", { status: "denied", allowed: 0 });
+  const held = tool("c1", "mcp__filesystem__write_file", { outcome: "held", status: "needs_approval", allowed: 0, decision: "approved" });
+  const ran = tool("c1", "mcp__filesystem__write_file", { outcome: "ran", status: "ok", allowed: 1 });
+  const denied = tool("c2", "bash", { outcome: "held", status: "needs_approval", allowed: 0, decision: "denied" });
+  const refused = tool("c2", "bash", { outcome: "refused", status: "denied", allowed: 0 });
 
   it.each([
     ["a write that paused on a card and ran", [model(), held, ran]],
@@ -475,15 +475,15 @@ describe("a message that asks for a page, in a turn that opened none", () => {
   });
 
   it("still says it when the only page-loading calls were refused, failed or are waiting on a card, or when only housekeeping and other tools ran", () => {
-    for (const call of [tool("c1", "web_fetch", { allowed: 0, status: "denied" }), tool("c2", "mcp__browser__browser_navigate", { status: "error" }),
-      tool("c3", "web_fetch", { allowed: 0, status: "needs_approval" }), tool("c4", "mcp__browser__browser_navigate", { allowed: 0, status: "parked" }),
+    for (const call of [tool("c1", "web_fetch", { outcome: "refused", allowed: 0, status: "denied" }), tool("c2", "mcp__browser__browser_navigate", { outcome: "failed", status: "error" }),
+      tool("c3", "web_fetch", { outcome: "held", allowed: 0, status: "needs_approval" }), tool("c4", "mcp__browser__browser_navigate", { outcome: "parked", allowed: 0, status: "parked" }),
       tool("c5", "mcp__browser__browser_close"), tool("c6", "mcp__browser__browser_tabs"), tool("c7", "memory_search"), tool("c8", "mcp__filesystem__read_text_file")]) {
       expect(noPageLine(ASKED, [model(), call]), String(call.tool)).toBe(NO_PAGE_OPENED);
     }
   });
 
   it("does not count a Browser call that loads or reads no page: a failed navigate beside a successful hover opened nothing", () => {
-    const failedNavigate = tool("c1", "mcp__browser__browser_navigate", { status: "error" });
+    const failedNavigate = tool("c1", "mcp__browser__browser_navigate", { outcome: "failed", status: "error" });
     for (const other of ["browser_hover", "browser_drag", "browser_select_option", "browser_handle_dialog", "browser_wait_for", "browser_console_messages"]) {
       expect(noPageLine(ASKED, [model(), failedNavigate, tool("c2", `mcp__browser__${other}`)]), other).toBe(NO_PAGE_OPENED);
     }
@@ -493,7 +493,7 @@ describe("a message that asks for a page, in a turn that opened none", () => {
   });
 
   it("gives way to the line about steps that did not run: one line at most", () => {
-    render(<NoneRan message={ASKED} rows={[model(), tool("c1", "mcp__browser__browser_navigate", { allowed: 0, status: "denied" })]} />);
+    render(<NoneRan message={ASKED} rows={[model(), tool("c1", "mcp__browser__browser_navigate", { outcome: "refused", allowed: 0, status: "denied" })]} />);
     expect(screen.queryByTestId("no-page")).toBeNull();
     expect(screen.getByTestId("none-ran").textContent).toBe("None of the steps ran: 1 refused. This answer did not come from them.");
   });

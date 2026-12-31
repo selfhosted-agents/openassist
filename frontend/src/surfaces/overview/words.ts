@@ -28,7 +28,7 @@ export const NEED = {
 } as const;
 
 export const TODAY = {
-  lead: "Today", runs: (n: number) => `${n} run${n === 1 ? "" : "s"}`, refused: (n: number) => `${n} refused`, sentBack: (n: number) => `${n} sent back`,
+  lead: "Today", runs: (n: number) => `${n} run${n === 1 ? "" : "s"}`, refused: (n: number) => `${n} refused`,
   hosts: (n: number) => `${n} host${n === 1 ? "" : "s"} reached`, spend: (usd: number) => `$${usd.toFixed(2)}`,
   open: "Open the report of what crossed the walls", ask: "Ask something", partial: "Not all of what crossed could be read, so this is at least",
 } as const;

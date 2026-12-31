@@ -5,28 +5,45 @@ import { isLoaded } from "./loadedCall";
 import { KEY_REFUSED } from "./keyRefused";
 import { plainWire } from "./words";
 
-import type { SpanFrame, TraceStep } from "../../contract/wire";
+import type { CallOutcome, SpanFrame, TraceStep } from "../../contract/wire";
 
 export type Tone = "neutral" | "signal" | "stop";
 
 export type Call = {
-  tool: string; status?: string | null; allowed?: number | null; about?: string; reason?: string; exit?: number; ran_ms?: number;
+  tool: string; outcome?: CallOutcome; /** Only whether the gate said a word (1) or nobody did (null): it words a ran call "Allowed" or "Ran", never what became of it. */ allowed?: number | null; about?: string; reason?: string; exit?: number; ran_ms?: number;
   /** Why a refused call did not run, in the words the model was given (`core/runs/toolrefused.why`). */
   why?: string;
   /** The span the call is, which a step of the mark's panel links to in the run's trace; and what the server says it did (`SpanFrame.doing`). */
   span?: string; doing?: string;
 };
 
-type Source = { kind?: string; tool?: string; span_id?: string; status?: string | null; allowed?: number | null;
+type Source = { kind?: string; tool?: string; span_id?: string; outcome?: CallOutcome; allowed?: number | null;
                input_summary?: string; reason?: string; why?: string; exit?: number; ran_ms?: number; doing?: string };
 
-/** A call's statuses that are a wait, not a try: held on a card, or parked for the owner. Both write `allowed: 0`, and neither ran, was refused or failed (`core/types.py` WAITS;
- *  `frontend/tests/refused-everywhere.test.tsx` holds the two lists to one table). */
-export const WAITS: readonly string[] = ["needs_approval", "parked"];
+/* WHAT BECAME OF A TOOL CALL is the server's word on its row (`outcome`, `core/outcome.py`), read here and nowhere re-derived from `allowed` or `status`. A refusal is a call that did not
+ * run because someone said no, the critic's send-back included; a wait is a card it stopped on or a park for the owner's morning, neither a try nor a refusal. */
+const REFUSALS: readonly CallOutcome[] = ["refused", "sent_back"];
+const WAITS: readonly CallOutcome[] = ["held", "parked"];
+type Said = { outcome?: CallOutcome | null };
+export const isRefusal = (call: Said): boolean => REFUSALS.includes(call.outcome as CallOutcome);
+export const isWait = (call: Said): boolean => WAITS.includes(call.outcome as CallOutcome);
+export const isHeldCall = (call: Said): boolean => call.outcome === "held";
+export const isParkedCall = (call: Said): boolean => call.outcome === "parked";
+/** Did the call reach its tool, ran or failed? */
+export const wasPerformed = (call: Said): boolean => call.outcome === "ran" || call.outcome === "failed";
 
-/** THE ONE RULE FOR A REFUSED CALL, the chat's "Refused" row and Activity's Refused reading alike (`core/runs/toolrefused.is_refused` is its twin): `allowed` is 0, whatever the status,
- *  unless the status is a wait. A critic's "sent back" call is refused; a card is not. */
-export const isRefused = (call: { allowed?: number | null; status?: string | null }): boolean => call.allowed === 0 && !WAITS.includes(call.status ?? "");
+/** THE ONE TABLE OF WORDS for an outcome: the Steps row's `word` and hue, and the trace table's `verdict` (a held call's, and a failed one's, are drawn from the card and the row's
+ *  own reason). A parked step is no failure: it becomes a morning card. */
+export const OUTCOMES: Record<CallOutcome, { word: string; tone: Tone; verdict: string; note?: string }> = {
+  ran: { word: "Ran", tone: "neutral", verdict: "allowed" },
+  failed: { word: "Failed", tone: "stop", verdict: "failed" },
+  refused: { word: "Refused", tone: "stop", verdict: "refused" },
+  sent_back: { word: "Refused", tone: "stop", verdict: "refused" },
+  held: { word: "Asked", tone: "neutral", verdict: "held for your tap" },
+  parked: { word: "Parked", tone: "neutral", verdict: "parked · becomes a morning card", note: "waits for you" },
+  skipped: { word: "Skipped", tone: "neutral", verdict: "skipped", note: "did not run" },
+  loaded: { word: "Loaded, not run", tone: "neutral", verdict: "loaded, not run" },
+};
 
 /** A plugin's call its service refused for its key (`core/runs/notices.py`'s reason): the row says so and offers the way to a new one, as the Plugins pages do. */
 const KEY_REFUSED_REASON = "credential_refused";
@@ -42,8 +59,8 @@ export function callsOf(rows: readonly (SpanFrame | TraceStep)[] | undefined): C
   const calls = ((rows ?? []) as Source[]).filter((row) => row.kind === "tool_call" && row.tool && !isLoaded(row));
   const last = new Map<string, number>();
   calls.forEach((row, i) => { if (row.span_id) last.set(row.span_id, i); });
-  return calls.filter((row, i) => !(row.status === "needs_approval" && row.span_id && (last.get(row.span_id) ?? i) > i))
-    .map((row) => ({ tool: row.tool ?? "", status: row.status, allowed: row.allowed, about: row.input_summary, ...(row.reason ? { reason: row.reason } : {}),
+  return calls.filter((row, i) => !(isHeldCall(row) && row.span_id && (last.get(row.span_id) ?? i) > i))
+    .map((row) => ({ tool: row.tool ?? "", ...(row.outcome ? { outcome: row.outcome } : {}), allowed: row.allowed, about: row.input_summary, ...(row.reason ? { reason: row.reason } : {}),
       ...(row.why ? { why: row.why } : {}),
       ...(row.exit != null ? { exit: row.exit } : {}), ...(row.ran_ms != null ? { ran_ms: row.ran_ms } : {}),
       ...(row.span_id ? { span: row.span_id } : {}), ...(row.doing ? { doing: row.doing } : {}) }));
@@ -65,17 +82,15 @@ export function reasonOf(call: Pick<Call, "why" | "reason">): string | undefined
 /** What became of a call, from its row and never the model's words: the tag, its hue, a short why beside it, and how long it ran when the row recorded it
  *  (an older row did not: it reads as before). */
 export function outcomeOf(call: Call, waiting = false): { word: string; tone: Tone; note?: string; took?: string } {
-  if (call.status === "needs_approval") {
-    return waiting ? { word: "Waiting", tone: "signal" } : { word: "Asked", tone: "neutral" };
-  }
-  if (call.status === "parked") return { word: "Parked", tone: "neutral", note: "waits for you" };
-  if (isRefused(call)) return { word: "Refused", tone: "stop", note: reasonOf(call) ?? NOT_RUN };
-  if (call.status === "skipped") return { word: "Skipped", tone: "neutral", note: NOT_RUN };
+  if (isHeldCall(call)) return waiting ? { word: "Waiting", tone: "signal" } : { word: OUTCOMES.held.word, tone: OUTCOMES.held.tone };
+  if (isParkedCall(call)) return { word: OUTCOMES.parked.word, tone: OUTCOMES.parked.tone, note: OUTCOMES.parked.note };
+  if (isRefusal(call)) return { word: OUTCOMES.refused.word, tone: OUTCOMES.refused.tone, note: reasonOf(call) ?? NOT_RUN };
+  if (call.outcome === "skipped") return { word: OUTCOMES.skipped.word, tone: OUTCOMES.skipped.tone, note: NOT_RUN };
   const took = call.ran_ms != null ? { took: formatDuration(call.ran_ms) } : {};
-  if (call.exit) return { word: "Failed", tone: "stop", note: `exit ${call.exit}`, ...took };
-  if (call.status && call.status !== "ok" && call.status !== "running") {
+  if (call.exit) return { word: OUTCOMES.failed.word, tone: OUTCOMES.failed.tone, note: `exit ${call.exit}`, ...took };
+  if (call.outcome === "failed") {
     if (call.reason === KEY_REFUSED_REASON) return { word: KEY_REFUSED.tag, tone: "stop" };
-    return { word: "Failed", tone: "stop", ...(call.reason ? { note: call.reason.replace(/_/g, " ") } : {}), ...took };
+    return { word: OUTCOMES.failed.word, tone: OUTCOMES.failed.tone, ...(call.reason ? { note: call.reason.replace(/_/g, " ") } : {}), ...took };
   }
-  return { word: call.allowed === 1 && !took.took ? "Allowed" : "Ran", tone: "neutral", ...took };
+  return { word: call.allowed === 1 && !took.took ? "Allowed" : OUTCOMES.ran.word, tone: OUTCOMES.ran.tone, ...took };
 }

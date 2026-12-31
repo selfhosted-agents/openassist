@@ -56,7 +56,7 @@ function toolCallStep(span: SpanFrame, steps: TraceStep[]): TraceStep {
     seq: 0, kind: "tool_call", ts: span.ts ?? 0,
     span_id: span.span_id || "", parent_id: span.parent_id ?? null,
     tool: span.tool || "", input: span.input ?? null, says: span.says || "",
-    allowed: span.allowed ?? null, status: span.status || "",
+    allowed: span.allowed ?? null, status: span.status || "", outcome: span.outcome ?? "ran",
     latency_ms: span.latency_ms || 0, step,
     ...(span.input_summary ? { input_summary: span.input_summary } : {}),
     // WHAT IT WAS DOING, in the connector's own verb (`core/tools/doing.py`), so the live line and the mark say the same words.

@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, follow } from "../../kernel/lib/api";
 import { num, usd } from "../../kernel/lib/format";
+import { isHeldCall, isRefusal } from "../../kernel/lib/calls";
 import { callsUnderWay, reduce } from "../../kernel/lib/tracesteps";
 import { Button, Out, Pill, Stamp } from "../../kernel/ui/kit";
 import type { DeltaFrame, SubagentNode, ToolStartedFrame, Trace, TraceStep } from "../../contract/wire";
@@ -149,8 +150,8 @@ function Thinking({ texts, live }: { texts: string[]; live: boolean }) {
 /** A call's verdict: WAITING while a card holds it, DENIED when the guard refused it, the
  *  status in words otherwise. The pills are words, so the state survives greyscale. */
 function Verdict({ step }: { step: ToolStep }) {
-  if (step.status === "needs_approval") return <Pill tone="signal">WAITING</Pill>;
-  if (step.allowed === 0 || step.status === "denied") return <Pill tone="stop">DENIED</Pill>;
+  if (isHeldCall(step)) return <Pill tone="signal">WAITING</Pill>;
+  if (isRefusal(step)) return <Pill tone="stop">DENIED</Pill>;
   return (
     <span className="text-fg-dimmer">
       {step.status && step.status !== "ok" ? step.status.replace(/_/g, " ") : "done"}

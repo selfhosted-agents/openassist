@@ -460,7 +460,7 @@ describe("live order", () => {
 
       await frame("delta", word("b1", "Let me list the folder first."));
       await sendSteer();
-      await frame("span", { kind: "tool_call", trace_id: "t1", span_id: "c1", tool: "list_dir", status: "ok", allowed: 1, ts: 2 });
+      await frame("span", { outcome: "ran", kind: "tool_call", trace_id: "t1", span_id: "c1", tool: "list_dir", status: "ok", allowed: 1, ts: 2 });
       await frame("steer_taken", { trace_id: "t1", message_ids: [2], skipped_calls: [], answered: false });
       await frame("delta", word("b2", SECOND));
       await act(async () => { run.held.frames!("done", { status: "ok", output: SECOND, trace_id: "t1", message_id: 4 }); run.held.end(); await first; });
@@ -575,7 +575,7 @@ describe("live order", () => {
         await act(async () => { run.held.frames!(name, payload); });
         await act(async () => { view.rerender(screen(result.current.turns)); });
       };
-      const call = (id: string, tool: string, ended: number) => ({ kind: "tool_call", trace_id: "t1", span_id: id, tool, status: "ok", allowed: 1, ts: at(ended), latency_ms: 100 });
+      const call = (id: string, tool: string, ended: number) => ({ outcome: "ran", kind: "tool_call", trace_id: "t1", span_id: id, tool, status: "ok", allowed: 1, ts: at(ended), latency_ms: 100 });
       const order = (root: HTMLElement) => [...root.querySelectorAll('[data-testid="steps"], [data-testid="asked"], [data-testid="steer"], .answer-type')].map((el) => (
         el.getAttribute("data-testid") === "steps" ? `steps: ${el.textContent}` : el.classList.contains("answer-type") ? "answer" : "you"));
 

@@ -9,6 +9,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
 
+from core import outcome as outcome_mod
 from core.inference.router import route_words
 from core.tools.catalog import DID
 from core.types import plugin_title
@@ -80,7 +81,7 @@ def did_by_trace(conn, traces: list[str]) -> dict[str, list[str]]:
     """What each run did, in words, from its own ledger rows, never from the model's account of itself; a run
     that did nothing is absent.
 
-    Only executed calls count (`allowed = 1`), and the failed ones among them are said (", 1 failed"); a
+    Only executed calls count (`outcome.PERFORMED`), and the failed ones among them are said (", 1 failed"); a
     skill-stamped call names the skill; an unknown tool name shows as itself.
     """
     if not traces:
@@ -88,8 +89,8 @@ def did_by_trace(conn, traces: list[str]) -> dict[str, list[str]]:
     marks = ",".join("?" * len(traces))
     out: dict[str, list[str]] = {}
     for row in conn.execute(
-            f"SELECT trace_id, tool, skill, COUNT(*) AS n, SUM(status = 'error') AS failed FROM events "
-            f"WHERE trace_id IN ({marks}) AND tool IS NOT NULL AND tool != '' AND allowed = 1 "
+            f"SELECT trace_id, tool, skill, COUNT(*) AS n, SUM({outcome_mod.sql(outcome_mod.Outcome.FAILED)}) AS failed FROM events "
+            f"WHERE trace_id IN ({marks}) AND tool IS NOT NULL AND tool != '' AND {outcome_mod.sql(outcome_mod.PERFORMED)} "
             f"GROUP BY trace_id, tool, skill ORDER BY MIN(id)", traces).fetchall():
         line = f"used the {row['skill']} skill" if row["skill"] else DID.get(row["tool"]) or _used(row["tool"])
         line = f"{line} ×{row['n']}" if row["n"] > 1 else line

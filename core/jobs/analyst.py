@@ -19,6 +19,7 @@ import sqlite3
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
+from core import outcome as outcome_mod
 from core.jobs import analyst_b, analyst_config, analyst_rules
 from core.jobs import ntfy as ntfy_mod
 from core.security import audit as audit_mod
@@ -79,7 +80,7 @@ def _vault(day: analyst_rules.Day, vault: Callable) -> None:
 
 def _tables(conn: sqlite3.Connection, day: analyst_rules.Day, jobs: list, live: set[str]) -> None:
     since, cap = day.since_ms, day.knobs.digest_rows_max
-    spent = conn.execute("SELECT COUNT(*), COALESCE(SUM(allowed = 0), 0), MIN(id), MAX(id) FROM events "
+    spent = conn.execute(f"SELECT COUNT(*), COALESCE(SUM({outcome_mod.sql(outcome_mod.REFUSALS)}), 0), MIN(id), MAX(id) FROM events "
                          "WHERE ts >= ?", (since,)).fetchone()
     day.events = {"calls": spent[0], "refused": spent[1], "first": spent[2], "last": spent[3]}
     runs = conn.execute(

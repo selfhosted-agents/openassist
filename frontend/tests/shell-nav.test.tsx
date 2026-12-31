@@ -426,7 +426,7 @@ describe("page instructions", () => {
   class Watcher { observe() {} disconnect() {} unobserve() {} }
 
   const FETCH: SpanFrame = { kind: "tool_call", span_id: "read", parent_id: null, trace_id: "t1", ts: 1_100, tool: "web_fetch",
-    allowed: 1, status: "ok", latency_ms: 20, says: "a page's answer" } as SpanFrame;
+    outcome: "ran", allowed: 1, status: "ok", latency_ms: 20, says: "a page's answer" } as SpanFrame;
 
   const turn = (steps: TraceStep[]): Turn => ({
     key: 1, startedMs: 1_000, session: "s1", prompt: "what are the opening hours?", output: "Monday to Saturday, 9 to 6.", trace: [],

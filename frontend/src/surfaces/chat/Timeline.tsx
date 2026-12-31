@@ -28,7 +28,7 @@ import { receiptOf, stayed, withStoredReach } from "./receiptFacts";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 import { keepTap, keptTap } from "./detailsTaps";
 
-import type { Approval, SpanFrame, TraceStep } from "../../contract/wire";
+import type { Approval, CallOutcome, SpanFrame, TraceStep } from "../../contract/wire";
 
 const LazyTimelineBody = lazy(() => import("./TimelineBody"));
 
@@ -45,7 +45,7 @@ export { stayed } from "./receiptFacts";
  *  the moment they expand a turn they had already glanced at collapsed. */
 type Row = { kind?: string; ts?: number | null; latency_ms?: number; tokens_in?: number;
              tokens_out?: number; cost?: number; model?: string | null; provider?: string | null;
-             overhead?: boolean; local?: boolean; status?: string | null; allowed?: number | null };
+             overhead?: boolean; local?: boolean; status?: string | null; outcome?: CallOutcome };
 type Summary = { thoughts: number; tools: number; skips: number; wallMs: number;
                  tokens: number; cost: number; model: string | null; provider: string | null; local: boolean | undefined };
 

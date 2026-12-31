@@ -2,11 +2,11 @@
 
 A run that comes back `ok` has only finished. Two signals on its own record say it did not do its work:
 
-* every tool call it tried failed or was refused (a call held for a card, `needs_approval`, or parked for
-  the owner, `parked`, is a wait, not a failure: `core/views/reads/parked.says`);
+* every tool call it tried failed or was refused (a call held for a card or parked for the owner is a wait,
+  not a failure: `core.outcome.WAITS`, `core/views/reads/parked.says`);
 * it made no tool call and wrote no answer.
 
-Who said no is the record's too: the safety check's refusal is `allowed = 0` on the call (`REFUSED_SAID`,
+Who said no is the record's too: the safety check's refusal is the call's `refused` outcome (`REFUSED_SAID`,
 shown as "Refused"); the owner's Deny is that row plus an `approvals` row decided `denied` (`DECLINED_SAID`).
 The sentence returned leads the occurrence's reason, before the model's words. Never retried.
 """
@@ -15,9 +15,9 @@ from __future__ import annotations
 
 import sqlite3
 
-from core.types import LOADED, WAITS as _WAITS
+from core import outcome as outcome_mod
 
-__all__ = ["UNFINISHED", "REFUSED_SAID", "DECLINED_SAID", "WAITS", "unfinished", "verdict", "tool_calls"]
+__all__ = ["UNFINISHED", "REFUSED_SAID", "DECLINED_SAID", "unfinished", "verdict", "tool_calls"]
 
 #: The occurrence status for a run that finished and did not do the work. Not `failed` (the run did not break, and `failed` is the one status offered a second attempt) and not `ok`.
 UNFINISHED = "unfinished"
@@ -28,9 +28,6 @@ REFUSED_SAID = ("The safety check refused the one tool it tried, so the work was
 #: What it says first when the owner said no on the card of every tool it tried: theirs, never the safety check's, and no code (the pages say "Didn't finish").
 DECLINED_SAID = ("You said no to the one tool it tried, so the work was not done.",
                  "You said no to every tool it tried, so the work was not done.")
-#: A call's statuses that are a wait, not a try (`core.types.WAITS`): held for a card, or parked by the sentinel
-#: (`core/agent/dispatch.py` writes `parked`, `allowed = 0`). A run whose only call was parked finished.
-WAITS = frozenset(_WAITS)
 
 
 def verdict(conn: sqlite3.Connection, trace_id: str | None, output: str) -> str | None:
@@ -39,11 +36,11 @@ def verdict(conn: sqlite3.Connection, trace_id: str | None, output: str) -> str 
         return None
     # A `loaded` row is a held-back tool made callable, not a tool tried: the run did nothing with it. `declined` is the owner's Deny on the call's card (`approval_decide.decide`).
     calls = conn.execute(
-        "SELECT e.status, e.allowed, EXISTS (SELECT 1 FROM approvals a WHERE a.trace_id = e.trace_id AND a.span_id = e.span_id AND a.decision = 'denied') AS declined "
-        "FROM events e WHERE e.trace_id = ? AND e.kind = 'tool_call' AND COALESCE(e.status, '') != ?", (trace_id, LOADED)).fetchall()
-    tried = [c for c in calls if c["status"] not in WAITS]
-    if tried and not any(c["status"] == "ok" and c["allowed"] != 0 for c in tried):
-        if all(c["allowed"] == 0 for c in tried):
+        "SELECT e.outcome, EXISTS (SELECT 1 FROM approvals a WHERE a.trace_id = e.trace_id AND a.span_id = e.span_id AND a.decision = 'denied') AS declined "
+        f"FROM events e WHERE e.trace_id = ? AND e.kind = 'tool_call' AND NOT {outcome_mod.sql(outcome_mod.Outcome.LOADED, 'e')}", (trace_id,)).fetchall()
+    tried = [c for c in calls if c["outcome"] not in outcome_mod.WAITS]
+    if tried and not any(c["outcome"] == outcome_mod.Outcome.RAN for c in tried):
+        if all(c["outcome"] in outcome_mod.REFUSALS for c in tried):
             if not any(c["declined"] for c in tried):
                 return REFUSED_SAID[len(tried) > 1]
             if all(c["declined"] for c in tried):
@@ -62,10 +59,10 @@ def unfinished(conn: sqlite3.Connection, trace_id: str | None, output: str | Non
 
 
 def tool_calls(conn: sqlite3.Connection, traces: list[str]) -> dict[str, int]:
-    """How many tool calls each run made, by trace, in one statement: a held-back tool only loaded (`LOADED`) is none, as `verdict` counts it. A trace with none is absent. The Tasks
+    """How many tool calls each run made, by trace, in one statement: a held-back tool only loaded (`Outcome.LOADED`) is none, as `verdict` counts it. A trace with none is absent. The Tasks
     list, History and Today say "Answered" for a run that ended `ok` having made none: its words are all it did."""
     if not traces:
         return {}
     marks = ",".join("?" * len(traces))
     return {str(r["trace_id"]): int(r["n"]) for r in conn.execute(
-        f"SELECT trace_id, COUNT(*) AS n FROM events WHERE kind = 'tool_call' AND COALESCE(status, '') != ? AND trace_id IN ({marks}) GROUP BY trace_id", (LOADED, *traces))}
+        f"SELECT trace_id, COUNT(*) AS n FROM events WHERE kind = 'tool_call' AND NOT {outcome_mod.sql(outcome_mod.Outcome.LOADED)} AND trace_id IN ({marks}) GROUP BY trace_id", traces)}

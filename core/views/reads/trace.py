@@ -77,6 +77,7 @@ import re
 import sqlite3
 from collections.abc import Callable
 
+from core import outcome as outcome_mod
 from core.agent import toolbox
 from core.config import fence
 from core.agent.loop import frames as frames_mod
@@ -114,11 +115,11 @@ _CHILDREN = ("SELECT trace_id, parent_span_id, title, status, effort, route_why,
              "FROM runs WHERE parent_trace_id = ? ORDER BY rowid")
 
 #: The calls that ran, one row per run and tool: the only record of what a run read itself.
-_RAN = ("SELECT DISTINCT trace_id, tool FROM events WHERE kind = 'tool_call' AND allowed = 1 "
-        "AND status IN ('ok', 'error') AND tool IS NOT NULL AND trace_id IN ({marks})")
+_RAN = ("SELECT DISTINCT trace_id, tool FROM events WHERE kind = 'tool_call' AND " + outcome_mod.sql(outcome_mod.PERFORMED)
+        + " AND tool IS NOT NULL AND trace_id IN ({marks})")
 
 _EVENTS = ("SELECT id, span_id, parent_id, ts, kind, provider, model, tier, tool, tokens_in, "
-           "tokens_out, cache_read, cost, allowed, latency_ms, status, input_summary, purpose, "
+           "tokens_out, cache_read, cost, allowed, latency_ms, status, outcome, input_summary, purpose, "
            "timings, on_machine "
            "FROM events WHERE trace_id = ? ORDER BY id")
 
@@ -207,7 +208,7 @@ def _tool_step(row, *, given, says: str, step: int, ran=None) -> dict:
     out = {"kind": "tool_call", "ts": row["ts"], "span_id": row["span_id"],
            "parent_id": row["parent_id"], "tool": row["tool"],
            "input": looprecord.parsed_tool_input(given), "says": says,
-           "allowed": row["allowed"], "status": row["status"],
+           "allowed": row["allowed"], "status": row["status"], "outcome": row["outcome"],
            "latency_ms": row["latency_ms"], "step": step}
     if row["input_summary"]:
         out["input_summary"] = row["input_summary"]

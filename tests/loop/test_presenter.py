@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import pytest
 
+from core.outcome import of as outcome_of
 from core.agent.loop import presenter
 from core.memory.door import NO_MATCH_ROW
 
@@ -190,7 +191,7 @@ def _seen_by_the_door(conn, trace_id: str, kind: str, *, namespace: str = "", pa
 
 
 def _a_search(conn, trace_id: str) -> None:
-    conn.execute("INSERT INTO events (trace_id, span_id, kind, ts, tool, status, allowed) VALUES (?, 'c1', 'tool_call', 1, 'memory_search', 'ok', 1)", (trace_id,))
+    conn.execute("INSERT INTO events (trace_id, span_id, kind, ts, tool, status, allowed, outcome) VALUES (?, 'c1', 'tool_call', 1, 'memory_search', 'ok', 1, 'ran')", (trace_id,))
     conn.commit()
 
 
@@ -245,8 +246,8 @@ def test_it_never_says_nothing_matched_when_a_note_was_handed_over_or_the_search
 def test_did_lines_say_how_many_of_a_tools_runs_failed_and_count_only_what_ran(db):
     """The footer is the ledger's: three shell runs, one failed, and a refused call that never ran is not counted."""
     for span, status, allowed in (("c1", "ok", 1), ("c2", "error", 1), ("c3", "ok", 1), ("c4", "denied", 0)):
-        db.execute("INSERT INTO events (trace_id, span_id, kind, ts, tool, status, allowed) VALUES ('t-did', ?, 'tool_call', 1, 'bash', ?, ?)",
-                   (span, status, allowed))
+        db.execute("INSERT INTO events (trace_id, span_id, kind, ts, tool, status, allowed, outcome) VALUES ('t-did', ?, 'tool_call', 1, 'bash', ?, ?, ?)",
+                   (span, status, allowed, outcome_of(allowed, status).value))
     db.commit()
     assert presenter.did_lines(db, "t-did") == ["ran a shell command ×3, 1 failed"]
     assert presenter.did_by_trace(db, ["t-did", "t-none"]) == {"t-did": ["ran a shell command ×3, 1 failed"]}
@@ -315,7 +316,7 @@ def test_a_member_that_was_sent_the_prompt_still_says_it_when_the_ending_says_no
 
 def test_a_connectors_tool_is_named_by_its_connectors_title_and_never_by_its_wire_name(db):
     for span, tool in (("c1", "mcp__filesystem__read_text_file"), ("c2", "mcp__filesystem__read_text_file"), ("c3", "mcp__google-workspace__get_message"), ("c4", "frobnicate")):
-        db.execute("INSERT INTO events (trace_id, span_id, kind, ts, tool, status, allowed) VALUES ('t-mcp', ?, 'tool_call', 1, ?, 'ok', 1)", (span, tool))
+        db.execute("INSERT INTO events (trace_id, span_id, kind, ts, tool, status, allowed, outcome) VALUES ('t-mcp', ?, 'tool_call', 1, ?, 'ok', 1, 'ran')", (span, tool))
     db.commit()
     lines = presenter.did_lines(db, "t-mcp")
     assert lines == ["used Filesystem: read text file ×2", "used Google Workspace: get message", "used frobnicate"]

@@ -9,7 +9,7 @@ export const NOW = 1_800_000_000_000;
 
 export const FACTS = {
   runs: 0, model_calls: 0, tool_calls: 0, allowed: 0, held: 0, approved: 0, denied: 0, tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0, cache_pct: null, hosts: 0,
-  last_run_ts: null, reached: [], reached_partial: false, today: { runs: 0, refused: 0, sent_back: 0 }, today_runs: [],
+  last_run_ts: null, reached: [], reached_partial: false, today: { runs: 0, refused: 0 }, today_runs: [],
 };
 
 /** The runs of the day that ended before the strip's stretch: `n` of them, newest first, each a quarter hour apart from `NOW - 2 h`. */
@@ -76,7 +76,7 @@ export function idle(now: number = NOW): OverviewLive {
       { host: "gmail.googleapis.com", allowed: true, reason: "", error: "", bytes_in: 12_400, bytes_out: 800, opened_ms: now - 5 * HOUR - 300, closed_ms: now - 5 * HOUR + 300, outlived: false, room: "r-gmail", plugin: "gmail", trace_id: "d1", span_id: sentinel[0]!.span_id, tool: "mcp__gmail__search_threads" },
       { host: "evil.example", allowed: false, reason: "host is not on the room’s list", error: "", bytes_in: null, bytes_out: null, opened_ms: now - 5 * HOUR + 6_000, closed_ms: now - 5 * HOUR + 6_010, outlived: false, room: "r-gmail", plugin: "gmail", trace_id: null, span_id: null, tool: null },
     ] },
-    facts: { ...FACTS, today: { runs: 9, refused: 1, sent_back: 1 }, today_runs: earlierRuns(9, now), runs: 14, model_calls: 31, tool_calls: 52, allowed: 49, held: 0, approved: 2, denied: 3, tokens_in: 90_000, tokens_out: 12_000, cache_read: 200_000, cache_pct: 69, hosts: 5, last_run_ts: now - 5 * HOUR,
+    facts: { ...FACTS, today: { runs: 9, refused: 1 }, today_runs: earlierRuns(9, now), runs: 14, model_calls: 31, tool_calls: 52, allowed: 49, held: 0, approved: 2, denied: 3, tokens_in: 90_000, tokens_out: 12_000, cache_read: 200_000, cache_pct: 69, hosts: 5, last_run_ts: now - 5 * HOUR,
               reached: [
                 { host: "gmail.googleapis.com", via: "room", name: "gmail", calls: 11, bytes_in: 140_000, bytes_out: 6_000 }, { host: "ledger.lan", via: "room", name: "ledger", calls: 2, bytes_in: 4_000, bytes_out: 300 },
                 { host: "search.brave.com", via: "edge", name: "edge", calls: 4, bytes_in: null, bytes_out: null }] },
@@ -116,7 +116,7 @@ export function multi(now: number = NOW): OverviewLive {
     needs: [card(9, { trace_id: "r3", span_id: "held-vm", tool: "mcp__homelab__restart_vm", plugin: "homelab", rule: "what-asks-first", sentence: "Restart VM 101 (web-app) on node1. It has been unresponsive for 12 min.", requested_at: t(30_000) })],
     flying: [flying("r4", { last: "tool_started", tool: "mcp__github__get_diff", plugin: "github", tool_span: "s-gd", tool_ts: t(3_000) }), flying("r1", { last: "delta", model: "auto · free" }), flying("j2", { last: "routed", model: "qwen 7B" })],
     decided: [decided({ trace_id: "r1", span_id: "held0", tool: "mcp__gmail__create_draft", requested_at: t(110_000), decided_at: t(103_800), wait_ms: 6_200 })],
-    facts: { ...FACTS, today: { runs: 12, refused: 2, sent_back: 1 }, today_runs: [...[jobs, inbox, homelab, review, curate].map((r): OverviewDayRun => ({ trace_id: r.trace_id, title: r.title, state: r.state, started_ts: r.started_ts, ended_ts: r.ended_ts })), ...earlierRuns(7, now)], runs: 18, model_calls: 40, tool_calls: 62, allowed: 56, held: 1, approved: 3, denied: 5, tokens_in: 60_000, tokens_out: 8_000, cache_pct: 50, last_run_ts: t(40_000), hosts: 4,
+    facts: { ...FACTS, today: { runs: 12, refused: 2 }, today_runs: [...[jobs, inbox, homelab, review, curate].map((r): OverviewDayRun => ({ trace_id: r.trace_id, title: r.title, state: r.state, started_ts: r.started_ts, ended_ts: r.ended_ts })), ...earlierRuns(7, now)], runs: 18, model_calls: 40, tool_calls: 62, allowed: 56, held: 1, approved: 3, denied: 5, tokens_in: 60_000, tokens_out: 8_000, cache_pct: 50, last_run_ts: t(40_000), hosts: 4,
              reached: [{ host: "gmail.googleapis.com", via: "room", name: "gmail", calls: 6, bytes_in: 40_000, bytes_out: 1_000 }] },
     providers: PROVIDERS, spend: { spent: 0.12, hint_ceiling: 3, since: now - 8 * HOUR }, next_job: { title: "Nightly check", at: now + 30_000 },
     plugins: [plugin("gmail", { title: "Google Workspace", live: true, hosts: ["gmail.googleapis.com"], up_s: 200 }), plugin("github", { title: "GitHub", live: true, busy: true, up_s: 60, hosts: ["api.github.com"] }),

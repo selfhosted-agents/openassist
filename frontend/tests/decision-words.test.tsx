@@ -62,7 +62,7 @@ const ASKED: TraceStep = { seq: 0, kind: "prompt", ts: 1_000, text: "any release
 function pause(row: Row): TraceStep {
   return {
     seq: 1, kind: "tool_call", ts: 1_100, span_id: "call-1", parent_id: null,
-    tool: "web_search", input: null, says: "", allowed: 0, status: "needs_approval",
+    tool: "web_search", input: null, says: "", outcome: "held", allowed: 0, status: "needs_approval",
     latency_ms: 0, step: 1, input_summary: 'query: "release notes"',
     approval_id: 7, decided_at: 1_760_000_001_200, ...row.fields,
   };

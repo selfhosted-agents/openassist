@@ -19,6 +19,7 @@ from collections import Counter
 from datetime import date, datetime, time, timedelta
 
 from core.memory import door as door_mod
+from core.outcome import Outcome
 from core.runs.states import run_state
 from core.settings import tz as tz_mod
 from core.tools import catalog as catalog_mod
@@ -34,8 +35,9 @@ OLDER = "For older days, try memory_search with since and until."
 MAX_CHARS = 4000
 
 _ENDED = {"ok": "ran", "failed": "failed", "refused": "refused", "waiting": "waited for you", "cancelled": "stopped", "running": "still going", "unknown": "unrecorded"}
-#: A call's recorded status, in words. `allowed = 0` with no status here is a refusal; any other status is a failure.
-_CALL = {"ok": "ran", "needs_approval": "asked you", "parked": "waited for you", "loaded": "loaded", "skipped": "not run", "not_run": "not run", "denied": "refused"}
+#: A call's outcome, in words.
+_CALL = {Outcome.RAN: "ran", Outcome.FAILED: "failed", Outcome.REFUSED: "refused", Outcome.SENT_BACK: "refused", Outcome.HELD: "asked you", Outcome.PARKED: "waited for you",
+         Outcome.LOADED: "loaded", Outcome.SKIPPED: "not run"}
 _DECIDED = {"approved": "allowed", "denied": "declined", "expired": "expired", "withdrawn": "withdrawn"}
 
 
@@ -47,12 +49,6 @@ def _known() -> frozenset[str]:
 def _said(tool: object, known: frozenset[str]) -> str:
     name = str(tool or "")
     return name if name in known else "a connector's tool" if name.startswith("mcp__") else "a name that is no tool"
-
-
-def _call_outcome(status: str | None, allowed: int | None) -> str:
-    if status in _CALL:
-        return _CALL[status]
-    return "refused" if allowed == 0 else "failed"
 
 
 def _counted(counter: Counter) -> str:
@@ -148,7 +144,7 @@ def _one_day(conn: sqlite3.Connection, day: date, zone, walled: set[str], known:
     start = int(datetime.combine(day, time.min, zone).timestamp() * 1000)
     end = int(datetime.combine(day + timedelta(days=1), time.min, zone).timestamp() * 1000)
     runs = conn.execute("SELECT trace_id, status, job, parent_trace_id, conversation_id FROM runs WHERE started_ts >= ? AND started_ts < ?", (start, end)).fetchall()
-    calls = conn.execute("SELECT trace_id, tool, status, allowed FROM events WHERE kind = 'tool_call' AND ts >= ? AND ts < ?", (start, end)).fetchall()
+    calls = conn.execute("SELECT trace_id, tool, outcome FROM events WHERE kind = 'tool_call' AND ts >= ? AND ts < ?", (start, end)).fetchall()
     cards = conn.execute("SELECT trace_id, tool, rule, decision, decided_at FROM approvals WHERE decided_at >= ? AND decided_at < ? ORDER BY decided_at", (start, end)).fetchall()
     readable = _readable(conn, {str(r["trace_id"] or "") for r in (*runs, *calls, *cards)}, walled)
     runs, calls, cards = ([r for r in rows if r["trace_id"] in readable] for rows in (runs, calls, cards))
@@ -164,7 +160,7 @@ def _one_day(conn: sqlite3.Connection, day: date, zone, walled: set[str], known:
     if calls:
         by_tool: dict[str, Counter] = {}
         for c in calls:
-            by_tool.setdefault(_said(c["tool"], known), Counter())[_call_outcome(c["status"], c["allowed"])] += 1
+            by_tool.setdefault(_said(c["tool"], known), Counter())[_CALL.get(c["outcome"], "failed")] += 1
         said = [f"{tool} {sum(n.values())} ({_counted(n)})" for tool, n in sorted(by_tool.items(), key=lambda kv: -sum(kv[1].values()))]
         lines.append(f"  tool calls: {len(calls)}: " + "; ".join(said))
     if cards:
