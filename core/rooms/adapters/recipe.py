@@ -33,7 +33,7 @@ PROXY_USER = "65521:65521"
 NO_RESOLVER = "0.0.0.0"
 #: One ceiling for every room, sized for the largest server the checked list ships: the browser's Chromium peaked at 511 of 512 MiB.
 MEM_LIMIT, PIDS_LIMIT, NANO_CPUS = "768m", 256, 1_000_000_000
-TMP_OPTIONS = "rw,noexec,nosuid,size=64m"
+TMP_OPTIONS = "rw,noexec,nosuid,size=64m,mode=1777"
 #: `/tmp` as a volume, when a secret's file is to be put in it: the same bounds, and the mode a plain tmpfs has.
 TMP_VOLUME_OPTIONS = "size=64m,noexec,nosuid,nodev,mode=1777"
 #: Log options: a plugin room keeps none, a one-shot `ROOM_LOG`, a proxy `PROXY_LOG`, large enough that only megabytes a
