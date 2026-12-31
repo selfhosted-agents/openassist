@@ -5,8 +5,7 @@ Over `memory_writes` and its diffs, for a window of days:
 * Promoted: `MEMORY.md` lines the curator added.
 * False promotions: curator lines an owner write struck, edited or removed in the window, split by the
   strike's stated reason (wrong / stale / private / `unstated`). Moves, re-tags, merges and snapshot
-  restores do not count; an owner revert does.
-* Restored: curator strikes the digest's acts put back, split `wrong` and `undone` by the write's actor.
+  restores do not count; an owner revert does. `restored` counts the strikes the digest's acts put back.
 * Misses: claims the owner appended that a day note the curator had already read said
   (`containment` both ways); appends the curator also promoted are duplicates.
 
