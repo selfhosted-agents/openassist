@@ -1,7 +1,7 @@
 /* The reads Today composes, as far as the page uses them. Each is an existing route: the page
  * adds no backend, and a field a read does not carry is absent here too. Types only: nothing in
  * this file is a value, so the census over this folder has nothing to find in it. */
-import type { Approval, Ledger, ParkedRead, Refusal } from "../../contract/wire";
+import type { Approval, Ledger, ParkedRead, Refusal, Remains } from "../../contract/wire";
 
 export type { Approval, ParkedRead };
 
@@ -63,3 +63,13 @@ export type StripCard =
   | { kind: "goal"; id: string; title: string; chats: number; worked_ms: number; href: string }
   | { kind: "idea"; id: string; title: string; why: string; href: string; made_ms: number };
 export type StripRead = { items: StripCard[] };
+
+/** `GET /today/digest`: the night's memory changes as at most five lines (`core/views/reads/digest.py`). `state` is the claim now against how the night left it; `was` is what an Updated line replaced.
+ *  `more` counts the lines past the five, `held` the changes that wait for a yes, and `agreement` the last days' learned and marked-wrong, null until something was learned. */
+export type DigestKind = "learned" | "updated" | "let_go" | "stopped";
+export type DigestState = "open" | "undone" | "wrong" | "restored" | "changed";
+export type DigestLine = { id: string; kind: DigestKind; text: string; where: string; by: string; run: string; claim_id: string | null; state: DigestState; was?: string };
+export type Digest = { night: { from_ms: number; to_ms: number }; lines: DigestLine[]; more: number; held: number; agreement: { days: number; learned: number; wrong: number } | null };
+export type DigestAct = "undo" | "wrong";
+/** `POST /today/digest/act`: the line as it now stands, the trace `POST /memory/changes/{trace}/revert` undoes (null when nothing was written), and for "wrong" where its words still are. */
+export type DigestDone = { line: DigestLine; trace_id: string | null; remains?: Remains };

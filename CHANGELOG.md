@@ -8,6 +8,14 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- Today has a card, "What I learned, what I let go": what memory changed overnight, five lines at most, each with Undo and
+  "That's wrong". A quiet night shows no card. A line that was changed since says so instead of acting on it.
+- The mark now shows what OpenAssist is doing: resting, heard you, thinking, working, waiting for you, done, noted a fact,
+  stopped or offline. Beside it a line says what, such as "Reading a web page · 2 so far". It is always on screen, on the
+  phone too. Tap it for this turn's steps, and a step opens that moment in the run. A connector can give each of its tools a
+  plain-words verb.
+
 ### Fixed
 - Chat works again after a restart. A restarted smokescreen could not write to its `/tmp` (`proxylist: open /tmp/acl.yaml:
   permission denied`), so no model could be reached until it was recreated. Every `/tmp` now keeps its mode across a restart,

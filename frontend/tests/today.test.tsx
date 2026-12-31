@@ -41,7 +41,7 @@ const CAP = { settings: [{ key: "caps.metered_budget_usd_per_day", value: 5 }, {
 const FILES = { name: "filesystem", title: "Filesystem", state: "installed" };
 const EMPTY: Reads = {
   approvals: [], paused: [], plugins: [FILES], spaces: [], schedule: { jobs: [] }, runs: { items: [] }, summary: [], slept: { ...NIGHT, runs: [] }, ran: { total: 0 }, ledger: { cost: 0 }, levers: CAP,
-  changes: { since: 0, changes: 0 }, chain: { chain: [], answers_now: null }, models: { data: [] },
+  changes: { since: 0, changes: 0 }, digest: { night: NIGHT, lines: [], more: 0, held: 0, agreement: null }, chain: { chain: [], answers_now: null }, models: { data: [] },
   analyst: { state: "none", run: null, findings: [] }, strip: { items: [] }, account: {},
 };
 
@@ -49,7 +49,7 @@ const EMPTY: Reads = {
 function serve(over: Reads = {}, fail: string[] = []) {
   const reads = { ...EMPTY, ...over };
   mocks.api.mockImplementation((path: string) => {
-    const name = path === "/models" ? "models" : path.startsWith("/today/slept") ? "slept" : path.startsWith("/approvals?state=paused") ? "paused" : path.startsWith("/approvals") ? "approvals" : path.startsWith("/plugins") ? "plugins"
+    const name = path === "/models" ? "models" : path.startsWith("/today/slept") ? "slept" : path.startsWith("/today/digest") ? "digest" : path.startsWith("/approvals?state=paused") ? "paused" : path.startsWith("/approvals") ? "approvals" : path.startsWith("/plugins") ? "plugins"
       : path.startsWith("/audit") ? "ran" : path.startsWith("/ledger") ? "ledger" : path.startsWith("/settings") ? "levers"
       : path.startsWith("/memory/changes") ? "changes" : path.startsWith("/spaces/summary") ? "summary" : path.startsWith("/spaces") ? "spaces"
       : path.startsWith("/account") ? "account" : path.startsWith("/today/strip") ? "strip" : path.startsWith("/analyst") ? "analyst" : path.startsWith("/schedule") ? "schedule" : path.startsWith("/runs") ? "runs" : "chain";

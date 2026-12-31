@@ -1,7 +1,7 @@
 /* Today: a page the product wrote, from reads that already exist. The date, the greeting by the hour and the
- * lede; the ask box, whose send opens a new chat; the strip of goals and ideas; what the night left (a task's words, the analyst's critical finding), Needs you (the
- * cards and the plugins that wait on the owner), the spaces, and one quiet line for the day (its calls, what left the network, the spend
- * against the cap, the memory changes). With nothing connected it is the clean start instead: what works with no plugin.
+ * lede; the ask box, whose send opens a new chat; the strip of goals and ideas; Needs you (the cards and the plugins that wait on the owner), what memory changed in the night (the digest, with
+ * its Undo), what the night left (a task's words, the analyst's critical finding), the spaces, and one quiet line for the day (its calls, what left the network, the spend
+ * against the cap, and the memory changes when no digest card says them). With nothing connected it is the clean start instead: what works with no plugin, under the digest when there is one.
  * Nothing here is authored: every sentence comes from a read through `words.ts`, and a section whose read fails says
  * so while the others draw. */
 import { useState } from "react";
@@ -14,6 +14,7 @@ import { needsYou } from "../../kernel/lib/needsyou";
 import { AskBox } from "../../kernel/ui/AskBox";
 import { ModelMenu } from "../../kernel/ui/ModelMenu";
 import { ServiceBanner } from "../../kernel/ui/ServiceBanner";
+import { DigestCard } from "./DigestCard";
 import { Head } from "./Head";
 import { Needs } from "./Needs";
 import { NewSkills } from "./NewSkills";
@@ -24,11 +25,12 @@ import { Results } from "./Results";
 import { Slept } from "./Slept";
 import { Strip } from "./Strip";
 import { SpacesList } from "./SpacesList";
-import { useTodayReads } from "./reads";
+import { useDigest, useTodayReads } from "./reads";
 import { ASK, byDay, dateLine, greeting, lede, MY_SKILLS, nightOf, nothingConnected, PATH, waitingCount } from "./words";
 
 export default function Today() {
   const r = useTodayReads();
+  const digest = useDigest(r.digest);
   /* What a task a chat handed off came back with, while its chat was not on screen. */
   const results = useBackgroundResults();
   const holds = useHolds();
@@ -50,6 +52,7 @@ export default function Today() {
   const stuck = Array.isArray(r.paused.data) ? r.paused.data : [];
   const plans = Array.isArray(r.plans.data) ? r.plans.data : [];
   /* THE SHELL'S OWN NUMBER (`lib/needsyou`): the rail's badge says the same figure from the same rule. */
+  const digestCard = <DigestCard read={r.digest} shown={digest.shown} close={digest.close} />;
   const waiting = needsYou({ approvals: r.approvals.data, paused: r.paused.data, plans: r.plans.data, parked: r.parked.error ? null : r.parked.data, parkedFailed: r.parked.error !== null, plugins: r.plugins.data,
                             held: new Set(holds.map((h) => h.id)) });
   return (
@@ -60,16 +63,17 @@ export default function Today() {
       {/* A send is the deliberate act: it carries the words to a new chat, which sends them as a typed message does. */}
       <AskBox label={ASK.label} placeholder={ASK.placeholder} sendLabel={ASK.send} tools={<ModelMenu value={model} onChange={setModel} models={r.models.data?.data ?? []} chain={r.chain.data} />}
         onSend={ask} />
-      {empty ? <Nothing ask={ask} /> : (
+      {empty ? <>{digestCard}<Nothing ask={ask} /></> : (
         <>
           <Strip strip={r.strip} now={now} />
+          <Needs approvals={needing} plugins={r.plugins} now={now} parked={parkedN ?? 0} stuck={stuck} plans={plans} />
+          {digestCard}
           <Slept analyst={r.analyst} briefs={r.briefs} parked={r.parked} approvals={r.approvals} plugins={r.plugins} now={now} />
           <Results results={results} now={now} />
-          <Needs approvals={needing} plugins={r.plugins} now={now} parked={parkedN ?? 0} stuck={stuck} plans={plans} />
           <NewSkills />
           <SkillSwitches source={MY_SKILLS.source} title={MY_SKILLS.title} blurb={MY_SKILLS.blurb} id={MY_SKILLS.anchor} />
           <SpacesList spaces={r.spaces} plugins={r.plugins} />
-          <Quiet ran={r.ran} ledger={r.ledger} levers={r.levers} changes={r.changes} />
+          <Quiet ran={r.ran} ledger={r.ledger} levers={r.levers} changes={r.changes} carded={r.digest.data !== null || r.digest.error !== null ? digest.shown !== null : null} />
         </>
       )}
     </div>
