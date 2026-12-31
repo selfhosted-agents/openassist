@@ -6,7 +6,6 @@ it to any provider, so every slug but `ollama-local` is refused here."""
 from __future__ import annotations
 
 import functools
-import json
 from typing import NamedTuple
 
 from core.clients import hostd as hostd_client
@@ -14,6 +13,7 @@ from core.config import roles as roles_mod
 from core.config import routing as dial_mod
 from core.inference import sdk, sdk_openai
 from core.security import admission
+from core.util import jsonstate
 
 #: `models.embedder`'s fallback: small, shipped with Ollama, and able to run on a laptop with nothing else set.
 DEFAULT_EMBED_MODEL = "nomic-embed-text"
@@ -37,8 +37,8 @@ def chosen() -> Chosen:
     merged: dict = {}
     for path in (dial_mod.config_path(), dial_mod.overlay_path()):
         try:
-            merged.update(json.loads(path.read_text(encoding="utf-8")))
-        except (OSError, json.JSONDecodeError):
+            merged.update(jsonstate.view(path, {}))
+        except (OSError, ValueError):
             continue
     held = merged.get("models")
     models = held if isinstance(held, dict) else {}

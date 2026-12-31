@@ -26,6 +26,7 @@ from core import runtime
 from core.config import routing as dial_mod
 from core.cost.metering import estimate_cost
 from core.security import hoststore, vault
+from core.util import jsonstate
 
 __all__ = [
     "NotAdmitted",
@@ -109,8 +110,11 @@ def catalog() -> tuple[dict, ...]:
     """The provider rows, read per call: the catalog is data a person edits."""
     path = catalog_path()
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        held = jsonstate.raw(path)               # a `stat` unless the file moved: this runs on every call a provider is asked
+        if held is None:
+            raise FileNotFoundError(2, "No such file or directory", str(path))
+        data = json.loads(held.decode("utf-8"))
+    except (OSError, ValueError) as exc:
         # A catalog that will not parse admits nothing; a built-in fallback would let a typo change
         # which endpoints this product talks to.
         raise NotAdmitted(

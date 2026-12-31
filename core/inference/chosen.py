@@ -6,7 +6,6 @@ model cache or `/data`: both are on the agent-writable state volume."""
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 import threading
@@ -19,7 +18,7 @@ from core.clients import hostd as hostd_client
 from core.config import roles as roles_mod
 from core.config import routing as dial_mod
 from core.inference.embeddings import DEFAULT_EMBED_MODEL
-from core.util import atomic
+from core.util import jsonstate
 
 __all__ = ["Pair", "ROLE_KEYS", "is_chosen", "MIRROR", "RoutingUnreadable", "routing_pairs", "pair_of", "owner_chose", "settings_saved", "mirror", "held",
            "refusing"]
@@ -33,6 +32,9 @@ _seq_lock = threading.Lock()
 _last_seq = 0
 
 Pair = tuple[str, str]
+
+#: What a read of a file that is not there answers, as against a file that holds `null`.
+_ABSENT = object()
 
 #: The `models.*` values that are markers, not a model: "this machine's model" and "the chat chain" stand for pairs named elsewhere.
 _MARKERS = frozenset({roles_mod.ON_THIS_MACHINE, roles_mod.FOLLOWS_CHAT})
@@ -75,12 +77,12 @@ def routing_pairs(*, strict: bool = False) -> set[Pair]:
     merged: dict = {}
     for path in (dial_mod.config_path(), dial_mod.overlay_path()):
         try:
-            loaded = json.loads(path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            continue
+            loaded = jsonstate.view(path, _ABSENT)          # shared with every reader: only read below
         except (OSError, ValueError) as exc:
             if strict:
                 raise RoutingUnreadable(f"{path.name}: {type(exc).__name__}", path) from None
+            continue
+        if loaded is _ABSENT:
             continue
         if not isinstance(loaded, dict) or not isinstance(loaded.get("models", {}), dict):
             if strict:
@@ -146,13 +148,16 @@ def _mirror_path() -> Path:
     return datadir.policy_dir() / MIRROR
 
 
+def _mirror() -> jsonstate.JsonState:
+    return jsonstate.JsonState(_mirror_path, newline=True)
+
+
 def mirror(rows: Iterable[dict], *, enforce: bool = True) -> None:
     """Copy the vault's pairs (`GET /v1/models/chosen`'s rows) and its `enforce` where the agent reads them. Never raises: logged."""
     pairs = sorted({(row["slug"], row["model"]) for row in rows
                     if isinstance(row, dict) and isinstance(row.get("slug"), str) and isinstance(row.get("model"), str)})
     try:
-        atomic.atomic_write_bytes(_mirror_path(), (json.dumps({"schema_version": 1, "pairs": [list(pair) for pair in pairs],
-                                                               "enforce": bool(enforce)}) + "\n").encode())
+        _mirror().write({"schema_version": 1, "pairs": [list(pair) for pair in pairs], "enforce": bool(enforce)})
     except OSError as exc:
         _log.warning("chosen models: the copy for the agent could not be written (%s)", type(exc).__name__)
 
@@ -160,10 +165,9 @@ def mirror(rows: Iterable[dict], *, enforce: bool = True) -> None:
 def held() -> set[Pair]:
     """The pairs the owner chose, as the vault last told the console (`mirror`); before it has, what the routing files name."""
     try:
-        data = json.loads(_mirror_path().read_text(encoding="utf-8"))
-        return {(slug, model) for slug, model in data["pairs"] if isinstance(slug, str) and isinstance(model, str)}
-    except FileNotFoundError:
-        pass
+        data = jsonstate.view(_mirror_path(), _ABSENT)
+        if data is not _ABSENT:
+            return {(slug, model) for slug, model in data["pairs"] if isinstance(slug, str) and isinstance(model, str)}
     except (OSError, ValueError, KeyError, TypeError) as exc:
         _log.warning("chosen models: the copy for the agent could not be read (%s); the routing files stand for it", type(exc).__name__)
     return routing_pairs()
@@ -173,7 +177,7 @@ def refusing() -> bool:
     """Whether the vault refuses a pair not chosen, as it last told the console (`mirror`). Until it has, or when the copy cannot be read
     or predates `enforce`, True: a new install refuses (`hostd/chosen.NEW_RECORD`), and assuming so only narrows what `auto` picks."""
     try:
-        data = json.loads(_mirror_path().read_text(encoding="utf-8"))
+        data = jsonstate.view(_mirror_path())
     except (OSError, ValueError):
         return True
     return not (isinstance(data, dict) and data.get("enforce") is False)

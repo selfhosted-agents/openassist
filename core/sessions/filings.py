@@ -14,7 +14,6 @@ chat is read.
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import json
 import sqlite3
 from collections.abc import Iterable, Iterator
@@ -22,8 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from core import datadir
-from core.util import shape
-from core.util.atomic import atomic_write_bytes
+from core.util import jsonstate
 
 __all__ = ["FILE", "Filings", "Unreadable", "file", "filed_under", "follow_area", "path", "read", "removed", "seal_area", "seal_space", "seed", "space_of"]
 
@@ -47,23 +45,23 @@ def path() -> Path:
     return datadir.policy_dir() / FILE
 
 
-#: The last record read and the file it was read from (path, inode, mtime, size): a memory call asks several times, and the file only changes by a replace.
-_last: tuple[tuple[str, int, int, int], Filings] | None = None
+_STATE = jsonstate.JsonState(lambda: path(), compact=True, sort_keys=True)
+
+#: The last record read and the bytes it was parsed from: a memory call asks several times, and `jsonstate` answers with the same bytes until the file moves.
+_last: tuple[bytes, Filings] | None = None
 
 
 def read() -> Filings | None:
     """The record, or None when the console has written none yet. Raises `Unreadable` for one that is there and does not read. Its dicts are shared
-    with the next read of the same file, so a caller copies before it changes one (`_locked`)."""
+    with the next read of the same file, so a caller copies before it changes one (`_locked`). A seal decides what a memory call may read: a `stat` per call, never a timer."""
     global _last
-    where = path()
     try:
-        stat = where.stat()
-        seen = (str(where), stat.st_ino, stat.st_mtime_ns, stat.st_size)
-        if _last is not None and _last[0] == seen:
+        data = _STATE.raw()
+        if data is None:
+            return None
+        if _last is not None and _last[0] == data:
             return _last[1]
-        raw = json.loads(where.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
+        raw = json.loads(data.decode("utf-8"))
     except (OSError, ValueError) as exc:
         raise Unreadable(f"{FILE} cannot be read ({exc})") from None
     sessions, gone = (raw.get("sessions"), raw.get("removed")) if isinstance(raw, dict) else (None, None)
@@ -74,7 +72,7 @@ def read() -> Filings | None:
             isinstance(areas, dict) and all(isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) for k, v in areas.items())):
         raise Unreadable(f"{FILE} is not the record the console writes")
     found = Filings(dict(sessions), dict(gone), None if spaces is None else dict(spaces), None if areas is None else dict(areas))
-    _last = (seen, found)
+    _last = (data, found)
     return found
 
 
@@ -105,18 +103,13 @@ def filed_under(spaces: Iterable[str], areas: Iterable[str]) -> frozenset[str]:
 @contextlib.contextmanager
 def _locked(conn: sqlite3.Connection) -> Iterator[dict]:
     """The record under an exclusive lock, written back on leaving; one the console never wrote starts from the database (`seed`)."""
-    where = path()
-    with shape.open_lock(where.with_suffix(".lock")) as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            found = read()                                   # `Unreadable` propagates: a broken record is never written over
-            record = _from(conn) if found is None else {
-                "sessions": dict(found.sessions), "removed": dict(found.removed),
-                **_seals_from(conn, None if found.sealed_spaces is None else dict(found.sealed_spaces), None if found.sealed_areas is None else dict(found.sealed_areas))}
-            yield record
-            atomic_write_bytes(where, json.dumps(record, separators=(",", ":"), sort_keys=True).encode())
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
+    with _STATE.locked():
+        found = read()                                       # `Unreadable` propagates: a broken record is never written over
+        record = _from(conn) if found is None else {
+            "sessions": dict(found.sessions), "removed": dict(found.removed),
+            **_seals_from(conn, None if found.sealed_spaces is None else dict(found.sealed_spaces), None if found.sealed_areas is None else dict(found.sealed_areas))}
+        yield record
+        _STATE.write(record)
 
 
 def _from(conn: sqlite3.Connection) -> dict:

@@ -13,9 +13,7 @@ and refuses the overlay in the gateway (`readOverlay`).
 
 from __future__ import annotations
 
-import contextlib
 import copy
-import fcntl
 import hashlib
 import json
 import os
@@ -24,7 +22,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from core import datadir
-from core.util import shape
+from core.util import jsonstate
 from core.util.fingerprint import sha256_hex
 
 __all__ = ["policy_path", "overlay_path", "effective", "effective_sha256", "OVERLAY_KEYS",
@@ -32,7 +30,7 @@ __all__ = ["policy_path", "overlay_path", "effective", "effective_sha256", "OVER
            "file_health", "SHELL_TOOLS",
            "global_allow", "egress_allowlist",
            "pause_irreversible", "card_missing", "granted_skills", "grants_skill", "accepted_skills", "accepts_skill",
-           "OVERLAY_SKILL_PIN", "is_overlay_skill_pin", "overlay_lock", "forget",
+           "OVERLAY_SKILL_PIN", "is_overlay_skill_pin", "overlay_lock", "overlay_lock_path", "forget",
            "PolicyKeyError", "required_positive_int"]
 
 
@@ -80,34 +78,51 @@ BASE_ASK_REFUSED = ('the shipped policy file carries an "ask" block, which only 
                     'may set, so the gateway refuses to load it')
 
 
-def _base_carries_ask() -> bool:
+@lru_cache(maxsize=8)
+def _carries_ask(base_raw: bytes) -> bool:
     try:
-        document = json.loads(_read_bytes(policy_path()).decode("utf-8") or "{}")
+        document = json.loads(base_raw.decode("utf-8") or "{}")
     except (UnicodeDecodeError, json.JSONDecodeError):
         return False
     return isinstance(document, dict) and "ask" in document
+
+
+def _base_carries_ask() -> bool:
+    return _carries_ask(_read_bytes(policy_path()))
+
+
+@lru_cache(maxsize=8)
+def _ask_block(overlay_raw: bytes) -> dict | None:
+    """The overlay's `ask` block (`{}` for none), or None for an overlay that does not parse. Pure in the bytes, so cached on them; never changed by a caller."""
+    try:
+        over = json.loads(overlay_raw.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    block = over.get("ask") if isinstance(over, dict) else None
+    return block if isinstance(block, dict) else {}
 
 
 def ask_posture(family: str, default: str = "ask") -> str:
     """The owner's "what asks first" answer for one family, off the overlay the gateway reads.
 
     Never raises: an unreadable overlay answers `default`. A shipped file with its own `ask` block
-    answers `deny` for every family (`BASE_ASK_REFUSED`): the gateway will not load it at all.
+    answers `deny` for every family (`BASE_ASK_REFUSED`): the gateway will not load it at all. A decision path, read on every call
+    (a `stat` each, never a timer): an owner's `deny` takes effect on the next call (`core.util.jsonstate`).
     """
     if _base_carries_ask():
         return "deny"
-    try:
-        over = json.loads(_read_bytes(overlay_path()).decode("utf-8") or "{}")
-    except (UnicodeDecodeError, json.JSONDecodeError):
+    block = _ask_block(_read_bytes(overlay_path()))
+    if block is None:
         return default
-    block = over.get("ask") if isinstance(over, dict) else None
-    got = block.get(family) if isinstance(block, dict) else None
+    got = block.get(family)
     return got if isinstance(got, str) and got else default
 
 
 def _read_bytes(path: Path) -> bytes:
+    """The file's bytes, `b""` when it is missing or unreadable. A `stat` unless the file moved (`core.util.jsonstate.raw`), so the same bytes object comes back
+    and the functions below are cached on it."""
     try:
-        return path.read_bytes()
+        return jsonstate.raw(path) or b""
     except OSError:
         return b""
 
@@ -126,8 +141,8 @@ def _sha_of(base: bytes, overlay: bytes) -> str:
 
 @lru_cache(maxsize=8)
 def _effective_cached(base_raw: bytes, overlay_raw: bytes) -> tuple[dict, str]:
-    # Keyed on the files' CONTENT, never a stat field: a same-size rewrite inside one
-    # coarse clock tick leaves mtime, size and inode unchanged.
+    # Keyed on the files' CONTENT. The bytes come from `jsonstate.raw`, which opens a file again until its mtime is older than the clock's tick, because a
+    # same-size rewrite inside one tick leaves mtime, size and inode unchanged.
     try:
         document = json.loads(base_raw.decode("utf-8")) if base_raw else {}
     except (UnicodeDecodeError, json.JSONDecodeError):
@@ -354,18 +369,15 @@ def accepted_skills() -> frozenset[str]:
     return frozenset(over.get("skills") or ()) if over is not None else frozenset()
 
 
-@contextlib.contextmanager
+def overlay_lock_path() -> Path:
+    """The lock file beside the overlay, in the folder only the console writes."""
+    return overlay_path().with_name("policy-writes.lock")
+
+
 def overlay_lock():
     """Held around every read-modify-write of the overlay (`core.tools.overlay` for `ask` and brains, `core.skills.grants` for skills), so
-    one writer never puts back what another just removed. An advisory lock on a file beside the overlay, which only the console writes."""
-    path = overlay_path()
-    shape.ensure_folder(path.parent)
-    fd = os.open(path.with_name("policy-writes.lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, shape.modes(path.parent)[1])
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
-    finally:
-        os.close(fd)
+    one writer never puts back what another just removed. An advisory lock on a file beside the overlay, which only the console writes; a link there is refused."""
+    return jsonstate.file_lock(overlay_lock_path(), nofollow=True)
 
 
 def accepts_skill(name: str, bundle_sha256: str) -> bool:
@@ -390,6 +402,8 @@ def forget() -> None:
     """Drop the cached merge. Not needed for correctness (the cache is keyed on content);
     kept so a caller can release the memory."""
     _effective_cached.cache_clear()
+    _carries_ask.cache_clear()
+    _ask_block.cache_clear()
 
 
 def file_health() -> tuple[bool, str | None, list[str]]:
