@@ -1730,7 +1730,7 @@
     },
     "/api/v1/events": {
       "get": {
-        "description": "The ledger's rows, sliceable: by tool, namespace, kind, trace, status, model, or one connector's tools (`plugin`). A denied tool call carries `says`, the words it was refused with.",
+        "description": "The ledger's rows, sliceable: by tool, namespace, kind, trace, status, model, or one connector's tools (`plugin`), or only the tool calls the chat calls \"Refused\" (`refused`). A refused tool call carries `says`, the words it was refused with.",
         "operationId": "list_events_api_v1_events_get",
         "parameters": [
           {
@@ -1871,6 +1871,16 @@
                 }
               ],
               "title": "Plugin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refused",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Refused",
+              "type": "boolean"
             }
           }
         ],

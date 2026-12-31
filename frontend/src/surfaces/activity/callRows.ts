@@ -23,6 +23,8 @@ export type AuditLine = {
   plain?: string | null;
   /** The namespace the call ran in, and the hash of the line before it in the gateway's chain. */
   ns?: string | null; prev?: string | null;
+  /** A line the console wrote from its own ledger (`GET /events?refused=1`), not the gateway: a call the chat calls "Refused" that the gateway has no refusal of (`Log.refusedBeforeTheGate`). */
+  fromEvents?: true;
 };
 export type Audit = { lines?: AuditLine[]; total?: number; truncated?: boolean; note?: string };
 export type Run = {
@@ -113,9 +115,31 @@ function askedBy(card: Approval | undefined, spend: AuditLine | undefined): { ta
   return { tag: { words: as?.words ?? "decided", tone: as?.tone === "stop" ? "stop" : "neutral" }, ran: Boolean(as && !as.closed && as.tone !== "stop") || Boolean(spend) };
 }
 
-export function deriveCalls({ lines, cards, runs, show }: {
+/** The calls a gateway line names, by trace and span (a line with no trace names its span for any trace): the ids a ledger line of the console's own is matched on. */
+const namesOf = (lines: readonly AuditLine[]): Set<string> =>
+  new Set(lines.flatMap((line) => [line.span_id, line.tool_use_id].filter(Boolean).map((span) => `${line.trace_id ?? ""}\u0000${span}`)));
+const names = (set: ReadonlySet<string>, line: AuditLine): boolean => [line.span_id, line.tool_use_id].some((span) => span && (set.has(`${line.trace_id ?? ""}\u0000${span}`) || set.has(`\u0000${span}`)));
+
+/** THE CONSOLE'S OWN REFUSALS (`fromEvents`) AND THE GATEWAY'S LINES FOR THE SAME CALL. A call the gateway refused, or whose card the owner answered, is shown once, by the gateway's line. A call the gateway
+ *  wrote only a `need_approval` line for, which no card answers, is one the loop refused instead of asking (nobody to ask, the memory door) or the reviewer sent back: the console's line is the one that says
+ *  so, and it takes the gateway's "asked" row's place. */
+function withTheConsolesRefusals(lines: AuditLine[], cards: Approval[]): AuditLine[] {
+  const own = lines.filter((line) => line.fromEvents);
+  if (!own.length) return lines;
+  const cardOf = new Set(cards.map((card) => card.span_id).filter(Boolean));
+  const gateway = lines.filter((line) => !line.fromEvents);
+  const paid = new Set(gateway.filter((l) => l.decision === "allow" && l.approval_id).map(spanOf));
+  const loose = (line: AuditLine) => line.decision === "need_approval" && !cardOf.has(spanOf(line) ?? "") && !paid.has(spanOf(line));
+  const settled = namesOf(gateway.filter((line) => !loose(line)));
+  const added = own.filter((line) => !names(settled, line));
+  const replaced = namesOf(added);
+  return [...gateway.filter((line) => !(loose(line) && names(replaced, line))), ...added];
+}
+
+export function deriveCalls({ lines: given, cards, runs, show }: {
   lines: AuditLine[]; cards: Approval[]; runs: Run[]; show: Show;
 }): Call[] {
+  const lines = withTheConsolesRefusals(given, cards);
   const held = new Set(lines.filter((l) => l.decision === "need_approval").map(spanOf));
   const spent = new Map(lines.filter((l) => l.decision === "allow" && l.approval_id).map((l) => [spanOf(l), l]));
   const cardOf = new Map(cards.filter((c) => c.span_id).map((c) => [c.span_id, c]));

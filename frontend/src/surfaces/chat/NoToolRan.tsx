@@ -92,7 +92,7 @@ export function isReadCall(tool: string | null | undefined): boolean {
 }
 
 /** Does this call reach the web: the built-in search and fetch, or a browser call that loads or reads a page (not its housekeeping: closing it, sizing it, listing its tabs)? */
-const reachesTheWeb = (tool: string | null | undefined): boolean => {
+export const reachesTheWeb = (tool: string | null | undefined): boolean => {
   const name = String(tool ?? "");
   return name === "web_search" || name === "web_fetch" || (name.startsWith(BROWSER) && !BROWSER_HOUSEKEEPING.has(bareName(name)));
 };

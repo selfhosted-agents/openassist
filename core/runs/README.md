@@ -10,6 +10,7 @@ not start a run or touch the bus — that is `core.loop`'s job, one layer up.
 - `replay_rows.py` — one checkpoint, read back
 - `offered.py` — the plugin tools a turn was offered, stored on its run row by the loop and read by `GET /tools?trace=`
 - `subagent_rows.py` — the parent link, read: whether a run is a subagent, and whose
+- `toolrefused.py` — what a refused tool call is (`allowed = 0`, never a wait) and the reason its row gives, one rule for the chat's "Refused" row and Activity's Refused reading
 - `markup.py` — what a model wrote that is not its answer (stray tags, steps written out as text), taken out in one place for the loop, a stored row and the chat list
 
 **Tests:** `tests/loop/test_cancel.py`, `tests/scheduler/test_daemon.py`,

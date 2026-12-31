@@ -39,6 +39,7 @@ from core.agent.dispatch import DispatchMixin
 from core.agent.events import EventsMixin
 from core.agent.resume import ResumeMixin
 from core.agent import parallel as loopreads
+from core.agent import repeats as repeats_mod
 from core.agent import budget as budget_mod
 from core.compaction.domain import numbers as compaction_numbers
 from core.compaction.domain import units as compaction_units
@@ -157,6 +158,8 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
         self.pending_approval: dict | None = None
         # Call signatures the critic challenged this run: one objection each; a repeat goes to the owner's card.
         self._challenged: dict[str, str] = {}
+        # The refusals this turn has met, by tool and rule, and the tools it no longer offers (`core.agent.repeats`).
+        self._refusals = repeats_mod.Refusals()
         self._ran: list[tuple[str, dict, str]] = []
         self._written: list[markup.Cleaned] = []
         # Set on a resume: the approved call, run before the model is asked anything.

@@ -1,0 +1,16 @@
+{
+  "about": "One table of tool-call rows and whether each is a refused call, held to both halves of the one rule: core/runs/toolrefused.py (tests/api/test_events_refusals.py, through GET /events?refused=1) and frontend/src/kernel/lib/calls.ts (frontend/tests/refused-everywhere.test.tsx, through isRefused and the Refused row the chat draws). A call is refused when allowed is 0 whatever its status, unless the status is a wait: a card it stopped on (needs_approval) or parked for the owner (parked) also write allowed 0 and are neither run, refused nor failed. `waits` is the list of waits, which core/types.py WAITS and calls.ts WAITS both say.",
+  "waits": ["needs_approval", "parked"],
+  "rows": [
+    {"case": "refused by the safety check", "status": "denied", "allowed": 0, "refused": true},
+    {"case": "sent back by the reviewer, so it never ran", "status": "challenged", "allowed": 0, "refused": true},
+    {"case": "refused with no status written", "status": null, "allowed": 0, "refused": true},
+    {"case": "held on a card for the owner", "status": "needs_approval", "allowed": 0, "refused": false},
+    {"case": "parked for the owner's morning", "status": "parked", "allowed": 0, "refused": false},
+    {"case": "ran", "status": "ok", "allowed": 1, "refused": false},
+    {"case": "ran and failed on its own", "status": "error", "allowed": 1, "refused": false},
+    {"case": "stepped over because the owner spoke", "status": "skipped", "allowed": null, "refused": false},
+    {"case": "a held-back tool only loaded", "status": "loaded", "allowed": null, "refused": false},
+    {"case": "no gate decision recorded", "status": "ok", "allowed": null, "refused": false}
+  ]
+}

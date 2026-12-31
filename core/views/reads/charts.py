@@ -10,6 +10,7 @@ import sqlite3
 from dataclasses import asdict
 
 from core.cost import metering
+from core.runs import toolrefused
 from core.views.eval import ledger as ledger_mod
 from core.views.reads import occurrence_cost, taskcost, toolwhere, usage
 
@@ -58,8 +59,8 @@ def _of_plugin(plugin: str) -> str:
 
 
 def _says_of_refusals(conn: sqlite3.Connection, events: list[dict]) -> None:
-    """Add `says` (the words the call was refused with, `tool_outputs.output`, cut at `REFUSAL_CHARS`) to the denied tool calls of one page, in place: what Activity's Refused reading tells the owner."""
-    denied = [e for e in events if e.get("kind") == "tool_call" and e.get("status") == "denied" and e.get("trace_id") is not None]
+    """Add `says` (the words the call was refused with, `tool_outputs.output`, cut at `REFUSAL_CHARS`) to the refused tool calls of one page, in place: what Activity's Refused reading tells the owner."""
+    denied = [e for e in events if e.get("kind") == "tool_call" and toolrefused.is_refused(e.get("allowed"), e.get("status")) and e.get("trace_id") is not None]
     if not denied:
         return
     marks = ",".join("(?,?)" for _ in denied)
@@ -73,8 +74,8 @@ def _says_of_refusals(conn: sqlite3.Connection, events: list[dict]) -> None:
 
 def events_page(conn: sqlite3.Connection, filters: dict, *, since_ms: int | None, limit: int) -> dict:
     """The ledger's rows newest first, with the count and the sums over every row the filters match.
-    `filters` maps an `EVENT_FILTERS` column to its value; an empty value filters nothing. `plugin` keeps the calls of one connector's tools.
-    A denied tool call carries `says`, its refusal in words."""
+    `filters` maps an `EVENT_FILTERS` column to its value; an empty value filters nothing. `plugin` keeps the calls of one connector's tools, `refused` the tool calls the
+    chat calls "Refused" (`toolrefused.sql`: `allowed = 0`, whatever the status, but no wait). A refused tool call carries `says`, its refusal in words."""
     clauses, params = [], []
     for column in EVENT_FILTERS:
         if filters.get(column):
@@ -83,6 +84,8 @@ def events_page(conn: sqlite3.Connection, filters: dict, *, since_ms: int | None
     if filters.get("plugin"):
         clauses.append("tool LIKE ? ESCAPE '\\'")
         params.append(_of_plugin(filters["plugin"]))
+    if filters.get("refused"):
+        clauses.append(toolrefused.sql())
     if since_ms:
         clauses.append("ts >= ?")
         params.append(int(since_ms))
