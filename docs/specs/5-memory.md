@@ -279,7 +279,7 @@ struck, rewritten or deleted. Every imported claim's source opens `[imported]`; 
 reads like an order (`domain/instruction.py`, a heuristic on English wording) is held in `PENDING-HEAD.md` as an
 `import` line instead of written, listed in the preview by `file:line`, and filed back, still `[imported]`, only when
 the owner keeps it. A new note keeps from the folder only the frontmatter keys `as_of`, `volatility`, `aliases` and
-`tags`, and only with the shape the registry reads (a date, a word, a few words); `question` is held, any other key and a
+`tags` (MEMORY.md only the first two), with the shape the registry reads (a date, a word, a few words); `question` is held, any other key and a
 `# ` title heading are listed as left out, and the note is titled by its file name, which must be a lowercase slug since
 the registry prints it. Every other line with words, headings and a code fence's lines included (`# MEMORY` and
 `## Claims` stay), is read per line, at every line separator, with an HTML comment's own marks taken off, and stored as

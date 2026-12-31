@@ -59,6 +59,8 @@ _FENCE = re.compile(r"`{3,}|~{3,}")
 _BULLET = re.compile(r"\A(?:[*+>]|\d+[.)])\s+")
 #: The frontmatter keys a new note keeps, and only when their value has the shape the registry and search expect.
 _STRUCTURAL = ("as_of", "volatility", "aliases", "tags")
+#: What a new head keeps: a date and a word, never a phrase that would ride every turn (tags and aliases are left out there).
+_HEAD_STRUCTURAL = ("as_of", "volatility")
 _AS_OF = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
 _WORD = re.compile(r"[a-z]{1,12}\Z")
 _TAG = re.compile(r"\w[\w'. -]{0,29}\Z")
@@ -246,7 +248,9 @@ def _is_its_name(note: _Note, title: str) -> bool:
 def _frontmatter(note: _Note, block: str, plan: _Plan, report: ImportReport) -> str:
     """A new note's frontmatter cut to its structural keys; `question` is held, every other key is listed as left out.
 
-    Nothing else may stay: the head carries the block whole and the registry prints a title and a question every turn."""
+    Nothing else may stay: the head carries the block whole and the registry prints a title and a question every turn.
+    The head keeps only `as_of` and `volatility`, a date and one word: its tags and aliases would ride every turn as
+    written, so they are left out too."""
     groups: list[list[tuple[int, str]]] = []
     for number, line in enumerate(block.split("\n"), start=1):
         if not line.strip() or line.strip() == "---":
@@ -261,7 +265,7 @@ def _frontmatter(note: _Note, block: str, plan: _Plan, report: ImportReport) -> 
         key, values = _group_value(group) if ":" in group[0][1] else ("line", [])
         if key == "question" and values:
             plan.held.append((number, _fact(f"question: {', '.join(values)}"), lineage_mod.IMPORTED))
-        elif key in _STRUCTURAL and _structural_ok(key, values):
+        elif key in (_HEAD_STRUCTURAL if note.layer == "head" else _STRUCTURAL) and _structural_ok(key, values):
             kept += [ln for _, ln in group]
         elif not (key == "title" and _is_its_name(note, ", ".join(values))):
             report.skipped.append(f"{note.rel}:{number} {key}")
