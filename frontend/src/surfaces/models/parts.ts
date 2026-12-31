@@ -106,7 +106,8 @@ export function listingWords(error: string, waiting = false, denied = false): st
   const answered = /^the provider answered (\d{3})/.exec(error)?.[1];
   if (/[{}]/.test(error) || answered) {
     const said = endpointSaid(error);
-    const quote = said ? ` It said: \u201c${said}\u201d.` : "";
+    /* ONE FULL STOP, never two: what it said may already end in one, and then the quote closes the sentence. */
+    const quote = said ? ` It said: \u201c${said}\u201d${/[.!?\u2026]$/.test(said) ? "" : "."}` : "";
     if (hostRefused(error)) return `The endpoint refused this machine (403).${quote} If it only answers to localhost, give it an API key and paste it under Edit.`;
     if (answered === "401" || answered === "403") return `It refused the request (${answered}).${quote} Check the key under Edit.`;
     return answered ? `It answered with an error (${answered}) when asked which models it has.${quote}` : "It answered with an error when asked which models it has.";

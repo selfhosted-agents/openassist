@@ -1,7 +1,7 @@
 {
   "name": "google-workspace",
   "tier": "medium",
-  "blurb": "Gmail and Calendar, with drafts and send. workspace-mcp.",
+  "blurb": "Gmail and Calendar, with drafts and send. Needs a Google account.",
   "examples": ["What is on my calendar tomorrow?", "Draft a reply to Bob's latest email, but do not send it."],
   "version": "2.2.1",
   "block": {

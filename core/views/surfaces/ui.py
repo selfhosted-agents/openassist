@@ -38,6 +38,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from core import datadir
+from core.util import stack
 from core.views.surfaces.chrome import THEME_JS, THEME_SCRIPT, Chrome, stamp
 from fastapi.staticfiles import StaticFiles
 
@@ -288,8 +289,8 @@ def sign_in_page(env: str | None = None, chrome: Chrome = Chrome(),
     note = f'<p class=bad id=err role=alert data-err>{html.escape(error) if error else ""}</p>'
     going = safe_next(next_path)
     carried = f'<input type=hidden name=next value="{html.escape(going, quote=True)}">' if going else ""
-    body = (_fill(_SETUP, {"SETUP_MARK": SETUP_MARKER, "NOTE": note, "RESET": _RESET}) if setup
-            else _fill(_FORM, {"NEXT": carried, "NOTE": note, "RESET": _RESET}))
+    body = (_fill(_SETUP, {"SETUP_MARK": SETUP_MARKER, "NOTE": note, "RESET": _reset()}) if setup
+            else _fill(_FORM, {"NEXT": carried, "NOTE": note, "RESET": _reset()}))
     return _fill(_SIGN_IN, {"BODY": body, "TITLE": "set up" if setup else "sign in", "THEME_SCRIPT": THEME_SCRIPT,
                             "APP_META": _APP_META, "THEME": stamp(chrome), "ENV": html.escape(str(env or "unknown"), quote=True)})
 
@@ -534,7 +535,12 @@ __BODY__
 #: How a password is reset, behind one tap: the plain sentence above it says what it is, and this is the command, for the person who needs it. The command itself is the one
 #: `openassist account password` is (`tests/cli/test_account_password.py`): the new password goes in on standard input, never on the command line.
 _RESET = """<details class=reset><summary>Show the command</summary>
-<p>On the computer OpenAssist runs on, run <code>printf %s "$NEW_PASSWORD" | docker exec -i openassist-console-1 openassist account password</code> (put <code>sudo</code> before <code>docker</code> if it needs it). The new password goes in on standard input.</p></details>"""
+<p>On the computer OpenAssist runs on, run <code>printf %s "$NEW_PASSWORD" | docker exec -i __CONTAINER__ openassist account password</code> (put <code>sudo</code> before <code>docker</code> if it needs it). The new password goes in on standard input.</p></details>"""
+
+
+def _reset() -> str:
+    """The command above, for THIS stack's console: on a second stack the default container is another instance's, and the password it resets is not this one's. A name that is not one compose makes is never printed (`core.util.stack`)."""
+    return _fill(_RESET, {"CONTAINER": html.escape(stack.console_container(), quote=True)})
 
 
 #: The sign-in form. `autocomplete` is spelled so a password manager offers to keep it: the alternative is the owner choosing a password short enough to retype, which

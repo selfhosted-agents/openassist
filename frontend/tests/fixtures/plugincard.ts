@@ -73,7 +73,7 @@ export function serve(api: Mock, world: Partial<World> & { plugin?: PluginCard }
     job: () => Promise.resolve({ state: "needs_accept", step: "card", card_id: CARD_ID }),
     row: () => Promise.resolve(row(plugin)),
     decide: () => Promise.resolve({ id: CARD_ID, decision: "approved", resumed: false, status: "installed", connect: [],
-                                    output: `${plugin.name} is installed, each tool set as its card showed. It is ready to use.` }),
+                                    output: "Each tool is set as its card showed. It is ready to use." }),
     save: (body) => Promise.resolve({ files: (body.files as Record<string, string>[]).map((f) => ({ ceiling: "ro", ...f })) }),
     detail: () => Promise.resolve({ name: plugin.name, secrets: plugin.secrets }),
     ...world,

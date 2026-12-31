@@ -743,11 +743,19 @@ build_images() {
   env ${1:-} BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build console sentinel smokescreen || return 1
 }
 
+# COMPOSE'S PROGRESS WHEN NO ONE WATCHES IT. To a pipe or a log file (a script, `| tee`, a CI run) compose prints a line for every layer it pulls and every
+# state each container passes through: thousands of lines to scroll past before the line this script says. With no terminal on stdout the pull is told
+# `--quiet` and the start `COMPOSE_PROGRESS=quiet`; what this script says, and any error compose raises, is still printed. At a terminal nothing changes.
+# Asked once, here: inside `$(...)` fd 1 is the substitution's own pipe, so a `[ -t 1 ]` in these two would say "no terminal" at a terminal too.
+if [ -t 1 ]; then STDOUT_IS_TTY=1; else STDOUT_IS_TTY=0; fi
+quiet_pull() { [ "$STDOUT_IS_TTY" -eq 1 ] || printf '%s' '--quiet'; }
+quiet_up()   { [ "$STDOUT_IS_TTY" -eq 1 ] || printf '%s' 'COMPOSE_PROGRESS=quiet'; }
+
 # A release's counterpart of `build_images`: the same three services, one per image, pulled by the digests the compose file names, then
 # tagged the way a build tags them (`alias_images`). `$1` is as for `build_images`.
 pull_images() {
-  # shellcheck disable=SC2086  # $1 is one optional NAME= word or nothing, as in build_images
-  env ${1:-} docker compose pull console sentinel smokescreen || return 1
+  # shellcheck disable=SC2086,SC2046  # $1 is one optional NAME= word or nothing, as in build_images; quiet_pull is one flag or nothing
+  env ${1:-} docker compose pull console sentinel smokescreen $(quiet_pull) || return 1
   alias_images || return 1
 }
 
@@ -974,7 +982,8 @@ update() {
   printf '%s' "$digest" | grep -Eq '^[0-9a-f]{64}$' || update_back "copying the database"
   echo "  starting ${new:0:12} (it migrates the database; waits for every service to report healthy)"
   bash deploy/keep-logs.sh "$(compose_project)" || true
-  docker compose up -d --remove-orphans --wait --wait-timeout 600 || update_back "starting the new version" "$digest"
+  # shellcheck disable=SC2046  # quiet_up is one NAME=value word or nothing
+  env $(quiet_up) docker compose up -d --remove-orphans --wait --wait-timeout 600 || update_back "starting the new version" "$digest"
   say OK "updated ${UPDATE_FROM:0:12} -> ${new:0:12}; ./install.sh doctor checks it"
 }
 
@@ -1062,7 +1071,8 @@ main() {
   bash deploy/keep-logs.sh "$(compose_project)"
   # --remove-orphans: an upgrade takes away the containers of services this compose file no longer has (a removed service's container crash-looped
   # on after one). It removes containers of this project only, never a volume or an image (tests/deploy/test_remove_orphans.py).
-  docker compose up -d --remove-orphans --wait --wait-timeout 600 \
+  # shellcheck disable=SC2046  # quiet_up is one NAME=value word or nothing
+  env $(quiet_up) docker compose up -d --remove-orphans --wait --wait-timeout 600 \
     || die "the stack did not come up healthy" "docker compose $(project_flag)ps; then $(project_env)./install.sh logs <the unhealthy one>"
 
   echo "  checking the result"

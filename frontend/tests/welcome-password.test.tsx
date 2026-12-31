@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PresenceAsk } from "../src/kernel/shell/PresenceAsk";
 import { PRESENCE_FIELD } from "../src/kernel/lib/presence";
-import { PASSWORD_ASKS } from "../src/kernel/ui/PasswordStep";
 import Welcome from "../src/surfaces/welcome/Welcome";
 
 const typed = ["owner", "typed", "this"].join("-");
@@ -56,7 +55,7 @@ describe("the first-run steps after their grace has ended", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Send a test message" }));
     expect((await screen.findByTestId("presence-action")).textContent).toBe("Use qwen3.8 on Ollama as your chat model");
     const sheet = within(screen.getByRole("dialog"));
-    fireEvent.change(sheet.getByLabelText(PASSWORD_ASKS), { target: { value: typed } });
+    fireEvent.change(sheet.getByLabelText("Password"), { target: { value: typed } });
     fireEvent.click(sheet.getByRole("button", { name: "Continue" }));
     expect((await screen.findByTestId("test-reply")).textContent).toContain("qwen3.8 answered");
     expect(saves.at(-1)).toEqual({ values: { "models.chain": ["ollama-local/qwen3.8"] }, [PRESENCE_FIELD]: typed });

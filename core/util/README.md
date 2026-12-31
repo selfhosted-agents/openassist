@@ -17,6 +17,7 @@ Rules for an editor:
   `TERM_GRACE_S`) so `restart: unless-stopped` restarts it. It checks only THIS service, never its dependencies, and only
   in a service container.
 - **`stayed.py`** is the one rule for whether a run's calls stayed on this machine (`events.on_machine`).
+- **`stack.py`** names this stack's compose project and its console container, for a command a page or a report prints; never a bare `openassist`.
 - `shared_file.py` makes a SQLite file the other services' uids can also write, inside a container.
 
 Tests: `tests/util/`, `tests/repo/test_suite_isolation.py`.

@@ -172,6 +172,39 @@ def test_the_install_settles_the_group_the_host_address_and_the_bridge_before_th
     assert 'OPENASSIST_OLLAMA_BIND_IP: "${OPENASSIST_OLLAMA_BIND_IP:-}"' in compose, "the console reads it from its environment"
 
 
+def _stdout_is(tmp_path: Path, call: str, *, terminal: bool) -> str:
+    """`call` run in install.sh sourced, with its stdout a terminal (a pty) or a pipe, and what it printed."""
+    argv = ["bash", "-c", f'source "$1"; {call}', "oa-test", str(REPO / "install.sh")]
+    env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(tmp_path)}
+    if not terminal:
+        return subprocess.run(argv, capture_output=True, text=True, check=True, env=env).stdout
+    import pty
+    try:
+        master, slave = pty.openpty()
+    except OSError:
+        pytest.skip("this machine hands out no pty")
+    try:
+        subprocess.run(argv, stdout=slave, check=True, env=env)
+        return os.read(master, 4096).decode()            # read with the slave still open: closing it first drops what was written
+    finally:
+        os.close(master)
+        os.close(slave)
+
+
+def test_compose_is_asked_for_no_progress_only_when_stdout_is_not_a_terminal(tmp_path):
+    """A pipe or a log file gets one line per layer; a person at a terminal keeps the live progress. Asked once at load, since inside `$(...)` fd 1 is never a terminal."""
+    show = 'echo "pull=[$(quiet_pull)] up=[$(quiet_up)]"'
+    assert _stdout_is(tmp_path, show, terminal=False).strip() == "pull=[--quiet] up=[COMPOSE_PROGRESS=quiet]"
+    assert _stdout_is(tmp_path, show, terminal=True).strip() == "pull=[] up=[]"
+
+
+def test_the_release_pull_and_the_start_carry_those_words_and_the_build_does_not():
+    text = (REPO / "install.sh").read_text(encoding="utf-8")
+    assert "docker compose pull console sentinel smokescreen $(quiet_pull)" in text
+    assert text.count("env $(quiet_up) docker compose up -d --remove-orphans --wait --wait-timeout 600") == 2, "the first start and the update's"
+    assert "quiet_pull" not in text[text.index("build_images() {"):text.index("quiet_pull() {")], "a build's output is what a failed build is read from"
+
+
 def _note_ollama(tmp_path: Path, *, curl: str | None, env_line: str = "", **env: str):
     """`note_ollama` alone: install.sh sourced, with a `curl` shim standing in for the host's Ollama. With `curl=None` the PATH holds only `grep` and `cut`."""
     fakes = tmp_path / "bin"

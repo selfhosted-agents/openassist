@@ -52,7 +52,7 @@ def test_it_is_refused_until_a_host_is_approved(store):
 @pytest.mark.parametrize("free,enrolled,refusal", [
     (True, True, None),
     (True, False, "needs a key"),
-    (False, True, "pricebook"),
+    (False, True, "has no price for"),
 ])
 def test_an_approved_host_admits_the_routers_auto_only_with_a_key_and_a_free_declaration(
         store, free, enrolled, refusal):

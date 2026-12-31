@@ -251,11 +251,11 @@ def configured_urls() -> list[str]:
 
 
 def providers_at_host(url: str) -> list[str]:
-    """The slugs of the catalog rows that answer at this URL's host now, each at `resolve_base_url`'s address (an approved one wins over the shipped one): who already points at it.
-    Empty when the URL or the catalog or the store cannot be read."""
+    """The slugs of the catalog rows that answer at this URL's host and port now, each at `resolve_base_url`'s address (an approved one wins over the shipped one): who already points at it.
+    The port counts: a second program on `host.docker.internal:3001` is not the one on `:8765`. Empty when the URL or the catalog or the store cannot be read."""
     try:
-        host = _host_port(url)[1]
-        return [row["slug"] for row in catalog() if row.get("slug") and (there := resolve_base_url(row["slug"], None, row)) and _host_port(there)[1] == host]
+        where = _host_port(url)[1:]
+        return [row["slug"] for row in catalog() if row.get("slug") and (there := resolve_base_url(row["slug"], None, row)) and _host_port(there)[1:] == where]
     except NotAdmitted:
         return []
 
@@ -565,16 +565,14 @@ def assert_model_is_priced(model: str) -> None:
     """Priced: refuse a model with no rate in `core/cost/pricebook.json`, before any request naming
     it is built. The recorded cost is the ledger's whole claim. hostd's `reserve()` asks this same
     function first, so the sentence is the same whichever door refused.
+
+    The sentence is the owner's, on the chat's own line: what happened and the one tick that fixes it. An unpriced model given a
+    silent cheap tier is worse than a run that did not happen (the cost would read 0.00 because nobody could price it, not because it
+    was free), so the only way on is the owner's own "Free" on the provider's row, which puts that statement on a card.
     """
     if estimate_cost(model, 1, 1) is None:
-        raise NotAdmitted(
-            f"{model!r} is not in `core/cost/pricebook.json`, so this call could not be "
-            f"metered honestly, and it is refused before the request is built. An unpriced "
-            f"model given a silent cheap tier is worse than a run that did not happen: the "
-            f"cost reads 0.00 because nobody could price it, not because it was free. Either "
-            f"add the model's rates to the book, or — if this endpoint really does cost you "
-            f"nothing — re-enrol it with `--free`, which puts that statement on a card for "
-            f"you to approve and records the zero as yours.")
+        raise NotAdmitted(f"OpenAssist has no price for {model}, so it did not call it. "
+                          f"If it costs nothing, tick Free on its row in Models.")
 
 
 def _assert_metered_call_is_accountable(slug: str, model: str,

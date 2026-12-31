@@ -21,7 +21,7 @@ function backSoonest(chain?: ChainHealth | null): ChainMember | null {
   return cooling.sort((a, b) => (a.unavailable_until_ms ?? 0) - (b.unavailable_until_ms ?? 0))[0] ?? null;
 }
 
-export function ModelPick({ model, onModel, chain, models, modelsError, onRetry, chainError, sheetOnly, open, onOpenChange }: {
+export function ModelPick({ model, onModel, chain, models, modelsError, onRetry, chainError, sheetOnly, open, onOpenChange, autoMode }: {
   model: string;
   onModel: (id: string) => void;
   /** The menu without the pill, opened from outside (`open`, `onOpenChange`): a card in the thread asks for it, and it is then the sheet: there is no pill to hang a popover from. */
@@ -34,6 +34,8 @@ export function ModelPick({ model, onModel, chain, models, modelsError, onRetry,
   modelsError?: string | null;
   onRetry?: () => void;
   chainError?: string | null;
+  /** The conversation is in the Auto mode (how much runs unasked): the pill then never says "Auto" of the model, so two chips side by side do not read the same. */
+  autoMode?: boolean;
   /** The chat-top spelling; kept for the callers that pass it. The menu's own link is the one way to Models. */
   compact?: boolean;
 }) {
@@ -51,12 +53,14 @@ export function ModelPick({ model, onModel, chain, models, modelsError, onRetry,
   const short = (id: string) => (narrow ? memberSlug(id)[1].split("/").pop()!.split(":")[0]! : memberSlug(id)[1]);
   /* A MEMBER THAT WOULD BE ASKED FIRST BUT HAS NEVER ANSWERED IS NOT NAMED (`answeredBy`): Auto is then Auto, and "nobody answers now" is only for a chain that has no member to ask. */
   /* A FAILED LAST TRY IS SAID ON THE PILL when nobody answers now, even of a member that answered before and is asked first again: the failure is not only in the title. */
+  /* BESIDE THE AUTO MODE THE MODEL IS NOT CALLED "AUTO": the mode's own button sits next to this pill, and two chips that read "Auto" are two different things said in one word. */
+  const auto = autoMode ? "Your models" : "Auto";
   const label = model !== AUTO_MODEL ? short(model)
-    : failedLast ? "Auto · last try failed"
-    : autoHead ? (narrow ? short(autoHead) : `Auto · ${short(autoHead)}`)
-    : chain?.answers_now ? "Auto"
-    : back ? (wait > 0 ? `Busy, ${waitWords(wait)}` : `Auto · ${short(back.model)}`)
-    : chainRead ? "Auto · nobody answers now" : "Auto";
+    : failedLast ? `${auto} · last try failed`
+    : autoHead ? (narrow || autoMode ? short(autoHead) : `Auto · ${short(autoHead)}`)
+    : chain?.answers_now ? auto
+    : back ? (wait > 0 ? `Busy, ${waitWords(wait)}` : autoMode ? short(back.model) : `Auto · ${short(back.model)}`)
+    : chainRead ? `${auto} · nobody answers now` : auto;
   /* THE PILL NAMES WHO IS ASKED FIRST, and says in a sentence who answers if that one fails again (the chain's own note), so the label is where the next message goes. */
   const title = chainError ? `the chain did not load: ${chainError}`
     : `this conversation's model: ${model === AUTO_MODEL ? (autoHead ?? "Auto") : model}${model === AUTO_MODEL && chain?.note ? `. ${chain.note}` : ""}`;

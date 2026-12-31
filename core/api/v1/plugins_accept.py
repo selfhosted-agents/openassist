@@ -82,20 +82,21 @@ def _tap(row, *, conn, approval_id: int, take: Callable[[dict], accept.Accepted]
     except InstallError as exc:
         return _failed(str(exc))
     if done.space:
-        return {"status": "installed", "connect": [], "output": f"The space {done.name} is installed. It runs no code and installed no connector."}
+        return {"status": "installed", "connect": [], "output": "It runs no code and installed no connector."}
     loaded = _loaded(done)
     connect = [{key: value for key, value in dataclasses.asdict(flow).items() if value} for flow in done.connect]
     # A flow that could not start is in `connect` with its own sentence, which the card draws once; saying it here too printed it twice.
     waiting = " ".join(f"Connect {flow.name} to finish: the {'link' if flow.url else 'sign-in'} is on the card." for flow in done.connect if flow.url or flow.levels)
     held = f"{', '.join(done.held_back)} stayed at Ask: an Allow on a tool that changes or sends waits for its warning to be confirmed." if done.held_back else ""
-    return {"status": "installed", "connect": connect, "output": f"{done.name} {then} {held} {loaded} {waiting}".replace("  ", " ").strip()}
+    return {"status": "installed", "connect": connect, "output": f"{then} {held} {loaded} {waiting}".replace("  ", " ").strip()}
 
 
 def accept_the_install(row, *, conn, db_path, approval_id: int, decided_by: str, installs: Installs,
                        redirect_uri: str = "", postures: dict[str, tuple[Posture, bool]] | None = None) -> dict:
     """`postures` is what the owner's own tap carried: a position and its confirmation for each tool they chose on the card, and no other part of the
     request is read. The console holds each to the rules of `effects.chosen`."""
-    then = "is installed, each tool set as you chose on its card." if postures else "is installed, each tool set as its card showed."
+    # THE CARD'S PAGE ALREADY SAYS "<Title> is installed": this line carries what that does not, and never says it again under the slug.
+    then = "Each tool is set as you chose on its card." if postures else "Each tool is set as its card showed."
     return _tap(row, conn=conn, approval_id=approval_id, then=then, take=lambda inputs: accept.accept(
         job=inputs["job"], card_id=approval_id, shown=inputs["plugin"], by=decided_by, installs=installs, postures=postures,
         **collaborators(db_path, redirect_uri)))
@@ -105,7 +106,7 @@ def accept_the_update(row, *, conn, db_path, approval_id: int, decided_by: str, 
                       redirect_uri: str = "") -> dict:
     """The tap on an update's card: the plugin is written at the new pin and each tool keeps the position the owner gave it. The failing rules of the spaces that read it start over."""
 
-    return _tap(row, conn=conn, approval_id=approval_id, then="is updated, each tool where you had put it.", take=lambda inputs: accept.accept_update(
+    return _tap(row, conn=conn, approval_id=approval_id, then="Each tool is where you had put it.", take=lambda inputs: accept.accept_update(
         job=inputs["job"], card_id=approval_id, shown=inputs["plugin"], installs=installs, landed=lambda plugin: rearm_rules_of(db_path, plugin),
         **update_collaborators(db_path, redirect_uri)))
 

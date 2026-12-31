@@ -118,7 +118,7 @@ def _source(plugin: str, grant: Grant, reserved: Iterable[Parts], within: Sequen
     _off_the_system(plugin, src, written)
     if not all(len(written) > len(_parts(home)) and _under(written, _parts(home)) for home in within):
         raise Refused("mount_outside_home", f"{plugin}: on Docker Desktop a connector can only be given a folder inside your home folder "
-                                            f"({' and '.join(within)}); {src!r} is not")
+                                            f"({' and '.join(within)}), and {src!r} is not in it. Choose a folder inside your home folder.")
     if any(_overlap(form, held) for form in (written, resolved) for held in reserved):
         raise Refused("mount_reserved", f"{plugin}: {src!r} is, holds or sits under a place the engine or OpenAssist keeps its own state")
     if any(_in_a_private_place(form, within) for form in (written, resolved)):

@@ -250,3 +250,73 @@ def test_did_lines_say_how_many_of_a_tools_runs_failed_and_count_only_what_ran(d
     db.commit()
     assert presenter.did_lines(db, "t-did") == ["ran a shell command ×3, 1 failed"]
     assert presenter.did_by_trace(db, ["t-did", "t-none"]) == {"t-did": ["ran a shell command ×3, 1 failed"]}
+
+
+def _seed_failed_run(conn, trace_id: str, *, status: str = "error") -> None:
+    conn.execute(
+        "INSERT INTO runs (trace_id, task, adapter, started_ts, status, ns, tier, memory_used, model)"
+        " VALUES (?, 'q', 'provider:ollama-local', 1, ?, 'work', 'cheap', ?, 'qwen3:4b')",
+        (trace_id, status, json.dumps([{"path": "MEMORY.md", "reason": "head"}])))
+    conn.commit()
+
+
+@pytest.mark.parametrize("status", ["error", "refused"])
+def test_a_turn_that_ended_before_any_request_left_does_not_say_it_sent_memory(db, status):
+    """The doctor said "no connection opened; nothing was sent" while the thread said "sent MEMORY.md to qwen3:4b": the line is for a request that left."""
+    _seed_failed_run(db, "t-never-left", status=status)
+    assert presenter.did_lines(db, "t-never-left") == []
+
+
+def test_a_failed_turn_whose_prompt_did_leave_still_says_what_it_sent(db):
+    """A chain member that was sent the prompt and failed is a call that left (`SENT_STATUS`); a member passed over unasked is not."""
+    _seed_failed_run(db, "t-left")
+    db.execute("INSERT INTO events (trace_id, span_id, kind, ts, status, provider, model) VALUES ('t-left', 's1', 'model_skip', 1, 'failed', 'ollama-local', 'qwen3:4b')")
+    _seed_failed_run(db, "t-passed")
+    db.execute("INSERT INTO events (trace_id, span_id, kind, ts, status, provider, model) VALUES ('t-passed', 's2', 'model_skip', 1, 'skipped', 'ollama-local', 'qwen3:4b')")
+    db.commit()
+    assert presenter.did_lines(db, "t-left") == ["sent MEMORY.md to qwen3:4b"]
+    assert presenter.did_lines(db, "t-passed") == []
+
+
+def test_a_turn_that_ended_in_error_after_a_model_answered_still_says_what_it_sent(db):
+    _seed_failed_run(db, "t-answered-then-failed")
+    db.execute("INSERT INTO events (trace_id, span_id, kind, ts, status, provider, model) VALUES ('t-answered-then-failed', 's3', 'model_call', 1, 'ok', 'ollama-local', 'qwen3:4b')")
+    db.commit()
+    assert presenter.did_lines(db, "t-answered-then-failed") == ["sent MEMORY.md to qwen3:4b"]
+
+
+def _closing_row(conn, trace_id: str, *, status: str = "error", timings: str | None = None) -> None:
+    """The `model_call` row `AgentLoop._terminal` writes to close a run: no tokens, the run's ending as its status."""
+    conn.execute("INSERT INTO events (trace_id, span_id, kind, ts, status, provider, model, on_machine, timings) VALUES (?, ?, 'model_call', 2, ?, 'ollama-local', 'qwen3:4b', 1, ?)",
+                 (trace_id, f"end-{trace_id}", status, timings))
+    conn.commit()
+
+
+def test_the_row_that_closes_a_failed_turn_is_not_a_call_that_left_when_it_says_the_prompt_never_did(db):
+    """Every failed turn ends on a `model_call` row of status `error`, so counting that row as a call said "sent MEMORY.md" over a request that never left."""
+    _seed_failed_run(db, "t-closed-unsent")
+    _closing_row(db, "t-closed-unsent", timings='{"sent":false}')
+    _seed_failed_run(db, "t-closed-sent")
+    _closing_row(db, "t-closed-sent")                                    # a lone model that failed after it was sent the prompt: its ending is the only record
+    _seed_failed_run(db, "t-closed-odd")
+    _closing_row(db, "t-closed-odd", timings="not json")                  # a row nobody can read says nothing, so it stays a call, as it was
+    assert presenter.did_lines(db, "t-closed-unsent") == []
+    assert presenter.did_lines(db, "t-closed-sent") == ["sent MEMORY.md to qwen3:4b"]
+    assert presenter.did_lines(db, "t-closed-odd") == ["sent MEMORY.md to qwen3:4b"]
+
+
+def test_a_member_that_was_sent_the_prompt_still_says_it_when_the_ending_says_nothing_left(db):
+    """The ending is bookkeeping: a member the chain sent the prompt to is its own row, and the sentence counts it."""
+    _seed_failed_run(db, "t-mixed")
+    db.execute("INSERT INTO events (trace_id, span_id, kind, ts, status, provider, model) VALUES ('t-mixed', 's9', 'model_skip', 1, 'failed', 'ollama-local', 'qwen3:4b')")
+    _closing_row(db, "t-mixed", timings='{"sent":false}')
+    assert presenter.did_lines(db, "t-mixed") == ["sent MEMORY.md to qwen3:4b"]
+
+
+def test_a_connectors_tool_is_named_by_its_connectors_title_and_never_by_its_wire_name(db):
+    for span, tool in (("c1", "mcp__filesystem__read_text_file"), ("c2", "mcp__filesystem__read_text_file"), ("c3", "mcp__google-workspace__get_message"), ("c4", "frobnicate")):
+        db.execute("INSERT INTO events (trace_id, span_id, kind, ts, tool, status, allowed) VALUES ('t-mcp', ?, 'tool_call', 1, ?, 'ok', 1)", (span, tool))
+    db.commit()
+    lines = presenter.did_lines(db, "t-mcp")
+    assert lines == ["used Filesystem: read text file ×2", "used Google Workspace: get message", "used frobnicate"]
+    assert "mcp__" not in " ".join(lines)

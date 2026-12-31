@@ -18,7 +18,7 @@ import { Tabs } from "../src/surfaces/spaces/Tabs";
 import { ApiError } from "../src/kernel/lib/api";
 import type { Approval } from "../src/kernel/lib/approvaltypes";
 import { errorText, failedAs, notSaved, saidOf } from "../src/kernel/ui/feedback";
-import { PASSWORD_ASKS } from "../src/kernel/ui/PasswordStep";
+import { PASSWORD_ASKS, PasswordStep } from "../src/kernel/ui/PasswordStep";
 import PresenceSheet from "../src/kernel/ui/PresenceSheet";
 import { noticesOf, SystemNotices } from "../src/surfaces/chat/SystemNotice";
 import served from "./fixtures/wire/ask-act-cards.json";
@@ -678,10 +678,16 @@ describe("one card for the file, the Ask card and the password sheet", () => {
   });
 
   describe("the password sheet", () => {
-    it("draws its sentence once, and the field keeps it as its label (defect 10)", () => {
+    it("says its sentence once, to the eye and to a reader, and the field is labelled Password (defect 10)", () => {
       render(<PresenceSheet action="Turn on the task refresh_cache" said={null} onAnswer={() => {}} />);
-      const seen = screen.getAllByText(PASSWORD_ASKS).filter((el) => !el.classList.contains("sr-only"));
-      expect(seen).toHaveLength(1);
+      expect(screen.getAllByText(PASSWORD_ASKS)).toHaveLength(1);
+      expect(document.body.textContent!.split(PASSWORD_ASKS).length - 1).toBe(1);
+      expect(screen.getByLabelText("Password")).toBeTruthy();
+    });
+
+    it("keeps the card's own field labelled with the sentence, as the card draws it", () => {
+      render(<PasswordStep verbLabel="Allow once" busy={false} onSubmit={() => {}} onCancel={() => {}} />);
+      expect(screen.getAllByText(PASSWORD_ASKS)).toHaveLength(1);
       expect(screen.getByLabelText(PASSWORD_ASKS)).toBeTruthy();
     });
 

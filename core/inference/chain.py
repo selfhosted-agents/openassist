@@ -22,6 +22,7 @@ from core.inference.model import (MAX_RETRY_AFTER_S, SLOW, ChatResult, ModelUnav
                              TURN_MAX_RETRY_AFTER_S, prefill_allowance_s, provider_error_line)
 from core.security import metered as metered_mod
 from core.types import PASSED_OVER_STATUS, SENT_STATUS, Event, new_id, now_ms
+from core.inference import proxy_refusal
 from core.inference import refusal as refusal_mod
 from core.inference import router as router_mod
 from core.inference import resolve as resolve_mod
@@ -315,14 +316,16 @@ TOO_LONG = "This conversation is too long for the models in the chain. Send /com
 TOO_LONG_ELSEWHERE = " This conversation is too long for the other models in the chain: send /compact to shorten it, then ask again."
 
 
-def exhausted_say(tried: list[tuple[Member, str, int | None]], *, now: int) -> tuple[str, str]:
+def exhausted_say(tried: list[tuple[Member, str, int | None]], *, now: int, proxy_down: bool = False, sent: bool = False) -> tuple[str, str]:
     """`(sentence, detail)` for a turn nobody answered. The sentence never names a status, model or seconds,
     so a stored one cannot go stale; only a refused key names its provider, since the owner must go change
-    it."""
+    it. `proxy_down` is hostd's word that the vault's proxy did not take the connection for a member: the models are not what failed, and the line and its detail say so.
+    `sent` is whether any member was sent the prompt: "nothing was sent" is said of the whole turn only when none was, and a proxy that failed beside a member that was sent is said of
+    that attempt alone."""
     small = [r.startswith(TOO_SMALL) for _m, r, _u in tried]
     if any(small) and not all(small):
         # THE MEMBERS THAT WERE ASKED SAY WHAT HAPPENED, and the ones passed over for their size say what to do: a model that was never sent the request is not "busy".
-        asked, detail = exhausted_say([t for t, was_small in zip(tried, small, strict=True) if not was_small], now=now)[0], exhausted_line(tried, now=now)
+        asked, detail = exhausted_say([t for t, was_small in zip(tried, small, strict=True) if not was_small], now=now, proxy_down=proxy_down, sent=sent)[0], exhausted_line(tried, now=now)
         return asked + TOO_LONG_ELSEWHERE, detail
     many = len(tried) > 1
     which = "Every model" if many else "This model"
@@ -341,6 +344,8 @@ def exhausted_say(tried: list[tuple[Member, str, int | None]], *, now: int) -> t
         sentence = f"{' and '.join(names)} refused this machine. Settings → Models says why."
     elif waits:
         sentence = f"{which} is busy right now."
+    elif proxy_down and not sent and all(r.startswith(("unreachable", attempt_mod.ENDPOINT_DOWN)) for r in reasons):
+        sentence = proxy_refusal.down_says()
     elif all(r.startswith(("unreachable", attempt_mod.ENDPOINT_DOWN)) for r in reasons):
         sentence = f"{'No model could be' if many else 'This model could not be'} reached. Check that it is running."
     elif reasons and all(r == refusal_mod.NO_ACCESS for r in reasons):
@@ -352,7 +357,10 @@ def exhausted_say(tried: list[tuple[Member, str, int | None]], *, now: int) -> t
         sentence = f"{which} took too long to answer. Try again."
     else:
         sentence = "No model could answer just now." if many else "This model could not answer just now."
-    return sentence, exhausted_line(tried, now=now)
+    return sentence, exhausted_line(tried, now=now) + (
+        "" if not proxy_down else
+        " — the vault's proxy did not answer for one attempt, which opened no connection" if sent else
+        " — the vault's proxy did not answer, so no connection opened and nothing was sent")
 
 
 def _after_the_wait(member: Member, waited_s: float, exc: ModelUnavailable) -> str:
@@ -423,6 +431,8 @@ class ChainClient:
         self._skips: list[dict] = []
         #: Every member the LAST call sent the prompt to, whatever came of it: asked once even when a rate limit was waited out and it was asked again.
         self._asked: list[Member] = []
+        #: Whether ANY try of the last call left for an endpoint, a try waited out and tried again included (`prompt_left`).
+        self._left = False
         self._turn_lines: dict[str, str] = {}
         #: A member the gate refused is recorded once per turn, not on every call.
         self._noted: set[str] = set()
@@ -467,6 +477,10 @@ class ChainClient:
         if any(measure is False for measure in said):
             return False
         return None if any(measure is None for measure in said) else True
+
+    def prompt_left(self) -> bool:
+        """Whether the last call sent the prompt to any member, whatever came of it: false only when every member was passed over or failed before the wire."""
+        return self._left
 
     def wall_out(self) -> None:
         """Mark this sibling as reaped by its caller's deadline: `stopped()` now reads True, so no further
@@ -519,6 +533,7 @@ class ChainClient:
         keyless = refusal_mod.refused(cooling, now)
         tried: list[tuple[Member, str, int | None]] = []
         unreached: dict | None = None        # the last proxy refusal, kept for the owner's screen when no member answered
+        proxy_down = False                   # hostd could not reach the vault's own proxy for a member: said once, over the models, at the end
         # The shared pool: wall clock around each `client.chat()`, not the rate-limit wait. Only a fallback
         # spends it.
         pool_left = runtime_mod.chain_pool_s() if self.fallback else float("inf")
@@ -526,6 +541,7 @@ class ChainClient:
         floor_s = runtime_mod.chain_floor_s()
         asked_first = False
         self._asked = []
+        self._left = False
         down = self._down.begin_call()
         members = list(self.members)
         for position, (member, client, refusal) in enumerate(members):
@@ -592,6 +608,7 @@ class ChainClient:
                     result = client.chat(self._for(member, messages), model=member.model,
                                          **{**kw, "first_token_s": member_first_s})
                 except ModelUnavailable as exc:
+                    self._left = self._left or not exc.before_send
                     cold_mod.settle(member, answered=False, resident=exc.status == SLOW and not exc.before_send)
                     asked_ms += int((time.monotonic() - attempt_began) * 1000)
                     # A load is not the pool's to pay: else a cold head would leave the pool under its floor.
@@ -623,6 +640,7 @@ class ChainClient:
             reason, falls, dead = classify(exc.status, exc.account, by_hostd=exc.by_hostd, guard_down=exc.guard_down)
             until = None
             unreached = getattr(exc, "unreached", None) or unreached
+            proxy_down = proxy_down or bool(getattr(exc, "proxy_down", False))
             if reason == SIGN_IN_EXPIRED:
                 exc.human = sign_in_expired_say(member)
                 mark_failed(self.conn, member, reason=reason, dead=False, retry_after_s=0.0, line=exc.human)
@@ -659,8 +677,8 @@ class ChainClient:
                        attempts=attempts, sent=not exc.before_send,
                        latency_ms=asked_ms + int(round(float(
                            (waited or {}).get("waited_s") or 0) * 1000)))
-        sentence, detail = exhausted_say(tried, now=self._clock())
-        raise ModelUnavailable(detail, human=sentence, unreached=unreached)
+        sentence, detail = exhausted_say(tried, now=self._clock(), proxy_down=proxy_down, sent=self._left)
+        raise ModelUnavailable(detail, human=sentence, unreached=unreached, proxy_down=proxy_down and not self._left, before_send=not self._left)
 
     def _reading_s(self, client, member: Member, messages: list[dict], kw: dict) -> float:
         """What a model on this machine is given to read the request before its first word (`model.prefill_allowance_s`), for the loop's own answer only: a side call's wait

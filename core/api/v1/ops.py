@@ -22,6 +22,7 @@ from core.api.v1.runs import contract_versions
 from core.jobs import chainstate as chainstate_mod
 from core.jobs.scheduler import liveness as liveness_mod
 from core.security import metered as metered_mod
+from core.util import stack
 from core import runtime as runtime_mod
 from core.jobs.scheduler import ready as ready_mod
 from core.obs import api_store as client_errors_store
@@ -121,7 +122,7 @@ def disk_check(free: int) -> dict:
 def backup_check(at: float | None, now: float) -> dict:
     """The newest backup's age, from `core.db.backup.backup.last_at`; none is a `warn` that says so."""
     fix = ("Settings › Data: Back up, or in the install folder: "
-           "OPENASSIST_PROJECT=openassist bash deploy/backup.sh < passphrase.txt (the passphrase on standard input)")
+           f"OPENASSIST_PROJECT={stack.project()} bash deploy/backup.sh < passphrase.txt (the passphrase on standard input)")
     if at is None:
         return _check("backup", "Last backup", WARN, "no backup yet", fix)
     days = int(max(now - at, 0) // 86_400)

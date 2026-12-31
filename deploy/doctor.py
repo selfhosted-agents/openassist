@@ -380,7 +380,11 @@ def _ollama_fix(p: Probe, port: int, said: str) -> str:
         return "./install.sh (it sets the proxy's host address), then: docker compose up -d --wait smokescreen"
     if p.platform() == "darwin":
         return ollama_reach.mac_fix()
-    return ollama_reach.linux_fix(docker_bridge_ip(p), port) + " (or a firewall such as ufw drops the containers: allow the bridge)"
+    bridge = docker_bridge_ip(p)
+    fix = ollama_reach.linux_fix(bridge, port) + " (or a firewall such as ufw drops the containers: allow the bridge)"
+    paste = ollama_reach.linux_paste(bridge, port)
+    # THE SAME FIX AS COMMANDS TO PASTE, when the bridge's address is known: no placeholder to fill in, and no comment on a line (a `#` is an argument to some shells).
+    return fix + ("\nTo paste on this machine:\n" + "\n".join(paste) if paste else "")
 
 
 def docker_bridge_ip(p: Probe) -> str | None:
@@ -627,7 +631,10 @@ def run(p: Probe, out=None) -> int:
         for result in said if isinstance(said, list) else [] if said is None else [said]:  # None: nothing to say here (`check_window` with no model)
             print(f"{result.level:<5} {result.name:<13} {result.detail}", file=out)
             if result.fix:
-                print(f"{'':<5} {'':<13} fix: {result.fix}", file=out)
+                first, *rest = result.fix.split("\n")
+                print(f"{'':<5} {'':<13} fix: {first}", file=out)
+                for line in rest:                       # a fix that is commands to paste: one per line, each indented under the first
+                    print(f"{'':<5} {'':<13}      {line}", file=out)
             failed = failed or result.level == FAIL
         if check is check_docker and said.level == FAIL:
             break

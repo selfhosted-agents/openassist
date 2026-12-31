@@ -11,7 +11,9 @@ public address is never put in the sentence (`BIND_ENV`). The sentence is cut at
 
 from __future__ import annotations
 
-__all__ = ["USUAL_BRIDGE", "DEFAULT_PORT", "CODE", "BIND_ENV", "linux_fix", "mac_fix", "unreachable"]
+import ipaddress
+
+__all__ = ["USUAL_BRIDGE", "DEFAULT_PORT", "CODE", "BIND_ENV", "DROP_IN", "linux_fix", "linux_paste", "mac_fix", "unreachable"]
 
 #: What `host.docker.internal` usually is on Docker Engine's default bridge: said as usual, never as fact, when nothing says the real one.
 USUAL_BRIDGE = "172.17.0.1"
@@ -28,6 +30,27 @@ def linux_fix(bridge: str | None = None, port: int = DEFAULT_PORT) -> str:
     return (f"Ollama listens on 127.0.0.1, which the containers cannot reach: run sudo systemctl edit ollama, type two lines, [Service] and "
             f"Environment=OLLAMA_HOST={at}, then sudo systemctl restart ollama, and run the CLI as OLLAMA_HOST={at} ollama. "
             f"Every container on this machine can then reach Ollama; the local network cannot")
+
+
+#: The systemd drop-in the paste block writes: next to Ollama's own unit, never over it, so an Ollama update leaves it alone.
+DROP_IN = "/etc/systemd/system/ollama.service.d/openassist.conf"
+
+
+def linux_paste(bridge: str | None, port: int = DEFAULT_PORT) -> list[str]:
+    """The fix as commands to paste on the machine, one per line and nothing else on a line: no comment (a `#` is an argument to the owner's zsh) and no
+    placeholder to fill in. They write the two lines of a systemd override and restart Ollama. Empty unless `bridge` is an IPv4 address: it goes into a
+    root shell, so a value that is anything else is never printed."""
+    try:
+        address = ipaddress.IPv4Address(bridge or "")
+        at = f"{address}:{int(port)}"
+    except ValueError:
+        return []
+    if not address.is_private or address.is_loopback or address.is_unspecified:
+        return []                                      # never every interface (0.0.0.0), never a public address: Ollama has no login
+    return ["sudo mkdir -p " + DROP_IN.rsplit("/", 1)[0],
+            f"printf '[Service]\\nEnvironment=\"OLLAMA_HOST={at}\"\\n' | sudo tee {DROP_IN}",
+            "sudo systemctl daemon-reload",
+            "sudo systemctl restart ollama"]
 
 
 def mac_fix() -> str:

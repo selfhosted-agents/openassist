@@ -52,7 +52,7 @@ export function TimezoneItem({ row, save }: { row: Setting; save: Save }) {
     <Item id="set-timezone" data-spec="assistant.tz" title="Time zone" desc="Memory's days, quiet hours and tasks on your zone follow this. The daily spend limit still resets at midnight UTC."
       below={<>
         {here && here !== saved && row.choices.includes(here)
-          ? <p className="m-0 mt-1"><Button ghost size="xs" disabled={busy} onClick={() => put(here)}>{`Use this browser's zone (${here})`}</Button></p> : null}
+          ? <p className="m-0 mt-1"><Button size="xs" disabled={busy} onClick={() => put(here)} title="Sets the zone to the one this browser is in">{`Use this browser's zone (${here})`}</Button></p> : null}
         {draft !== null && typed.trim() && !known
           ? <p id={`${list}-why`} className="m-0 mt-1 text-meta text-fg-dim">{`"${typed.trim()}" is not a zone this machine knows. Pick one from the list, such as Europe/London.`}</p> : null}
         <Said text={said?.text ?? null} bad={said?.bad} plain />

@@ -11,7 +11,7 @@ from __future__ import annotations
 import contextlib
 import functools
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from datetime import UTC, datetime
 from typing import Any
 
@@ -22,6 +22,7 @@ from core.api.v1._base import _conn, guarded
 from core.views import reads
 from core.api.v1.ledger import plugin_activity
 from core.api.v1.plugins_install import card_pending
+from core.api.v1.spaces import space_route
 from core.clients import hostd as hostd_client
 from core.db import migrate as migrations
 from core.plugins.adapters import checked, policystore
@@ -80,10 +81,21 @@ def _activity(request: Request, names: Collection[str]) -> dict[str, Activity]:
                            (refused[name].at_ms, refused[name].tool) if name in refused else None) for name in names}
 
 
+def _spaces(request: Request) -> Callable[[], Collection[str]]:
+    """The names a space is installed under (the checked list's and the drafts'): a space is installed through a connector's card and is no connector. Names that cannot be read
+    are none, and this page still draws."""
+    def read() -> Collection[str]:
+        try:
+            return space_route(request.app.state.openassist_db).names()
+        except StoreError:
+            return ()
+    return read
+
+
 def _pages(request: Request, wired: dict[str, Any]) -> Pages:
     return Pages(store=wired["store"], listed=listed_of(wired), health=wired["health"], vault=wired["vault"], skills=wired["skills"],
                  denied=_denied(), refusals=wired["refusals"], runtimes=wired["runtimes"], changes=wired["changes"],
-                 admitted=wired.get("admitted"))
+                 admitted=wired.get("admitted"), spaces=_spaces(request))
 
 
 @guarded.get("/plugins/checked")
