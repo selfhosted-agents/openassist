@@ -50,6 +50,7 @@ WALLS = (
     (bearers.assert_a_placeholder_bearer_is_refused,),
     (network.assert_the_room_has_no_route_out,),
     (network.assert_the_vault_reaches_the_internet_only_through_its_smokescreen,),
+    (network.assert_the_vaults_smokescreen_survives_a_restart,),
     (network.assert_the_channels_service_holds_no_secret_and_reaches_only_the_chat_hosts,),
     (network.assert_the_edges_smokescreen_refuses_a_private_address,),
     (rooms.assert_a_room_reaches_only_its_specs_hosts,),

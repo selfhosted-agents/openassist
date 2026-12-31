@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+import time
 
 from . import kit as J
 
@@ -110,6 +112,31 @@ def assert_the_vault_reaches_the_internet_only_through_its_smokescreen() -> None
     J.say("the vault cannot reach the edge's proxy", seen["edge_proxy"] != "connected", seen["edge_proxy"])
     J.say("from the vault, an unlisted host is refused by smokescreen", "407" in seen["unlisted"], seen["unlisted"])
     J.say("from the vault, a provider host is not refused", "407" not in seen["provider"], seen["provider"])
+
+
+
+def passed_the_proxy(seen: str) -> bool:
+    """A probe's answer that went through smokescreen to the host: the host answered (any status), or smokescreen answered for it with a
+    gateway error (502, 503 or 504: the host was allowed but not reached). A refusal (407) or no answer at all (a transport error: refused,
+    unresolved, timed out) is not."""
+    return seen.startswith("answered") or bool(re.search(r"Tunnel connection failed: 50[234]\b", seen))
+
+
+def assert_the_vaults_smokescreen_survives_a_restart() -> None:
+    """A restarted smokescreen writes its merged list to `/tmp` again: with no mode, a scratch image's tmpfs comes back root's 0755."""
+    J.compose("restart", "smokescreen", timeout=120)
+    health = ""
+    for _ in range(60):
+        health = (J.compose("ps", "--format", "{{.Health}}", "smokescreen", check=False, timeout=30).stdout or "").strip()
+        if health == "healthy":
+            break
+        time.sleep(2)
+    J.say("smokescreen is healthy again after a restart", health == "healthy", health)
+    logs = J.compose("logs", "--no-color", "smokescreen", check=False, timeout=60)
+    J.say("a restarted smokescreen can write its list to /tmp",
+          logs.returncode == 0 and "permission denied" not in (logs.stdout or "").lower(), (logs.stderr or "").strip()[-160:])
+    seen = str((J.last_json(J.in_vault(_PROXY_PROBE, timeout=90)) or {}).get("provider"))
+    J.say("after the restart, a provider host is reached through smokescreen", passed_the_proxy(seen), seen)
 
 
 #: The environment names that hold a value and read as a bearer, key or secret (an emptied base-image variable holds nothing).
