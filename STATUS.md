@@ -9,7 +9,7 @@ by the maintainer), **tests** (automated tests only) or **no** (not working yet)
 
 | Feature | Proof | Limit |
 |---|---|---|
-| Chat with Claude through an OpenAI-compatible adapter, streamed | live | Some answers come back doubled, from the adapter |
+| Chat through a custom OpenAI-compatible endpoint, streamed | live | Some answers come back doubled, from that endpoint |
 | Read a file and summarise it | live | |
 | Web search, with the source | live | |
 | Multi-step plan | live | Slow to start |
