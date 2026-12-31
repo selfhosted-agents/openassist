@@ -145,3 +145,13 @@ def test_the_channels_wall_counts_a_named_secret_with_a_value_and_not_an_emptied
     monkeypatch.setattr(os, "environ", {"GPG_KEY": "", "DISCORD_BOT_TOKEN": "x", "PATH": "/bin"})
     assert eval(journey.network._HELD, {"os": os}) == ["DISCORD_BOT_TOKEN"]  # noqa: S307
     assert "ENV GPG_KEY=\n" in (REPO / "deploy" / "openassist.Dockerfile").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("seen, ok", [
+    ("answered 401", True), ("answered", True), ("Tunnel connection failed: 502 Bad Gateway", True), ("Tunnel connection failed: 504 Gateway Timeout", True),
+    ("Tunnel connection failed: 407 Proxy Authentication Required", False), ("[Errno 111] Connection refused", False),
+    ("[Errno -2] Name or service not known", False), ("timed out", False), ("None", False),
+])
+def test_a_probe_passed_the_proxy_only_when_something_answered_through_it(journey, seen, ok):
+    """A restarted smokescreen that is still down answers nothing: a transport error must not read as a pass because it lacks 407."""
+    assert sys.modules["journey.network"].passed_the_proxy(seen) is ok
