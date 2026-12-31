@@ -5,9 +5,9 @@ The folder is data. It may hold `MEMORY.md`, `memory/YYYY-MM-DD.md`, `memory/are
 `INDEX.md` is generated here.
 
 Refused whole before any write (`ImportRefused`, every reason named): no `MEMORY.md`; too many or too large notes; a head over
-`head_bytes`; a secret- or ID-shaped line (`file:line`, never the line); a file name opening with a verb; over `import_held`
-held lines. A line shaped like an order (`domain.instruction`), or a heading or `question` opening with a verb, is held
-(`pending.IMPORT_KIND`). A new note keeps only structural frontmatter; the rest of its words become `[imported]` claims.
+`head_bytes`; a secret- or ID-shaped line (`file:line`, never the line); over `import_held` held lines. A line shaped like an
+order (`domain.instruction`), or a heading or `question` opening with a verb, is held (`pending.IMPORT_KIND`); a note named
+like an order is left out and listed. A new note keeps only structural frontmatter; the rest of its words become `[imported]` claims.
 
 Additive only: a standing claim is left, a restatement is added beside it as `- ⚠ <claim>`, anything else appended;
 nothing is struck or rewritten. Claims are labelled `[imported]` unless already weaker. A snapshot is taken first and every
@@ -47,6 +47,8 @@ QUESTIONS_FILE = "questions.json"
 ACTOR = "owner:import"
 #: How much of a held line the report shows; the whole line is held.
 HELD_TEXT = 200
+#: What the preview says of a held line that was too long to read (`instruction.too_long`); the line is held cut.
+_LONG = "a line too long to check, held: "
 LAYERS = ("head", "areas", "people", "days")
 _NOTE_NAME = re.compile(r"[^/\\]+\.md\Z", re.IGNORECASE)
 #: What an area or person note may be called: its name is printed in the registry every turn reads.
@@ -63,7 +65,8 @@ _STRUCTURAL = ("as_of", "volatility", "aliases", "tags")
 _HEAD_STRUCTURAL = ("as_of", "volatility")
 _AS_OF = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
 _WORD = re.compile(r"[a-z]{1,12}\Z")
-_TAG = re.compile(r"\w[\w'.-]{0,29}\Z")
+#: A tag or alias: one word of letters and digits (the Hangul fillers look blank), with at most one inner hyphen or apostrophe.
+_TAG = re.compile(r"(?=.{1,30}\Z)[^\W_\u115f\u1160\u3164\uffa0]+(?:['-][^\W_\u115f\u1160\u3164\uffa0]+)?\Z")
 _SEQ_ITEM = re.compile(r"[ \t]*-[ \t]+(.*)\Z")
 #: ID numbers a note has no business holding: government ID shapes, card numbers, nine-plus digits.
 _ID_SHAPES = (
@@ -187,7 +190,7 @@ def _read(source: Path, cap: dict[str, int]) -> tuple[list[_Note], list[str], li
                 refusals.append(f"{rel}: a note's file name is lowercase letters, digits and hyphens (the registry "
                                 "prints it every turn); rename it")
             elif layer in ("areas", "people") and instruction.shaped(name[:-3].replace("-", " "), label=True):
-                refusals.append(f"{rel}: the file name reads like an instruction; rename it")
+                skipped.append(f"{rel}: the file name reads like an instruction; rename it to bring it in")
             else:
                 try:
                     notes.append(_Note(rel, layer, _normalized(path.read_bytes().decode("utf-8"))))
@@ -234,7 +237,7 @@ def _clean(key: str, values: list[str]) -> list[str]:
         return values if len(values) == 1 and _AS_OF.match(values[0]) else []
     if key == "volatility":
         return values if len(values) == 1 and _WORD.match(values[0].lower()) else []
-    return [v for v in values if _TAG.match(v) and not instruction.shaped(v.replace("-", " "), label=True)]
+    return [v for v in values if _TAG.match(v) and not instruction.shaped(re.sub(r"[-_.]", " ", v), label=True)]
 
 
 def _is_its_name(note: _Note, title: str) -> bool:
@@ -304,7 +307,8 @@ def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportRepor
             return
         label = lineage_mod.weakest([lineage_mod.of(source), lineage_mod.IMPORTED])
         if ordered or instruction.shaped(fact) or instruction.shaped(said):
-            plan.held.append((number, fact if ordered or instruction.shaped(fact) else whole, label))
+            held = fact if ordered or instruction.shaped(fact) else whole
+            plan.held.append((number, held[:instruction.MAX_LINE] + "…" if instruction.too_long(held) else held, label))
             return
         beside = [(t, n) for t, n in standing if claimtext.restates(t, fact, pct)]
         text = f"{MARK} {fact}" if beside else fact
@@ -365,7 +369,11 @@ def _left_in_place(note: _Note, number: int, bare: str, seen: set[str], report: 
             or (heading and (bare == folder.MEMORY_HEADING or (bare.startswith("# ") and _is_its_name(note, bare[2:]))))):
         return
     text = _fact(_HEADING_MARK.sub("", bare, count=1) if heading else _BULLET.sub("", bare, count=1))
-    flag = f", and it reads like an order: {text[:HELD_TEXT]}" if instruction.shaped(text, label=heading) else ""
+    flag = ""
+    if instruction.too_long(text):
+        flag = f", and it is too long to check: {text[:HELD_TEXT]}"
+    elif instruction.shaped(text, label=heading):
+        flag = f", and it reads like an order: {text[:HELD_TEXT]}"
     report.skipped.append(f"{note.rel}:{number}: text in a note that already exists{flag}")
 
 
@@ -466,8 +474,9 @@ def run(conn: sqlite3.Connection, source: Path, *, apply: bool = True,
     held = sum(len(plan.held) for plan in plans)
     if held > cap["import_held"]:
         files = sorted(((len(plan.held), plan.rel) for plan in plans if plan.held), reverse=True)
-        refusals.append(f"{held} lines read like orders; memory.import_held is {cap['import_held']}, the most one import "
-                        f"holds, so this folder needs a look before it comes in: "
+        refusals.append(f"{held} lines read like orders; the most one import holds is {cap['import_held']}, so this folder "
+                        f"needs a look before it comes in (to raise the limit, set memory.caps.import_held in routing.json, "
+                        f"the overlay in the policy folder): "
                         + ", ".join(f"{rel} {n}" for n, rel in files[:10]) + (f" and {len(files) - 10} more" if len(files) > 10 else ""))
     if refusals:
         raise ImportRefused(refusals)
@@ -477,7 +486,8 @@ def run(conn: sqlite3.Connection, source: Path, *, apply: bool = True,
         row["files"] += 1
         row["added"] += len(plan.adds)
         row["held"] += len(plan.held)
-        report.held += [f"{plan.rel}:{number}: {text[:HELD_TEXT]}" for number, text, _label in plan.held]
+        report.held += [f"{plan.rel}:{number}: {_LONG if instruction.too_long(text) else ''}{text[:HELD_TEXT]}"
+                        for number, text, _label in plan.held]
         row["present"] += plan.present
         row["conflicts"] += plan.conflicts
         row["skipped"] += plan.skipped

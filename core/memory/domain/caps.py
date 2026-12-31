@@ -67,7 +67,7 @@ DEFAULTS: Mapping[str, int] = MappingProxyType({
     "import_file_bytes": 262144,
     "import_tar_bytes": 16777216,
     "import_conflicts_listed": 50,
-    "import_held": 20,
+    "import_held": 50,
 })
 
 
