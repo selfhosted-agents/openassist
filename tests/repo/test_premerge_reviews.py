@@ -139,7 +139,7 @@ def test_a_head_without_the_current_master_is_refused_before_anything_else_and_o
     monkeypatch.setattr(premerge, "_co_authors", lambda pr, name: [claude])
     calls.merge()                                                  # master has not moved: GitHub squashes that head
     merged = [c for c in calls.ran if c[:3] == ("gh", "pr", "merge")]
-    assert merged == [("gh", "pr", "merge", "7", "--squash", "--admin", "--match-head-commit", HEAD,
+    assert merged == [("gh", "pr", "merge", "7", "--squash", "--match-head-commit", HEAD,
                        "--subject", "t (#7)", "--body", f"b\n\n{claude}\n")]
     assert not any(c[:2] == ("git", "push") for c in calls.ran), "GitHub lands it; nothing is pushed from here"
 

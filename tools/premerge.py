@@ -5,10 +5,10 @@ pr-text.yml sweeps a PR in CI, but GitHub gives a fork's PR no secrets, so there
 the PR's title and body (what the squash commit is made from), each commit's message, and the PR's files, swept by
 master's `deploy/no-identity.py`. The PR's files are fetched and read, never run.
 
-After the guards below, `--merge` has GitHub squash the PR (`gh pr merge --squash --admin`, bound to the checked head
-commit), so the PR shows as merged and `master` gets one commit per PR. The author is the maintainer; every
-`Co-authored-by` in the PR's commits (Claude's included) is kept, at no-reply addresses only. `--admin` is the
-maintainer's bypass of the ruleset's approval, which an owner cannot give their own PR; these guards stand in for it.
+After the guards below, `--merge` has GitHub squash the PR (`gh pr merge --squash`, bound to the checked head commit),
+so the PR shows as merged and `master` gets one commit per PR. The author is the maintainer; every `Co-authored-by` in
+the PR's commits (Claude's included) is kept, at no-reply addresses only. There is no bypass: GitHub's ruleset (green
+checks, threads resolved, CodeQL) judges the merge too, and these guards run before it.
 
 Guards, each a refusal:
 - run from a clean `master` equal to `origin/master`, with no untracked Python under tools/ or deploy/, so the sweep that
@@ -276,7 +276,7 @@ def merge(pr: str, view: dict, head: str, master: str, env: dict[str, str], with
     body = "\n".join([view["body"].strip(), "", *_co_authors(pr, author)]).strip() + "\n"
     if not _sweep(f"{subject}\n\n{body}", "the squash commit's message", env):
         raise Refused("the squash commit's message is not clean")
-    _run("gh", "pr", "merge", pr, "--squash", "--admin", "--match-head-commit", head, "--subject", subject, "--body", body)
+    _run("gh", "pr", "merge", pr, "--squash", "--match-head-commit", head, "--subject", subject, "--body", body)
     landed = _run("gh", "pr", "view", pr, "--json", "mergeCommit", "--jq", ".mergeCommit.oid")
     print(f"merge: PR #{pr} (head {head[:12]}) squashed onto master as {landed[:12] or 'unknown: read the PR'}")
 
