@@ -36,6 +36,40 @@ def fresh_db(path: Path | str) -> sqlite3.Connection:
     return migrations.connect(target)
 
 
+#: `OPENASSIST_TEST_CLOCK=HH:MM` sets every test's wall clock to that time today (`set_wall_clock`, wired in `tests/conftest.py`). It is
+#: how a test that pairs "N minutes ago" with today's day is found at any hour of the day instead of in the half hour after midnight:
+#: `OPENASSIST_TEST_CLOCK=00:05 make test FOCUS=tests/jobs`; `tests/repo/test_wall_clock_edge.py` runs the files with that shape so.
+WALL_CLOCK_ENV = "OPENASSIST_TEST_CLOCK"
+
+
+def set_wall_clock(monkeypatch, at: str):
+    """The wall clock the product reads says `at` (`HH:MM`, today in the owner's zone) from now on, and runs on from there; returns that moment.
+
+    The product reads two clocks that agree outside a test: `time.time()` (`core.types.now_ms`, every row's `created_ms`) and
+    `clock.memory_day`'s own `datetime.now` (the owner's day, `folder.today()`). Both move, or a row "30 minutes ago" is dated by
+    one clock and filed under a day by the other. It keeps ticking, not frozen: a loop that waits on `time.time()` ends, and a
+    row `ago_min=30` is older than the idle window by the time the job reads it, not equal to it."""
+    import time
+    from datetime import datetime
+
+    from core.memory.adapters import clock
+    from core.settings import tz as tz_mod
+
+    hour, minute = (int(part) for part in at.split(":"))
+    real_time = time.time
+    start = datetime.fromtimestamp(real_time(), tz_mod.owner_zone()).replace(hour=hour, minute=minute, second=0, microsecond=0)
+    offset = start.timestamp() - real_time()
+    monkeypatch.setattr(time, "time", lambda: real_time() + offset)
+
+    class Wall(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.fromtimestamp(time.time(), tz)
+
+    monkeypatch.setattr(clock, "datetime", Wall)
+    return start
+
+
 def join_threads_started_since(already_running: set, timeout_s: float = 60.0,
                                named: tuple[str, ...] | None = None) -> None:
     """Every thread started since `already_running` was taken has ended (only those called one of
