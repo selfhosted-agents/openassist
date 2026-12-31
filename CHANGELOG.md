@@ -36,6 +36,10 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - The model catalog no longer has a bridge row. An endpoint saved under it keeps its address, key, free tick and approval,
   and now shows as a Custom OpenAI-compatible endpoint, which sends no images. The FAQ and First run list the supported
   providers, which are tested, and where to get access.
+- First-run polish: Allow on a card that is fully in view is live without a scroll, and a box part out of sight says so instead of "longer than its box";
+  "until you revoke it" is readable on the blue button. Models opens by naming the model that answers chat and explains Auto. The Filesystem card says
+  "You pick a folder next". Phone tab rows show whole tabs with a chevron where more wait. Persona counts only the tone and instructions and says so,
+  and the setup test line says whether the tool test passed before "Chat is ready."
 
 ### Fixed
 - A restore names the step that failed and prints its phases. A slow service no longer ends it as "the extraction failed" before the

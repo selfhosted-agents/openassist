@@ -16,7 +16,7 @@ import { Said } from "../../kernel/ui/feedback";
 import type { Save, Setting, SettingsPayload } from "../settings/parts";
 import { ChainRow } from "../../kernel/ui/ChainRow";
 import { JOBS, JobRow } from "./JobRow";
-import { firstClause, type Providers as Catalog, type Role } from "./parts";
+import { AUTO_LINE, firstClause, leadLine, type Providers as Catalog, type Role } from "./parts";
 import { EmbedderRow, type EmbedderHealth } from "./EmbedderRow";
 import { NoMainModel } from "./MainModel";
 import { Providers } from "./Providers";
@@ -93,7 +93,7 @@ export default function Models() {
   /* A clause of the lever's help, the rest kept as the line's title. */
   const help = (row: Setting) => ({ note: firstClause(row.help), titleAttr: row.help });
   return (
-    <Page title="Models" subtitle="Which model does each job, and where your words go. API keys, FreeLLMAPI, Ollama or a custom endpoint.">
+    <Page title="Models" subtitle={leadLine(answering)}>
       <div className="flex flex-col gap-8">
         <Loaded resource={settings} skeleton={4} skeletonShape="row">
           {() => (<>
@@ -110,6 +110,7 @@ export default function Models() {
               </Section>
             ) : null}
             <Section id="who-answers" title="Who answers now" note="Each job, the model that answers it right now, and why. Change a job below.">
+              {answering.length || chosen.data?.offers?.length ? <p data-testid="auto-line" className="m-0 text-meta text-fg-dim">{AUTO_LINE}</p> : null}
               <ChosenNotes chosen={chosen.data ?? null} changed={() => { settings.reload(); roles.reload(); resolved.reload(); chosen.reload(); }} />
               <RoleTable rows={answering} save={save} />
             </Section>

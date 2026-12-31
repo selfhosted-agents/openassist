@@ -25,6 +25,12 @@ const fieldsOf = (d: PersonaRead): Fields => ({ name: d.name, you: d.you, tone: 
 const PREVIEW_AFTER_MS = 300;
 const same = (a: Fields, b: Fields) => a.name === b.name && a.you === b.you && a.tone === b.tone && a.rules === b.rules;
 
+/** What the count is of: the tone and the standing instructions, which are the whole of `PERSONA.md`. The name and what it calls you ride on every turn too, a few tokens
+ *  more that the count leaves out, so the line names the fields it counts and never says "your persona" adds none. */
+function fieldsAdd(tokens: number): string {
+  return tokens > 0 ? `Your tone and instructions add about ${tokens} tokens to every turn` : "Your tone and instructions are empty, so they add nothing to a turn";
+}
+
 /** One sample of how a chat opens, from the name and the form of address as typed. A blank form of address says nothing: it never becomes "the owner". */
 export function sampleGreeting({ name, you }: Pick<Fields, "name" | "you">): string {
   const who = name.trim() || BLANK.name;
@@ -112,8 +118,8 @@ function Editor({ doc, reload }: { doc: PersonaRead; reload: () => void }) {
           <p data-testid="persona-tone" className="m-0 mt-2 line-clamp-3 whitespace-pre-wrap text-meta text-fg-dimmer [overflow-wrap:anywhere]">Tone: {draft.tone.trim()}</p>
         ) : null}
         <p className="m-0 mt-3 text-meta text-fg-dimmer">{
-          unread ? `Your changes could not be counted, so this is the saved persona: about ${doc.tokens} tokens on every turn.`
-            : `Your persona adds about ${shown.tokens} tokens to every turn.`}</p>
+          unread ? `Your changes could not be counted, so this is the saved count. ${fieldsAdd(doc.tokens)}.`
+            : `${fieldsAdd(shown.tokens)}.`}</p>
       </aside>
       </div>
       {doc.cut ? (

@@ -1,7 +1,7 @@
 /* What the Models page's rows share: the chain's health, the roles `GET /models/roles` sends, a
  * provider's listing and `GET /providers`' rows, and two helpers that read a model's name. Lever shapes stay
  * in Settings' parts. */
-import type { WindowFacts } from "../../kernel/lib/words";
+import { memberSlug, type WindowFacts } from "../../kernel/lib/words";
 
 export type Member = {
   model: string; available: boolean; answers_now: boolean;
@@ -130,3 +130,17 @@ export function firstClause(help: string): string {
 
 export { memberSlug, providerWord, standing, troubleWords, windowWords } from "../../kernel/lib/words";
 export type { WindowFacts } from "../../kernel/lib/words";
+
+/** The page's first line: which model answers chat now (the head of the chat row of `GET /models/resolved`), and that every other model on the page is a fallback or a helper.
+ *  Before that read has come, or where it failed, the line says what the page is for. */
+export function leadLine(rows: readonly { role: string; answers: string[] }[]): string {
+  const providers = "Providers: API keys, FreeLLMAPI, Ollama or a custom endpoint.";
+  const chat = rows.find((row) => row.role === "chat");
+  if (!chat) return `Which model does each job, and where your words go. ${providers}`;
+  const rest = "the other models are fallbacks and helpers.";
+  return chat.answers.length ? `${memberSlug(chat.answers[0]!)[1]} answers your chat; ${rest} ${providers}`
+    : `No model answers your chat yet, so choose one below; ${rest} ${providers}`;
+}
+
+/** Said once where "auto" first appears on the page (the offers and the table below it): a job nobody set is not left empty. */
+export const AUTO_LINE = "Auto means you have not set that job, so a default answers, taken from the models you chose. The Why column says which.";

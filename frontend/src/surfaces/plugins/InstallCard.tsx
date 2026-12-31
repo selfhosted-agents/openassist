@@ -23,7 +23,7 @@ import { pageOf, useAgain } from "./again";
 import { CardView, useSections, type Switches, type Tokens } from "./CardView";
 import { ConnectStep } from "./ConnectStep";
 import { emptyPicks, FolderInput, named, SavedFolders, type Picks, type Saved } from "./FolderInput";
-import { allowReason, alsoCancelled, needsWarning, NOT_INSTALLED, PASTE_TOKEN, PICK_A_FOLDER, SAVING, tokenKept, tokenNotKept, unsaved, openEvery, titleOf, UNREADABLE, WITHDRAWN, wordsOf, cap } from "./words";
+import { allowReason, alsoCancelled, needsWarning, NOT_INSTALLED, PASTE_TOKEN, PICK_A_FOLDER, PICK_NEXT, SAVING, tokenKept, tokenNotKept, unsaved, openEvery, titleOf, UNREADABLE, WITHDRAWN, wordsOf, cap } from "./words";
 import type { InstallJob as Job, Posture } from "./types";
 
 type Out =
@@ -243,7 +243,8 @@ function Waiting({ row, card, job, reload, alongside }: { row: Approval; card: P
       {picker}
     </div>
   );
-  const folders = asked.files.length && !out ? { summary: named(picks) ? `${asked.files.length} folder${asked.files.length === 1 ? "" : "s"}` : "pick one", body: picker } : undefined;
+  const folders = out ? undefined : asked.files.length ? { summary: named(picks) ? `${asked.files.length} folder${asked.files.length === 1 ? "" : "s"}` : "pick one", body: picker }
+    : slotOf(card) ? { summary: PICK_NEXT.summary, body: <p className="m-0 text-body text-fg-dim">{PICK_NEXT.body}</p> } : undefined;
   /* The page that follows the tap: what was installed, how it starts, and where to go next, with the folder's save and the sign-in the tap left to do. */
   if (out?.kind === "installed") {
     const title = card.space ? card.space.title : titleOf(card.name);
