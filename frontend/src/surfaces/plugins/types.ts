@@ -123,6 +123,8 @@ export type Tool = {
   grant?: { level?: string; add?: string[] };
   /** Held Off for good by the checked list (`off_only`): no position but Off is ever written, so the page draws the lock and no switch. */
   off_only?: true;
+  /** Held at Ask for good (`ask_only`: a send to people, or the checked list's own hold): the console refuses an Allow, so the switch offers Ask and Off. */
+  ask_only?: true;
   /** A read at Allow: it has a Test (`POST /plugins/{name}/tools/{tool}/test`). Absent on every other tool. Its `form` is `fields` (`inputs`, every name an
    *  identifier) or `json` (the one JSON box: a name that is not an identifier, or too many fields or choices, is never drawn as a label). */
   testable?: true;

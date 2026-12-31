@@ -1,8 +1,10 @@
-/* The rail's foot, as the prototype draws it: the theme switch and ⌘K, and the tray's docking point above them. The prototype has no link light
+/* The rail's foot, as the prototype draws it: the theme switch and the search chord (⌘K, or Ctrl K off Apple's systems: `chordLabel`),
+ * and the tray's docking point above them. The prototype has no link light
  * at rest, so it draws only while the link is in trouble (degraded or down): the banner says the same and can be dismissed, and the light stays. */
 import { useShownLink, type LinkState } from "../lib/stream";
 import { Kbd } from "../ui/Kbd";
 import { LINK_GLYPH, linkWord } from "./LinkBanner";
+import { chordLabel } from "./chordLabel";
 import { togglePalette } from "./Palette";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -47,7 +49,7 @@ export function RailFoot() {
         ) : null}
         <button type="button" onClick={togglePalette} aria-label="Search pages and commands"
           className="ml-auto grid h-8 place-items-center rounded-in px-1.5 hover:bg-surface-3 active:bg-surface-3">
-          <Kbd>⌘K</Kbd>
+          <Kbd>{chordLabel("K")}</Kbd>
         </button>
       </div>
     </div>

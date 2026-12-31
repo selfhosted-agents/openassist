@@ -950,3 +950,21 @@ def test_negative_control_an_unrotated_log_is_caught():
         "unlimited": {"logging": {"driver": "json-file", "options": {"max-size": "-1", "max-file": "3"}}},
         "ok": {"logging": full},
     }) == ["none", "other_driver", "no_count", "unlimited"]
+
+
+def test_every_tmpfs_names_its_mode_so_a_restart_keeps_it_writable():
+    """With no mode, a tmpfs on an image without the folder (smokescreen is `FROM scratch`) is 1777 on the first start and root's
+    0755 after `docker restart`, so a non-root service can no longer write it (proxylist: open /tmp/acl.yaml: permission denied)."""
+    # Text, not YAML: the journey's files carry compose's own `!override` tag.
+    for path in (COMPOSE, *sorted((COMPOSE.parent / "deploy").glob("*.yml"))):
+        lines = [line.split("tmpfs:", 1)[1] for line in path.read_text(encoding="utf-8").splitlines()
+                 if re.match(r"\s*tmpfs:", line)]
+        bare = [t for line in lines for t in re.findall(r'"([^"]+)"', line) if "mode=" not in t]
+        assert bare == [], f"{path.name}: give each tmpfs a mode, e.g. /tmp:mode=1777: {bare}"
+        assert all(re.findall(r'"([^"]+)"', line) for line in lines), f"{path.name}: a tmpfs line this test cannot read"
+
+
+def test_a_connector_rooms_tmp_names_its_mode():
+    from core.rooms.adapters import recipe
+
+    assert "mode=" in recipe.TMP_OPTIONS and "mode=" in recipe.TMP_VOLUME_OPTIONS

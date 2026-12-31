@@ -693,3 +693,25 @@ def test_the_folders_a_plugin_was_given_are_named_for_the_model_with_where_they_
     said = folders.described(_grants(DOWNLOADS, NOTES))
     assert "/mnt/downloads (~/Downloads on the user's machine)" in said and "/mnt/notes (~/notes on the user's machine)" in said
     assert folders.described(()) == ""
+
+
+def test_a_call_with_only_bare_names_to_a_connector_that_holds_folders_is_the_models_spelling(world):  # noqa: F811
+    held = _attach(world, DOCS)
+    assert held.spelled_bare(CREATE_ISSUE, {"path": "todo.txt", "content": "x"}) is True
+    assert held.spelled_bare(CREATE_ISSUE, {"path": "/Users/example/elsewhere/todo.txt"}) is False, "an absolute path outside every folder is the owner's"
+    assert held.spelled_bare("mcp__other__write_file", {"path": "todo.txt"}) is False, "a tool this run does not hold names no folders"
+    none = _attach(world)
+    assert none.spelled_bare(CREATE_ISSUE, {"path": "todo.txt"}) is False, "with no folder given there is none to name, and the owner's Choose folders is right"
+
+
+def test_a_move_between_a_given_folder_and_a_bare_name_is_the_models_spelling_too(world):  # noqa: F811
+    """#124 review: the granted absolute argument did not make the call the owner's; only an absolute one outside the folders does."""
+    held = _attach(world, DOCS)
+    move = CREATE_ISSUE      # the one write tool this test connector holds: what is under test is the arguments
+    assert held.spelled_bare(move, {"source": "/mnt/docs/a.txt", "destination": "b.txt"}) is True
+    assert held.spelled_bare(move, {"source": "b.txt", "destination": "/mnt/docs/sub/a.txt"}) is True
+    assert held.spelled_bare(move, {"source": "/mnt/docs/a.txt", "destination": "/mnt/docs/b.txt"}) is False, "every path has its folder: nothing is bare"
+    assert held.spelled_bare(move, {"source": "/mnt/docs/a.txt", "destination": "/tmp/b.txt"}) is False
+    assert held.spelled_bare(move, {"source": "b.txt", "destination": "/tmp/b.txt"}) is False, "a path outside the folders stays the owner's"
+    assert held.spelled_bare(move, {"source": "/mnt/docs/a.txt", "destination": "~/b.txt"}) is False, "a home path that no folder holds stays the owner's"
+    assert folders.only_bare({"source": "/mnt/docs/a.txt", "destination": "b.txt"}) is False, "with no folder given there is none to name"

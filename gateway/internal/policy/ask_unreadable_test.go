@@ -86,10 +86,15 @@ func TestThePluginAskCardsTheConsoleClassifiesAreTheOnesThisGatewayFiles(t *test
 	for i, c := range fixture.Cases {
 		// tests/plugins/widgets.py: a send whose create_issue lists one argument. Its host is left out, since the shipped allowlist does
 		// not admit it and the plugin would be off; the console's classifier never reads the host.
+		// A send is never at Allow (#102), so the cases at Allow are the same tool as a write: the rule a call is filed under does not depend on which.
+		direction := "send"
+		if c.Posture == "allow" {
+			direction = "write"
+		}
 		widgets := &plugintest.Plugin{Name: fixture.Plugin, Postures: map[string]string{fixture.Tool: c.Posture},
 			Tools: []plugintest.Tool{
 				{Name: "get_me", ReadOnly: true},
-				{Name: fixture.Tool, Direction: "send", Properties: map[string]any{"title": map[string]any{"type": "string"}}},
+				{Name: fixture.Tool, Direction: direction, Properties: map[string]any{"title": map[string]any{"type": "string"}}},
 			}}
 		trace := "pac-" + string(rune('a'+i))
 		p, _ := shippedWithPlugins(t, widgets, plugintest.Time())

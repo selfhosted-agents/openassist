@@ -69,12 +69,20 @@ describe("the rail", () => {
     expect(screen.queryAllByRole("heading", { level: 4 })).toEqual([]);
   });
 
-  it("ends in the theme and ⌘K row, and the link light speaks only when the link is in trouble", () => {
+  it("ends in the theme and search row, and the link light speaks only when the link is in trouble", () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
     at("/today", <Rail views={VIEWS} />);
     const rail = screen.getByRole("navigation", { name: "mission control views" });
     expect(within(rail).getByRole("button", { name: /^Switch to (dark|light) mode$/ })).toBeTruthy();
     expect(within(rail).getByRole("button", { name: "Search pages and commands" }).textContent).toBe("⌘K");
     expect(within(rail).queryByLabelText(/^live updates/)).toBeNull();
+  });
+
+  it("names the search key Ctrl K on a Windows keyboard, which has no ⌘", () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
+    at("/today", <Rail views={VIEWS} />);
+    const rail = screen.getByRole("navigation", { name: "mission control views" });
+    expect(within(rail).getByRole("button", { name: "Search pages and commands" }).textContent).toBe("Ctrl K");
   });
 });
 

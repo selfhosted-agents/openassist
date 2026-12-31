@@ -15,7 +15,7 @@ from core.util import fingerprint as fingerprint_mod
 from core.security import route_binding
 from core.security.approval_card import CHANGED, UNVERIFIED, CardUnverified, ShownChanged, \
     _NOT_SHOWN, card_view
-from core.security.approval_kind import ONCE_ONLY_RULES, sealed_read
+from core.security.approval_kind import ONCE_ONLY_RULES, held_at_ask, sealed_read
 from core.security.rulewords import rule_name
 from core.types import now_ms
 from core.sessions import blocks as blocks_mod
@@ -216,6 +216,10 @@ def decide(conn: sqlite3.Connection, approval_id: int, decision: str, *, by: str
         raise ValueError("another space's connector takes Allow once, Deny or, for a read, Allow its reads in this chat"
                          if subject["rule"] == "SPACE:elsewhere" else
                          "a send to an address you did not type takes Allow once or Deny; a reply to it again asks again")
+    if scope in (*decision_mac.WIDENING, ALWAYS) and held_at_ask(subject["tool"], unknown=scope != ALWAYS):
+        # A tool its connector holds at Ask for good (a send to people): a yes is for this call, and no later call is covered by it. The sentinel writes no grant
+        # for one either, and "always" would set the tool to Allow, which `postures.set_posture` refuses.
+        raise ValueError("a connector tool that sends to people takes Allow once or Deny; the next one asks again")
     content = view["content"]
     if decision == "approved":
         if not view["verified"]:

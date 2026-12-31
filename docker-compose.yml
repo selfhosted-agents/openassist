@@ -365,7 +365,7 @@ services:
     # Its own uid, from deploy/uids.table; the gid is the shared `openassist` group.
     user: "65541:65532"
     read_only: true
-    tmpfs: ["/tmp"]
+    tmpfs: ["/tmp:mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
@@ -576,7 +576,7 @@ services:
     # Its own uid, from deploy/uids.table; the gid is the shared `openassist` group.
     user: "65543:65532"
     read_only: true
-    tmpfs: ["/tmp"]
+    tmpfs: ["/tmp:mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
@@ -637,7 +637,7 @@ services:
     pids_limit: 64
     user: "65548:65532"
     read_only: true
-    tmpfs: ["/tmp"]
+    tmpfs: ["/tmp:mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
@@ -719,7 +719,7 @@ services:
     cpus: 0.5
     pids_limit: 64
     read_only: true
-    tmpfs: ["/tmp"]
+    tmpfs: ["/tmp:mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
@@ -857,7 +857,7 @@ services:
     read_only: true
     # `/workspace` MOVED TO THE RUNNER. `bash` is no longer a local fork out of this
     # process, so this container has nothing under that name any more.
-    tmpfs: ["/tmp"]
+    tmpfs: ["/tmp:mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
@@ -918,7 +918,7 @@ services:
     # `fetch_source` brought and its unpacked tree: NousResearch/hermes-agent is a 96 MB tarball
     # that unpacks to 266 MB, so the folder is sized for a repo like it and the ceiling below
     # leaves room beside it (a tmpfs is charged to this container's memory as it fills).
-    tmpfs: ["/tmp", "/workspace:size=1g,uid=65533,gid=65532,mode=0770"]
+    tmpfs: ["/tmp:mode=1777", "/workspace:size=1g,uid=65533,gid=65532,mode=0770"]
     healthcheck:
       # THE SOCKET ITSELF, not a route: this process answers no HTTP, so the one thing a
       # healthcheck can ask it is whether the listener is up.
@@ -1011,7 +1011,7 @@ services:
     cpus: 0.5
     pids_limit: 64
     read_only: true
-    tmpfs: ["/tmp"]
+    tmpfs: ["/tmp:mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
@@ -1060,7 +1060,7 @@ services:
     cpus: 0.5
     pids_limit: 128
     read_only: true
-    tmpfs: ["/tmp"]
+    tmpfs: ["/tmp:mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped

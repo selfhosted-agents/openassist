@@ -1,12 +1,16 @@
 /* WHAT THE CHAT SAYS OF A TURN MUST BE WHAT THE TURN RECORDED.
  *
- * 1  an answer that claims a change under a turn that ran no tool says so, quietly, and never under a turn that ran a call.
+ * 1  an answer that claims a change under a turn that ran no tool says so, quietly, and never under a turn that ran a call that may have changed something. The kind of claim is compared with the kind
+ *    of call (#115): a write said as done after reads alone, and "I searched" with no web search, say so too.
  * 2  a model call that recorded nothing about where it ran is named under neither Left nor Stayed, counted as "not recorded", and drawn in no colour in the trace.
  * 3  the blocks under a trace agree with the trace: the control plane's own local thinking is a green row, so the Stayed block names it.
  * 4  a call that left through a router on this machine names who answered behind it, never Docker's alias for the Mac.
  * 5  the strip's "Used N tools" is the receipt's count of calls.
  * 6  a "[n]" with no source behind it is not drawn once the sources have been read.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +20,7 @@ vi.mock("../src/kernel/lib/api", async (real) => ({ ...(await real<object>()), a
 
 import type { SpanFrame, TraceStep } from "../src/contract/wire";
 import { leftWords, vendorOf } from "../src/surfaces/chat/Endpoint";
-import { claimsChange, NO_TOOL_CALLED, NO_TOOL_RAN, NoToolRan, printsCommand, showsNoToolRan } from "../src/surfaces/chat/NoToolRan";
+import { claimsChange, claimsSearch, claimsWrite, isReadCall, NO_SEARCH_RAN, NO_TOOL_CALLED, NO_TOOL_RAN, NoToolRan, noToolLine, ONLY_READS_RAN, printsCommand, showsNoToolRan } from "../src/surfaces/chat/NoToolRan";
 import { Receipt } from "../src/surfaces/chat/Receipt";
 import { Timeline } from "../src/surfaces/chat/Timeline";
 import { priceWord, receiptOf } from "../src/surfaces/chat/receiptFacts";
@@ -94,7 +98,144 @@ describe("a turn that ran no tool but says it changed something", () => {
       expect(showsNoToolRan(claim, [model(), call]), String((call as { status?: string }).status)).toBe(false);
     }
     expect(showsNoToolRan(claim, [model()])).toBe(true);
-    expect(showsNoToolRan(claim, [{ kind: "tool_call", tool: "memory_search" } as unknown as SpanFrame])).toBe(false);
+    expect(showsNoToolRan(claim, [{ kind: "tool_call", tool: "bash" } as unknown as SpanFrame])).toBe(false);
+    expect(showsNoToolRan(claim, [{ kind: "tool_call", tool: "a_tool_nobody_has_heard_of" } as unknown as SpanFrame])).toBe(false);
+  });
+});
+
+describe("a turn that only read but says it wrote", () => {
+  const READS = [tool("c1", "mcp__filesystem__list_directory"), tool("c2", "mcp__filesystem__search_files"), tool("c3", "mcp__filesystem__read_text_file")];
+
+  it("says only reads ran, under the tester's turn: three reads, then \"I've created todo.txt\"", () => {
+    const said = "I've created todo.txt in your /mnt/projects folder with three things for Monday. The file has been saved.";
+    expect(claimsWrite(said)).toBe(true);
+    expect(noToolLine(said, [model(), ...READS])).toBe(ONLY_READS_RAN);
+    render(<NoToolRan answer={said} rows={[model(), ...READS]} />);
+    const note = screen.getByTestId("no-tool-ran");
+    expect(note.textContent).toBe("Only reads ran in this turn, so nothing was changed.");
+    expect(note.className).not.toMatch(/text-stop|text-signal|text-here|bg-/);
+  });
+
+  it("is quiet once a call that is not a read ran, however it ended, and for a turn that is only reads when the answer claims no write", () => {
+    const said = "I wrote todo.txt for you.";
+    for (const call of [tool("w1", "mcp__filesystem__write_file"), tool("w2", "mcp__filesystem__write_file", { status: "needs_approval", allowed: 0 }),
+      tool("w3", "mcp__filesystem__edit_file", { allowed: 0, status: "denied" }), tool("w4", "bash"), tool("w5", "spawn"), tool("w6", "memory_write"),
+      tool("w7", "mcp__github__create_issue")]) {
+      expect(noToolLine(said, [model(), ...READS, call]), String(call.tool)).toBeNull();
+    }
+    expect(noToolLine("These files changed this week: notes.md and plan.md. /mnt/projects/notes.md was updated on Tuesday.", [model(), ...READS])).toBeNull();
+    expect(noToolLine("Here is what is in /mnt/projects: todo.txt, notes.md.", [model(), ...READS])).toBeNull();
+    expect(noToolLine("", [model(), ...READS])).toBeNull();
+  });
+
+  it("says only reads ran for the passive forms too: reads, then \"The line has been updated\"", () => {
+    for (const said of ["The line has been updated.", "The line has been edited as you asked.", "todo.txt has been successfully updated.", "Both files have been renamed.", "The old copy has been deleted."]) {
+      expect(claimsWrite(said), said).toBe(true);
+      expect(noToolLine(said, [model(), ...READS]), said).toBe(ONLY_READS_RAN);
+    }
+    for (const said of ["notes.md has been updated by Ana since Monday.", "The page has been updated since 3 December.", "That setting has been removed in v2.", "The file has been edited on Tuesday.",
+      "The README has been updated recently.", "The line was updated."]) {
+      expect(noToolLine(said, [model(), ...READS]), said).toBeNull();
+    }
+    expect(noToolLine("The line has been updated.", [model(), ...READS, tool("w1", "mcp__filesystem__edit_file")])).toBeNull();
+  });
+
+  it("counts the Browser connector's sealed reads as reads, so \"I created todo.txt\" after navigate and snapshot alone says only reads ran", () => {
+    const browsed = [model(), tool("b1", "mcp__browser__browser_navigate"), tool("b2", "mcp__browser__browser_snapshot")];
+    expect(noToolLine("I created todo.txt for you.", browsed)).toBe(ONLY_READS_RAN);
+    expect(noToolLine("I created todo.txt for you.", [...browsed, tool("f1", "mcp__filesystem__list_directory")])).toBe(ONLY_READS_RAN);
+    expect(noToolLine("I created todo.txt for you.", [...browsed, tool("b3", "mcp__browser__browser_click")]), "a click may have changed something").toBeNull();
+    expect(noToolLine("I created todo.txt for you.", [...browsed, tool("w1", "mcp__filesystem__write_file")])).toBeNull();
+  });
+
+  it("keeps its list of the Browser connector's reads equal to what the connector's checked entry seals as reads", () => {
+    const entry = JSON.parse(readFileSync(join(process.cwd(), "..", "config/plugins/checked/browser.json"), "utf8"));
+    const tools: Record<string, { direction: string }> = entry.block.servers.browser.tools;
+    expect(Object.keys(tools).length).toBeGreaterThan(10);
+    for (const [name, spec] of Object.entries(tools)) {
+      expect(isReadCall(`mcp__browser__${name}`), name).toBe(spec.direction === "read");
+    }
+  });
+
+  it("does not count a call that only loaded its tool as one that ran, and counts a memory read as a read", () => {
+    const loaded = tool("l1", "mcp__filesystem__write_file", { status: "loaded", allowed: null });
+    expect(noToolLine("I created todo.txt.", [model(), ...READS, loaded])).toBe(ONLY_READS_RAN);
+    expect(noToolLine("I saved todo.txt for you.", [model(), tool("m1", "memory_search")])).toBe(ONLY_READS_RAN);
+  });
+
+  it.each([
+    ["mcp__filesystem__read_text_file", true], ["mcp__filesystem__list_directory", true], ["mcp__filesystem__search_files", true], ["mcp__filesystem__get_file_info", true],
+    ["mcp__filesystem__directory_tree", true], ["mcp__google-workspace__search_gmail_messages", true], ["mcp__github__get_me", true],
+    ["memory_search", true], ["memory_read", true], ["web_search", true], ["web_fetch", true], ["tool_search", true],
+    ["mcp__filesystem__write_file", false], ["mcp__filesystem__move_file", false], ["mcp__filesystem__create_directory", false], ["mcp__github__create_issue", false],
+    ["mcp__google-workspace__send_gmail_message", false], ["mcp__browser__browser_click", false], ["bash", false], ["spawn", false], ["memory_write", false], ["", false], [undefined, false],
+  ])("is %s a read: %s", (name, read) => {
+    expect(isReadCall(name)).toBe(read);
+  });
+
+  it.each([
+    "I've created todo.txt in your Projects folder.", "I created the file and saved it.", "I successfully wrote the note.", "I just updated the line.", "The file has been saved.",
+    "I deleted the old copy.", "I have appended the three things.",
+  ])("claims a write: %s", (said) => {
+    expect(claimsWrite(said)).toBe(true);
+  });
+
+  it.each([
+    "These files changed this week: notes.md.", "notes.md was updated on Tuesday.", "todo.txt was created on 12 December.", "I can't write files in this mode.",
+    "I never saved anything.", "If I created a file it would be at /mnt/projects/todo.txt.", "To create it, tell me the name.", "I read three files and listed the folder.",
+    "I haven't updated anything.", "```\nI created a file\n```",
+  ])("claims no write: %s", (said) => {
+    expect(claimsWrite(said)).toBe(false);
+  });
+});
+
+describe("a turn that says it searched the web", () => {
+  it("says no web search ran when the answer says it searched and no web call is among the turn's calls, with nothing else run or with reads that ran", () => {
+    const said = "I've searched the web and found today's top stories: TechCrunch says Apple has a new laptop.";
+    expect(claimsSearch(said)).toBe(true);
+    expect(noToolLine(said, [model()])).toBe(NO_SEARCH_RAN);
+    expect(noToolLine(said, [model(), tool("c1", "memory_search")])).toBe(NO_SEARCH_RAN);
+    expect(noToolLine("I looked up the latest stable Python: 3.11.0, released October 24, 2022.", [model(), tool("c1", "mcp__filesystem__list_directory")])).toBe(NO_SEARCH_RAN);
+    render(<NoToolRan answer={said} rows={[model()]} />);
+    expect(screen.getByTestId("no-tool-ran").textContent).toBe("No web search ran in this turn, so none of this came from the web.");
+  });
+
+  it("is quiet once a web search, a page fetch or a browser call ran, whatever its end", () => {
+    const said = "I searched the web for today's top technology news.";
+    for (const call of [tool("c1", "web_search"), tool("c2", "web_fetch"), tool("c3", "web_search", { status: "needs_approval", allowed: 0 }),
+      tool("c4", "mcp__browser__browser_navigate"), tool("c5", "web_search", { allowed: 0, status: "denied" })]) {
+      expect(noToolLine(said, [model(), tool("r1", "memory_search"), call]), String(call.tool)).toBeNull();
+    }
+  });
+
+  it("does not count a browser call that loads no page: a turn that only closed the browser did not search", () => {
+    const said = "I searched the web for today's top technology news.";
+    expect(noToolLine(said, [model(), tool("b1", "mcp__browser__browser_close")])).toBe(NO_SEARCH_RAN);
+    for (const housekeeping of ["browser_close", "browser_resize", "browser_emulate_media", "browser_tabs"]) {
+      expect(noToolLine(said, [model(), tool("r1", "memory_search"), tool("b1", `mcp__browser__${housekeeping}`)]), housekeeping).toBe(NO_SEARCH_RAN);
+    }
+    for (const loads of ["browser_navigate", "browser_snapshot", "browser_click", "browser_take_screenshot"]) {
+      expect(noToolLine(said, [model(), tool("b1", "mcp__browser__browser_close"), tool("b2", `mcp__browser__${loads}`)]), loads).toBeNull();
+    }
+  });
+
+  it.each([
+    "I searched the web for it.", "I've looked it up: it is 3.15.", "I looked up the weather.", "I also searched online.", "I googled it and found three results.", "I just searched for that.",
+  ])("claims a search: %s", (said) => {
+    expect(claimsSearch(said)).toBe(true);
+  });
+
+  it.each([
+    "I searched your notes and found nothing.", "I searched through my memory.", "I searched the files in /mnt/projects.", "I can't search the web in this mode.",
+    "I haven't searched yet.", "I didn't search.", "I never searched.", "If I searched the web I would find it.", "Search the web for it and tell me.", "The search found three results.", "",
+  ])("claims no search: %s", (said) => {
+    expect(claimsSearch(said)).toBe(false);
+  });
+
+  it("keeps every earlier line as it was: no call and a claimed change, no call and a printed command", () => {
+    expect(noToolLine("I wrote the sentence to the file.", [model()])).toBe(NO_TOOL_RAN);
+    expect(noToolLine("```bash\necho hi > hi.txt\n```", [model()])).toBe(NO_TOOL_CALLED);
+    expect(noToolLine("Twelve times thirteen is 156.", [model()])).toBeNull();
   });
 });
 

@@ -48,6 +48,19 @@ def _what_ollama_has_loaded_is_not_remembered_between_tests():
 
 
 @pytest.fixture
+def clock_at(monkeypatch):
+    """`clock_at("00:05")`: the wall clock the product reads says that time today in the owner's zone, and runs on from there (`doubles.set_wall_clock`)."""
+    return lambda at: doubles.set_wall_clock(monkeypatch, at)
+
+
+@pytest.fixture(autouse=True)
+def _the_clock_the_run_asked_for(_data_dir_is_never_the_owners, monkeypatch):
+    """`OPENASSIST_TEST_CLOCK=HH:MM` sets every test's clock at its start. Unset, the suite reads the real one."""
+    if at := os.environ.get(doubles.WALL_CLOCK_ENV):
+        doubles.set_wall_clock(monkeypatch, at)
+
+
+@pytest.fixture
 def fake_hostd(monkeypatch):
     """hostd's forward routes behind the provider SDKs, and a turn capability in flight."""
     import httpx2

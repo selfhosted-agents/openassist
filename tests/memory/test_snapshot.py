@@ -391,6 +391,14 @@ def test_sweep_removes_a_dangling_building_link_instead_of_blocking(mem):
     assert sid in [s.id for s in snapshot.list_snapshots()]
 
 
+def test_sweep_reads_the_shifted_clock_when_a_test_sets_it_ahead_of_real_time(mem, monkeypatch):
+    """`OPENASSIST_TEST_CLOCK` can set the clock ahead of real time: the sweep reads the same clock as the link's age (#132)."""
+    from tests import doubles
+
+    doubles.shift_wall_clock(monkeypatch, 4 * 3600)
+    test_sweep_removes_a_dangling_building_link_instead_of_blocking(mem)
+
+
 def test_plan_neither_writes_nor_claims_to_keep_a_case_folded_live_file(mem):
     _seed()
     write_note("memory/caf\u00e9.md", "# caf\u00e9")

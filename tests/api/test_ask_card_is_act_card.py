@@ -123,6 +123,10 @@ def _steady(value):
 def test_the_clients_fixture_is_the_act_and_ask_cards_the_console_serves(door, db_conn, monkeypatch):
     """`frontend/tests/gate4-ask-card.test.tsx` draws these two cards and holds them to one rendering."""
     monkeypatch.setenv(decision_mac.KEY_ENV, KEY)
+    # The cards of a Filesystem connector installed in full, as a real install holds it: with no install in this test's store the console would hold the
+    # tool once-only (`approval_kind.held_at_ask`, the narrow side), which `tests/plugins/test_send_asks.py` covers.
+    from core.security import approval_queue
+    monkeypatch.setattr(approval_queue, "held_at_ask", lambda tool, **_: False)
     tool, (arguments, action, _irreversible) = "mcp__filesystem__write_file", CALLS["mcp__filesystem__write_file"]
     act, act_row = _card(db_conn, "trace-g4-fx-act", "irreversible-needs-approval", tool, arguments)
     previews.record_preview(db_conn, span_id=act_row["span_id"], trace_id=act_row["trace_id"],

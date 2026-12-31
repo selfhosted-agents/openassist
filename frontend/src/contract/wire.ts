@@ -400,10 +400,10 @@ export type PrivateBlock = {
  *  does), `always` (refused at install), and `allowed_tools` ([] for all of the plugin's own). An older card carries name and loaded only. */
 export type CardSkill = { name: string; loaded: boolean; text?: string; always?: boolean; allowed_tools?: string[]; verdict?: string; findings?: string };
 
-/** One tool of an install card (`core/plugins/domain/installcard.py::build`); `source` says where `default_posture` came from; `hid`, that its text hid characters. */
+/** One tool of an install card (`core/plugins/domain/installcard.py::build`); `source` says where `default_posture` came from; `hid`, that its text hid characters; `ask_only`, that it is held at Ask for good. */
 export type CardTool = {
   name: string; description: string; direction: string; default_posture: string; source: string;
-  legs: { private: boolean; untrusted: boolean; exfil: boolean }; hid?: boolean;
+  legs: { private: boolean; untrusted: boolean; exfil: boolean }; hid?: boolean; ask_only?: true;
 };
 
 /** A space as its install card carries it: the manifest in the console's canonical spelling (`core/spaces/domain/manifest.py`, `Space.to_dict`). */
