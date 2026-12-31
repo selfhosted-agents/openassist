@@ -65,7 +65,7 @@ your home screen. Push and passkeys are on the [roadmap](roadmap.md).
 
 ## Which systems does it run on?
 
-Linux and macOS, with Docker; Windows is not tried ([Install](../get-started/install.md)).
+Linux and macOS, with Docker; Windows through WSL2, community-tested ([Install](../get-started/install.md#on-windows-community-tested)).
 
 ## How do I check a release is genuine?
 

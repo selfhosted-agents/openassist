@@ -8,6 +8,17 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- The install page has a Windows section, community-tested: `wsl --install`, Docker Engine (or Docker Desktop's WSL
+  integration) in Ubuntu, the one-liner in the Ubuntu terminal, and the two `.wslconfig` settings a first tester needed
+  (WSL stopping an idle distro, and Ollama on Windows not being visible from Ubuntu). `install.sh` under WSL prints a note
+  about both once, at install. CI runs it under Git Bash on a hosted Windows runner (`install-windows.yml`).
+
+### Fixed
+- `install.sh` run in Git Bash, MSYS2 or Cygwin on Windows now stops before it checks or changes anything and points to
+  WSL2, instead of telling the owner to install Docker Engine.
+- The search shortcut shows Ctrl K, and the tray's Ctrl J, on Windows and Linux; ⌘ stays on macOS, iPadOS and iOS.
+
 ### Changed
 - Plugins are now called Connectors, and History is now Activity, everywhere you read them. What was called a connector
   (the sign-in to an account such as Google) is now an Account. Paths, API routes and config folders are unchanged.
