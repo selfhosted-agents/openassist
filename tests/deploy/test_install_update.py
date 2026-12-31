@@ -20,9 +20,13 @@ echo "docker $*" >> "$FAKE_LOG"
 case "$*" in
   "info --format {{.ServerVersion}}") echo 29.6.2 ;;
   "compose version --short") echo v2.32.1 ;;
+  "image inspect --format {{.Id}} "*:local)
+    # a build moves `:local` to the new image: the id the rollback needs is the one `:local` had before it
+    if [ -f "$FAKE_STATE/built" ]; then gen=new; else gen=old; fi
+    echo "sha256:$gen-${5%:local}" ;;
   "image inspect"*|"tag "*) ;;
   "compose config --volumes") printf '%s\n' $FAKE_VOLUMES ;;
-  "compose build"*) exit "${FAKE_BUILD_RC:-0}" ;;
+  "compose build"*) touch "$FAKE_STATE/built"; exit "${FAKE_BUILD_RC:-0}" ;;
   "compose exec -T console python -m core.cli update busy")
     n=$(cat "$FAKE_STATE/busy" 2>/dev/null || echo 0)
     if [ "$n" = forever ]; then echo 2; elif [ "$n" -gt 0 ]; then echo $((n - 1)) > "$FAKE_STATE/busy"; echo 1; else echo 0; fi ;;
@@ -47,8 +51,11 @@ esac
 """
 
 
+IMAGES = ("openassist", "openassist-gateway", "openassist-smokescreen")
+
+
 def _update(tmp_path: Path, *args: str, busy: str = "0", up: str = "0", build_rc: int = 0, new: str = NEW,
-            volumes: str | None = None) -> tuple[subprocess.CompletedProcess, list[str]]:
+            volumes: str | None = None, record: str | None = None) -> tuple[subprocess.CompletedProcess, list[str]]:
     fakes, state, repo = tmp_path / "bin", tmp_path / "state", tmp_path / "repo"
     for folder in (fakes, state, repo / "deploy"):
         folder.mkdir(parents=True, exist_ok=True)
@@ -59,6 +66,8 @@ def _update(tmp_path: Path, *args: str, busy: str = "0", up: str = "0", build_rc
     for script in ("mint-secrets.sh", "keep-logs.sh"):
         (repo / "deploy" / script).write_text("exit 0\n", encoding="utf-8")
     (state / "head").write_text(OLD + "\n", encoding="utf-8")
+    if record is not None:
+        (repo / ".release-previous-images").write_text(record, encoding="utf-8")
     (state / "busy").write_text(busy, encoding="utf-8")
     (state / "up").write_text(up, encoding="utf-8")
     copy = tmp_path / "install.sh"
@@ -87,7 +96,7 @@ def test_the_steps_run_in_the_specs_order(tmp_path):
     done, log = _update(tmp_path)
     assert done.returncode == 0, done.stdout + done.stderr
     order = [_at(log, step) for step in (
-        "docker tag openassist:local openassist:previous", "git pull --ff-only", "docker compose build console sentinel smokescreen",
+        "git pull --ff-only", "docker image inspect --format {{.Id}} openassist:local", "docker compose build console sentinel smokescreen",
         "docker compose exec -T console python -m core.cli update busy", "docker compose stop agent", "docker compose stop",
         "docker compose run --rm --no-deps -T console python -m core.cli update copy", "docker compose up -d")]
     assert order == sorted(order), log
@@ -96,10 +105,26 @@ def test_the_steps_run_in_the_specs_order(tmp_path):
     assert f"updated {OLD[:12]} -> {NEW[:12]}" in done.stdout
 
 
-def test_every_image_the_build_makes_is_kept_as_previous(tmp_path):
-    _, log = _update(tmp_path)
-    for image in ("openassist", "openassist-gateway", "openassist-smokescreen"):
-        assert f"docker tag {image}:local {image}:previous" in log
+def test_every_image_the_build_makes_is_kept_by_id_beside_the_install_and_never_as_an_engine_wide_tag(tmp_path):
+    done, log = _update(tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert (tmp_path / "repo" / ".release-previous-images").read_text(encoding="utf-8").splitlines() == [f"{image} sha256:old-{image}" for image in IMAGES]
+    assert not any(":previous" in line for line in log), "image names are shared by every install on the engine, so none is made"
+    assert _at(log, "docker image inspect --format {{.Id}} openassist:local") < _at(log, "docker compose build"), "the ids are read before the build moves :local"
+
+
+def test_a_no_op_update_leaves_the_last_updates_rollback_target_alone(tmp_path):
+    kept = "openassist sha256:" + "d" * 64 + "\n"
+    done, log = _update(tmp_path, new=OLD, record=kept)
+    assert done.returncode == 0 and "already at the newest commit" in done.stdout
+    assert (tmp_path / "repo" / ".release-previous-images").read_text(encoding="utf-8") == kept
+    assert not any(line.startswith(("docker tag", "docker image inspect")) for line in log), "a no-op update touches no image name"
+
+
+def test_a_new_update_replaces_the_target_of_the_one_before_it(tmp_path):
+    done, _ = _update(tmp_path, record="openassist sha256:" + "d" * 64 + "\n")
+    assert done.returncode == 0, done.stderr
+    assert "d" * 64 not in (tmp_path / "repo" / ".release-previous-images").read_text(encoding="utf-8"), "a rollback reaches back one update"
 
 
 def test_it_waits_for_running_turns_and_goes_on_when_they_end(tmp_path):
@@ -130,11 +155,13 @@ def test_an_unhealthy_new_version_is_rolled_back_commit_images_and_database(tmp_
     assert done.returncode == 1
     first_up = _at(log, "docker compose up -d")
     after = log[first_up + 1:]
-    steps = [f"git reset -q --keep {OLD}", "docker tag openassist:previous openassist:local",
+    steps = [f"git reset -q --keep {OLD}", "docker tag sha256:old-openassist openassist:local",
              f"docker compose run --rm --no-deps -T console python -m core.cli update restore --sha256 {DIGEST}", "docker compose up -d"]
     where = [next(i for i, line in enumerate(after) if line.startswith(step)) for step in steps]
     assert where == sorted(where), after
     assert after[0] == "docker compose stop", "the failed version is stopped before anything is put back"
+    assert [line for line in after if line.startswith("docker tag")] == [f"docker tag sha256:old-{image} {image}:local" for image in IMAGES], \
+        "the images the update started from, by the ids written down, not whatever :local or :previous names now"
     assert "the update failed at: starting the new version" in done.stderr and "Rolled back" in done.stderr
     assert "1 approval(s) spent since were kept spent" in done.stdout
     assert (tmp_path / "state" / "head").read_text().strip() == OLD
@@ -143,7 +170,7 @@ def test_an_unhealthy_new_version_is_rolled_back_commit_images_and_database(tmp_
 def test_a_failed_build_changes_nothing_that_runs(tmp_path):
     done, log = _update(tmp_path, build_rc=1)
     assert done.returncode == 1 and "the build failed" in done.stderr
-    assert f"git reset -q --keep {OLD}" in log and "docker tag openassist:previous openassist:local" in log
+    assert f"git reset -q --keep {OLD}" in log and "docker tag sha256:old-openassist openassist:local" in log
     assert not any(line.startswith(("docker compose stop", "docker compose up", "docker compose run")) for line in log)
 
 
@@ -157,7 +184,8 @@ def test_a_new_version_with_a_volume_no_list_names_is_refused_before_anything_st
 def test_already_current_does_nothing(tmp_path):
     done, log = _update(tmp_path, new=OLD)
     assert done.returncode == 0 and "already at the newest commit" in done.stdout
-    assert not any(line.startswith(("docker compose build", "docker compose stop")) for line in log)
+    assert not any(line.startswith(("docker compose build", "docker compose stop", "docker tag")) for line in log)
+    assert not (tmp_path / "repo" / ".release-previous-images").exists()
 
 
 def test_an_unknown_update_argument_is_refused(tmp_path):

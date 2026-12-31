@@ -5,8 +5,8 @@ description: Reach the console from a phone or another machine over Tailscale, a
 
 # Remote access
 
-The console is published on `127.0.0.1` only (port 8080, or your `OPENASSIST_PORT`), so just the machine it runs on can open it. This page
-puts it on your phone or laptop without putting it on your network. Pick one path:
+The console is published on `127.0.0.1` only (port 8080, or your `OPENASSIST_PORT`), so just the machine it runs on can open it. Pick a path
+to your phone or laptop that does not put it on your network:
 
 | Path | Best for | Needs |
 |---|---|---|

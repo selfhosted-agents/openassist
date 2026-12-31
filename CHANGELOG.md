@@ -37,6 +37,12 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   and now shows as a Custom OpenAI-compatible endpoint, which sends no images. The FAQ and First run list the supported
   providers, which are tested, and where to get access.
 
+### Fixed
+- A restore names the step that failed and prints its phases. A slow service no longer ends it as "the extraction failed" before the
+  search index is rebuilt: the index is rebuilt whenever the files came back, and if it cannot be, the exact command is printed. An
+  update that finds nothing newer no longer replaces the rollback target, and a rollback restores the images the update started from
+  (kept by ID beside the install), so a second install on the same Docker engine cannot take them.
+
 ## [0.2.1] - 2026-12-31
 
 ### Fixed

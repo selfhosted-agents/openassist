@@ -30,7 +30,8 @@ doctor needs `python3`.
 
 Three images run as 14 containers, 2 one-shot
 ([what each does](../how-it-works.md#the-containers)); each is built from the tagged commit for amd64 and arm64,
-CVE-scanned and attested.
+CVE-scanned and attested. Two installs on one Docker engine share its images and the `:local` names backup, restore and the
+doctor use; their volumes and rollback records are separate.
 
 ### Verify a release
 
