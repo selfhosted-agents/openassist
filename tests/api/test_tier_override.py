@@ -144,13 +144,13 @@ def test_a_save_that_changes_nothing_is_not_logged_again(api, world):  # noqa: F
     assert files_of(world) == before and len(says(api)) == 1
 
 
-def test_a_tool_starts_where_the_tier_in_force_says_and_an_allow_is_warned_in_its_words(api, world):  # noqa: F811
+def test_a_tool_starts_where_the_tier_in_force_says_and_a_send_is_refused_an_allow_on_any_tier(api, world):  # noqa: F811
     default = lambda: {t["name"]: t["default_posture"] for t in api.get(GET).json()["tools"]}  # noqa: E731
     assert default()["get_me"] == "ask", "on a high tier every tool starts at Ask, a read included"
     api.put(PUT, json={"tier_override": "medium"})
     assert default()["get_me"] == "allow", "a read-only tool starts at Allow on the tier the owner chose"
-    warned = api.put("/api/v1/plugins/widgets/tools/create_issue", json={"posture": "allow"}).json()
-    assert warned["warning"]["reason"].startswith("medium:"), warned
+    refused = api.put("/api/v1/plugins/widgets/tools/create_issue", json={"posture": "allow", "confirm": True})
+    assert refused.status_code == 400 and refused.json()["error"] == "ask_only", "a send asks on every tier (#102); the warning's tier words are test_plugin_postures'"
 
 
 @pytest.mark.parametrize("body", [{"tier_override": "critical"}, {"tier_override": "HIGH"}, {"tier_override": 3}, {"tier_override": ""},

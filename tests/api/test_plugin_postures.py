@@ -38,6 +38,12 @@ MANIFEST = widgets.spec_dict()["pins"]["manifest"]
 REPO = Path(__file__).resolve().parents[2]
 
 
+#: The fixture's `create_issue` as a write: a send can never be set to Allow (#102), so the Allow, warning and confirm flows here run on a write; the
+#: tests about a send install `SENDS`, the fixture's own directions.
+WRITES = {"get_me": "read", "create_issue": "write", "search_code": "read"}
+SENDS = widgets.spec_dict()["directions"]
+
+
 class World:
     def __init__(self) -> None:
         self.digest = MANIFEST
@@ -48,7 +54,7 @@ class World:
         return {entry.name: Listed(entry, self.digest, raw)}
 
     def install(self, tools=None, **change) -> None:
-        spec = WorkloadSpec.from_dict({**widgets.spec_dict(), **change})
+        spec = WorkloadSpec.from_dict({**widgets.spec_dict(), "directions": WRITES, **change})
         store = policystore.files()
         held = store.read("widgets")
         store.install(spec, tools or widgets.TOOLS, Settings.from_dict(widgets.SETTINGS), rev=held.rev if held else None)
@@ -142,7 +148,7 @@ def test_a_flip_keeps_one_line_in_the_plugins_activity_in_the_words_a_group_writ
     assert put(api, "get_me", "off").status_code == 200
     assert put(api, "create_issue", "allow", confirm=True).status_code == 200
     assert put(api, "create_issue", "ask").status_code == 200
-    assert activity(api) == ["You set the send tool create_issue to Ask.", "You set the send tool create_issue to Allow.", "You turned off the read tool get_me."]
+    assert activity(api) == ["You set the write tool create_issue to Ask.", "You set the write tool create_issue to Allow.", "You turned off the read tool get_me."]
 
 
 def test_a_flip_that_wrote_nothing_keeps_no_line(api):
@@ -171,7 +177,7 @@ def test_a_flip_that_loses_every_race_says_its_change_was_not_saved(api, monkeyp
     assert "That change was not saved: the connector's settings moved or the connector went off." in activity(api)
 
 
-REASON = "medium: a send tool, from a checked publisher"
+REASON = "medium: a write tool, from a checked publisher"
 
 
 def test_an_allow_on_a_send_tool_without_confirm_writes_nothing_and_answers_the_reason(api):
@@ -220,7 +226,7 @@ def test_a_tool_the_spec_holds_at_ask_for_good_is_refused_an_allow_confirmed_or_
 
 def test_a_send_to_people_is_refused_an_allow_confirmed_or_not_says_why_and_the_page_draws_it_asking_for_good(api, world):
     """#102: a connector from the checked list holds every send tool at Ask for good, so no setting reaches Allow."""
-    world.install(ask_only=["create_issue"])
+    world.install(ask_only=["create_issue"], directions=SENDS)
     for confirm in (False, True):
         reply = put(api, "create_issue", "allow", confirm=confirm)
         assert reply.status_code == 400 and reply.json()["error"] == "ask_only" and postures()["create_issue"] == "ask"
@@ -253,8 +259,8 @@ def test_a_read_tool_is_allowed_without_a_word(api):
 
 
 @pytest.mark.parametrize(("change", "reason"), [
-    ({"tier": "low"}, "low: a send tool, from a checked publisher"),
-    ({"tier": "high"}, "high: a send tool, from a checked publisher"),
+    ({"tier": "low"}, "low: a write tool, from a checked publisher"),
+    ({"tier": "high"}, "high: a write tool, from a checked publisher"),
 ])
 def test_the_warning_carries_the_tier_it_is_on(api, world, change, reason):
     world.install(**change)
@@ -264,17 +270,17 @@ def test_the_warning_carries_the_tier_it_is_on(api, world, change, reason):
 def test_a_plugin_the_checked_list_no_longer_vouches_for_says_so_in_the_reason(api, world):
     world.digest = "00" * 32
     assert put(api, "create_issue", "allow").json()["warning"]["reason"] == (
-        "medium: a send tool, from a publisher the checked list no longer vouches for")
+        "medium: a write tool, from a publisher the checked list no longer vouches for")
 
 
 def test_a_plugin_from_the_registry_says_where_it_is_from_and_not_that_the_list_stopped_vouching(api, world):
     world.install(origin="registry:io.example/widgets-server")
-    assert put(api, "create_issue", "allow").json()["warning"]["reason"] == "medium: a send tool, from the MCP registry, where nothing was reviewed"
+    assert put(api, "create_issue", "allow").json()["warning"]["reason"] == "medium: a write tool, from the MCP registry, where nothing was reviewed"
 
 
 def test_a_plugin_from_a_package_says_where_it_is_from(api, world):
     world.install(origin="package:https://downloads.example.org/widgets-1.0.tgz#sha256=" + "0f" * 32)
-    assert put(api, "create_issue", "allow").json()["warning"]["reason"] == "medium: a send tool, from a package, where nothing was reviewed"
+    assert put(api, "create_issue", "allow").json()["warning"]["reason"] == "medium: a write tool, from a package, where nothing was reviewed"
 
 
 @pytest.mark.parametrize(("body", "error"), [
@@ -431,10 +437,11 @@ def test_an_allow_that_asked_to_be_confirmed_changes_nothing_for_the_sentinel(ap
 
 
 @pytest.mark.slow
-def test_a_send_an_older_console_left_at_allow_is_never_allowed_by_the_sentinel_before_or_after_the_start_up_step_and_asks_after_it(api, sentinel):
+def test_a_send_an_older_console_left_at_allow_is_never_allowed_by_the_sentinel_before_or_after_the_start_up_step_and_asks_after_it(api, sentinel, world):
     """The ordering of `core.plugins.app.sendsask` against the sentinel, end to end: its settings are refused (never read as Allow) until the console moves them."""
     from core.plugins.app import sendsask
 
+    world.install(directions=SENDS)
     store = policystore.files()
     held = store.read("widgets")
     assert held is not None and held.spec.ask_only is None

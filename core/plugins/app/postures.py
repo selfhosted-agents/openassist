@@ -133,13 +133,16 @@ def set_posture(store: PolicyStore, listed: Callable[[], Mapping[str, Listed]], 
         postures = dict(plugin.settings.tools)
         if tool not in postures:
             raise Refusal("missing", "no_such_tool", f"{name} has no tool by that name.")
+        # A send is held at Ask by what it is, not only by the stored `ask_only`: an install the start-up step has not moved yet is refused too, and an
+        # Allow already on one is never answered as done.
+        how = dict(plugin.spec.directions or ()).get(tool)
+        if posture is Posture.ALLOW and how is not None and sends(tool, how):
+            raise Refusal("invalid", "ask_only", f"{tool} sends to people, so it always asks: it can be Ask or Off. Turn it Off if you do not want it offered.")
         if postures[tool] is posture:
             return Flipped(posture)
         if posture is not Posture.OFF and tool in (plugin.spec.off_only or ()):
             raise Refusal("invalid", "off_only", f"{tool} stays off: the connector's list entry holds it off, because its answers could carry what the connector holds.")
         if posture is Posture.ALLOW and tool in (plugin.spec.ask_only or ()):
-            if sends(tool, dict(plugin.spec.directions or ())[tool]):
-                raise Refusal("invalid", "ask_only", f"{tool} sends to people, so it always asks: it can be Ask or Off. Turn it Off if you do not want it offered.")
             raise Refusal("invalid", "ask_only", f"{tool} always asks: the connector's list entry does not let it be set to Allow. Turn it Off if you do not want it offered.")
         if posture is Posture.ALLOW and not confirm and (why := _warn(plugin, tool, listed)):
             return Flipped(postures[tool], why)

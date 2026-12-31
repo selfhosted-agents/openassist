@@ -341,10 +341,11 @@ func readPluginFiles(dir, name string, allowlist []string) (files pluginFiles, e
 		}
 		offOnly[tool] = true
 	}
-	// A SEND TO PEOPLE IS HELD AT ASK FOR GOOD, as the console writes it into `ask_only`: read from the sealed direction here as well, so a spec that predates the
-	// rule is refused an Allow rather than read as one. A tool the list holds Off for good stays Off, which is the stricter of the two.
+	// A SEND TO PEOPLE IS HELD AT ASK FOR GOOD, as the console writes it into `ask_only`: read from the sealed direction and the name here as well
+	// (sendwords.go), so a spec that predates the rule is refused an Allow rather than read as one. A tool the list holds Off for good stays Off,
+	// which is the stricter of the two.
 	for tool, how := range spec.Directions {
-		if how == "send" && !offOnly[tool] {
+		if sendsToPeople(tool, how) && !offOnly[tool] {
 			askOnly[tool] = true
 		}
 	}

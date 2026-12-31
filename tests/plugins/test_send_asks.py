@@ -183,3 +183,51 @@ def test_an_unreadable_store_holds_a_connector_tool_at_ask(monkeypatch):
     monkeypatch.setattr(policystore, "files", broken)
     assert approval_kind.held_at_ask("mcp__mail__send_message") is True
     assert approval_kind.held_at_ask("bash") is False, "a tool that is not a connector's is never held by this rule"
+
+
+def test_set_posture_refuses_allow_on_an_unmoved_send_even_when_allow_is_already_its_position(store):
+    """Before the start-up step moves it (or if that step failed), a send is still refused an Allow, and an Allow already on it is not answered as done."""
+    _install(store, "allow")
+    assert store.read("widgets").spec.ask_only in (None, ())
+    with pytest.raises(postures.Refusal) as refused:
+        postures.set_posture(store, dict, "widgets", "create_issue", ALLOWED, confirm=True)
+    assert refused.value.code == "ask_only" and "sends to people" in str(refused.value)
+
+
+def test_a_card_is_once_only_for_an_unmoved_send_and_for_a_connector_with_no_whole_install(monkeypatch, store):
+    from core.security import approval_kind
+
+    _install(store, "ask")
+    monkeypatch.setattr(policystore, "files", lambda: store)
+    assert approval_kind.held_at_ask("mcp__widgets__create_issue") is True, "a send with no ask_only yet is held by what it is"
+    assert approval_kind.held_at_ask("mcp__widgets__get_me") is False, "a read is not held"
+    assert approval_kind.held_at_ask("mcp__nobody__send_message") is True, "no whole install vouches for a wider scope"
+
+
+def test_the_checked_google_drafts_tool_from_before_0_3_becomes_a_write_and_keeps_its_allow(store):
+    raw, tools = widgets.spec_dict(), copy.deepcopy(widgets.TOOLS)
+    raw = json.loads(json.dumps(raw).replace("search_code", "draft_gmail_message").replace('"widgets"', '"google-workspace"'))
+    tools = json.loads(json.dumps(tools).replace("search_code", "draft_gmail_message"))
+    raw["directions"]["draft_gmail_message"] = "send"
+    spec = WorkloadSpec.from_dict({**raw, "origin": "checked:google-workspace"})
+    positions = {"get_me": "allow", "create_issue": "ask", "draft_gmail_message": "allow"}
+    store.install(seal(spec), tools, Settings.from_dict({**widgets.SETTINGS, "tools": positions}), rev=None)
+    lines = Lines()
+    assert sendsask.migrate(store, lines, lambda _: None) == ("google-workspace",)
+    held = store.read("google-workspace")
+    assert dict(held.spec.directions)["draft_gmail_message"] is Direction.WRITE and intact(held.spec)
+    assert held.spec.ask_only == ("create_issue",)
+    assert dict(held.settings.tools)["draft_gmail_message"] is ALLOWED, "an owner's Allow on drafting stays"
+    assert "draft_gmail_message is a write now: drafting never sends" in lines.said
+    assert sendsask.migrate(store, Lines(), lambda _: None) == (), "idempotent"
+
+
+def test_a_draft_tool_of_any_other_origin_keeps_the_direction_it_was_sealed(store):
+    raw, tools = widgets.spec_dict(), copy.deepcopy(widgets.TOOLS)
+    raw = json.loads(json.dumps(raw).replace("search_code", "draft_gmail_message"))
+    tools = json.loads(json.dumps(tools).replace("search_code", "draft_gmail_message"))
+    raw["directions"]["draft_gmail_message"] = "send"
+    store.install(seal(WorkloadSpec.from_dict({**raw, "origin": PASTED})), tools, Settings.from_dict({**widgets.SETTINGS, "tools": {"get_me": "allow", "create_issue": "ask", "draft_gmail_message": "ask"}}), rev=None)
+    sendsask.migrate(store, Lines(), lambda _: None)
+    held = store.read("widgets")
+    assert dict(held.spec.directions)["draft_gmail_message"] is Direction.SEND and "draft_gmail_message" in held.spec.ask_only

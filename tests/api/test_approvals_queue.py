@@ -28,7 +28,7 @@ pages_routes = importlib.import_module("core.api.v1.plugins_pages")
 TOKEN = "the-owners-bearer-not-a-real-secret"
 CELL_TOKEN = "the-shared-cell-bearer-not-a-real-secret"
 TURN = "a-live-turn-capability-not-a-real-secret"
-REASON = "medium: a send tool, from a checked publisher"
+REASON = "medium: a write tool, from a checked publisher"
 _ids = itertools.count(1)
 
 
@@ -218,7 +218,7 @@ def test_always_on_a_read_tool_writes_the_posture(api, db):
 
 
 @attack("rt-41")
-def test_always_on_a_send_tool_without_confirm_writes_nothing_and_answers_the_warning(api, db):
+def test_always_on_a_write_tool_without_confirm_writes_nothing_and_answers_the_warning(api, db):
     approval_id = card(db, wire("create_issue"))
     before = snapshot()
     for more in ({}, {"confirm": False}):

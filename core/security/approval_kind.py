@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from core.plugins.adapters import policystore
+from core.plugins.domain.effects import sends
 from core.rooms.domain.ticket import plugin_of
 from core.security.audit import plugin_install_from
 
@@ -84,19 +85,25 @@ def sealed_read(tool: str | None) -> bool:
     return how is not None and how.value == "read"
 
 
-def held_at_ask(tool: str | None) -> bool:
+def held_at_ask(tool: str | None, *, unknown: bool = True) -> bool:
     """Whether the plugin tool `tool` is one its plugin's accepted spec holds at Ask for good (`ask_only`: every tool that sends to people, and the
     ones the checked list holds): its card is Allow once and Deny, and no scope on it reaches past this call. The console's own store, which no room
-    writes; False for any other tool. A store that cannot be read holds it (True): the card then offers this call alone, the narrow side."""
+    writes; False for any other tool. A send is held by what it is, `ask_only` or not, and a store that cannot be read, or holds no whole install of
+    the plugin, holds it (`unknown`, True as a card asks it): the card then offers this call alone, the narrow side. "Always" asks with `unknown`
+    False, since it is a position write, which answers a plugin it cannot read with its own 404 or 409 and refuses an Allow on a send itself."""
     plugin = plugin_of(tool or "")
     prefix = f"mcp__{plugin}__"
     if not plugin or not (tool or "").startswith(prefix):
         return False
+    name = (tool or "")[len(prefix):]
     try:
         held = policystore.files().read(plugin)
-        return held is not None and (tool or "")[len(prefix):] in (held.spec.ask_only or ())
+        if held is None:                                                  # missing, torn or mismatched files: nothing vouches for a wider scope
+            return unknown
+        how = dict(held.spec.directions or ()).get(name)
+        return name in (held.spec.ask_only or ()) or (how is not None and sends(name, how))
     except Exception:                                                     # noqa: BLE001 -- an unreadable store fails closed
-        return True
+        return unknown
 
 
 def kept_room(tool: str | None) -> str | None:
