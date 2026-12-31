@@ -12,7 +12,7 @@ from core.memory.app import curate as curate_mod
 from core.memory.app import extract as extract_mod
 from core.memory.adapters import folder
 from core.memory.adapters import store
-from core.memory.domain import claimid
+from core.memory.domain import claimid, fate
 from tests.doubles import write_note
 from tests.security.attacks import attack
 from tests.doubles import scripted_asker, set_cap
@@ -1054,3 +1054,19 @@ def test_a_merge_refuses_when_memory_moved_after_the_claims_were_read(mem, monke
     assert [d["decision"] for d in report.decisions] == ["dropped-diverged"]
     assert report.consolidated == 0 and wrote == []
     assert (store.root() / folder.MEMORY_FILE).read_text() == before
+
+
+def test_a_superseded_line_names_the_day_claim_that_replaced_it_and_still_reads_as_history(mem):
+    """The digest pairs the strike with its new line by this id; the history readers still call it a replacement."""
+    write_note("MEMORY.md", "# MEMORY\n- The NAS is at 10.123.0.12 — curation, from "
+                            "memory/2026-09-20.md")
+    _day_with(mem, "The NAS moved to 10.123.0.40")
+    model = Scripted({"promote": [{"from": "D1", "claim": "The NAS is at 10.123.0.40",
+                                   "quote": "The NAS moved to 10.123.0.40"}],
+                      "supersede": [{"memory": "M1", "by": "D1"}]})
+    curate_mod.curate(mem, trace_id="c1", day=DAY, asker=scripted_asker(model))
+    day_id = claimid.claim_id(folder.daily_path(DAY), "The NAS moved to 10.123.0.40", 0)
+    struck = folder.claims(folder.MEMORY_FILE)[0]
+    assert struck.struck_why == f"superseded by {folder.daily_path(DAY)}, claim {day_id}"
+    assert fate.superseded_by(struck.struck_why) == day_id
+    assert fate.of(struck.struck_why) == fate.SUPERSEDED

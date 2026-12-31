@@ -34,5 +34,5 @@ __all__ = [
     "agents_dict", "analyst_dict", "analyst_status", "conversation_trace",
     "ledger_dict", "list_runs", "overview_live",
     "revisions", "run_tree", "schedule_dict", "steps_of", "subagent_tree",
-    "agents", "analyst", "cards", "citations", "contributed", "conversation", "memory", "overview", "overview_rev", "parked", "reviewer_shadow", "schedule", "slept", "store", "toolwhere", "trace", "usage", "waiting",
+    "agents", "analyst", "cards", "citations", "contributed", "conversation", "digest", "memory", "overview", "overview_rev", "parked", "reviewer_shadow", "schedule", "slept", "store", "toolwhere", "trace", "usage", "waiting",
 ]

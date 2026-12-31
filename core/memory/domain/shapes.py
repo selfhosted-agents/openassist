@@ -52,6 +52,8 @@ class Claim:
     source: str
     struck: bool = False
     struck_on: str | None = None
+    #: The reason in brackets after the strike's day, "" for none (`core.memory.domain.fate` reads it).
+    struck_why: str = ""
 
 
 @dataclass(frozen=True)

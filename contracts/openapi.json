@@ -9021,6 +9021,106 @@
         "x-stability": "experimental"
       }
     },
+    "/api/v1/today/digest": {
+      "get": {
+        "description": "What memory changed in the night (`slept.night`), as at most five lines the owner can undo, with `more`, how many changes wait for a yes (`held`) and the week's `agreement`; no lines is a quiet night\n(`core/views/reads/digest.py`). It opens a connection that may write because the agreement folds the write log first.",
+        "operationId": "today_digest_api_v1_today_digest_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "owner",
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Today Digest Api V1 Today Digest Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Today Digest",
+        "x-stability": "experimental"
+      }
+    },
+    "/api/v1/today/digest/act": {
+      "post": {
+        "description": "`{line, act}`, `act` being `undo` or `wrong`: `{line, trace_id}`, the line as it now stands and the trace that reverts the act (null when a second press wrote nothing), and for `wrong` `remains`. A line the night\ndoes not have is a 404; a claim changed since is a 409 `changed`, a full `MEMORY.md` a 409 `no_room` (`core/api/v1/digest_acts.py`).",
+        "operationId": "today_digest_act_api_v1_today_digest_act_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "owner",
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Today Digest Act Api V1 Today Digest Act Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Today Digest Act",
+        "x-stability": "experimental"
+      }
+    },
     "/api/v1/today/slept": {
       "get": {
         "description": "The night \"While you slept\" covers (the owner's local 22:00 to 07:00, the most recent that has begun) and the newest run of each task the clock made in it. A run the owner started by hand\nis not listed (`core/views/reads/slept.py`). The page picks the tasks that deliver to Today from these and reads each run.\n\nWITH `since` (epoch ms: when this browser last had Today open), `runs` is instead every task's newest run that ended since then, by the clock or by hand, day or night\n(`slept.unseen`), each saying whether it was `overnight`; the night's window is still named, for the analyst's card.",

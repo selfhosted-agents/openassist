@@ -71,6 +71,19 @@ def test_a_forget_a_pin_and_a_new_fact_each_say_what_the_owner_did(api):
     assert all(row["by"] == "you" for row in said.values())
 
 
+@pytest.mark.parametrize("why", ["undone", "wrong"])
+def test_a_forget_the_digest_made_is_still_a_removed_fact(api, why):
+    from core.memory.factory import service as memory_service
+    from core.db import migrate as migrations
+
+    nas = _claim(api, "The NAS is called wrenlow")
+    conn = migrations.connect(api.db)
+    memory_service(conn).forget_claim(nas["id"], trace_id="t-digest", why=why)
+    conn.close()
+    [row] = _rows(api)
+    assert (row["by"], row["what"], row["removed"]) == ("you", "You removed a fact", ["The NAS is called wrenlow"])
+
+
 def test_one_tap_undoes_a_row_and_the_row_then_reads_reverted(api):
     claim = _claim(api, "The NAS is called wrenlow")
     trace = api.post(f"{CLAIMS}/{claim['id']}/forget").json()["trace_id"]

@@ -1,0 +1,246 @@
+"""`digest.of_night`: what memory changed in the night, as ranked lines with the state each stands in now."""
+
+from __future__ import annotations
+
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from core.jobs import builtin
+from core.jobs.scheduler import queue as queue_mod
+from core.memory.adapters import folder
+from core.memory.app import curate as curate_mod
+from core.memory.factory import service as memory_service
+from core.views.reads import digest
+from tests.doubles import fresh_db, scripted_asker, write_note
+from tests.night import DAY, NOW, UTC, Model, at, chat_wrote, clock_ran, curate_night, day_note, head, promote, record_run
+
+@pytest.fixture
+def mem(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("OPENASSIST_POLICY_DIR", str(tmp_path / "policy"))
+    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
+    conn = fresh_db(tmp_path / "m.db")
+    digest._AGREED.clear()
+    yield conn
+    conn.close()
+
+
+def night(conn, now: int = NOW, zone: ZoneInfo = UTC) -> digest.Night:
+    return digest.of_night(conn, zone, now)
+
+
+def lines_of(found: digest.Night) -> list[tuple[str, str]]:
+    return [(line.kind, line.text) for line in found.lines]
+
+
+def test_a_quiet_night_has_no_lines_and_no_card(mem):
+    found = night(mem)
+    assert found.lines == () and found.public()["lines"] == [] and found.public()["more"] == 0
+
+
+def test_a_night_of_curation_gives_each_kind_its_line(mem):
+    head("The NAS is at 10.123.0.12", "The owner works at Bramblewood Robotics")
+    day_note("The NAS moved to 10.123.0.40", "The owner now works for Acme Robotics", "Theo starts at the library on Monday")
+    curate_night(mem, {"promote": [promote(1, "The NAS is at 10.123.0.40", "The NAS moved to 10.123.0.40"),
+                                   promote(3, "Theo starts at the library on Monday", "Theo starts at the library on Monday")],
+                       "supersede": [{"memory": "M1", "by": "D1"}, {"memory": "M2", "by": "D2"}]})
+    found = night(mem)
+    assert lines_of(found) == [
+        ("updated", "The NAS is at 10.123.0.40"),
+        ("let_go", "The owner works at Bramblewood Robotics"),
+        ("learned", "Theo starts at the library on Monday")]
+    updated, let_go, learned = found.lines
+    assert updated.was == "The NAS is at 10.123.0.12" and (updated.where, updated.by, updated.run) == ("MEMORY.md", "curator", "r1")
+    assert (updated.state, let_go.state, learned.state) == ("open", "open", "open")
+    assert all(line.claim_id and len(line.claim_id) == 16 for line in found.lines)
+    assert found.public()["lines"][0]["was"] == "The NAS is at 10.123.0.12" and "was" not in found.public()["lines"][1]
+
+
+def test_a_strike_pairs_only_with_the_promotion_built_on_its_day_claim(mem):
+    """Control: a second promotion that shares the new line's words is no replacement for the old one; it stays Learned."""
+    head("The NAS is at 10.123.0.12")
+    day_note("The NAS moved to 10.123.0.40", "The backup disk at 10.123.0.40 is new")
+    curate_night(mem, {"promote": [promote(1, "The NAS is at 10.123.0.40", "The NAS moved to 10.123.0.40"),
+                                   promote(2, "The backup disk at 10.123.0.40 is new", "The backup disk at 10.123.0.40 is new")],
+                       "supersede": [{"memory": "M1", "by": "D1"}]})
+    assert lines_of(night(mem)) == [("updated", "The NAS is at 10.123.0.40"), ("learned", "The backup disk at 10.123.0.40 is new")]
+
+
+def test_a_strike_whose_day_claim_nothing_was_promoted_from_is_a_let_go_beside_the_learned(mem):
+    head("The NAS is at 10.123.0.12")
+    day_note("The NAS moved to 10.123.0.40", "The NAS is now at 10.123.0.40")
+    curate_night(mem, {"promote": [promote(2, "The NAS is at 10.123.0.40", "The NAS is now at 10.123.0.40")],
+                       "supersede": [{"memory": "M1", "by": "D1"}]})
+    assert lines_of(night(mem)) == [("let_go", "The NAS is at 10.123.0.12"), ("learned", "The NAS is at 10.123.0.40")]
+
+
+def test_a_strike_that_names_no_day_claim_is_a_let_go(mem):
+    head("The NAS is at 10.123.0.12")
+    day_note("The NAS moved to 10.123.0.40")
+    record_run(mem, "r1")
+    written = folder.supersede(mem, folder.MEMORY_FILE, 2, "superseded by memory/2026-12-13.md", actor="curation", trace_id="r1", expect="The NAS is at 10.123.0.12")
+    builtin._write_decisions(mem, "r1", [{"claim": "The NAS is at 10.123.0.12", "decision": "struck", "audit_id": written.audit_id}])
+    clock_ran(mem, "r1")
+    assert lines_of(night(mem)) == [("let_go", "The NAS is at 10.123.0.12")]
+
+
+def test_a_three_line_merge_is_one_updated_line_that_was_its_inputs(mem):
+    head("Tea is liked", "Tea is liked a lot", "Tea is the owner's drink")
+    record_run(mem, "r1")
+    report = curate_mod.Curated(day=DAY)
+    curate_mod._merge(mem, folder.claims(folder.MEMORY_FILE), "The owner likes tea", "r1", report)
+    builtin._write_decisions(mem, "r1", report.decisions)
+    clock_ran(mem, "r1")
+    [line] = night(mem).lines
+    assert (line.kind, line.text, line.state) == ("updated", "The owner likes tea", "open")
+    assert line.was == "Tea is liked; Tea is liked a lot; Tea is the owner's drink" and len(line.olds) == 3
+
+
+def test_a_lone_merge_strike_is_a_let_go(mem):
+    head("Tea is liked", "Tea is drunk")
+    record_run(mem, "r1")
+    report = curate_mod.Curated(day=DAY)
+    curate_mod._strike(mem, folder.claims(folder.MEMORY_FILE)[0], "superseded during consolidation", "r1", report, decision="consolidated")
+    builtin._write_decisions(mem, "r1", report.decisions)
+    clock_ran(mem, "r1")
+    assert lines_of(night(mem)) == [("let_go", "Tea is liked")]
+
+
+def test_a_promotion_and_its_persons_copy_are_two_lines_with_two_ids(mem):
+    day_note("Ada runs the payroll", "Ada is back from leave")
+    curate_night(mem, {"promote": [promote(1, "Ada runs the payroll", "Ada runs the payroll", person="Ada")], "supersede": []})
+    found = night(mem)
+    assert lines_of(found) == [("learned", "Ada runs the payroll")] * 2
+    assert sorted(line.where for line in found.lines) == ["MEMORY.md", "memory/people/ada.md"]
+    assert len({line.id for line in found.lines}) == 2 and len({line.claim_id for line in found.lines}) == 2
+
+
+def test_what_nothing_landed_is_no_line(mem):
+    """`dropped-*` and `echo` decisions."""
+    head("The NAS is at 10.123.0.12", "The tutor is Dr Marlowe")
+    day_note("The NAS is at 10.123.0.12", "Something that cannot be grounded in anything")
+    curate_night(mem, {"promote": [promote(2, "Something grounded nowhere", "words that are not in the note")], "supersede": []})
+    assert {d for (d,) in mem.execute("SELECT decision FROM memory_decisions")} >= {"dropped-ungrounded"}
+    assert night(mem).lines == ()
+
+
+def test_a_claim_a_chat_added_in_the_night_is_learned_and_the_owners_own_is_not(mem):
+    chat_wrote(mem, "t-chat", "assistant", "Mara likes tea")
+    chat_wrote(mem, "t-owner", "owner:api", "Theo likes coffee")
+    [line] = night(mem).lines
+    assert (line.kind, line.text, line.by, line.run, line.state) == ("learned", "Mara likes tea", "assistant", "t-chat", "open")
+    assert line.where == folder.daily_path(DAY)
+
+
+def test_a_chat_write_outside_the_night_is_no_line(mem):
+    chat_wrote(mem, "t-chat", "assistant", "Mara likes tea", when=at(9))
+    assert night(mem).lines == ()
+
+
+def test_a_run_started_by_hand_is_not_the_nights(mem):
+    day_note("Theo starts at the library on Monday")
+    record_run(mem, "r1")
+    done = curate_mod.curate(mem, trace_id="r1", day=DAY, asker=scripted_asker(Model({"promote": [promote(1, "Theo starts at the library on Monday", "Theo starts at the library on Monday")], "supersede": []})))
+    builtin._write_decisions(mem, "r1", done.decisions)
+    taken = queue_mod.claim(mem, "curate", at(3), queued=True, tapped=True)
+    from core.security import jobledger
+    assert jobledger.spend("curate", at(3)) is True
+    queue_mod.finish(mem, taken, "ok", trace_id="r1")
+    assert night(mem).lines == ()
+
+
+def test_a_trace_already_reverted_gives_no_line(mem):
+    day_note("Theo starts at the library on Monday")
+    curate_night(mem, {"promote": [promote(1, "Theo starts at the library on Monday", "Theo starts at the library on Monday")], "supersede": []})
+    assert len(night(mem).lines) == 1
+    memory_service(mem).revert_trace("r1")
+    assert night(mem).lines == ()
+
+
+def test_a_strike_that_follows_the_owners_own_forget_is_left_out(mem):
+    head("The NAS is at 10.123.0.12")
+    record_run(mem, "r1")
+    written = folder.supersede(mem, folder.MEMORY_FILE, 2, "struck in memory/2026-12-13.md", actor="curation", trace_id="r1", expect="The NAS is at 10.123.0.12")
+    builtin._write_decisions(mem, "r1", [{"claim": "The NAS is at 10.123.0.12", "decision": "struck", "audit_id": written.audit_id}])
+    clock_ran(mem, "r1")
+    assert night(mem).lines == ()
+
+
+def test_a_repeated_pin_struck_is_left_out(mem):
+    write_note("MEMORY.md", "# MEMORY\n\n## Pinned\n- The tutor is Dr Marlowe — [own] you, chat, 2026-12-01\n- The tutor is Dr Marlowe — [own] you, chat, 2026-12-02\n")
+    record_run(mem, "r1")
+    report = curate_mod.Curated(day=DAY)
+    curate_mod._strike(mem, folder.claims(folder.MEMORY_FILE)[1], curate_mod.REPEAT_PIN, "r1", report)
+    builtin._write_decisions(mem, "r1", report.decisions)
+    clock_ran(mem, "r1")
+    assert night(mem).lines == ()
+
+
+@pytest.mark.parametrize("zone", [UTC, ZoneInfo("America/Los_Angeles")])
+@pytest.mark.parametrize(("minute", "inside"), [(59, False), (0, True)])
+def test_a_run_at_21_59_is_out_and_one_at_22_00_is_in(mem, zone, minute, inside):
+    day_note("Theo starts at the library on Monday")
+    curate_night(mem, {"promote": [promote(1, "Theo starts at the library on Monday", "Theo starts at the library on Monday")], "supersede": []})
+    mem.execute("DELETE FROM job_runs")
+    mem.commit()
+    clock_ran(mem, "r1", at(21 if minute else 22, minute, day=13, zone=zone))
+    assert bool(night(mem, at(23, 30, day=13, zone=zone), zone).lines) is inside
+
+
+def test_nine_changes_give_five_lines_with_one_of_each_kind_present_and_four_more(mem):
+    head(*(f"The room {n} code is {n}000" for n in range(1, 4)), "The owner works at Bramblewood Robotics")
+    day_note(*(f"The room {n} code changed to {n}111" for n in range(1, 4)), "The owner now works for Acme Robotics",
+             *(f"Person{n} sat in room {n}" for n in range(1, 6)))
+    curate_night(mem, {"promote": [promote(n, f"The room {n} code is {n}111", f"The room {n} code changed to {n}111") for n in range(1, 4)]
+                                  + [promote(n + 4, f"Person{n} sat in room {n}", f"Person{n} sat in room {n}") for n in range(1, 6)],
+                       "supersede": [{"memory": f"M{n}", "by": f"D{n}"} for n in range(1, 5)]})
+    found = night(mem)
+    shown = found.public()
+    assert [line["kind"] for line in shown["lines"]] == ["updated", "updated", "updated", "let_go", "learned"]
+    assert shown["more"] == 4 and len(found.lines) == 9
+
+
+def test_a_run_that_did_not_finish_is_a_stopped_line_with_no_claim(mem):
+    record_run(mem, "r1", "failed", "no job box: the sentinel answered HTTP 503")
+    clock_ran(mem, "r1", status="failed")
+    [line] = night(mem).lines
+    assert (line.kind, line.text, line.claim_id, line.state) == ("stopped", "Memory upkeep did not finish: see Tasks", None, "open")
+    assert "503" not in line.text and line.id.startswith("dg_")
+
+
+def test_held_counts_only_the_holds_still_waiting(mem):
+    day_note("Theo starts at the library on Monday")
+    record_run(mem, "r1")
+    report = curate_mod.Curated(day=DAY)
+    for claim in ("The mortgage is fixed", "The visa runs to 2028"):
+        curate_mod._hold_pending(mem, report, kind="promote", claim=claim, day=DAY, source_path=folder.daily_path(DAY), trace_id="r1")
+    builtin._write_decisions(mem, "r1", report.decisions)
+    clock_ran(mem, "r1")
+    assert night(mem).held == 2
+    memory = memory_service(mem)
+    first = next(h for h in memory.held_claims() if h.claim == "The mortgage is fixed")
+    memory.decide_held([{"line": first.line, "text": first.claim, "decision": "drop"}], trace_id="t-drop")
+    assert night(mem).held == 1
+
+
+def test_a_line_the_owner_changed_since_reads_changed_and_a_struck_let_go_that_stands_again_reads_restored(mem):
+    head("The NAS is at 10.123.0.12", "The tutor is Dr Marlowe")
+    day_note("The NAS moved to 10.123.0.40", "The tutor now is Dr Okafor", "Theo starts at the library on Monday")
+    curate_night(mem, {"promote": [promote(1, "The NAS is at 10.123.0.40", "The NAS moved to 10.123.0.40"),
+                                   promote(3, "Theo starts at the library on Monday", "Theo starts at the library on Monday")],
+                       "supersede": [{"memory": "M2", "by": "D2"}]})
+    memory = memory_service(mem)
+    by = {line.kind: line for line in night(mem).lines}
+    assert by["let_go"].state == "open"
+    memory.edit_claim(by["learned"].claim_id, "Theo starts at the library on Tuesday", memory.read_for_write(folder.MEMORY_FILE)[0], trace_id="t-edit")
+    memory.restore_claim([by["let_go"].claim_id], trace_id="t-back", why="undone")
+    states = {line.kind: line.state for line in night(mem).lines}
+    assert states == {"let_go": "restored", "learned": "changed"}
+
+
+def test_the_footer_reads_the_week_and_is_drawn_only_when_something_was_learned(mem):
+    assert night(mem).agreement is None
+    day_note("Theo starts at the library on Monday")
+    curate_night(mem, {"promote": [promote(1, "Theo starts at the library on Monday", "Theo starts at the library on Monday")], "supersede": []})
+    assert night(mem).agreement == {"days": 7, "learned": 1, "wrong": 0}

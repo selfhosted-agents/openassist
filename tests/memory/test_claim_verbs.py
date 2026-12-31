@@ -10,7 +10,7 @@ from core.memory import claimverbs
 from core.memory.adapters.inprocess import InProcessMemoryService
 from core.memory.app import claim_actions
 
-VERBS = ("create_claim", "edit_claim", "pin_claim", "unpin_claim", "forget_claim", "move_claim")
+VERBS = ("create_claim", "edit_claim", "pin_claim", "unpin_claim", "forget_claim", "move_claim", "restore_claim")
 
 
 def _shape(function) -> list[tuple]:
@@ -18,7 +18,7 @@ def _shape(function) -> list[tuple]:
     return [(p.name, p.kind, p.default) for p in sig.parameters.values() if p.name != "self"]
 
 
-def test_the_protocol_names_the_six_verbs_and_the_service_fills_each_one_with_its_parameters():
+def test_the_protocol_names_the_seven_verbs_and_the_service_fills_each_one_with_its_parameters():
     named = {n for n, _ in inspect.getmembers(claimverbs.ClaimVerbs, inspect.isfunction)
              if not n.startswith("_")}
     assert named == set(VERBS)

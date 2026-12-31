@@ -1,0 +1,236 @@
+"""`GET /today/digest` and `POST /today/digest/act`: Undo and That's wrong on one line of the morning digest."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from core.api import create_app
+from core.memory.adapters import folder
+from core.memory.adapters import index as index_mod
+from core.memory.app import curate as curate_mod
+from core.memory.factory import service as memory_service
+from core.views.reads import digest
+from tests.doubles import fresh_db, set_cap
+from tests.night import DAY, NOW, curate_night, day_note, head, promote, record_run, clock_ran
+
+DIGEST, ACT = "/api/v1/today/digest", "/api/v1/today/digest/act"
+TOKEN = "the-owners-bearer-not-a-real-secret"
+NAS, NAS_OLD = "The NAS is at 10.123.0.40", "The NAS is at 10.123.0.12"
+JOB, JOB_OLD = "The owner works at Bramblewood Robotics", "The owner works at Bramblewood Robotics"
+THEO = "Theo starts at the library on Monday"
+
+
+@pytest.fixture
+def api(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("OPENASSIST_POLICY_DIR", str(tmp_path / "policy"))
+    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
+    monkeypatch.setenv("OPENASSIST_DB", str(tmp_path / "openassist.db"))
+    monkeypatch.setenv("OPENASSIST_API_TOKEN", TOKEN)
+    monkeypatch.setattr("core.api.v1.today.now_ms", lambda: NOW)
+    digest._AGREED.clear()
+    conn = fresh_db(tmp_path / "openassist.db")
+    client = TestClient(create_app(tmp_path / "openassist.db"))
+    client.headers["Authorization"] = f"Bearer {TOKEN}"
+    client.conn = conn
+    yield client
+    conn.close()
+
+
+def a_night(api, plan: dict | None = None):
+    """The clock's curate run on a day note: a replaced address (Updated), a dropped job (Let go), a new fact (Learned) and a person's copy of it."""
+    head(NAS_OLD, JOB_OLD)
+    day_note("The NAS moved to 10.123.0.40", "The owner now works for Acme Robotics", THEO, "Theo likes the library")
+    curate_night(api.conn, plan or {
+        "promote": [promote(1, NAS, "The NAS moved to 10.123.0.40"), promote(3, THEO, THEO, person="Theo")],
+        "supersede": [{"memory": "M1", "by": "D1"}, {"memory": "M2", "by": "D2"}]})
+    index_mod.reindex(api.conn)
+
+
+def lines(api) -> dict[str, dict]:
+    answered = api.get(DIGEST, params={"tz": "UTC"})
+    assert answered.status_code == 200, answered.text
+    return {f"{line['kind']}:{line['where']}": line for line in answered.json()["lines"]}
+
+
+def act(api, line: dict, kind: str):
+    return api.post(ACT, params={"tz": "UTC"}, json={"line": line["id"], "act": kind})
+
+
+def note_lines(path: str) -> list[folder.Claim]:
+    return folder.claims(path)
+
+
+def struck(path: str, text: str) -> folder.Claim | None:
+    return next((c for c in note_lines(path) if c.struck and c.text == text), None)
+
+
+def live(path: str, text: str) -> list[folder.Claim]:
+    return [c for c in note_lines(path) if not c.struck and c.text == text]
+
+
+def writes_of(api, trace: str) -> list[dict]:
+    return memory_service(api.conn).memory_writes(trace_id=trace)
+
+
+def test_the_read_answers_the_nights_lines_in_the_house_shape(api):
+    a_night(api)
+    got = api.get(DIGEST, params={"tz": "UTC"}).json()
+    assert [line["kind"] for line in got["lines"]] == ["updated", "let_go", "learned", "learned"]
+    assert got["more"] == 0 and got["held"] == 0 and got["night"]["to_ms"] - got["night"]["from_ms"] == 9 * 3_600_000
+    assert got["agreement"] == {"days": 7, "learned": 2, "wrong": 0}
+    assert set(got["lines"][0]) == {"id", "kind", "text", "was", "where", "by", "run", "claim_id", "state"}
+
+
+def test_learned_undo_strikes_the_copy_and_leaves_the_day_notes_remark(api):
+    a_night(api)
+    line = lines(api)["learned:MEMORY.md"]
+    answered = act(api, line, "undo")
+    assert answered.status_code == 200, answered.text
+    body = answered.json()
+    assert body["line"]["state"] == "undone" and body["trace_id"] and "remains" not in body
+    assert struck("MEMORY.md", THEO) and not live("MEMORY.md", THEO)
+    assert live(folder.daily_path(DAY), THEO), "the day note keeps the remark"
+    assert "forgotten by the owner: undone" in open(folder.store.resolve("MEMORY.md")).read()
+
+
+def test_learned_wrong_strikes_the_day_origin_too_and_says_where_the_words_remain(api):
+    a_night(api)
+    body = act(api, lines(api)["learned:MEMORY.md"], "wrong").json()
+    assert body["line"]["state"] == "wrong" and set(body["remains"]) == {"phrases", "held", "untouched"}
+    assert struck("MEMORY.md", THEO) and struck(folder.daily_path(DAY), THEO)
+    assert "forgotten by the owner: wrong" in open(folder.store.resolve(folder.daily_path(DAY))).read()
+
+
+def test_acting_on_a_promotion_leaves_its_persons_copy(api):
+    a_night(api)
+    act(api, lines(api)["learned:MEMORY.md"], "undo")
+    assert live("memory/people/theo.md", THEO)
+    assert lines(api)["learned:memory/people/theo.md"]["state"] == "open"
+
+
+def test_updated_undo_puts_the_old_line_back_with_its_source_and_strikes_the_new_one(api):
+    a_night(api)
+    line = lines(api)["updated:MEMORY.md"]
+    body = act(api, line, "undo").json()
+    assert body["line"]["state"] == "undone"
+    [back] = live("MEMORY.md", NAS_OLD)
+    assert back.source == "curation, from memory/2026-12-01.md, 2026-12-01"
+    assert struck("MEMORY.md", NAS) and not live("MEMORY.md", NAS)
+    assert len(writes_of(api, body["trace_id"])) == 1, "both in one write"
+
+
+def test_updated_wrong_also_strikes_the_new_copys_day_origin(api):
+    a_night(api)
+    act(api, lines(api)["updated:MEMORY.md"], "wrong")
+    assert struck(folder.daily_path(DAY), "The NAS moved to 10.123.0.40")
+    assert live("MEMORY.md", NAS_OLD)
+
+
+def test_a_merges_undo_puts_back_every_input_with_its_source_in_one_write(api):
+    head("Tea is liked", "Tea is liked a lot", "Tea is the owner's drink")
+    record_run(api.conn, "r1")
+    report = curate_mod.Curated(day=DAY)
+    curate_mod._merge(api.conn, folder.claims(folder.MEMORY_FILE), "The owner likes tea", "r1", report)
+    from core.jobs import builtin
+    builtin._write_decisions(api.conn, "r1", report.decisions)
+    clock_ran(api.conn, "r1")
+    index_mod.reindex(api.conn)
+    body = act(api, lines(api)["updated:MEMORY.md"], "undo").json()
+    for text in ("Tea is liked", "Tea is liked a lot", "Tea is the owner's drink"):
+        [back] = live("MEMORY.md", text)
+        assert back.source.startswith("curation, from memory/2026-12-01.md")
+    assert struck("MEMORY.md", "The owner likes tea")
+    assert len(writes_of(api, body["trace_id"])) == 1
+
+
+def test_a_let_go_goes_back_either_way_and_wrong_is_written_as_the_digests_own_word(api):
+    a_night(api)
+    first = act(api, lines(api)["let_go:MEMORY.md"], "undo").json()
+    assert first["line"]["state"] == "restored" and live("MEMORY.md", JOB)
+    [write] = writes_of(api, first["trace_id"])
+    assert write["actor"] == "owner:digest:undone"
+
+
+def test_a_let_go_marked_wrong_is_written_by_owner_digest_wrong(api):
+    a_night(api)
+    body = act(api, lines(api)["let_go:MEMORY.md"], "wrong").json()
+    assert body["line"]["state"] == "restored"
+    assert [w["actor"] for w in writes_of(api, body["trace_id"])] == ["owner:digest:wrong"]
+
+
+def test_wrong_counts_in_the_agreement_and_undo_does_not(api):
+    a_night(api)
+    act(api, lines(api)["learned:MEMORY.md"], "undo")
+    memory = memory_service(api.conn)
+    assert memory.agreement(days=7)["struck"]["wrong"] == 0 and memory.agreement(days=7)["struck"]["unstated"] == 1
+    act(api, lines(api)["updated:MEMORY.md"], "wrong")
+    found = memory.agreement(days=7)
+    assert found["struck"]["wrong"] == 1 and found["restored"] == {"wrong": 1, "undone": 0, "total": 1}
+    act(api, lines(api)["let_go:MEMORY.md"], "undo")
+    assert memory.agreement(days=7)["restored"] == {"wrong": 1, "undone": 1, "total": 2}
+
+
+def test_a_second_press_writes_nothing(api):
+    a_night(api)
+    line = lines(api)["learned:MEMORY.md"]
+    act(api, line, "undo")
+    before = len(memory_service(api.conn).memory_writes(limit=1000))
+    again = act(api, line, "undo")
+    assert again.status_code == 200 and again.json()["trace_id"] is None and again.json()["line"]["state"] == "undone"
+    assert len(memory_service(api.conn).memory_writes(limit=1000)) == before
+
+
+def test_a_claim_edited_since_is_a_409_changed_and_nothing_is_written(api):
+    a_night(api)
+    memory = memory_service(api.conn)
+    line = lines(api)["learned:MEMORY.md"]
+    memory.edit_claim(line["claim_id"], "Theo starts at the library on Tuesday", memory.read_for_write(folder.MEMORY_FILE)[0], trace_id="t-edit")
+    assert lines(api)["learned:MEMORY.md"]["state"] == "changed"
+    before = len(memory.memory_writes(limit=1000))
+    answered = act(api, line, "undo")
+    assert answered.status_code == 409 and answered.json()["error"] == "changed"
+    assert len(memory.memory_writes(limit=1000)) == before
+
+
+def test_a_restore_into_a_full_head_is_a_409_no_room(api, monkeypatch):
+    a_night(api)
+    line, before = lines(api)["let_go:MEMORY.md"], folder.read(folder.MEMORY_FILE)
+    set_cap(monkeypatch, "memory_md_bytes", 10)
+    answered = act(api, line, "undo")
+    assert answered.status_code == 409 and answered.json()["error"] == "no_room"
+    assert folder.read(folder.MEMORY_FILE) == before
+
+
+def test_reverting_the_acts_trace_restores_the_nights_state(api):
+    a_night(api)
+    line = lines(api)["updated:MEMORY.md"]
+    trace = act(api, line, "undo").json()["trace_id"]
+    assert lines(api)["updated:MEMORY.md"]["state"] == "undone"
+    assert api.post(f"/api/v1/memory/changes/{trace}/revert").status_code == 200
+    assert lines(api)["updated:MEMORY.md"]["state"] == "open"
+    assert live("MEMORY.md", NAS) and not live("MEMORY.md", NAS_OLD)
+
+
+def test_a_line_the_night_does_not_have_is_a_404_and_a_bad_body_a_400(api):
+    a_night(api)
+    assert api.post(ACT, json={"line": "dg_0000000000000000", "act": "undo"}).status_code == 404
+    assert api.post(ACT, json={"line": "dg_0000000000000000", "act": "nope"}).status_code == 400
+    assert api.post(ACT, json={"act": "undo"}).status_code == 400
+
+
+def test_a_stopped_line_has_nothing_to_undo(api):
+    record_run(api.conn, "r1", "failed", "no job box: the sentinel answered HTTP 503")
+    clock_ran(api.conn, "r1", status="failed")
+    [line] = api.get(DIGEST, params={"tz": "UTC"}).json()["lines"]
+    assert line["kind"] == "stopped" and act(api, line, "undo").status_code == 400
+
+
+def test_an_unguarded_call_is_refused(api):
+    a_night(api)
+    line = lines(api)["learned:MEMORY.md"]
+    nobody = {"Authorization": ""}
+    assert api.post(ACT, json={"line": line["id"], "act": "undo"}, headers=nobody).status_code == 401
+    assert api.get(DIGEST, headers=nobody).status_code == 401
+    assert live("MEMORY.md", THEO)

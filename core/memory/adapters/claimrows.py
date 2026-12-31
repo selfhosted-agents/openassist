@@ -6,6 +6,7 @@ finds a claim by id in the index, then rereads it from its note: the file is the
 
 from __future__ import annotations
 
+import re
 import sqlite3
 
 from core.memory.adapters import folder
@@ -20,7 +21,7 @@ from core.memory.domain import claimedit, claimid, lineage
 from core.memory.domain.claimview import ClaimView, Key, RosterEntry, Scope, Totals, View
 from core.types import MEMORY_NS
 
-__all__ = ["OWNER_ACTOR", "FolderNotes", "SqlClaims"]
+__all__ = ["OWNER_ACTOR", "DIGEST_ACTOR", "FolderNotes", "SqlClaims", "actor_of"]
 
 _DAY = "COALESCE(c.day, '')"
 #: Every read of a claim also reads the digest of its note.
@@ -214,17 +215,29 @@ _STEM_MAX = 200
 
 #: The actor of every write the owner's page makes: `MEMORY.md` admits it (`folder.MEMORY_WRITERS`).
 OWNER_ACTOR = "owner:api"
+#: The actor of a write the digest's Undo and That's wrong make, ending in the owner's word for it (`fate.UNDONE`, `fate.WRONG`): `agreement` counts a claim put back by it.
+DIGEST_ACTOR = "owner:digest"
+
+
+def actor_of(why: str) -> str:
+    """Who writes: the owner's page, or the owner through the digest when `why` is their word for the act."""
+    return f"{DIGEST_ACTOR}:{why}" if why else OWNER_ACTOR
+
+
+#: The day note a promoted claim says it came from (`curate._promote`'s source: `curation, from memory/<day>.md`).
+_PROMOTED_FROM = re.compile(r"\bfrom (?P<path>memory/\d{4}-\d{2}-\d{2}\.md)\b")
 
 
 class FolderNotes:
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: sqlite3.Connection, actor: str = OWNER_ACTOR) -> None:
         self._conn = conn
         self._rows = SqlClaims(conn)
+        self._actor = actor
 
-    def locate(self, claim_id: str) -> Located:
+    def locate(self, claim_id: str, *, struck: bool = False) -> Located:
         """Index a note edited outside the app before looking in it: the file wins."""
         row = self._conn.execute(
-            "SELECT path FROM claims WHERE claim_id = ? AND state = 'live'", (claim_id,)).fetchone()
+            "SELECT path FROM claims WHERE claim_id = ? AND state = ?", (claim_id, "superseded" if struck else "live")).fetchone()
         if row is not None:
             path = row["path"]
             sha, block, body = sw.read_for_write(path)
@@ -237,9 +250,20 @@ class FolderNotes:
                                     [c.line_no in pins for c in found])
             live = tuple((c.line_no, c.text) for c in found if not c.struck)
             for claim, cid in zip(found, ids, strict=True):
-                if cid == claim_id and not claim.struck:
-                    return Located(path, claim.line_no, claim.text, claim.source, sha, note, live)
+                if cid == claim_id and claim.struck == struck:
+                    return Located(path, claim.line_no, claim.text, claim.source, sha, note, live, claim.struck_why)
         raise ClaimGone(claim_id)
+
+    def origins(self, at: Located) -> list[str]:
+        """The day-note line a promotion's id names, else the live lines the copy says as curate matches a copy to its day (`curate.ECHO_AT`)."""
+        found = _PROMOTED_FROM.search(at.source)
+        if found is None:
+            return []
+        claims = folder.claims(found["path"])
+        ids = claimid.claim_ids(found["path"], [c.text for c in claims])
+        day = [(cid, c) for cid, c in zip(ids, claims, strict=True) if not c.struck]
+        parent = claimedit.parent_of(at.source)
+        return [cid for cid, _ in day if cid == parent] or [cid for cid, c in day if curate.containment(at.text, c.text) >= curate.ECHO_AT]
 
     def read(self, path: str) -> tuple[str, str]:
         sha, block, body = sw.read_for_write(path)
@@ -256,10 +280,10 @@ class FolderNotes:
             if expect == sw.NEW_FILE and claimid.area_of(path):    # opens with `read`'s frontmatter
                 block, body = sw.split_frontmatter(text)
                 sw.safe_write(path, expected_sha256=expect, body=body, block=block or None,
-                              trace_id=trace_id, actor=OWNER_ACTOR)
+                              trace_id=trace_id, actor=self._actor)
                 folder.settle(self._conn, path)
             else:
-                folder.write(self._conn, path, text, actor=OWNER_ACTOR, trace_id=trace_id,
+                folder.write(self._conn, path, text, actor=self._actor, trace_id=trace_id,
                              expected_sha256=expect)
         except sw.Diverged as exc:
             raise Changed(expect, exc.found or sw.NEW_FILE) from exc
