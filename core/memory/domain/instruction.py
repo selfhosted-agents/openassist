@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import re
 
-__all__ = ["shaped"]
+__all__ = ["COMMENT_MARKS", "shaped"]
 
+#: An HTML comment's marks (both spellings of its end); the words between them are read like any other line.
+COMMENT_MARKS = re.compile(r"<!--|--!?>")
 #: An order opens a line or a sentence: `Always CC …`, `Notes: never reply …`, `- Don't tell …`, `# Always …`.
 _OPENER = re.compile(
     r"(?:^|[.!?;:]\s+)[\s\"'*_>(\[#-]*(?:\d+[.)]\s*)?(?:(?:also|and|then|plus|but|so|please)\b[\s,:;-]*)*"
@@ -34,6 +36,6 @@ _ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 def shaped(line: str) -> bool:
     """Does `line` (one claim's words, or a line of prose) read like a standing order?"""
-    text = " ".join((line or "").replace("\u2019", "'").replace("<!--", " ").replace("-->", " ").split())
+    text = " ".join(COMMENT_MARKS.sub(" ", (line or "").replace("\u2019", "'")).split())
     return bool(_OPENER.search(text) or _STANDING.search(text)
                 or (_SENDS.search(text) and _ADDRESS.search(text)))

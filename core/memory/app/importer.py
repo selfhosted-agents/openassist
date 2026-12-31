@@ -51,9 +51,8 @@ LAYERS = ("head", "areas", "people", "days")
 _NOTE_NAME = re.compile(r"[^/\\]+\.md\Z", re.IGNORECASE)
 #: What an area or person note may be called: its name is printed in the registry every turn reads.
 _SLUG_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\.md\Z")
-#: Every line separator Python and an editor may show as a break, and an HTML comment's marks (its words stay, as plain lines).
+#: Every line separator Python and an editor may show as a break (an HTML comment's marks go too; its words stay, as plain lines).
 _LINE_BREAKS = re.compile(r"\r\n|[\r\v\f\x1c-\x1e\x85\u2028\u2029]")
-_COMMENT_MARKS = re.compile(r"<!--|-->")
 _HEADING = re.compile(r"#{1,6}\s+\S")
 _BULLET = re.compile(r"(?:[*+>]|\d+[.)])\s+")
 _KEY_VALUE = re.compile(r"[\w -]+:\s*(.*)\Z")
@@ -137,7 +136,7 @@ class _Plan:
 
 def _normalized(text: str) -> str:
     """The note's text with every line separator a newline and no HTML comment marks, so each line is read once, as an editor shows it."""
-    return _COMMENT_MARKS.sub("", _LINE_BREAKS.sub("\n", text))
+    return instruction.COMMENT_MARKS.sub("", _LINE_BREAKS.sub("\n", text))
 
 
 def _layer_of(rel: str) -> str | None:
