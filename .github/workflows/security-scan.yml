@@ -7,6 +7,10 @@
 #   codeql    Python, Go and JavaScript/TypeScript. REPORT-ONLY: an alert never fails the job. It runs only where code
 #             scanning can take the results, a public repository (`github.event.repository.private == false`); on a private
 #             one the job is skipped, which counts as passing. `security-events: write` on this job alone.
+#   zizmor    the security lint of these workflows and of dependabot.yml: template injection, an over-broad token, an unpinned
+#             action, a cache poisoned across trust levels. FAILS on a HIGH finding only; a lower one is in the log, not a red
+#             check. The release is pinned below and the action checks the wheel it downloads by sha256, so a new audit arrives
+#             as a reviewed bump. No SARIF and no `security-events`: a lint, not a scanner whose alerts need a Security tab.
 #
 # The dependency scanners (pip-audit, govulncheck, npm audit) are deps-scan.yml, which a PR that changes a lockfile runs too.
 # NO SECRET OF ANY KIND.
@@ -103,3 +107,23 @@ jobs:
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
+
+  zizmor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Workflows and dependabot.yml, which are all of .github that zizmor reads. The online audits (an impostor commit behind a
+      # pinned sha, a known-vulnerable action) use the run's read-only token.
+      - uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # v0.10.0
+        with:
+          version: "1.34.0"
+          inputs: .github
+          min-severity: high
+          advanced-security: false
+          annotations: true
