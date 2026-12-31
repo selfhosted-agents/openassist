@@ -25,7 +25,8 @@ type Line = { id: string; kind: string; text: string; where: string; by: string;
 const line = (n: number, over: Partial<Line> = {}): Line => ({
   id: `dg_${n}`, kind: "learned", text: `Theo starts at the library on Monday ${n}`, where: "MEMORY.md", by: "curator", run: `t-${n}`, claim_id: `c${n}`, state: "open", ...over,
 });
-const night = (lines: Line[], over: Record<string, unknown> = {}) => ({ night: NIGHT, lines, more: 0, held: 0, agreement: null, ...over });
+/** `newest` is the line made last: the first of `lines` here, which a test lists newest first. */
+const night = (lines: Line[], over: Record<string, unknown> = {}) => ({ night: { ...NIGHT, newest: lines[0]?.id ?? "" }, lines, more: 0, held: 0, agreement: null, ...over });
 
 const BASE: Record<string, unknown> = {
   approvals: [], paused: [], plugins: [{ name: "filesystem", title: "Filesystem", state: "installed" }], spaces: [], schedule: { jobs: [] }, runs: { items: [] }, summary: [],
@@ -221,21 +222,32 @@ describe("an act on a line", () => {
 });
 
 describe("closing the card", () => {
-  it("hides that night's card in this browser, gives the quiet line its count back, and draws the next night's", async () => {
+  it("hides the lines it saw in this browser, gives the quiet line its count back, and draws the next night's", async () => {
     let tonight = night([line(1)]);
     serve({}, { digest: () => tonight });
     await open();
     fireEvent.click(within(card()).getByRole("button", { name: "Hide this card" }));
     expect(screen.queryByRole("region", { name: TITLE })).toBeNull();
     expect(screen.getByRole("link", { name: "4 memory changes" })).toBeTruthy();
-    expect(window.localStorage.getItem(CLOSED_KEY)).toBe(String(NIGHT.from_ms));
+    expect(window.localStorage.getItem(CLOSED_KEY)).toBe(`${NIGHT.from_ms}:dg_1`);
     cleanup();
     await open();
     expect(screen.queryByRole("region", { name: TITLE })).toBeNull();
     cleanup();
-    tonight = { ...night([line(2)]), night: { from_ms: NIGHT.from_ms + 86_400_000, to_ms: NIGHT.to_ms + 86_400_000 } };
+    tonight = { ...night([line(2)]), night: { from_ms: NIGHT.from_ms + 86_400_000, to_ms: NIGHT.to_ms + 86_400_000, newest: "dg_2" } };
     await open();
     expect(card()).toBeTruthy();
+  });
+
+  it("draws the card again when a line comes the same night after it was closed, and a night with no line at all stays shut", async () => {
+    let tonight = night([line(1)]);
+    serve({}, { digest: () => tonight });
+    await open();
+    fireEvent.click(within(card()).getByRole("button", { name: "Hide this card" }));
+    cleanup();
+    tonight = night([line(2), line(1)]);        // a chat wrote another line before morning: the same night, a newer line
+    await open();
+    expect(within(card()).getAllByTestId("digest-line")).toHaveLength(2);
   });
 });
 

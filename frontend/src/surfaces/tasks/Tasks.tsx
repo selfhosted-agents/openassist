@@ -21,7 +21,7 @@ import TaskPage from "./TaskPage";
 import TaskRun from "./TaskRun";
 import { useTasks } from "./useTasks";
 import type { Tasks as TasksState } from "./useTasks";
-import { barOf, budgetWords, deliverWords, fixOf, humanName, lastOutcome, lastParts, whenWords, TASKS, type Bar, type Job } from "./words";
+import { barOf, budgetWords, deliverWords, fixOf, humanName, lastOutcome, lastParts, whenInZone, whenWords, TASKS, type Bar, type Job } from "./words";
 
 export default function Tasks() {
   const tasks = useTasks();
@@ -119,7 +119,7 @@ function SystemJobs({ jobs }: { jobs: Job[] }) {
                 <Link to={`/tasks/${encodeURIComponent(job.name)}`} className="text-ui text-fg no-underline"><Shown text={humanName(job.name)} /></Link>
                 {job.writes ? <p className="m-0 text-body text-fg-dim"><Shown text={job.writes} /></p> : null}
               </div>
-              <span className="shrink-0 text-body text-fg-dimmer"><Shown text={job.enabled ? whenWords(job) : TASKS.off} /></span>
+              <span className="shrink-0 text-body text-fg-dimmer"><Shown text={job.enabled ? whenInZone(job) : TASKS.off} /></span>
             </li>
           ))}
         </ul>

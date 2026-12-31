@@ -48,7 +48,7 @@ def test_get_lists_live_held_claims_and_the_count_the_tree_and_today_draw(api):
     assert body["count"] == 2
     assert body["held"][0] == {
         "line": 2, "kind": "promote", "claim": "The NAS is called wrenlow.",
-        "source_path": f"memory/{DAY}.md", "day": DAY, "lineage": "outside", "posture": ""}
+        "source_path": f"memory/{DAY}.md", "day": DAY, "lineage": "outside", "posture": "", "by": ""}
     assert body["held"][1]["lineage"] == "tainted-derived"
     struck = api.post(HEAD + "/decide", json={"decisions": [
         {"line": 2, "text": "The NAS is called wrenlow.", "decision": "drop"}]})

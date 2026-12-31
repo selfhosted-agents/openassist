@@ -167,12 +167,13 @@ def memory_changes_summary(request: Request, since: int = Query(0, ge=0)) -> dic
 def memory_pending(request: Request) -> dict:
     """The claims held in `PENDING-HEAD.md`, live ones only. `lineage` is the label a keep would
     write; `posture` is the word for what the session had read when a turn held its own write to a
-    person (`clean`, `memory`, `internet`, `memory+internet`, `unknown`), else empty."""
+    person (`clean`, `memory`, `internet`, `memory+internet`, `unknown`), else empty; `by` is the newer
+    claim of a held `supersede` (its `claim` is the line it would replace), else empty."""
     held = memory_service().held_claims()
     return {"path": memory_types.PENDING_FILE, "count": len(held),
             "held": [{"line": h.line, "kind": h.kind, "claim": h.claim,
                       "source_path": h.source_path, "day": h.day, "lineage": h.lineage,
-                      "posture": h.posture}
+                      "posture": h.posture, "by": h.by}
                      for h in held]}
 
 

@@ -2,7 +2,8 @@
 
 Money, home, health and the like would crowd the head. An area note has frontmatter (`title`,
 `question`, `as_of`, `volatility`), a prose body and a `## Claims` section in the usual claim grammar.
-It grows by rewriting: a restating claim replaces its line and `as_of` moves. The slug list is config
+It grows by rewriting: a restating claim strikes its line (the strike stays as the note's history, so the
+digest's Undo can put it back) and `as_of` moves. The slug list is config
 plus every installed space's area and every sealed area; other claims are not placed here. An unattended
 run's placement, or a claim from a run that read outside content, is held in `folder.PENDING_FILE`.
 """
@@ -18,6 +19,7 @@ from core.memory.domain import claimtext
 from core.memory.adapters import folder
 from core.memory.app import spacescope
 from core.memory.domain import claimedit
+from core.memory.domain import fate as fate_mod
 from core.memory.domain import lineage as lineage_mod
 from core.memory.app import pending as pending_mod
 from core.memory.adapters import safe_write as sw
@@ -103,12 +105,11 @@ def new_body(slug: str) -> str:
             f"{CLAIMS_HEADING}\n")
 
 
-def _compose(body: str, slug: str, line: str, claim: str) -> tuple[str, bool]:
-    """`(new body, rewrote)`: `line` under `## Claims`, or replacing the claim it restates."""
+def _compose(body: str, slug: str, line: str, claim: str, why: str) -> tuple[str, bool]:
+    """`(new body, rewrote)`: `line` under `## Claims`, or beneath the claim it restates, struck for `why`."""
     body = body or new_body(slug)
     if CLAIMS_HEADING not in body:
         body = f"{body.rstrip(chr(10))}\n\n{CLAIMS_HEADING}\n"
-    lines = body.split("\n")
     standing = [c for c in folder.claims("", body) if not c.struck]
     same = [c for c in standing if c.text.casefold() == claim.casefold()]
     if same:
@@ -117,8 +118,7 @@ def _compose(body: str, slug: str, line: str, claim: str) -> tuple[str, bool]:
     near = [c for c in standing if claimtext.restates(c.text, claim, pct)]
     if near:
         best = max(near, key=lambda c: claimtext.content_share(c.text, claim))
-        lines[best.line_no - 1] = line
-        return "\n".join(lines), True
+        return claimedit.strike(body, best.line_no, folder.today(), why, line), True
     return f"{body.rstrip(chr(10))}\n{line}\n", False
 
 
@@ -150,9 +150,10 @@ def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_p
     source = claimedit.derived_source(
         lineage_mod.stamp(f"curation, from {source_path}", label), parent)
     line = f"- {fact} — {source}, {day}"
+    why = fate_mod.superseded_reason(source_path, parent) if parent else f"superseded by {source_path}"
     for _attempt in range(folder.APPEND_ATTEMPTS):
         expected, block, body = sw.read_for_write(path)
-        after, rewrote = _compose(body, slug, line, fact)
+        after, rewrote = _compose(body, slug, line, fact, why)
         meta = {"as_of": day} if block else new_meta(slug, day)
         if after == body and meta_of(block).get("as_of") == day:
             pending_mod.strike_one(conn, f"area {slug}", claim, day, trace_id)

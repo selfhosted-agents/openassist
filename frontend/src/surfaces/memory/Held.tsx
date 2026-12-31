@@ -4,7 +4,7 @@
  * read as three ways of saying one thing); the wire's `hold` and `drop` decisions are the server's and stay.
  *
  * KEEP IS REFUSED WHERE THE CLAIM IS UNTRUSTED. A line built from outside content is never kept on its own, so it waits in a closed fold under one Discard all;
- * a held strike or supersede is judged when upkeep next runs, so its Keep is drawn and off, saying so. */
+ * a held strike is judged when upkeep next runs, so its Keep is drawn and off, saying so. A held supersede asks "Replace the old fact with the new one?": Keep strikes the old line, Discard keeps it. */
 import { useState } from "react";
 
 import { api, ApiError } from "../../kernel/lib/api";
@@ -37,8 +37,17 @@ export function whyHeld(h: Pick<Held, "kind" | "lineage" | "posture">): string {
     ? "Built from something read outside, so it waited for you." : "Upkeep ran with nobody watching, so this waited for you.";
 }
 
-/** Whether a Keep from here is something the product does: a promotion, a write to a person or an imported line. */
-const judgeable = (h: Held) => h.kind.startsWith("promote") || h.kind.startsWith("person ") || h.kind.startsWith("import ");
+/** Whether a Keep from here is something the product does: a promotion, a replacement, a write to a person or an imported line. */
+const judgeable = (h: Held) => h.kind === "supersede" || h.kind.startsWith("promote") || h.kind.startsWith("person ") || h.kind.startsWith("import ");
+
+/** How much of a fact a supersede's question quotes before it breaks off at a word: the old one by its start, the new one by its end, where the two differ. */
+const QUOTED = 40;
+const head = (text: string) => (text.length > QUOTED ? `${text.slice(0, QUOTED + 1).replace(/\s+\S*$/, "") || text.slice(0, QUOTED)} …` : text);
+const tail = (text: string) => (text.length > QUOTED ? `… ${text.slice(-(QUOTED + 1)).replace(/^\S*\s+/, "") || text.slice(-QUOTED)}` : text);
+
+/** What a row asks: a supersede reads "Replace “Mira's dentist is Dr. Hale …” with “… Dr. Park”?", anything else is the claim itself. */
+export const askOf = (h: Pick<Held, "kind" | "claim" | "by">): string =>
+  h.kind === "supersede" && h.by ? `Replace “${head(h.claim)}” with “${tail(h.by)}”?` : h.claim;
 
 export default function HeldTab() {
   const { version, changed, say } = useMemory();
@@ -55,7 +64,7 @@ export default function HeldTab() {
     try {
       const done = await api<{ trace_id: string }>("/memory/pending/decide", {
         method: "POST", body: { decisions: lines.map((h) => ({ line: h.line, text: h.claim, decision: choice })) } });
-      say({ text: choice === "keep" ? "Kept. It's in About you." : lines.length > 1 ? `Discarded ${lines.length}.` : "Discarded.", trace: done.trace_id });
+      say({ text: choice === "keep" ? (first.kind === "supersede" ? "Replaced." : "Kept. It's in About you.") : lines.length > 1 ? `Discarded ${lines.length}.` : "Discarded.", trace: done.trace_id });
       changed();
     } catch (e) {
       say({ text: e instanceof ApiError ? e.message : "could not reach the server", bad: true });
@@ -82,7 +91,7 @@ export default function HeldTab() {
                         <span className="inline-flex h-5.5 items-center rounded-sm bg-signal-soft px-2 text-meta font-medium text-signal">Not now</span>
                       ) : (
                         <div className="flex shrink-0 flex-wrap gap-1.5 max-nav:w-full">
-                          <Button primary size="xs" busy={busy === h.line} disabled={!judgeable(h)} label={`Keep “${h.claim}”`}
+                          <Button primary size="xs" busy={busy === h.line} disabled={!judgeable(h)} label={h.kind === "supersede" && h.by ? `Keep: ${askOf(h)}` : `Keep “${h.claim}”`}
                             title={judgeable(h) ? undefined : "Judged when memory upkeep next runs, from Tasks"}
                             onClick={() => void decide([h], "keep")}>Keep</Button>
                           <Button size="xs" line label={`Not now “${h.claim}”`} onClick={() => void decide([h], "hold")}>Not now</Button>
@@ -114,7 +123,7 @@ export default function HeldTab() {
 function Line({ h }: { h: Held }) {
   return (
     <div className="min-w-0 flex-1">
-      <p className="m-0 break-words text-lead text-fg">{h.claim}</p>
+      <p className="m-0 break-words text-lead text-fg">{askOf(h)}</p>
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-fg-dimmer">
         <LabelTag label={h.lineage} />
         <span className="font-mono">{h.source_path}</span>

@@ -244,6 +244,7 @@ class HeldClaim:
     day: str
     lineage: str
     posture: str = ""
+    by: str = ""
 
 
 @dataclass(frozen=True)

@@ -16,14 +16,14 @@
   ],
   "jobs": [
     {
-      "$comment": "EXTRACTION THEN CURATION (core/memory/app/extract.py, core/memory/app/curate.py): yesterday's conversation extracted into that day's note, then the day's claims promoted into MEMORY.md, a superseded claim struck, a person named twice given a file. Both ask, in this process, the model of the background role (`models.background`), and with none the run is `blocked`; a call that fails or an answer that is not usable JSON lands it `failed` — never a silent `ok`. 03:00 in this job's own `tz`, editable via PUT /schedule/jobs/curate. `openassist memory curate` and POST /api/v1/memory/curate are the on-demand path; GET /api/v1/memory/changes is what it did, one row per claim.",
+      "$comment": "EXTRACTION THEN CURATION (core/memory/app/extract.py, core/memory/app/curate.py): yesterday's conversation extracted into that day's note, then the day's claims promoted into MEMORY.md, a superseded claim struck, a person named twice given a file. Both ask, in this process, the model of the background role (`models.background`), and with none the run is `blocked`; a call that fails or an answer that is not usable JSON lands it `failed` — never a silent `ok`. 03:00 in the OWNER'S zone (`tz: owner`, the Settings zone), so the run lands inside the 22:00 to 07:00 night Today's card covers; a job on `owner` moves with that zone, and an owner who set the cadence (PUT /schedule/jobs/curate) keeps theirs. `openassist memory curate` and POST /api/v1/memory/curate are the on-demand path; GET /api/v1/memory/changes is what it did, one row per claim.",
       "name": "curate",
       "handler": "curate",
       "box": "console",
       "task": "extract yesterday's conversation and curate its claims into MEMORY.md",
       "every": "day",
       "at": "03:00",
-      "tz": "UTC",
+      "tz": "owner",
       "ns": "memory",
       "tier": "cheap",
       "enabled": true,

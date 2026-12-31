@@ -5,25 +5,22 @@ last_reviewed: 2026-09-28
 # The numbers
 
 Every money figure comes from one table, one row per model call and per tool call: nothing estimated, nothing
-stored twice. Several words below do not mean what they mean in a vendor dashboard.
+stored twice.
 
 ## cost
 
 One number per call: the tokens it moved times what the model that ran it charges. **A model on this machine
-charges nothing, so a local row reads `0.00`**, a correct measurement. A low total over many runs usually means the
-router kept the work local.
+charges nothing, so a local row reads `0.00`**, a correct measurement.
 
 ## where it went
 
-The home screen lists the models that ran in the window, biggest spender first, with their call counts. A tier
-costing more than it is worth shows up as a name and a number; the model levers in Settings are the edit.
+The home screen lists the models that ran in the window, biggest spender first, with their call counts.
 
 ## cache reuse
 
 `cache_read` is input tokens served from a cache instead of re-billed; `cache_write` is tokens paid to put them
 there. **Cache efficiency** on the home screen is the share of input tokens that came from cache. A cache read
-bills at a fraction of a fresh token and changes nothing about the answer, but it fails silently: when something
-volatile drifts into the stable part of a request, the number just falls. A sustained drop with no change in use
+bills at a fraction of a fresh token and changes nothing about the answer. A sustained drop with no change in use
 means something in the prompt changed.
 
 ## overhead, and whose work it was

@@ -12,7 +12,7 @@ import type { HeldPlan, ParkedRead, SpaceRow, SpaceSummary } from "../../contrac
 import { readSummaries } from "../../kernel/lib/spaces";
 import type { AnalystRead, Approval, Brief, Chain, Digest, Levers, MemoryChanges, NightRead, Plugin, RanRead, Spent, SpaceLine, StripRead } from "./types";
 import { midnight, sinceMidnight } from "../../kernel/ui/clock";
-import { closedNight, closeNight, deliversToday, DIGEST_ROLLOVER, LEAVING, markSeen, READ, REV, RUN_GONE, seenSince, UNFINISHED } from "./words";
+import { closedKey, closedNight, closeNight, deliversToday, DIGEST_ROLLOVER, LEAVING, markSeen, READ, REV, RUN_GONE, seenSince, UNFINISHED } from "./words";
 
 type NightRun = NonNullable<Brief["run"]>;
 
@@ -83,12 +83,12 @@ function useSeenMark(night: NightRead | null | undefined): void {
   }, []);
 }
 
-/** The digest the card draws: the night's lines when it has any and this browser has not closed that night's card. A read that failed or has not answered draws no lines, and the card says so itself. */
+/** The digest the card draws: the night's lines when it has any and this browser has not closed them (a line made after the close draws the card again). A read that failed or has not answered draws no lines, and the card says so itself. */
 export function useDigest(read: Resource<Digest>): { shown: Digest | null; close: () => void } {
   const [closed, setClosed] = useState(closedNight);
   const night = read.error || !Array.isArray(read.data?.lines) ? null : read.data;
-  const shown = night && night.lines.length > 0 && night.night.from_ms !== closed ? night : null;
-  const close = () => { if (night) { closeNight(night.night.from_ms); setClosed(night.night.from_ms); } };
+  const shown = night && night.lines.length > 0 && closedKey(night.night) !== closed ? night : null;
+  const close = () => { if (night) { closeNight(closedKey(night.night)); setClosed(closedKey(night.night)); } };
   /* THE CARD ENDS WHEN THE NEXT NIGHT BEGINS, which no event says: a tab left open past it would hold last night's lines, whose buttons the server no longer knows. */
   const from = night?.night.from_ms;
   const { reload } = read;
