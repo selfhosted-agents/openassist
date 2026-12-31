@@ -3,7 +3,9 @@ reaches the one `ci-nightly` issue without closing the nightly's."""
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -92,7 +94,7 @@ def test_the_upgrade_installs_the_previous_release_from_ghcr_before_ghcr_is_poin
     assert "set -euo pipefail" in steps[install][1], "`curl | bash` hides a failed curl without pipefail"
     assert steps[install][1].index('cd "$RUNNER_TEMP"') < steps[install][1].index("curl "), (
         "install.sh takes the directory it stands in for the install when that holds a compose file, before OPENASSIST_DIR: from this checkout it would build from source")
-    assert "docker compose ps -q" in steps[images][1] and "{{.Config.Image}}" in steps[images][1] and "digest-$image.txt" in steps[images][1], (
+    assert "docker compose ps --status running -q" in steps[images][1] and "{{.Config.Image}}" in steps[images][1] and "digest-$image.txt" in steps[images][1], (
         "the update is proved by what the containers run, by digest, not by what the installer says")
     assert 'OPENASSIST_RELEASE_BASE="file://$SERVE"' in steps[update][1] and 'OPENASSIST_VERSION="$TO_VERSION"' in steps[update][1]
     assert upgrade["env"]["FROM_VERSION"] == "0.2.0" and re.fullmatch(r"\d+\.\d+\.\d+(-rc\.\d+)?", upgrade["env"]["TO_VERSION"])
@@ -119,3 +121,53 @@ def test_the_arm64_job_runs_on_the_arm_runner_and_asks_health():
 
 def test_a_red_upgrade_or_arm64_reaches_the_report():
     assert {"upgrade", "arm64"} <= set(JOBS["report"]["needs"])
+
+
+#: A `docker` that answers from the environment: the compose file's services, the ones running, and what image each runs.
+_FAKE_DOCKER = """#!/bin/sh
+case "$*" in
+  "compose config --services") printf '%s\\n' $FAKE_SERVICES ;;
+  "compose ps --status running --format {{.Service}}") printf '%s\\n' $FAKE_RUNNING ;;
+  "compose ps --status running -q") for service in $FAKE_RUNNING; do echo "id-$service"; done ;;
+  "compose ps -a") echo "the full listing" ;;
+  inspect*) echo "/oa-${4#id-} ghcr.io/selfhosted-agents/openassist@$(cat "$FAKE_DIGEST")" ;;
+  *) echo "unexpected docker call: $*" >&2; exit 2 ;;
+esac
+"""
+_SERVICES = "volume-init-room volume-init-rails console sentinel vault smokescreen"
+_LONG_RUNNING = "console sentinel vault smokescreen"
+
+
+def _the_digest_step(tmp_path, running, digest="a" * 64):
+    """The `every container now runs this commit's images` step, run as the runner runs it, against a docker that has `running` up."""
+    step = next(step for step in JOBS["upgrade"]["steps"] if step.get("name", "").startswith("every container now runs this commit's images"))
+    fake = tmp_path / "bin" / "docker"
+    fake.parent.mkdir(exist_ok=True)
+    fake.write_text(_FAKE_DOCKER, encoding="utf-8")
+    fake.chmod(0o755)
+    digests = tmp_path / "digests"
+    digests.mkdir(exist_ok=True)
+    for image in ("openassist", "openassist-gateway", "openassist-smokescreen"):
+        (digests / f"digest-{image}.txt").write_text("sha256:" + "a" * 64 + "\n", encoding="utf-8")
+    (tmp_path / "dir").mkdir(exist_ok=True)
+    (tmp_path / "found").write_text("sha256:" + digest, encoding="utf-8")
+    env = {**os.environ, "PATH": f"{fake.parent}:{os.environ['PATH']}", "RUNNER_TEMP": str(tmp_path), "OPENASSIST_DIR": str(tmp_path / "dir"),
+           "FAKE_SERVICES": _SERVICES, "FAKE_RUNNING": running, "FAKE_DIGEST": str(tmp_path / "found")}
+    return subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True, text=True, check=False)
+
+
+def test_the_upgrade_wants_every_service_running_and_names_the_one_that_is_not(tmp_path):
+    """`ps -q` lists running containers only, so one that stopped after the installer's health wait used to vanish from the check."""
+    done = _the_digest_step(tmp_path, _LONG_RUNNING)
+    assert done.returncode == 0, done.stdout + done.stderr
+    for gone in ("console", "vault", "smokescreen"):
+        done = _the_digest_step(tmp_path, " ".join(name for name in _LONG_RUNNING.split() if name != gone))
+        assert done.returncode == 1 and f"not running: {gone}" in done.stdout, (gone, done.stdout, done.stderr)
+    done = _the_digest_step(tmp_path, "console")
+    assert done.returncode == 1 and "not running: sentinel vault smokescreen" in done.stdout, "every stopped one, by name"
+    assert "volume-init" not in done.stdout.split("::error::", 1)[1], "the two services that run once and exit are not expected to be up"
+
+
+def test_the_upgrade_still_refuses_a_running_container_that_is_not_this_commits_image(tmp_path):
+    done = _the_digest_step(tmp_path, _LONG_RUNNING, digest="b" * 64)
+    assert done.returncode == 1 and "is not running an image of this commit" in done.stdout, done.stdout + done.stderr

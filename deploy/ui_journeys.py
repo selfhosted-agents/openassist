@@ -35,6 +35,7 @@ read from the list reporter's lines as they went by, and "none ran" is said only
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -81,8 +82,9 @@ def summarise(report: dict) -> tuple[int, int, list[str]]:
 
 
 #: A test the list reporter has finished, as it prints it: `  ✓    1 [desktop] › e2e/answer-bar.spec.ts:6:1 › TH1 the answer bar opens ... (2.9s)`.
-#: ✓ passed, ✘ failed, - skipped (which counts as a failure, as in `summarise`).
-_FINISHED = re.compile(r"^\s*(?P<mark>[✓✘-])\s+\d+\s+\[(?P<project>[^\]]+)\]\s+›\s+\S+\s+›\s+(?P<journey>\S+)")
+#: ✓ passed, ✘ failed, - skipped (which counts as a failure, as in `summarise`). A test inside `describe` blocks has their titles between the file and
+#: its own (`… › overview.spec.ts:53:7 › 1440 light › OV2 three chats ...`): the journey is the first word of the LAST title, so every title before it is skipped.
+_FINISHED = re.compile(r"^\s*(?P<mark>[✓✘-])\s+\d+\s+\[(?P<project>[^\]]+)\]\s+›\s+\S+\s+›\s+(?:[^›]*›\s+)*(?P<journey>[^\s›]+)")
 _PLANNED = re.compile(r"^Running (?P<n>\d+) tests? using")
 _COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -246,8 +248,8 @@ def tear_down(J) -> None:
 
 def run_playwright(cookie: str, port: int, extra: dict[str, str] | None = None) -> tuple[int, Tally, str]:
     """Playwright against the stack's loopback port, the browser from the checkout. Its output is passed on line by line and tallied;
-    past the time limit its whole process group is killed (`npx` is only its parent). Answers its exit code, the tally and why it
-    stopped early ("" when it did not)."""
+    past the time limit, and on any interruption (SIGTERM, Ctrl-C), its whole process group is killed (`npx` is only its parent). Answers its
+    exit code, the tally and why it stopped early ("" when it did not)."""
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
     env = {**os.environ, "PLAYWRIGHT_BROWSERS_PATH": "0", "UI_JOURNEYS_URL": f"http://127.0.0.1:{port}",
@@ -269,10 +271,15 @@ def run_playwright(cookie: str, port: int, extra: dict[str, str] | None = None) 
     try:
         code = proc.wait(timeout=RUN_TIMEOUT_SECS)
     except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
-        proc.wait()
         code, stopped = 1, f"Playwright did not finish within {RUN_TIMEOUT_SECS}s"
-    reader.join(timeout=10)
+    finally:
+        # EVERY way out of the wait, not only the limit: SIGTERM (`J.exit_on_sigterm` raises SystemExit) and Ctrl-C (KeyboardInterrupt) leave here with
+        # Playwright and its browsers running in a group of their own, which would outlive the stack the caller then tears down.
+        if proc.poll() is None:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+        reader.join(timeout=10)
     return code, tally, stopped
 
 

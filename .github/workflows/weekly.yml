@@ -165,7 +165,8 @@ jobs:
       COMPOSE_PROJECT_NAME: oa-upgrade
       OPENASSIST_PORT: "18081"
       UPGRADE_PORT: "18081"
-      # The model server the proof plays on this machine: one of the three ports the vault's proxy admits on the host.
+      # The model server the proof plays on this machine: one of the three ports the vault's proxy admits on the host. It listens only on the address
+      # the containers reach the host at (OPENASSIST_MACHINE_HOST_IP in the install's .env, 172.17.0.1 here), never on every interface.
       UPGRADE_STUB_PORT: "3001"
       # A plain manifest to push, not an index with attestations the stand-in registry never needs.
       BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
@@ -229,9 +230,20 @@ jobs:
           set -euo pipefail
           cd "$OPENASSIST_DIR"
           want="$(for image in openassist openassist-gateway openassist-smokescreen; do echo "ghcr.io/selfhosted-agents/$image@$(cat "$RUNNER_TEMP/digests/digest-$image.txt")"; done)"
-          containers="$(docker compose ps -q)"
-          [ -n "$containers" ] || { echo "::error::the update left no container running"; exit 1; }
-          for id in $containers; do
+          # EVERY service of the stack must be running, not one: `ps -q` lists only the containers that are, so a service that stopped after the
+          # installer's health wait would drop out of the digest check below unseen. The two `volume-init-*` services run once and exit.
+          services="$(docker compose config --services)"
+          running="$(docker compose ps --status running --format '{{.Service}}')"
+          stopped=""
+          for service in $services; do
+            case "$service" in volume-init-*) continue ;; esac
+            printf '%s\n' "$running" | grep -qxF "$service" || stopped="$stopped $service"
+          done
+          if [ -n "$stopped" ]; then
+            docker compose ps -a || true
+            echo "::error::the update left these services not running:$stopped"; exit 1
+          fi
+          for id in $(docker compose ps --status running -q); do
             have="$(docker inspect --format '{{.Name}} {{.Config.Image}}' "$id")"
             echo "$have"
             printf '%s\n' "$want" | grep -qxF "${have#* }" || { echo "::error::${have%% *} is not running an image of this commit"; exit 1; }
