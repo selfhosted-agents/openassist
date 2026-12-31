@@ -206,7 +206,7 @@ class _UnknownTool(_RefusedOutright):
 
 def unknown_tool(name: str, rooms=None) -> str | None:
     """`no tool is called X; the nearest is Y` (or just the first half), or None. A plugin name is sent on as it is, but for one the run's
-    plugins (`rooms`) do not hold that ends in one of theirs (a bridge's prefix kept: `mcp__mcp__browser__x`): that one is named."""
+    plugins (`rooms`) do not hold that ends in one of theirs (a gateway's prefix kept: `mcp__mcp__browser__x`): that one is named."""
     # `recall_output` is known through `catalog.WORDS`; a test pins every offered spec as known.
     known = set(tools_mod.tool_names()) | set(catalog_mod.WORDS) | registry.names(performed_by=registry.GATEWAY)
     if name in known:

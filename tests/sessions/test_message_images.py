@@ -174,7 +174,7 @@ def test_a_model_its_row_does_not_say_takes_images_is_told_and_sent_none():
                                               ("openai", "o1", True), ("openai", "o1-2024-12-17", True), ("openai", "o3", True),
                                               ("openai", "o4-mini", True), ("openai", "o1-mini", False), ("openai", "o3-mini", False),
                                               ("openai", "o3-mini-2025-01-31", False), ("openai", "o1-preview", False),
-                                              ("bridge", "claude-sonnet-4-5", True), ("bridge", "gpt-5", False), ("bridge", "local-model", False)])
+                                              ("anthropic", "gpt-5", False), ("freellmapi", "claude-sonnet-4-5", False)])
 def test_the_shipped_catalog_says_which_models_take_images(slug, model, takes):
     assert admission.takes_images(admission.provider(slug), model) is takes
 

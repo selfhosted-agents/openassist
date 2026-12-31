@@ -189,7 +189,7 @@ describe("small sentences held to what the product does", () => {
 
   describe("why a listing failed, in one plain sentence", () => {
     it("says a key is missing, never the endpoint's JSON or the guard's own words", () => {
-      const raw = `the provider answered 403: {"detail":"'bridge' needs a key and none is enrolled. Nothing is being guessed at: this gate reads whether a credential is PRESENT, never what it is."}`;
+      const raw = `the provider answered 403: {"detail":"'custom' needs a key and none is enrolled. Nothing is being guessed at: this gate reads whether a credential is PRESENT, never what it is."}`;
       const said = listingWords(raw);
       expect(said).toBe("It needs an API key before it can list its models. Press Edit and paste the key.");
       expect(said).not.toMatch(/[{}]|PRESENT|gate/);

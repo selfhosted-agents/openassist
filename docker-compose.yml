@@ -603,8 +603,8 @@ services:
     networks: [egress-vault, exit]
     # THE VAULT'S INSTANCE: provider and Google hosts (`hostd.acl.yaml`), and the private addresses it
     # may reach: the model servers the owner runs on the host, each by EXACT address and port, never a
-    # range or a wildcard. 11434 is Ollama; 3001 is an OpenAI-compatible router; 8766 is a local
-    # bridge the operator runs (this product holds no login). Any other model host
+    # range or a wildcard. 11434 is Ollama; 3001 is an OpenAI-compatible router; 8766 is a second local
+    # OpenAI-compatible server the operator runs. Any other model host
     # is the OWNER'S: saved on the Models page and approved on its card, the vault copies it to `proxylist`, and the
     # launcher in front of smokescreen (`gateway/cmd/proxylist`) checks each row again, adds the name and, for a
     # private address, that exact `address:port`, and starts smokescreen again when the list changes.

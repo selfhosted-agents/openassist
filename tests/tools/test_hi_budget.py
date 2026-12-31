@@ -89,7 +89,7 @@ def test_a_space_naming_github_does_not_send_its_whole_server():
     assert discovery.schema_tokens(held.specs) == json.loads(SNAPSHOT.read_text(encoding="utf-8"))["tokens"], "the same request as with no space"
 
 
-#: What a bridge stored for "hi" when its CLI asked the model again (`tests/runs/test_markup.py` holds the shape).
+#: What a wrapping endpoint stored for "hi" when its CLI asked the model again (`tests/runs/test_markup.py` holds the shape).
 RETRIED = ("Hey! How's it going? What can I help you with today?\n\nHi! 👋 Ready to help. What can I do for you?\n\n"
            "(Note: There's no previous response to retry, so this is a fresh start.)")
 

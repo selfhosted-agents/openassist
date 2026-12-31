@@ -1,4 +1,4 @@
-/* A provider that sends its whole answer in one piece at the end (a Claude-plan bridge that buffers while tools are offered) leaves the thread with nothing to show for half a
+/* A provider that sends its whole answer in one piece at the end (an endpoint that buffers while tools are offered) leaves the thread with nothing to show for half a
  * minute, and "Reading your request…" for all of it is wrong after the first few seconds on a cloud model. Once a turn that has run no tool has waited long enough with no word, the line says it
  * is waiting for the model, which claims neither reading nor writing; a model known to be on this machine keeps "Reading your request…", since reading a long prompt is most of its wait, and
  * only such a model is said to be slow to start on a chat's first turn. The clock counts from the send, and routing does not restart it. */
@@ -10,7 +10,7 @@ import { SLOW_FIRST, WAITING_ON_MODEL, WorkingLine } from "../src/surfaces/chat/
 import type { Turn } from "../src/kernel/lib/turntypes";
 
 
-/* `/providers` as the server sends it: the owner's own endpoint is a bridge to the cloud (not on this machine), Ollama at its shipped address is. */
+/* `/providers` as the server sends it: the owner's own endpoint is a gateway to the cloud (not on this machine), Ollama at its shipped address is. */
 vi.mock("../src/kernel/lib/api", async (real) => ({
   ...(await real<Record<string, unknown>>()),
   api: async (path: string) => (path === "/providers"

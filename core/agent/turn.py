@@ -567,7 +567,7 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
             # answer opens with a notice of steps that did not run.
             written = markup.clean(result.text, given=self._sources.given if self._sources is not None else None, asked=self._asked)
             self._written.append(written)
-            # AN ANSWER A BRIDGE WROTE TWICE is kept once; the other writes are notes in the trace, never dropped (`markup._once`, `markup._again`).
+            # AN ANSWER AN ENDPOINT WROTE TWICE is kept once; the other writes are notes in the trace, never dropped (`markup._once`, `markup._again`).
             if written.restated:
                 yield Event(trace_id=ctx.trace_id, span_id=new_id(), parent_id=turn_span, kind="thinking", provider=self.provider, model=self.model,
                             tier=self.tier, ns=task.ns, allowed=None, latency_ms=None, status="ok", text=written.restated)

@@ -111,7 +111,7 @@ def test_a_call_with_nothing_to_decide_is_not_a_refusal(world, monkeypatch):
     assert done["c1"] == ToolResult("web_fetch needs a url.", "malformed_call")
 
 
-#: the call a bridge handed over when the model wrote its call's markup into the arguments.
+#: the call an endpoint handed over when the model wrote its call's markup into the arguments.
 MARKUP_IN_THE_ARGUMENTS = {"arguments": '{"command":"cd project-HEAD && python -m pip list | grep pytest"}}\n</invoke>'}
 
 

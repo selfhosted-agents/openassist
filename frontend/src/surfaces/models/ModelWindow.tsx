@@ -1,4 +1,4 @@
-/* One listed model with the window its turns are held to, and the one number the owner may write for it. An endpoint that publishes no `context_length` (a bridge to a hosted subscription)
+/* One listed model with the window its turns are held to, and the one number the owner may write for it. An endpoint that publishes no `context_length` (a gateway in front of a hosted model)
  * leaves the window a guess, and a guess too small compacts a long chat early, so the row says plainly which number is in force: written by you (it outranks the endpoint's), published by the endpoint, or
  * assumed. A row on this machine carries no window and is not drawn here.
  *
