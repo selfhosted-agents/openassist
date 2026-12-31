@@ -75,7 +75,7 @@ def test_a_tunnel_held_open_across_the_stop_closes_with_nothing_counted_and_the_
 
 
 #: goproxy's own plain-text line when a client hung up before the answer, as an earlier pin wrote it.
-GOPROXY_WARN = b"2026/11/14 02:07:10 [007] WARN: Cannot write response that reject http CONNECT: write tcp 172.17.0.7:4750->172.17.0.1:59432: write: broken pipe"
+GOPROXY_WARN = b"2026/01/01 12:00:00 [007] WARN: Cannot write response that reject http CONNECT: write tcp 192.0.2.7:4750->192.0.2.1:40100: write: broken pipe"
 
 
 def test_what_goproxys_own_logger_writes_is_the_proxys_talk_and_a_plain_line_that_is_not_its_shape_is_unreadable():

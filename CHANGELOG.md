@@ -9,6 +9,10 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 ## [Unreleased]
 
 ### Fixed
+- Chat works again after a restart. A restarted smokescreen could not write to its `/tmp` (`proxylist: open /tmp/acl.yaml:
+  permission denied`), so no model could be reached until it was recreated. Every `/tmp` now keeps its mode across a restart,
+  connector containers' too, and the journey restarts smokescreen to prove it. If you hit this on 0.2.0, update, or run
+  `docker compose up -d --force-recreate --no-deps smokescreen` in the install folder.
 - Words and screens say what happened. An unpriced model, a failing bridge and a downed proxy each say so in chat, and a call that never left writes no
   "sent" line. Approvals lists the connectors waiting on you, and Setup finishes an endpoint you run (address, free tick, its approval card) and shows the daily ceiling.
 - Setup no longer pre-ticks Google for Personal, and the last step is short lines. A space is no longer listed as a connector. Install and doctor
