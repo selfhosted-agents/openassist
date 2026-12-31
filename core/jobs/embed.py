@@ -7,7 +7,7 @@ asked meanwhile), embedding whatever is missing; until then a claim is found by 
 runs one pass in the foreground.
 
 A pass that cannot run is tried once more after `RETRY_S` (right after a start or a restore the vault's proxy list may not carry the model's address yet), and says so, only if
-that fails too, as a failed receipt on Today under `JOB`, once a day per message. A pass that works after a failed one writes an `ok` receipt, which is what ends the Health WARN.
+that fails too, as a failed receipt on Today under `JOB`, once a day per message. A pass that works after a failed one (this one's, or `memory reindex`'s in the foreground) writes an `ok` receipt, which is what ends the Health WARN.
 Switched off on the Models page is the owner's choice, not a failure.
 """
 
@@ -24,7 +24,7 @@ from core.memory.factory import service as memory_service
 from core.jobs.scheduler import queue as queue_mod
 from core.types import now_ms
 
-__all__ = ["JOB", "run", "request", "subscribe", "unsubscribe"]
+__all__ = ["JOB", "run", "recovered", "request", "subscribe", "unsubscribe"]
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +36,7 @@ RETRY_S = 45.0
 _LOCK = threading.Lock()
 _retried = False              # the one retry of this failure is armed or spent; a pass that works gives it back
 _fired = False                # the retry has come: a pass that fails now says so
+_generation = 0               # counts the passes that worked: a timer armed before one is stale after it and spends nothing
 
 
 def run(conn: sqlite3.Connection):
@@ -52,12 +53,14 @@ def _say(why: str) -> None:
         queue_mod.record_failed(conn, JOB, why, trace_id="")
 
 
-def _recovered() -> None:
-    """A pass that worked: the retry is given back, and a failed receipt as the newest one is answered by an `ok` one, so Health and the doctor stop saying it failed. Never raises."""
-    global _retried, _fired
+def recovered(conn: sqlite3.Connection) -> None:
+    """A pass that worked, here or in the foreground (`openassist memory reindex`): the retry is given back, any timer still waiting is made stale, and a failed receipt as the newest one is answered by
+    an `ok` one on `conn`, so Health and the doctor stop saying it failed. Never raises."""
+    global _retried, _fired, _generation
     with _LOCK:
         _retried = _fired = False
-    with contextlib.suppress(Exception), contextlib.closing(migrations.connect()) as conn:
+        _generation += 1
+    with contextlib.suppress(Exception):
         last = queue_mod.recent(conn, 1, job=JOB)
         if last and last[0]["status"] == "failed":
             queue_mod.record_ok(conn, JOB, "memory search answered again", trace_id="")
@@ -70,9 +73,12 @@ def _later(seconds: float, work) -> None:
     timer.start()
 
 
-def _retry_came() -> None:
+def _retry_came(generation: int) -> None:
+    """The retry's timer went off: it counts only if no pass has worked since it was armed (a later failure has its own timer)."""
     global _fired
     with _LOCK:
+        if generation != _generation:
+            return
         _fired = True
     request()
 
@@ -84,8 +90,9 @@ def _retry_soon() -> bool:
         if _retried:
             return not _fired
         _retried = True
+        generation = _generation
     try:
-        _later(RETRY_S, _retry_came)
+        _later(RETRY_S, lambda: _retry_came(generation))
     except Exception:                                                  # noqa: BLE001
         with _LOCK:
             _retried = False
@@ -96,9 +103,9 @@ def _retry_soon() -> bool:
 def _pass() -> None:
     with contextlib.closing(migrations.connect()) as conn:
         done = run(conn)
-    if not done.why:
-        _recovered()
-    elif not done.off:
+        if not done.why:
+            recovered(conn)
+    if done.why and not done.off:
         logger.info("%s", done.why)
         if not _retry_soon():
             _say(done.why)

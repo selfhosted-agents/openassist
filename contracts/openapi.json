@@ -1730,7 +1730,7 @@
     },
     "/api/v1/events": {
       "get": {
-        "description": "The ledger's rows, sliceable.",
+        "description": "The ledger's rows, sliceable: by tool, namespace, kind, trace, status, model, or one connector's tools (`plugin`). A denied tool call carries `says`, the words it was refused with.",
         "operationId": "list_events_api_v1_events_get",
         "parameters": [
           {
@@ -1855,6 +1855,22 @@
                 }
               ],
               "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plugin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plugin"
             }
           }
         ],

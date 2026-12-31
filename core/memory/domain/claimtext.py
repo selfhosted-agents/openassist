@@ -70,10 +70,19 @@ def words(text: str) -> set[str]:
     return _tokens(text)
 
 
+#: The owner told in any person: "The owner is allergic ..." and "You are allergic ..." are one fact when two claims are compared (`containment`), so a note stored in one person is not written again in the other. The stored text is never rewritten.
+_OWNER_FORMS = frozenset(["owner", "owners", "you", "your", "yours", "yourself"])
+
+
+def _compared(text: str) -> set[str]:
+    """`_tokens(text)` with every form of the owner as one word."""
+    return {"owner" if w in _OWNER_FORMS else w for w in _tokens(text)}
+
+
 def containment(new: str, existing: str) -> float:
-    """How much of `new` `existing` already says, 0..1 — "does this add anything"."""
-    wanted = _tokens(new)
-    return len(wanted & _tokens(existing)) / len(wanted) if wanted else 0.0
+    """How much of `new` `existing` already says, 0..1 — "does this add anything". The owner told in the second or the third person is the same word (`_OWNER_FORMS`)."""
+    wanted = _compared(new)
+    return len(wanted & _compared(existing)) / len(wanted) if wanted else 0.0
 
 
 def _same_word(a: str, b: str) -> bool:

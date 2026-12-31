@@ -268,3 +268,11 @@ def test_a_second_person_claim_clears_the_bar_a_third_person_one_does_and_is_the
     assert claimtext.faithful("You are allergic to penicillin.", "I am allergic to penicillin")
     assert claimtext.faithful("Your NAS is called wrenlow", "my NAS is called wrenlow")
     assert claimtext.repeats("The owner works at Bramblewood", "You work at Bramblewood"), "told in either person, one fact"
+
+
+def test_the_owner_told_in_either_person_is_one_word_when_a_claim_is_weighed_against_what_is_kept():
+    assert claimtext.containment("You are allergic to penicillin.", "The owner is allergic to penicillin.") == 1.0
+    assert claimtext.containment("The owner is allergic to penicillin.", "You are allergic to penicillin.") == 1.0
+    assert claimtext.containment("Your sister visits you in May.", "The owner's sister visits the owner in May.") == 1.0
+    assert claimtext.containment("Dana is allergic to penicillin.", "You are allergic to penicillin.") < 0.9, "another person is not the owner"
+    assert claimtext.containment("You are allergic to latex.", "The owner is allergic to penicillin.") < 0.9

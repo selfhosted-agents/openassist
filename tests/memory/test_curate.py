@@ -827,6 +827,37 @@ def test_extraction_recognises_the_owners_own_words_already_kept_as_an_echo(mem)
     assert len(lines) == 1
 
 
+@pytest.mark.parametrize("held,claim", [
+    ("The owner is allergic to penicillin.", "The owner is allergic to penicillin."),
+    ("The owner is allergic to penicillin.", "You are allergic to penicillin."),
+    ("The owner's dog is named PROBE-X.", "Your dog is named PROBE-X."),
+])
+@pytest.mark.parametrize("where", ["day", "memory"])
+def test_extraction_does_not_write_again_a_fact_already_kept_in_the_third_person(mem, where, held, claim):
+    """A note stored as "The owner is ..." (before facts read in the second person) is the same fact as "You are ...": an echo, and the stored line is left as it was."""
+    if where == "day":
+        _day_with(mem, held)
+    else:
+        write_note("MEMORY.md", f"# MEMORY\n- {held} — curation, from memory/2026-01-01.md")
+    quote = "I am allergic to penicillin" if "penicillin" in held else "my dog is named PROBE-X"
+    _say(mem, DAY, "s1", "user", f"{quote}.")
+    model = Scripted({"claims": [{"claim": claim, "quote": quote, "message": "M1"}]})
+    done = extract_mod.extract(mem, day=DAY, trace_id="e1", asker=scripted_asker(model))
+    assert done.echoes == 1 and not done.extracted and [d["decision"] for d in done.decisions] == ["echo"]
+    assert [c.text for c in folder.claims(folder.daily_path(DAY))] == ([held] if where == "day" else [])
+    if where == "memory":
+        assert held in folder.read(folder.MEMORY_FILE)
+
+
+def test_curation_does_not_ask_about_a_second_person_day_claim_memory_md_keeps_in_the_third(mem):
+    write_note("MEMORY.md", "# MEMORY\n- The owner is allergic to penicillin — curation, from memory/2026-01-01.md")
+    _day_with(mem, "You are allergic to penicillin.")
+    model = Scripted({"promote": [{"from": "D1", "claim": "You are allergic to penicillin.", "quote": "You are allergic to penicillin"}]})
+    done = curate_mod.curate(mem, trace_id="c1", day=DAY, asker=scripted_asker(model))
+    assert done.echoes == 1 and not done.promoted and not model.asked
+    assert "- The owner is allergic to penicillin — curation" in folder.read(folder.MEMORY_FILE), "the stored line is left as it was"
+
+
 @pytest.mark.parametrize("standing,said,claim,kept", [
     ("The owner's cat is named Pip", "by the way, PROBE-Y is the name of my dog", "The owner's dog is named PROBE-Y.", "Your dog is named PROBE-Y."),
     ("Rockford is where the owner's sister lives", "I moved to Rockford last year", "The owner moved to Rockford last year.", "You moved to Rockford last year.")])

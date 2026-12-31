@@ -333,6 +333,44 @@ def test_a_working_pass_after_a_said_failure_clears_the_warn_and_the_doctor(home
     assert [r[0] for r in rows] == ["failed", "ok"], "a working pass after a working pass writes nothing more"
 
 
+def _receipts(conn) -> list[str]:
+    return [r[0] for r in conn.execute("SELECT status FROM job_runs WHERE job = ? ORDER BY id", (embed_mod.JOB,)).fetchall()]
+
+
+def test_a_timer_armed_before_a_pass_worked_spends_nothing_of_a_later_failures_retry(home, retries):
+    """Fail, recover, fail again: the first failure's timer goes off while the second failure waits for its own, and must not say the second one early."""
+    conn, hostd, _ = home
+    hostd.on(PATH, httpx2.Response(503, json={"error": "down"}))
+    embed_mod._pass()                                                    # the first failure arms timer 0
+    hostd.on(PATH, by_meaning)
+    embed_mod._pass()                                                    # recovered
+    hostd.on(PATH, httpx2.Response(503, json={"error": "down"}))
+    embed_mod._pass()                                                    # the second failure arms timer 1
+    assert len(retries) == 2
+    retries[0].fn()                                                      # the first one goes off late
+    assert embed_mod._fired is False and _receipts(conn) == [], "a stale timer says nothing and spends nothing"
+    retries[1].fn()                                                      # the second failure's own retry comes, and fails: now it is said
+    assert _receipts(conn)[-1] == "failed"
+
+
+def test_a_foreground_reindex_that_works_ends_the_failed_receipt_as_the_consoles_own_pass_does(home, retries, monkeypatch):
+    import argparse
+
+    from core.cli import memory as cli_mod
+
+    conn, hostd, tmp_path = home
+    client = _health(tmp_path, monkeypatch)
+    hostd.on(PATH, httpx2.Response(503, json={"error": "the model is loading"}))
+    embed_mod._pass()
+    retries[0].fn()
+    assert _memory_search_row(client)["state"] == "warn" and _receipts(conn) == ["failed"]
+    hostd.on(PATH, by_meaning)
+    assert cli_mod._memory_reindex(argparse.Namespace(force=False), conn) == 0
+    assert _receipts(conn) == ["failed", "ok"] and _memory_search_row(client)["state"] == "ok"
+    assert cli_mod._memory_reindex(argparse.Namespace(force=True), conn) == 0
+    assert _receipts(conn) == ["failed", "ok"], "a foreground pass after a working one writes nothing more"
+
+
 def test_a_pass_that_works_gives_the_retry_back_for_the_next_failure(home, retries):
     conn, hostd, _ = home
     hostd.on(PATH, httpx2.Response(503, json={"error": "down"}))
