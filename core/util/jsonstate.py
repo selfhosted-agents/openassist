@@ -2,9 +2,11 @@
 
 `JsonState` is a path (resolved per call: the data directory is set per instance and per test) plus how the file is spelled;
 `raw` and `view` are the same cache for a caller that has only a path. A read stats the file and trusts a cached copy only while
-`(st_mtime_ns, st_size, st_ino)` is unchanged: no timer, so a reader on a decision path costs one `stat` and never a stale allow.
-A copy read while the file's mtime is under `RACY_NS` old is not trusted next time (an in-place rewrite of the same size inside
-one clock tick leaves the stat key unmoved); a write by this process drops the entry. `write` is `atomic_write_bytes` under
+`(st_mtime_ns, st_ctime_ns, st_size, st_ino, st_dev)` is unchanged: no timer, so a reader on a decision path costs one `stat` and never
+a stale allow. The change time is in the key because a tool can put an old mtime back (`cp -p`, `touch -r`) and only the kernel's
+ctime moves then. A copy read while the file's mtime is under `RACY_NS` old is not trusted next time (an in-place
+rewrite of the same size inside one clock tick leaves the stat key unmoved); a write by this process drops the entry.
+ONE CLOCK: reader and filesystem timestamps agree within `RACY_NS` (named Docker volumes); keep decision state off NFS, SMB or host binds. `write` is `atomic_write_bytes` under
 `file_lock` (an `flock` on a file beside it, across threads and processes, nested in the thread that holds it); a read-modify-write
 holds `locked()` around both halves. `tests/architecture/test_one_json_state_helper.py` names the lock and rename users left.
 """
@@ -38,7 +40,7 @@ _MAX_ENTRIES = 256
 class _Entry:
     __slots__ = ("stamp", "data", "trusted", "parsed")
 
-    def __init__(self, stamp: tuple[int, int, int], data: bytes, trusted: bool, parsed: tuple[Any] | None = None) -> None:
+    def __init__(self, stamp: tuple[int, int, int, int, int], data: bytes, trusted: bool, parsed: tuple[Any] | None = None) -> None:
         self.stamp, self.data, self.trusted, self.parsed = stamp, data, trusted, parsed
 
 
@@ -46,12 +48,12 @@ _entries: collections.OrderedDict[str, _Entry] = collections.OrderedDict()
 _guard = threading.Lock()
 
 
-def _stamp(key: str) -> tuple[int, int, int] | None:
+def _stamp(key: str) -> tuple[int, int, int, int, int] | None:
     try:
         seen = os.stat(key)
     except FileNotFoundError:
         return None
-    return seen.st_mtime_ns, seen.st_size, seen.st_ino
+    return seen.st_mtime_ns, seen.st_ctime_ns, seen.st_size, seen.st_ino, seen.st_dev
 
 
 def forget(path: Path) -> None:

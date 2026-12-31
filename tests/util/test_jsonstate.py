@@ -82,6 +82,22 @@ def test_a_replace_of_the_same_size_and_the_same_mtime_by_another_writer_is_seen
     assert state.view() == {"a": "y"}
 
 
+def test_a_rewrite_in_place_that_puts_the_old_mtime_back_is_still_seen(state):
+    """`cp -p` or `touch -r` over a file cached long ago: same size, inode and mtime; only the kernel's ctime moves."""
+    state.write({"send": "ask"})
+    path = state.path()
+    aged(path)
+    assert state.view() == {"send": "ask"}
+    assert state.view() == {"send": "ask"}                 # trusted now: the file is old
+    old = path.stat()
+    with open(path, "r+b") as handle:                      # in place: the inode stays
+        handle.write(state.encode({"send": "off"}))
+    os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns))
+    now = path.stat()
+    assert (now.st_mtime_ns, now.st_size, now.st_ino) == (old.st_mtime_ns, old.st_size, old.st_ino)
+    assert state.view() == {"send": "off"}
+
+
 def test_a_write_by_this_process_is_never_older_than_the_read_after_it(state):
     for n in range(300):
         state.write({"n": n % 10})                    # always the same size
