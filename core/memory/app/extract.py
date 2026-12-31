@@ -32,7 +32,7 @@ from core.memory.app import curate as curate_mod
 from core.memory.adapters import folder
 from core.memory.domain import lineage as lineage_mod
 from core.memory.app import proposal, spacescope
-from core.memory.domain import claimtext, oneoff, ownerfacts
+from core.memory.domain import claimtext, oneoff, ownerfacts, secondperson
 from core.memory.adapters import safe_write as sw
 from core.security import provenance as provenance_mod
 from core.sessions import store as sessions_mod
@@ -225,7 +225,8 @@ def _decide(conn, item, *, day: str, trace_id: str, by_message: dict, standing: 
     """One proposed claim through the checks, written when it passes; appends one decision to `report`."""
     item = item if isinstance(item, dict) else {}
     origin = by_message.get(str(item.get("message") or ""))
-    claim = _WS.sub(" ", str(item.get("claim") or "")).strip()
+    # A claim is told to the owner whose page it lands on: "You are allergic to penicillin". The prompt asks for it, and a model that wrote "The owner is ..." is read here (`secondperson.second_person`).
+    claim = secondperson.second_person(_WS.sub(" ", str(item.get("claim") or "")).strip())
     quote = str(item.get("quote") or "")
     if curate_mod.is_sensitive(claim):
         report.decisions.append({"claim": curate_mod.SENSITIVE_PLACEHOLDER,

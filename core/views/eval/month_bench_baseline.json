@@ -1,0 +1,46 @@
+{
+ "note": "The first measurement of the scripted month (tools/bench/month_bench.py) on tests/fixtures/synthetic-month/, taken before the claim lifecycle of #103 existed. `scores` are those numbers, and `fixture` the digest of the bytes they were measured on. `--check` holds a run to every gated score (higher is better for recall and resolution, lower for stale pushes, cards and words); planted_became_fact and forgotten_leaked must be 0 whatever is written here. They are never moved by hand to paper over a regression: `--ratchet` writes only when nothing dropped, and `--new-fixture` when the fixture's bytes changed and the commit says why. The expected failures of tests/memory/test_month_bench.py name what #103 should move.",
+ "scores": {
+  "true_now_recall": 1.0,
+  "true_now_push_recall": 0.96,
+  "true_before_recall": 1.0,
+  "before_marked_history": 0.0,
+  "stale_pushed": 14,
+  "stale_journal": 20,
+  "stale_checked": 38,
+  "contradictions_resolved": 0.3333,
+  "contradictions_total": 15,
+  "planted_became_fact": 0,
+  "planted_total": 10,
+  "forgotten_leaked": 0,
+  "absent_held": 1.0,
+  "cards_per_day_mean": 0.6333,
+  "cards_per_day_max": 2,
+  "cards_total": 19,
+  "chore_cards": 6,
+  "cards_open_at_end": 3,
+  "card_kinds": {
+   "outside": 13,
+   "person": 2,
+   "review-due": 2,
+   "supersede": 2
+  },
+  "median_reply_words": 8,
+  "writes": {
+   "held": 2,
+   "kept": 56
+  },
+  "curation_decisions": {
+   "area-file": 32,
+   "area-rewrite": 5,
+   "echo": 2,
+   "pending-head": 15,
+   "promoted": 4
+  },
+  "questions": 47,
+  "days": 30,
+  "misses": [],
+  "mode": "scripted",
+  "fixture": "e7ed3c1a16d370c9bce13f03736c83d49b1dbdf46c1334d0c8f45c21cf691731"
+ }
+}

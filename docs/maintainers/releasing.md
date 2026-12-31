@@ -32,6 +32,9 @@ that makes them; a release moves that section to `## [X.Y.Z] - <date>`. Those wo
 - There is no cadence. A release with nothing user-visible in it is not made.
 - Before 1.0 there is one line: fixes ship in the next version from master, with no backport branches (`make release`
   refuses a version that is not above every tag). A change that is risky to migrate goes out as `-rc.N` first.
+- Before each minor release, walk the install page's [Windows steps](../get-started/install.md#on-windows-community-tested)
+  once on a clean Windows machine (WSL2, Docker Engine, the one-liner). It is a manual check: a hosted Windows runner has
+  no WSL2 and cannot run Linux containers, so CI (`install-windows.yml`) shows only that Git Bash stops and names WSL2.
 - A candidate needs no `release-prep`: with no `## [X.Y.Z-rc.N]` section its notes are `Unreleased`, the preview of
   X.Y.Z. Tag it from master with `make release VERSION=X.Y.Z-rc.N`; prep and tag `X.Y.Z` once the candidate holds.
 

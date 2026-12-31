@@ -110,7 +110,7 @@ def test_the_extractor_drops_system_trivia(mem):
         {"claim": TRIVIA, "quote": "my system has a Python CLI cell process running",
          "message": "M1"}]})))
     assert not done.extracted
-    assert done.decisions == [{"claim": TRIVIA, "decision": "dropped-trivia", "audit_id": ""}]
+    assert done.decisions == [{"claim": "Your system has a Python CLI cell process running.", "decision": "dropped-trivia", "audit_id": ""}]
     assert not folder.claims(folder.daily_path(DAY))
 
 
@@ -143,7 +143,7 @@ def test_the_extractor_still_keeps_an_owner_fact(mem):
     done = extract_mod.extract(mem, day=DAY, trace_id="e", asker=scripted_asker(Scripted({"claims": [
         {"claim": "The owner lives in Willowbrook.", "quote": "we live in Willowbrook",
          "message": "M1"}]})))
-    assert done.extracted == ["The owner lives in Willowbrook."]
+    assert done.extracted == ["You live in Willowbrook."]
 
 
 def test_an_empty_head_asks_the_model_to_learn_the_basics_once(mem):

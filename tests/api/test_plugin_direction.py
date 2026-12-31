@@ -15,7 +15,7 @@ from core.plugins.domain.settings import Settings
 from core.plugins.domain.workload_spec import WorkloadSpec
 from core.plugins.ports import ConflictError, StoreError
 from core.settings import selfmanage
-from tests.api.test_plugin_postures import CELL_TOKEN, TURN, api, folder, postures, put, snapshot, world  # noqa: F401
+from tests.api.test_plugin_postures import CELL_TOKEN, SENDS, TURN, api, folder, postures, put, snapshot, world  # noqa: F401
 from tests.plugins import widgets
 
 REPO = Path(__file__).resolve().parents[2]
@@ -182,7 +182,8 @@ def test_what_a_group_can_write_is_what_unconfirmed_single_writes_could(eights):
                     assert put(eights, tool, "allow").json() == {"posture": "allow"}, f"{tool} is at Allow and its Allow would have been warned about"
 
 
-def test_no_such_plugin_and_a_direction_the_plugin_has_no_tools_in_are_404(api):
+def test_no_such_plugin_and_a_direction_the_plugin_has_no_tools_in_are_404(api, world):
+    world.install(directions=SENDS)                      # the fixture's own directions: a read and a send, no write
     assert group(api, "send", "off", plugin="nothing").status_code == 404
     reply = group(api, "write", "off")
     assert reply.status_code == 404 and reply.json()["error"] == "no_such_tools" and postures()["get_me"] == "allow"

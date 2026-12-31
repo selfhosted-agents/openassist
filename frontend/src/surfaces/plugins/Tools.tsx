@@ -18,7 +18,7 @@ import { Shown } from "../../kernel/ui/Shown";
 import type { PluginDetail, Posture, Tool } from "./types";
 import { useStart } from "./SignIn";
 import { reachOf } from "../../kernel/lib/reach";
-import { providerOf, DIRECTION_WORDS, DOES_COUNT, DOES_ORDER, DOES_WORDS, riskOf, toolTitle, cap, DIRECTIONS, NOT_GRANTED, OFF_ONLY, OFF_TOOL, POSITIONS, POSITIONS_LEGEND, refusedBy, serverSays, stale } from "./words";
+import { providerOf, DIRECTION_WORDS, DOES_COUNT, DOES_ORDER, DOES_WORDS, riskOf, toolTitle, cap, DIRECTIONS, NOT_GRANTED, OFF_ONLY, OFF_TOOL, POSITIONS, POSITIONS_ASK_OR_OFF, POSITIONS_LEGEND, askOnlyLine, refusedBy, serverSays, stale } from "./words";
 
 const META = "text-micro text-fg-dimmer";
 
@@ -85,7 +85,7 @@ function ToolRow({ plugin, tool, risk, reload, grant, checked }: { plugin: strin
         ) : (
           <div className="flex shrink-0 items-center gap-2">
             <Seg radio small busy={busy} label={`${tool.name}: what happens when it is called`} value={posture}
-              options={POSITIONS.map(({ key, label, hint }) => ({ key, label, hint }))}
+              options={(tool.ask_only ? POSITIONS_ASK_OR_OFF : POSITIONS).map(({ key, label, hint }) => ({ key, label, hint }))}
               onChange={(to) => { if (to !== posture) write(to); }} />
             <span className={`w-[3.25rem] ${META}`}>{yours ? "yours" : "default"}</span>
             {yours ? (
@@ -101,6 +101,7 @@ function ToolRow({ plugin, tool, risk, reload, grant, checked }: { plugin: strin
           {tool.grant ? <Button size="xs" busy={grant.busy} label={`${NOT_GRANTED.grant}: ${tool.name}`} onClick={() => grant.start(tool.grant)}>{NOT_GRANTED.grant}</Button> : null}
         </p>
       ) : null}
+      {tool.ask_only && !tool.off_only ? <p data-testid="asks-always" className="m-0 mt-1 text-meta text-fg-dim">{askOnlyLine(tool)}</p> : null}
       {posture === "off" && !tool.not_granted && !tool.off_only ? <p className="m-0 mt-1 text-meta text-fg-dim">{OFF_TOOL}</p> : null}
       {tool.refused_by ? (
         <p className="m-0 mt-1 text-meta text-stop">

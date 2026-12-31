@@ -59,6 +59,16 @@ describe("the Models page", () => {
     expect(screen.getByTestId("more-model-jobs").getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("opens on Memory search for the link a Health warning carries (`/models#memory-search`)", async () => {
+    mocks.api.mockImplementation((path: string) => Promise.resolve(
+      path === "/settings" ? { settings: [...LEVERS, lever("models.embedder_on", true), lever("models.embedder", "nomic-embed-text")] } : path === "/models" ? { data: [] }
+        : path === "/models/chain" ? { chain: [], answers_now: null } : path === "/models/roles" || path === "/approvals" ? [] : path === "/providers" ? { providers: [] }
+          : path === "/memory/embedder" ? { on: true, model: "nomic-embed-text", present: true, done: 1, total: 2, last_error: { reason: "x", at: 1 } } : {}));
+    render(<MemoryRouter initialEntries={["/models#memory-search"]}><Models /></MemoryRouter>);
+    expect(await screen.findByRole("heading", { name: "Memory search" })).toBeTruthy();
+    expect(screen.getByTestId("more-model-jobs").getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("keeps the jobs folded when no row is named", async () => {
     render(<MemoryRouter initialEntries={["/models"]}><Models /></MemoryRouter>);
     expect((await screen.findByTestId("more-model-jobs")).getAttribute("aria-expanded")).toBe("false");

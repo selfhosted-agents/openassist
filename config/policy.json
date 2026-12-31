@@ -298,7 +298,7 @@
   },
   "skills": [
     "analyst@sha256:344d87eeef4217ebe2dc8e19d1042af4edf33fa0bc19f63c44473d1ebbf99caa",
-    "curate@sha256:aa72191bdd8d8f5d62e2876627edf1af91ce601ff0dc811fc8c3ee840feb3fdc",
+    "curate@sha256:2dfef0583944e5bd5eef2182a1fc9d44727bfb380aeb99e84584feff03042913",
     "document-to-action-items@sha256:17f189078ee8b45d49c83a9ddf21c4d9cd7198784a5f123528b9b12b82da66d4",
     "email-inbox-triage@sha256:59129e4effebc3be502b682d21c8e6e78d96a5bf279269f16f022f0d2edbfaaa",
     "llm-wiki@sha256:0e464a4ba6824946f774879e78333be58723bdd7203108351ad645d1e3e50e00",

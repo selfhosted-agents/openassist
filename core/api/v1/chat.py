@@ -635,10 +635,15 @@ async def chat(request: Request, session_id: str, body: dict = Body(...)) -> Str
                     held = {**plan, "asked_id": written.asked.id}
             # WHY IT WAS REFUSED, as facts (`core/runs/refusal`): the page links the plugin whose tools filled the window.
             refused = refusal_mod.read(conn, outcome.trace_id) if outcome.status in ("refused", "error") else None
+            # THE ANSWER AS THE THREAD STORES IT, when the store put a line under it (the note under an answer that says it kept something and kept nothing,
+            # `core.chat.default_answer_text`): the open chat draws what a reload draws, not the model's words alone. Only an answer that ended well and was added to.
+            said = outcome.output
+            if outcome.status == "ok" and (said or "").strip() and written.answered.content.startswith(said.rstrip()):
+                said = written.answered.content
             # THE WORDS A FAILED TURN HAD ALREADY WRITTEN ride their own field, and `output` is why it stopped (`core.runs.kept`): the page never searches a text for the line between them. This
             # `output` replaces the frame's own, which the run bus put there whole.
             return {"approvals": waiting, "message_id": written.answered.id, **held,
-                    **kept_mod.done_fields(outcome.status, outcome.output),
+                    **kept_mod.done_fields(outcome.status, said),
                     **({"refusal": refused} if refused else {}),
                     **({"reason": refused["reason"]} if refused and outcome.status == "refused" else {})}
 

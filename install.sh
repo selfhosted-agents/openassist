@@ -14,8 +14,12 @@
 #
 # Checks Docker and Compose v2, memory, disk and the console's port (8080; OPENASSIST_PORT=<port> picks another); mints the
 # services' bearers (deploy/mint-secrets.sh) under ~/.openassist (OPENASSIST_HOME: env, backups and logs); builds the images from
-# source, or pulls the release's; writes the host's address for the vault's proxy into .env; brings the stack up and waits for it.
+# source, or pulls the release's; writes the host's address for the vault's proxy and this machine's time zone (OPENASSIST_TZ) into .env;
+# brings the stack up and waits for it.
 # Every step keeps what a previous run made: the bearers, the vault and its key are never replaced.
+#
+# Windows: run it inside WSL2 (an Ubuntu terminal), never in PowerShell or Git Bash, which it refuses before it changes anything.
+# The steps are the install page's "On Windows" section.
 #
 # Runs under the bash macOS ships (3.2), so no associative arrays and no `mapfile`. A second stack on one machine is
 # COMPOSE_PROJECT_NAME=<name> OPENASSIST_PORT=<a free port> ./install.sh, and every later command names the project the same way.
@@ -40,12 +44,35 @@ RELEASE_VERSION=""
 # tests/deploy/test_install_release.py points it at a directory of files.
 RELEASE_BASE="${OPENASSIST_RELEASE_BASE:-https://github.com/selfhosted-agents/openassist/releases}"
 
+# The install page's Windows section: where a Git Bash run and a run under WSL are pointed to. tests/deploy/test_install_script.py holds that its heading exists.
+WINDOWS_DOCS="https://selfhosted-agents.github.io/openassist/get-started/install/#on-windows-community-tested"
+
 say()  { printf '  %-5s %s\n' "$1" "$2"; }
 # Both to stderr: `find_checkout` runs inside `$(...)`, and a message on stdout would be swallowed there.
 die()  { { say FAIL "$1"; [ -z "${2:-}" ] || printf '        fix: %s\n' "$2"; } >&2; exit 1; }
 warn() { { say WARN "$1"; [ -z "${2:-}" ] || printf '        fix: %s\n' "$2"; } >&2; }
 is_mac() { [ "$(uname -s)" = Darwin ]; }
 as_gib() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1073741824 }'; }
+
+# Git Bash, MSYS2 and Cygwin have a bash and no Linux Docker engine, so every check below would tell the owner to install one that cannot run here.
+# Stops before anything is read or changed, and points to WSL2, where OpenAssist does run.
+refuse_git_bash() {
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      die "this is Git Bash on Windows, and OpenAssist runs inside WSL2, not here" \
+        "in PowerShell as administrator: wsl --install, then restart; run this again in the Ubuntu terminal. Steps: $WINDOWS_DOCS" ;;
+  esac
+}
+
+# Whether this Linux is WSL: its kernel's version line names Microsoft (WSL 1 and 2 both do). `$1` is that file, for tests/deploy/test_install_script.py.
+is_wsl() { grep -qi microsoft "${1:-/proc/version}" 2>/dev/null; }
+
+# Once, at install: the two things that go wrong under WSL2 that no check here sees.
+note_wsl() {
+  is_wsl "${1:-}" || return 0
+  say NOTE "this is WSL: it stops an idle distro, and OpenAssist with it; and the containers may not reach an Ollama on Windows"
+  printf '        the .wslconfig settings for both: %s\n' "$WINDOWS_DOCS"
+}
 
 # THE ONE READER OF A `.env` VALUE (the port, the project, the home, the host address...), reading a value as compose does: the last assignment of the
 # name wins (an `export ` before it is allowed), a quoted value is what lies between its quotes, and an unquoted one ends at a ` #` comment, trailing
@@ -660,6 +687,53 @@ settle_docker_gid() {
   fi
 }
 
+# The zone this machine keeps time in, as an IANA name (`Area/City`), read the way the system says it and never with sudo: the zoneinfo file `/etc/localtime`
+# points at (macOS, and Linux with systemd), else the first line of `/etc/timezone` (Debian, Ubuntu, a container). Nothing when neither says one or the name
+# is not shaped like a zone: only letters, digits and `_ + -` in one to three parts, or UTC, so nothing odd reaches `.env`. `$1` and `$2` are the two paths,
+# for tests/deploy/test_install_script.py. It never fails: an unreadable file is "nothing".
+host_zone() {
+  local link="${1:-/etc/localtime}" file="${2:-/etc/timezone}" zone="" target=""
+  target="$(readlink "$link" 2>/dev/null || true)"
+  case "$target" in */zoneinfo/*) zone="${target#*zoneinfo/}"; zone="${zone#posix/}"; zone="${zone#right/}" ;; esac
+  if [ -z "$zone" ] && [ -r "$file" ]; then
+    zone="$(head -n 1 "$file" 2>/dev/null | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)"
+  fi
+  zone_name "$zone" || zone=""
+  printf '%s' "$zone"
+}
+
+# Whether `$1` is shaped like a time zone name (`host_zone`): `UTC`, or `Area/City` with a third part allowed (`America/Argentina/Salta`).
+zone_name() {
+  printf '%s' "$1" | grep -Eq '^([A-Za-z]{2,10}|[A-Za-z]{2,10}/[A-Za-z0-9_+-]{1,40}(/[A-Za-z0-9_+-]{1,40})?)$'
+}
+
+# OPENASSIST_TZ is the zone a new install keeps time in until its owner picks one in Settings; without it a new task runs in UTC, a morning task hours off.
+# The environment's value (the owner's word) is written to `.env`, replacing what was there; else a value already in `.env` is kept; else this machine's
+# zone (`host_zone`) is written. Never fails the install: a zone that cannot be read is said in a line, and the first-run steps take this browser's zone
+# when the owner has chosen none. `$2` and `$3` are `host_zone`'s paths, for tests/deploy/test_install_script.py.
+settle_tz() {
+  local env_file="$1/.env" have want="${OPENASSIST_TZ:-}"
+  have="$(env_value "$env_file" OPENASSIST_TZ)"
+  if [ -n "$want" ]; then
+    zone_name "$want" || { warn "OPENASSIST_TZ=$want is not a time zone name, so it is not used" "name one like Europe/London, then run this again"; return 0; }
+  elif [ -n "$have" ]; then
+    say OK "time zone for new tasks: $have (from .env)"
+    return 0
+  else
+    want="$(host_zone "${2:-}" "${3:-}")"
+    [ -n "$want" ] || { say note "this machine's time zone could not be read; the first-run steps use this browser's"; return 0; }
+  fi
+  if [ "$want" = "$have" ]; then
+    say OK "time zone for new tasks: $want"
+    return 0
+  fi
+  if [ -n "$have" ]; then
+    drop_env_line "$env_file" OPENASSIST_TZ || return 0
+  fi
+  append_line "OPENASSIST_TZ=$want" "$env_file"
+  say OK "time zone for new tasks: $want (written to .env; Settings › You changes it)"
+}
+
 # ONE SERVICE PER IMAGE. Compose labels an image with the service that built it, so eight services building openassist:local race for
 # the tag and an unchanged tree gets a new image id, which restarts every container on a rerun. For the same reason, no provenance
 # attestation: it carries the build's time. tests/deploy/test_install_script.py holds that these three cover every image the compose file
@@ -914,6 +988,7 @@ update() {
 }
 
 main() {
+  refuse_git_bash
   if [ "${1:-}" = update ]; then
     shift
     update "$@"
@@ -939,6 +1014,7 @@ main() {
 
   echo "OpenAssist install"
   echo "  checking this machine"
+  note_wsl
   check_docker
   check_memory
   check_disk
@@ -965,6 +1041,7 @@ main() {
   settle_home "$repo"
   local minted=1
   mint first || minted=0
+  settle_tz "$repo"
 
   local t0=$SECONDS
   local quiet=""

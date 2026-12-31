@@ -6,7 +6,7 @@ description: Install OpenAssist with Docker, from a release or from source.
 # Install
 
 OpenAssist runs on your own machine with Docker. It is a pre-release, installed from a release on macOS (Apple silicon,
-Docker Desktop) and from source on a clean Linux VM; not tried on Windows.
+Docker Desktop) and from source on a clean Linux VM; on Windows only [through WSL2](#on-windows-community-tested).
 
 ## You need
 
@@ -23,12 +23,12 @@ curl -fsSL https://github.com/selfhosted-agents/openassist/releases/latest/downl
 ```
 
 It checks the download against `SHA256SUMS`, pulls the published images and starts them in `~/openassist`
-(`OPENASSIST_DIR` moves it; `OPENASSIST_VERSION=X.Y.Z` picks another release). Open <http://127.0.0.1:8080>, make the
-account, add a model. Only the doctor needs `python3`.
+(`OPENASSIST_DIR` moves it; `OPENASSIST_VERSION=X.Y.Z` picks another release). Open <http://127.0.0.1:8080>. Only the
+doctor needs `python3`.
 
 ### What gets installed
 
-Three images (`openassist`, `openassist-gateway`, `openassist-smokescreen`) run as 14 containers, 2 one-shot
+Three images run as 14 containers, 2 one-shot
 ([what each does](../how-it-works.md#the-containers)); each is built from the tagged commit for amd64 and arm64,
 CVE-scanned and attested.
 
@@ -57,9 +57,29 @@ git clone https://github.com/selfhosted-agents/openassist.git && cd openassist
 
 - **Docker Engine:** `./install.sh` writes the socket's group to `.env`. By hand:
   `echo "OPENASSIST_DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> .env`.
-- **Ollama:** `install.sh` says whether it found one running here; it never installs or starts one. By default Ollama
-  listens on 127.0.0.1, which the containers cannot reach: set `OLLAMA_HOST=<address>:11434` for the service and the
-  `ollama` command, with the Docker bridge address `install.sh` printed, so only the containers reach it. Also set `OLLAMA_CONTEXT_LENGTH=32768`.
+- **Ollama:** `install.sh` says whether it found one running; it never installs or starts one. Ollama listens on
+  127.0.0.1 by default, which the containers cannot reach: set `OLLAMA_HOST=<address>:11434` for the service and the
+  `ollama` command, with the Docker bridge address `install.sh` printed, so only the containers reach it, and `OLLAMA_CONTEXT_LENGTH=32768`.
+
+## On Windows (community-tested)
+
+OpenAssist runs on Windows inside WSL2, not PowerShell or Git Bash. One tester has walked it; the maintainers have not.
+
+1. In PowerShell as administrator, run `wsl --install` and restart. It installs WSL2 and Ubuntu.
+2. In Ubuntu, install [Docker Engine](https://docs.docker.com/engine/install/ubuntu/), or enable Ubuntu in Docker
+   Desktop's **Settings > Resources > WSL integration**.
+3. Run the [release one-liner](#install-from-a-release) in the Ubuntu terminal, not PowerShell (no `bash` there).
+
+Put these in `%UserProfile%\.wslconfig`, then run `wsl --shutdown`:
+
+```ini
+[general]
+instanceIdleTimeout=-1
+```
+
+- **WSL stops an idle distro after 15 seconds, and OpenAssist with it.** This needs a current WSL (`wsl --version`).
+- **Ollama:** with Docker Engine in Ubuntu, run Ollama in Ubuntu on the Docker bridge ([On Linux](#on-linux)); the
+  containers cannot reach one on Windows. With Docker Desktop, one on Windows works, as on a Mac. `./install.sh doctor` checks.
 
 ## Check, watch, stop, update
 

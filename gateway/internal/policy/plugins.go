@@ -72,6 +72,8 @@ type pluginView struct {
 	posture, why string
 	// requires is the arguments the tool's card must show, in the order the spec gives them; nil for a tool the spec names none for.
 	requires []string
+	// askOnly is that the spec holds this tool at Ask for good (a send to people, or the list's own hold): no tap on its card writes a grant, and no grant covers its call.
+	askOnly bool
 	// exfil is the trifecta's exfiltration leg (`docs/specs/plugins.md`): any tool of a plugin whose room reaches a host, a host of the owner's own network
 	// included, can carry what it is given out through it, whatever the tool's label says.
 	exfil bool
@@ -175,7 +177,7 @@ func (s *pluginStore) view(wire string) (pluginView, bool) {
 		v.why = fmt.Sprintf("connector %q advertises no tool %q", name, tool)
 		return v, true
 	}
-	v.requires = pl.requires[tool]
+	v.requires, v.askOnly = pl.requires[tool], pl.askOnly[tool]
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	pl.current()

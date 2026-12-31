@@ -35,15 +35,48 @@ def test_the_create_answer_reports_the_task_as_off_not_scheduled(data_dir) -> No
     assert "switched off" in text
 
 
-def test_a_bad_task_name_is_refused_before_the_approval_card() -> None:
-    """A name the store would refuse must never reach the approval card: the gate asks first."""
-    refused = toolbox.refused_whatever_the_decision(
-        "create_standing_task", {"name": "Bad Name!"}, "work")
-    assert refused is not None and "Bad Name!" in refused
+def test_a_name_no_one_could_file_is_refused_before_the_approval_card() -> None:
+    """A name with no letter or digit in it can become no key: the gate never asks about it, and the answer says what to do."""
+    for raw in ("!!!", "", "   ", "___", "日本語"):
+        refused = toolbox.refused_whatever_the_decision("create_standing_task", {"name": raw}, "work")
+        assert refused is not None and "at least one letter or digit" in refused and "no approval was asked" in refused
+    assert "'!!!'" in str(toolbox.refused_whatever_the_decision("create_standing_task", {"name": "!!!"}, "work"))
     assert toolbox.refused_whatever_the_decision(
         "create_standing_task", {"name": "good_name"}, "work") is None
     assert toolbox.refused_whatever_the_decision(
         "bash", {"command": "true"}, "work") is None
+
+
+@pytest.mark.parametrize("raw, filed", [
+    ("Daily Summary", "daily_summary"),
+    ("  Weekly   Plan  ", "weekly_plan"),
+    ("Bad Name!", "bad_name"),
+    ("morning-digest", "morning_digest"),
+    ("Café Menu", "cafe_menu"),
+    ("7am digest", "task_7am_digest"),
+    ("good_name", "good_name"),
+    ("A" * 60, "a" * 40),
+    ("x" * 39 + " tail", "x" * 39),
+])
+def test_a_name_with_spaces_or_capitals_is_filed_as_its_slug_as_the_new_task_sheet_does(raw, filed) -> None:
+    assert authored_mod.as_name(raw) == filed
+    assert authored_mod.NAME_GRAMMAR.match(filed)
+    assert toolbox.refused_whatever_the_decision("create_standing_task", {"name": raw}, "work") is None
+
+
+def test_a_task_made_in_chat_under_a_spoken_name_is_stored_and_named_in_the_answer_by_its_slug(data_dir) -> None:
+    text = str(_create(name="Daily Summary"))
+    assert "'daily_summary'" in text
+    assert [t["name"] for t in authored_mod.read()] == ["daily_summary"]
+
+
+def test_a_task_made_in_chat_shows_the_owners_zone_and_keeps_it_when_no_zone_is_set(data_dir, monkeypatch) -> None:
+    """The line a new task carries says the zone the owner's times are read in: the setting, else `OPENASSIST_TZ`, else UTC."""
+    assert "America/Los_Angeles" in str(_create(name="zone_check"))
+    (entry,) = [t for t in authored_mod.read() if t["name"] == "zone_check"]
+    assert entry["tz"] == "America/Los_Angeles"
+    monkeypatch.delenv("OPENASSIST_TZ")
+    assert "UTC" in str(_create(name="zone_default"))
 
 
 def test_a_one_off_from_chat_carries_its_date(data_dir, monkeypatch) -> None:

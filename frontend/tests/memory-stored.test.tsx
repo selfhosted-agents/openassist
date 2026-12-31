@@ -425,16 +425,24 @@ describe("changes", () => {
       expect(within(rows[1]!).getByText("· the overnight tidy-up")).toBeTruthy();
     });
 
+    it("names what was kept after a chat went quiet \"after your chat\", not the overnight tidy-up, and keeps its run one tap away", async () => {
+      open([change("i1", { what: "Kept 1 new thing about you", by: "idle", added: ["You are allergic to penicillin."] })]);
+      const [row] = await screen.findAllByRole("listitem");
+      expect(within(row!).getByText("· after your chat")).toBeTruthy();
+      expect(within(row!).queryByText(/overnight/)).toBeNull();
+      expect(within(row!).getByRole("link", { name: /See the run/ }).getAttribute("href")).toBe("/chat/run/i1");
+    });
+
     it("says nothing has changed yet when it has not", async () => {
       open([]);
       await screen.findByText("Nothing has changed yet.");
-      expect(screen.getByText("What the overnight tidy-up does, and what you change here, lists with one tap to undo it.")).toBeTruthy();
+      expect(screen.getByText("What it keeps after a chat, what the overnight tidy-up does, and what you change here, lists with one tap to undo it.")).toBeTruthy();
     });
 
     it("says \"overnight\" once in its opening line", async () => {
       open(ROWS);
-      const intro = await screen.findByText(/^What the overnight tidy-up changed/);
-      expect(intro.textContent).toBe("What the overnight tidy-up changed, and what you changed. One tap undoes any of it.");
+      const intro = await screen.findByText(/^What it kept after your chats/);
+      expect(intro.textContent).toBe("What it kept after your chats, what the overnight tidy-up changed, and what you changed. One tap undoes any of it.");
       expect((intro.textContent!.match(/overnight/g) ?? [])).toHaveLength(1);
     });
 

@@ -45,6 +45,8 @@ let choose: (id: string) => Promise<unknown>;
 let kept: string;
 let chainNow: string[];
 let listed: (slug: string) => Promise<unknown>;
+/* Settings rows a test adds to what the door lists (the time zone lever, for the zone's tests). */
+let moreSettings: unknown[];
 let tested: (slug: string, body: { model: string; tools?: boolean }) => Promise<unknown>;
 
 beforeEach(() => {
@@ -54,6 +56,7 @@ beforeEach(() => {
   install = () => Promise.resolve({ job: "j1" });
   kept = "";
   chainNow = [];
+  moreSettings = [];
   listed = () => Promise.resolve({ models: [{ id: "nomic-embed-text" }, { id: "qwen2.5:7b-instruct" }, { id: "llama3.2:3b" }] });
   tested = (_slug, body) => Promise.resolve({ ok: true, model: body.model, said: "ok" });
   choose = (id) => Promise.resolve({ preset: id, spaces: (PRESETS.find((p) => p.id === id)?.spaces ?? []).filter((x) => !x.held).map((x) => ({ template: x.template, name: x.template, title: x.title, source: `checked:${x.template}` })) });
@@ -62,7 +65,7 @@ beforeEach(() => {
     if (path === "/settings" && init?.method === "PUT") {
       return put(init.body).then((r) => { const v = (init.body as { values: Record<string, unknown> }).values["models.chain"]; if (v) chainNow = v as string[]; return r; });
     }
-    if (path === "/settings") return Promise.resolve({ settings: [{ ...lever("models.chain", chainNow, ["ollama-local/qwen2.5:7b-instruct", "ollama-local/llama3.2:3b"]), kind: "list", maximum: 8 },lever("assistant.proactivity", "balanced", ["quiet", "balanced", "proactive"]), lever("setup.state", "new", ["new", "done"]), lever("setup.preset", kept, ["", "homelab", "documents", "work", "personal", "custom"])] });
+    if (path === "/settings") return Promise.resolve({ settings: [{ ...lever("models.chain", chainNow, ["ollama-local/qwen2.5:7b-instruct", "ollama-local/llama3.2:3b"]), kind: "list", maximum: 8 },lever("assistant.proactivity", "balanced", ["quiet", "balanced", "proactive"]), lever("setup.state", "new", ["new", "done"]), lever("setup.preset", kept, ["", "homelab", "documents", "work", "personal", "custom"]), ...moreSettings] });
     if (path === "/spaces/presets") return Promise.resolve(PRESETS);
     if (path.startsWith("/spaces/presets/") && init?.method === "POST") return choose(path.split("/")[3]!);
     if (path === "/providers") return Promise.resolve({ providers: PROVIDERS });
@@ -157,6 +160,69 @@ describe("what it is for", () => {
     await next();
     expect(await screen.findByRole("heading", { name: "How chatty should it be?" })).toBeTruthy();
     expect(calls("PUT", "/settings").length).toBe(0);
+  });
+});
+
+describe("the time zone", () => {
+  const ZONES = ["UTC", "America/Los_Angeles", "Europe/Berlin", "Asia/Tokyo"];
+  const zoneRow = (value: string, source: "default" | "set") => ({ ...lever("assistant.tz", value, ZONES), source });
+  const browserIn = (zone: string) => vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ timeZone: zone } as Intl.ResolvedDateTimeFormatOptions);
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("saves this browser's zone when the owner has chosen none, and says so in one line on the first step", async () => {
+    browserIn("America/Los_Angeles");
+    moreSettings = [zoneRow("UTC", "default")];
+    open();
+    expect((await screen.findByTestId("zone-line")).textContent).toBe("Times follow America/Los_Angeles, this browser's time zone. Change it in Settings › You.");
+    expect(calls("PUT", "/settings").map(([, init]) => init.body)).toEqual([{ values: { "assistant.tz": "America/Los_Angeles" } }]);
+  });
+
+  it("replaces the zone the installer took from the machine, which is not the owner's choice", async () => {
+    browserIn("Asia/Tokyo");
+    moreSettings = [zoneRow("Europe/Berlin", "default")];
+    open();
+    await screen.findByTestId("zone-line");
+    expect(calls("PUT", "/settings").map(([, init]) => init.body)).toEqual([{ values: { "assistant.tz": "Asia/Tokyo" } }]);
+  });
+
+  it("leaves a zone the owner chose, and says nothing", async () => {
+    browserIn("America/Los_Angeles");
+    moreSettings = [zoneRow("Europe/Berlin", "set")];
+    open();
+    await screen.findByRole("radiogroup", { name: "Use case" });
+    expect(calls("PUT", "/settings").length).toBe(0);
+    expect(screen.queryByTestId("zone-line")).toBeNull();
+  });
+
+  it("leaves it when this browser's zone is not one the server knows, or the browser cannot say", async () => {
+    browserIn("Mars/Olympus");
+    moreSettings = [zoneRow("UTC", "default")];
+    open();
+    await screen.findByRole("radiogroup", { name: "Use case" });
+    expect(calls("PUT", "/settings").length).toBe(0);
+    expect(screen.queryByTestId("zone-line")).toBeNull();
+  });
+
+  it("says nothing when the save fails, and the steps go on", async () => {
+    browserIn("America/Los_Angeles");
+    moreSettings = [zoneRow("UTC", "default")];
+    put = () => Promise.reject(new ApiError(500, "not saved", "bad"));
+    open();
+    await screen.findByRole("radiogroup", { name: "Use case" });
+    await waitFor(() => expect(calls("PUT", "/settings").length).toBe(1));
+    expect(screen.queryByTestId("zone-line")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("asks once: later steps do not save it again", async () => {
+    browserIn("America/Los_Angeles");
+    moreSettings = [zoneRow("UTC", "default")];
+    open();
+    await screen.findByTestId("zone-line");
+    await next();
+    await screen.findByRole("heading", { name: "How chatty should it be?" });
+    expect(screen.queryByTestId("zone-line")).toBeNull();
+    expect(calls("PUT", "/settings").filter(([, init]) => JSON.stringify(init.body).includes("assistant.tz")).length).toBe(1);
   });
 });
 
