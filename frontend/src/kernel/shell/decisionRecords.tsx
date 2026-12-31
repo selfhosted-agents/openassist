@@ -92,17 +92,25 @@ export function decidedAs(d: PauseDecision): DecidedAs | null {
 
 const records = new Map<string, DecisionRecord[]>();
 const listeners = new Set<() => void>();
+/** The ids of every card with a record, whichever trace it belongs to: rebuilt when a record moves, so a reader can hold it between changes. */
+let decided: ReadonlySet<number> = new Set();
+
+/** A record was set or taken off: the ids are read again, and everyone listening is told. */
+function recordsMoved() {
+  decided = new Set([...records.values()].flatMap((list) => list.map((r) => r.id)));
+  listeners.forEach((listener) => listener());
+}
 
 export function remember(traceId: string, record: DecisionRecord) {
   const kept = (records.get(traceId) || []).filter((r) => r.id !== record.id);
   records.set(traceId, [...kept, record]);
-  listeners.forEach((listener) => listener());
+  recordsMoved();
 }
 
 /** Take a decision's record off again: a tap that was taken back, or that changed nothing. */
 export function forget(traceId: string, id: number) {
   records.set(traceId, (records.get(traceId) || []).filter((r) => r.id !== id));
-  listeners.forEach((listener) => listener());
+  recordsMoved();
 }
 
 function subscribe(listener: () => void) {
@@ -152,6 +160,11 @@ export function decidedIds(traceId: string | null | undefined): Set<number> {
   return new Set((records.get(traceId) || []).map((r) => r.id));
 }
 
+/** The ids of the cards this tab has decided and not taken back: a record stands from the tap until a tap that landed nothing forgets it. */
+export function useDecidedHere(): ReadonlySet<number> {
+  return useSyncExternalStore(subscribe, () => decided);
+}
+
 /** One subscription for every decision record. */
 export function subscribeDecisions(listener: () => void): () => void {
   return subscribe(listener);
@@ -193,7 +206,7 @@ function hydrate(traceId: string) {
     const all = [...found, ...waiting].sort((a, b) => a.at - b.at);
     if (!all.length) return;
     records.set(traceId, [...held, ...all]);
-    listeners.forEach((listener) => listener());
+    recordsMoved();
   })
     // An unreadable history is asked again on the next mount.
     .catch(() => { history = null; });

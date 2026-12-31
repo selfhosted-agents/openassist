@@ -46,6 +46,10 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   search index is rebuilt: the index is rebuilt whenever the files came back, and if it cannot be, the exact command is printed. An
   update that finds nothing newer no longer replaces the rollback target, and a rollback restores the images the update started from
   (kept by ID beside the install), so a second install on the same Docker engine cannot take them.
+- Today and the mark for a newcomer: with nothing connected, Today still shows what waits and what the night left. With the
+  server down, the mark's panel says "Can't reach your OpenAssist; this opens when it is back", not an error screen that
+  blames the browser. The mark no longer waits again on a card you just decided, and a task refused for a model off this machine
+  says to pick one for it in Tasks.
 
 ## [0.2.1] - 2026-12-31
 

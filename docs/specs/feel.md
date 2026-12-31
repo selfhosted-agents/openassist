@@ -158,9 +158,9 @@ them `builtin: true`.
 | State | Says | From |
 |---|---|---|
 | heard | "Got it" | `accepted` |
-| thinking | the server's `says`, else the rate-limit wait, else "Tidying the earlier messages", else "Writing the answer", else "Thinking"; for a run with no frames here, "Working on: *title*" | `busyWith`, `waitingFor`, `compacting`, an answer `delta`; the tray row |
+| thinking | the rate-limit wait, else the server's `says`, else "Tidying the earlier messages", else the chat line's words before a tool runs, else "Thinking"; for a run with no frames here, "Working on: *title*" | `waitingFor`, `busyWith`, `compacting`, an answer `delta`; the tray row |
 | working | "*verb* · 2 so far" (the count from the second call) | `doing` on `tool_started`; the calls ended, `callsOf`, as the chat counts |
-| waiting | "Waiting for you: *card title*" | `askTitle` (`frontend/src/kernel/lib/askTitle.ts`) of the oldest pending card |
+| waiting | "Waiting for you: *the card's short question*" | `cardHead(...).question` of the oldest pending card |
 | done | "Done: *first line of the ask*" | the turn's prompt |
 | noted | "Noted: “*claim*”" | `savedWords` (`frontend/src/surfaces/chat/MemorySaved.tsx`) |
 | stopped | "Stopped", "Refused: *reason*" or "Didn't finish" | `done.status`, `routed.reason` |
@@ -195,7 +195,7 @@ same words: "Reading a web page · 2 so far".
 
 | Layer | Where | Shows |
 |---|---|---|
-| 1 · Now | the pill in the rail's foot; the phone's top bar | the mark and the now line; always drawn, rest included **(here: replaces "quiet at rest" in `Tray.tsx`)** |
+| 1 · Now | the pill in the rail's foot; the phone's top bar | the mark and the now line; always drawn, rest included |
 | 2 · This turn | the panel the tap opens (`TrayDialog.tsx`, titled "Now") | the now line whole, and what it waits for with "Open the card"; then this turn's steps as plain sentences, each with the gate's word (Allowed, Asked you, Refused, Failed), from `callsOf`; then the existing Needs you, Working, Done groups |
 | 3 · The full log | a step's tap | the run's trace page (`/chat/run/<trace_id>`, `RunOpened.tsx`) at that step (`?span=<span_id>`, new); the sentinel's exact record |
 

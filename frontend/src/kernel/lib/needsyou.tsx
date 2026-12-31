@@ -15,6 +15,7 @@ import { api } from "./api";
 import type { Approval } from "./approvaltypes";
 import { nightOf, waitingCount } from "./morning";
 import { useHolds } from "./decidehold";
+import { useDecidedHere } from "../shell/decisionRecords";
 import { useRevision } from "./stream";
 import { onRunsSettled } from "./runsended";
 import { PARKED_READ } from "./useParked";
@@ -29,10 +30,17 @@ export const needsAFolder = (p: Row): boolean => p.needs_folder === true && p.st
 
 type Reads = { approvals: Approval[] | null; paused: unknown; plans?: unknown; parked: ParkedRead | null; parkedFailed: boolean; plugins: Row[] | null; pluginsFailed?: boolean; held?: ReadonlySet<number> };
 
-/** The cards waiting, from the approvals read: not one in its hold for Undo (`lib/decidehold`), which is answered as far as the owner can tell, and not one the night parked once that read
- *  has answered, which `parked` counts. Null while the approvals are not read. */
+/** The cards this tab has answered, as far as the owner can tell: each in its hold for Undo (`lib/decidehold`), and each with a decision record (`shell/decisionRecords`), which stands from the tap
+ *  until the server's list stops naming the card, and goes if the tap landed nothing. The number and the mark leave them, so a card whose decide is posted and not yet read back is not waited on again. */
+export function useAnswered(): ReadonlySet<number> {
+  const holds = useHolds();
+  const decided = useDecidedHere();
+  return useMemo(() => new Set([...holds.map((h) => h.id), ...decided]), [holds, decided]);
+}
+
+/** The cards waiting, from the approvals read: not one this tab has answered (`useAnswered`), and not one the night parked once that read has answered, which `parked` counts. Null while the approvals are not read. */
 function openCards(read: Pick<Reads, "approvals" | "held">, parkedN: number | null): Approval[] | null {
-  /* A CARD IN ITS HOLD FOR UNDO (`lib/decidehold`) IS ANSWERED AS FAR AS THE OWNER CAN TELL: the number leaves it at the tap and takes it back if Undo does, instead of waiting out the four seconds. */
+  /* A CARD ANSWERED HERE IS ANSWERED AS FAR AS THE OWNER CAN TELL: the number leaves it at the tap, takes it back if Undo does, and does not take it back when the hold ends and the decide is posted but the approvals read has not moved yet. */
   const open = read.approvals && read.held?.size ? read.approvals.filter((row) => !read.held!.has(row.id)) : read.approvals;
   return open && parkedN !== null ? open.filter((row) => !row.parked) : open;
 }
@@ -79,12 +87,12 @@ function useNeedsYouRead(skip: boolean): Read {
   const plans = useResource<HeldPlan[] | null>(() => (skip ? none<HeldPlan[]>() : api<HeldPlan[]>("/waiting/plans")), [approvalsRev, runsRev, skip]);
   const plugins = useResource<Row[] | null>(() => (skip ? none<Row[]>() : api<Row[]>("/plugins")), [approvalsRev, skip]);
   const all = (value: unknown): Row[] | null => (Array.isArray(value) ? (value as Row[]) : null);
-  const holds = useHolds();
+  const answered = useAnswered();
   const cards = useMemo(() => (skip ? NO_CARDS : pendingCards({ approvals: all(approvals.data) as Approval[] | null, parked: parked.data, parkedFailed: parked.error !== null,
-                                                                 held: new Set(holds.map((h) => h.id)) })), [skip, approvals.data, parked.data, parked.error, holds]);
+                                                                 held: answered })), [skip, approvals.data, parked.data, parked.error, answered]);
   if (skip) return { value: undefined, cards };
   return { cards, value: needsYou({ approvals: all(approvals.data) as Approval[] | null, paused: paused.data, plans: plans.data, parked: parked.data, parkedFailed: parked.error !== null,
-                                    plugins: all(plugins.data), pluginsFailed: plugins.error !== null, held: new Set(holds.map((h) => h.id)) }) ?? undefined };
+                                    plugins: all(plugins.data), pluginsFailed: plugins.error !== null, held: answered }) ?? undefined };
 }
 
 /** The shell's one read of the number. */

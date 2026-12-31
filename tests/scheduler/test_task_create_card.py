@@ -267,6 +267,16 @@ def test_card_text_names_the_budget_the_tap_agrees_to():
     assert taskcard.unchanged(taskcard.text(task, 0.25), task) and not taskcard.unchanged(taskcard.text(task, 0.25), {**task, "task": "Other."})
 
 
+def test_card_budget_line_does_not_promise_a_paid_model_the_task_may_not_use():
+    """A task is born held to this machine (`allow_cloud` off): its budget applies once a cloud model is picked for it in Tasks, and the line says so."""
+    task = {"name": "friday_review", "task": "List the pull requests.", "every": "week", "on": "fri", "at": "17:00", "tz": "UTC"}
+    line = next(row for row in taskcard.text(task, 0.5).splitlines() if row.startswith("Each run is held to"))
+    assert line == ("Each run is held to $0.50 on a paid model, if you pick a cloud model for it in Tasks. "
+                    "Without one it stays on this machine (0.00 keeps it there).")
+    # a pick that turns `allow_cloud` on later does not change the words the owner agreed to
+    assert taskcard.unchanged(taskcard.text(task, 0.5), {**task, "allow_cloud": True})
+
+
 def test_the_sheet_is_told_what_the_card_will_say(door):
     """`understand` writes nothing and says the budget and the pre-allowed steps the card will carry, so Save files no surprise."""
     read = door.post("/api/v1/schedule/tasks/understand", json={"sentence": "every Friday at 17:00, list the pull requests I owe a review", "tz": "UTC"}, headers=OWNER)

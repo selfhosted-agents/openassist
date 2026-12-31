@@ -13,6 +13,7 @@ from core.runs import record as record_mod
 from core.sessions import blocks as blocks_mod
 from core.inference import model as model_mod
 from core.runs import cancel as cancel_mod
+from core.security import admission as admission_mod
 from core.inference import chain as chain_mod
 from core.inference import router as router_mod
 from core import runtime
@@ -50,7 +51,8 @@ async def execute_provider(task, route, ctx, sink, *, conn, on_event=None, on_wa
                                           contained=route.local_only or (background and member.slug == LOCAL_PROVIDER_SLUG),
                                           budget_remaining_usd=budget_remaining_usd)
         except Exception as exc:                                          # noqa: BLE001
-            built.append((member, None, str(exc)))
+            # A task run held to this machine that met a model off it: the refusal says the way out (Tasks), not the endpoint it answered at.
+            built.append((member, None, admission_mod.TASK_NOT_LOCAL if unattended and isinstance(exc, admission_mod.NotOnThisMachine) else str(exc)))
         else:
             built.append((member, client, None))
     if not any(client is not None for _, client, _ in built):

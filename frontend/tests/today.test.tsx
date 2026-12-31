@@ -191,6 +191,43 @@ describe("Today with nothing connected", () => {
     expect((await screen.findByTestId("chat-screen")).textContent).toBe(JSON.stringify({ send: "Plan a weekend away" }));
   });
 
+  describe("with something waiting", () => {
+    const finding = { id: 1, rule: "unknown-principal", tier: "critical", source: "A", page: "sent", suggested_action: "Find what presented that identity.", what: "2 decisions came from svc:ghost." };
+    const ran = new Date(2026, 10, 5, 2, 31).getTime();
+    const WAITING: Reads = { ...NOTHING, approvals: [card(1)], analyst: { state: "done", run: { started_ms: ran - 60_000, finished_ms: ran }, findings: [finding] } };
+    const narrow = (on: boolean) => {
+      vi.stubGlobal("innerWidth", on ? 390 : 1440);
+      vi.stubGlobal("matchMedia", (q: string) => ({ matches: on && q.includes("47.5rem"), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
+    };
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    it.each([["desktop", false], ["phone", true]])("draws Needs you and While you slept in the spec's order, and the lede counts what waits, at %s width", async (_name, phone) => {
+      narrow(phone);
+      serve(WAITING);
+      await open();
+      expect(screen.getByText("One thing needs you.")).toBeTruthy();
+      expect(screen.queryByText("A clean start. Ask anything below.")).toBeNull();
+      const waiting = needs();
+      expect(within(waiting).getAllByRole("listitem")).toHaveLength(1);
+      expect(within(waiting).getByText("Save a draft 1 in Gmail")).toBeTruthy();
+      const slept = screen.getByRole("region", { name: "While you slept" });
+      const clean = screen.getByRole("region", { name: "Nothing is connected, and that's fine" });
+      const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(before(waiting, slept), "Needs you, then While you slept").toBe(true);
+      expect(before(slept, clean), "then the clean start's invitation").toBe(true);
+      expect(slept.querySelector(".max-nav\\:grid-cols-1"), "one column on a phone").toBeTruthy();
+      // the quiet line and the strip are still the busy page's
+      expect(screen.queryByRole("link", { name: "Activity" })).toBeNull();
+    });
+
+    it("says a waiting read that failed in Needs you's place, and keeps the clean start", async () => {
+      serve(NOTHING, ["approvals"]);
+      await open();
+      expect(within(needs()).getByText(/Could not read what is waiting on you/)).toBeTruthy();
+      expect(screen.getByRole("region", { name: "Nothing is connected, and that's fine" })).toBeTruthy();
+    });
+  });
+
   it("is the ordinary page once a connector is installed", async () => {
     serve({ plugins: [FILES], spaces: [] });
     await open();

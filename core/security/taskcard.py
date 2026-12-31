@@ -52,7 +52,8 @@ def text(task: dict, budget_usd: float) -> str:
                 "An edit to the script switches it off and asks you again.")
     return (f"Turn on the standing task {str(task['name'])!r}? Its instructions, verbatim: {task['task']}\n"
             f"When it runs: {_when(task)}.\n"
-            f"Each run is held to ${float(budget_usd):.2f} on a paid model (0.00 keeps it on this machine).\n"
+            f"Each run is held to ${float(budget_usd):.2f} on a paid model, if you pick a cloud model for it in Tasks. "
+            "Without one it stays on this machine (0.00 keeps it there).\n"
             "Pre-allowed: nothing. A write it needs your yes for waits as a card for your morning.\n"
             "Reading the web needs no tap.")
 

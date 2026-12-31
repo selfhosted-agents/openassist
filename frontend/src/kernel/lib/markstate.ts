@@ -35,7 +35,8 @@ const PARKED: ReadonlySet<string> = new Set(["needs_approval", "needs_spec"]);
 
 type Phase = "heard" | "thinking" | "working" | "waiting";
 type Run = { phase: Phase; since: number; tool?: string; doing?: string };
-type Brief = { state: "done" | "noted" | "stopped"; until: number; run?: string; text?: string };
+/** `until` is when the brief ends; it is set when the event comes, and again when the brief is first drawn (`drawn`), since a state held behind another's dwell must still show for its whole time. */
+type Brief = { state: "done" | "noted" | "stopped"; until: number; run?: string; text?: string; drawn?: boolean };
 
 export type MarkModel = {
   /** The runs this tab has frames for, by trace id. */
@@ -194,7 +195,13 @@ function settle(m: MarkModel, now: number): MarkModel {
   const want = wanted(m, now);
   if (want.state === m.shown) return { ...m, detail: want.detail };
   if (m.shown !== "rest" && !AT_ONCE.has(want.state) && now - m.shownSince < DWELL_MS) return m;
-  return { ...m, shown: want.state, shownSince: now, detail: want.detail };
+  return { ...m, shown: want.state, shownSince: now, detail: want.detail, briefs: drawn(m.briefs, want.state, now) };
+}
+
+/** A brief state shows for its full time from when it is drawn, not from when its event came: one that waited out the state before it (up to `DWELL_MS`) would show a shorter beat than the spec's. */
+function drawn(briefs: readonly Brief[], state: MarkState, now: number): readonly Brief[] {
+  if (!(state in RETURN_MS)) return briefs;
+  return briefs.map((b) => (b.state === state && !b.drawn ? { ...b, until: now + RETURN_MS[b.state], drawn: true } : b));
 }
 
 /** What the mark draws at `now`, and when it next changes with no event (0 when it does not). */

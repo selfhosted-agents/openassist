@@ -1,16 +1,15 @@
 /* Today: a page the product wrote, from reads that already exist. The date, the greeting by the hour and the
  * lede; the ask box, whose send opens a new chat; the strip of goals and ideas; Needs you (the cards and the plugins that wait on the owner), what memory changed in the night (the digest, with
  * its Undo), what the night left (a task's words, the analyst's critical finding), the spaces, and one quiet line for the day (its calls, what left the network, the spend
- * against the cap, and the memory changes when no digest card says them). With nothing connected it is the clean start instead: what works with no plugin, under the digest when there is one.
+ * against the cap, and the memory changes when no digest card says them). With nothing connected it is the clean start instead: what works with no plugin, under whatever waits (Needs you, drawn only when it has rows), the digest and what the night left, when there are any.
  * Nothing here is authored: every sentence comes from a read through `words.ts`, and a section whose read fails says
  * so while the others draw. */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useBackgroundResults } from "../../kernel/lib/backgroundResults";
-import { useHolds } from "../../kernel/lib/decidehold";
 import { AUTO_MODEL } from "../../kernel/lib/modelchoice";
-import { needsYou } from "../../kernel/lib/needsyou";
+import { needsYou, useAnswered } from "../../kernel/lib/needsyou";
 import { AskBox } from "../../kernel/ui/AskBox";
 import { ModelMenu } from "../../kernel/ui/ModelMenu";
 import { ServiceBanner } from "../../kernel/ui/ServiceBanner";
@@ -33,7 +32,7 @@ export default function Today() {
   const digest = useDigest(r.digest);
   /* What a task a chat handed off came back with, while its chat was not on screen. */
   const results = useBackgroundResults();
-  const holds = useHolds();
+  const answered = useAnswered();
   const go = useNavigate();
   const now = Date.now();
   /* Nothing connected: the prototype draws its clean start and no quiet line, a stack with nothing in it has no day to sum up. */
@@ -51,10 +50,12 @@ export default function Today() {
   const needing = { ...r.approvals, data: rows };
   const stuck = Array.isArray(r.paused.data) ? r.paused.data : [];
   const plans = Array.isArray(r.plans.data) ? r.plans.data : [];
-  /* THE SHELL'S OWN NUMBER (`lib/needsyou`): the rail's badge says the same figure from the same rule. */
+  const needsYouSection = <Needs approvals={needing} plugins={r.plugins} now={now} parked={parkedN ?? 0} stuck={stuck} plans={plans} />;
+  const sleptSection = <Slept analyst={r.analyst} briefs={r.briefs} parked={r.parked} approvals={r.approvals} plugins={r.plugins} now={now} />;
   const digestCard = <DigestCard read={r.digest} shown={digest.shown} close={digest.close} />;
+  /* THE SHELL'S OWN NUMBER (`lib/needsyou`): the rail's badge says the same figure from the same rule. */
   const waiting = needsYou({ approvals: r.approvals.data, paused: r.paused.data, plans: r.plans.data, parked: r.parked.error ? null : r.parked.data, parkedFailed: r.parked.error !== null, plugins: r.plugins.data,
-                            held: new Set(holds.map((h) => h.id)) });
+                            held: answered });
   return (
     <div className="mx-auto w-full max-w-3xl pb-16">
       <Head date={dateLine(now)} greeting={greeting(now, r.account.data?.username)} lede={lede(waiting, empty, parkedN ?? 0, days)} />
@@ -63,12 +64,12 @@ export default function Today() {
       {/* A send is the deliberate act: it carries the words to a new chat, which sends them as a typed message does. */}
       <AskBox label={ASK.label} placeholder={ASK.placeholder} sendLabel={ASK.send} tools={<ModelMenu value={model} onChange={setModel} models={r.models.data?.data ?? []} chain={r.chain.data} />}
         onSend={ask} />
-      {empty ? <>{digestCard}<Nothing ask={ask} /></> : (
+      {empty ? <>{waiting || r.approvals.error ? needsYouSection : null}{digestCard}{sleptSection}<Nothing ask={ask} /></> : (
         <>
           <Strip strip={r.strip} now={now} />
-          <Needs approvals={needing} plugins={r.plugins} now={now} parked={parkedN ?? 0} stuck={stuck} plans={plans} />
+          {needsYouSection}
           {digestCard}
-          <Slept analyst={r.analyst} briefs={r.briefs} parked={r.parked} approvals={r.approvals} plugins={r.plugins} now={now} />
+          {sleptSection}
           <Results results={results} now={now} />
           <NewSkills />
           <SkillSwitches source={MY_SKILLS.source} title={MY_SKILLS.title} blurb={MY_SKILLS.blurb} id={MY_SKILLS.anchor} />

@@ -15,6 +15,7 @@ import { thisTurn } from "../lib/thisturn";
 import { GROUPS, tallies, type Row } from "../lib/trayitems";
 import { useResource } from "../lib/useResource";
 import { since } from "../lib/format";
+import { CANT_ASK } from "../lib/offline";
 import { READ_OUTSIDE } from "../lib/outside";
 import { useTurnStore } from "../lib/TurnStore";
 import { Icon } from "../ui/Icon";
@@ -22,6 +23,7 @@ import { Mark } from "../ui/Mark";
 import { NowLine } from "../ui/NowLine";
 import { Shown } from "../ui/Shown";
 import { Pill, TrayGroup, TrayItem, TrayPanel } from "../ui/kit";
+import { PANEL_PLACE } from "../ui/TrayPanel";
 import { useHotkey } from "./hotkeys";
 
 const BADGE = { turn: "turn", child: "child task", job: "job" } as const;
@@ -112,8 +114,7 @@ export default function TrayDialog({ rows, others, running, held, view, line, ca
 
   const count = tallies(rows).items + others;
   return (
-    <div ref={root} className="fixed left-[1.125rem] bottom-[3.875rem] z-[31] max-[47.4375rem]:inset-x-2
-                               max-[47.4375rem]:bottom-[7.375rem] max-[47.4375rem]:[&>.panel]:w-auto">
+    <div ref={root} className={PANEL_PLACE}>
       <TrayPanel title="Now" count={count === 1 ? "1 item" : `${count} items`} onClose={onClose}
         footer={<>Turns, child tasks, jobs and cards across the product. <Link to="/activity" onClick={onClose}
           className="font-semibold text-brand">All activity</Link></>}>
@@ -148,7 +149,7 @@ export default function TrayDialog({ rows, others, running, held, view, line, ca
             </Fragment>
           );
         })}
-        {rows.length || others ? null : <li className="text-fg-dim">Nothing is running.</li>}
+        {rows.length || others ? null : <li className="text-fg-dim">{view.state === "offline" ? CANT_ASK : "Nothing is running."}</li>}
       </TrayPanel>
     </div>
   );
