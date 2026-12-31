@@ -8,6 +8,9 @@
  * 5  the strip's "Used N tools" is the receipt's count of calls.
  * 6  a "[n]" with no source behind it is not drawn once the sources have been read.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -125,6 +128,35 @@ describe("a turn that only read but says it wrote", () => {
     expect(noToolLine("", [model(), ...READS])).toBeNull();
   });
 
+  it("says only reads ran for the passive forms too: reads, then \"The line has been updated\"", () => {
+    for (const said of ["The line has been updated.", "The line has been edited as you asked.", "todo.txt has been successfully updated.", "Both files have been renamed.", "The old copy has been deleted."]) {
+      expect(claimsWrite(said), said).toBe(true);
+      expect(noToolLine(said, [model(), ...READS]), said).toBe(ONLY_READS_RAN);
+    }
+    for (const said of ["notes.md has been updated by Ana since Monday.", "The page has been updated since 3 December.", "That setting has been removed in v2.", "The file has been edited on Tuesday.",
+      "The README has been updated recently.", "The line was updated."]) {
+      expect(noToolLine(said, [model(), ...READS]), said).toBeNull();
+    }
+    expect(noToolLine("The line has been updated.", [model(), ...READS, tool("w1", "mcp__filesystem__edit_file")])).toBeNull();
+  });
+
+  it("counts the Browser connector's sealed reads as reads, so \"I created todo.txt\" after navigate and snapshot alone says only reads ran", () => {
+    const browsed = [model(), tool("b1", "mcp__browser__browser_navigate"), tool("b2", "mcp__browser__browser_snapshot")];
+    expect(noToolLine("I created todo.txt for you.", browsed)).toBe(ONLY_READS_RAN);
+    expect(noToolLine("I created todo.txt for you.", [...browsed, tool("f1", "mcp__filesystem__list_directory")])).toBe(ONLY_READS_RAN);
+    expect(noToolLine("I created todo.txt for you.", [...browsed, tool("b3", "mcp__browser__browser_click")]), "a click may have changed something").toBeNull();
+    expect(noToolLine("I created todo.txt for you.", [...browsed, tool("w1", "mcp__filesystem__write_file")])).toBeNull();
+  });
+
+  it("keeps its list of the Browser connector's reads equal to what the connector's checked entry seals as reads", () => {
+    const entry = JSON.parse(readFileSync(join(process.cwd(), "..", "config/plugins/checked/browser.json"), "utf8"));
+    const tools: Record<string, { direction: string }> = entry.block.servers.browser.tools;
+    expect(Object.keys(tools).length).toBeGreaterThan(10);
+    for (const [name, spec] of Object.entries(tools)) {
+      expect(isReadCall(`mcp__browser__${name}`), name).toBe(spec.direction === "read");
+    }
+  });
+
   it("does not count a call that only loaded its tool as one that ran, and counts a memory read as a read", () => {
     const loaded = tool("l1", "mcp__filesystem__write_file", { status: "loaded", allowed: null });
     expect(noToolLine("I created todo.txt.", [model(), ...READS, loaded])).toBe(ONLY_READS_RAN);
@@ -173,6 +205,17 @@ describe("a turn that says it searched the web", () => {
     for (const call of [tool("c1", "web_search"), tool("c2", "web_fetch"), tool("c3", "web_search", { status: "needs_approval", allowed: 0 }),
       tool("c4", "mcp__browser__browser_navigate"), tool("c5", "web_search", { allowed: 0, status: "denied" })]) {
       expect(noToolLine(said, [model(), tool("r1", "memory_search"), call]), String(call.tool)).toBeNull();
+    }
+  });
+
+  it("does not count a browser call that loads no page: a turn that only closed the browser did not search", () => {
+    const said = "I searched the web for today's top technology news.";
+    expect(noToolLine(said, [model(), tool("b1", "mcp__browser__browser_close")])).toBe(NO_SEARCH_RAN);
+    for (const housekeeping of ["browser_close", "browser_resize", "browser_emulate_media", "browser_tabs"]) {
+      expect(noToolLine(said, [model(), tool("r1", "memory_search"), tool("b1", `mcp__browser__${housekeeping}`)]), housekeeping).toBe(NO_SEARCH_RAN);
+    }
+    for (const loads of ["browser_navigate", "browser_snapshot", "browser_click", "browser_take_screenshot"]) {
+      expect(noToolLine(said, [model(), tool("b1", "mcp__browser__browser_close"), tool("b2", `mcp__browser__${loads}`)]), loads).toBeNull();
     }
   });
 

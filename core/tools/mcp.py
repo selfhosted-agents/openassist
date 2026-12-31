@@ -306,8 +306,11 @@ class Attached:
         return tuple(grant.path for grant in self._grants.get(held[0].plugin, ())) if held else ()
 
     def spelled_bare(self, name: str, arguments: Any) -> bool:
-        """Whether a call of `name` names only paths with no folder in front (`folders.only_bare`), to a plugin the owner gave folders: a refusal of it is the model's spelling."""
-        return bool(self.roots_of(name)) and folders.only_bare(arguments)
+        """Whether a call of `name` names a path with no folder in front, the others (if any) inside the folders its plugin was given (`folders.only_bare`): a refusal of it is
+        the model's spelling. False for a plugin the owner gave no folders."""
+        held = self._by_tool.get(name)
+        given = self._grants.get(held[0].plugin, ()) if held else ()
+        return bool(given) and folders.only_bare(arguments, given)
 
     def refusal_of(self, name: str, arguments: Mapping[str, Any]) -> tuple[str, str] | None:
         """`(rule, sentence)` for a call that names an argument its tool does not take, or cannot work on the folders this run holds,

@@ -2,8 +2,9 @@
  *
  * THE KIND OF CLAIM IS COMPARED WITH THE KIND OF CALL (#115). A turn that only read (it listed a folder and read three files) and then says "I've created todo.txt" changed nothing,
  * and "any call ran" used to keep the line quiet: now it says "Only reads ran in this turn, so nothing was changed." And "I searched the web" with no `web_search`, `web_fetch` or browser
- * call says "No web search ran in this turn, so none of this came from the web.", whatever else ran. A call counts as a read only when its name says so (`isReadCall`): anything else
- * (a write, a shell, a background task, a tool this file has never heard of) keeps the line quiet, since a false line teaches the owner to ignore it.
+ * call that loads a page (a `browser_close` alone loads none) says "No web search ran in this turn, so none of this came from the web.", whatever else ran. A call counts as a read only when its name
+ * says so (`isReadCall`: a read verb, a built-in that looks, or a Browser tool its entry seals as a read): anything else (a write, a shell, a background task, a tool this file has never heard of)
+ * keeps the line quiet, since a false line teaches the owner to ignore it.
  *
  * A MODEL THAT CANNOT CALL TOOLS PRINTS THE COMMAND INSTEAD (a 7B told "create hello.txt" answered with a fenced `bash` block, no card and no call): that turn reads "No tool was called in this turn,
  * so no command ran and nothing was changed." The rule is the same plain count (no call at all) and a fence that names a shell.
@@ -44,10 +45,11 @@ export function claimsChange(answer: string | null | undefined): boolean {
   return PATH.test(text) || DONE.test(text);
 }
 
-/** A write said as done by the assistant itself, for a turn that read: first person ("I've created todo.txt", "I successfully saved it"), or a file said to have been made or saved ("has been
- *  saved"). Not a bare path, and not "was updated": a turn that listed a folder names paths and says which file changed, and that is what it read. */
+/** A write said as done by the assistant itself, for a turn that read: first person ("I've created todo.txt", "I successfully saved it"), or a file said to have been changed ("has been
+ *  saved", "The line has been updated"). Not a bare path, and not "was updated": a turn that listed a folder names paths and says which file changed, and that is what it read. For the same
+ *  reason "has been updated by Ana", "since Monday" and "in v2" are what a read reports, not a write. */
 const I_DID = /(?<!\b(?:if|when|whether|unless)\s+)\bI(?:'ve| have)?\s+(?:(?!never\b|not\b|no\b)\w+\s+){0,2}?(?:created|saved|wrote|written|updated|edited|deleted|removed|renamed|appended|moved|overwritten|changed)\b/i;
-const BEEN_DONE = /\b(?:has|have)\s+been\s+(?:successfully\s+)?(?:created|saved|written|appended)\b/i;
+const BEEN_DONE = /\b(?:has|have)\s+been\s+(?:successfully\s+)?(?:created|saved|written|appended|updated|edited|changed|deleted|removed|renamed|moved|overwritten)\b(?!\s+(?:by|since|on|recently|last|yesterday|before|ago|in\s+(?:v?\d|version|release|the\s+(?:latest|next|last))))/i;
 
 /** Does this answer say the assistant wrote, saved or changed something itself? Code fences are skipped. */
 export function claimsWrite(answer: string | null | undefined): boolean {
@@ -71,22 +73,34 @@ const READ_TOOLS = new Set(["memory_search", "memory_read", "recall_output", "lo
 /** What a connector's read tool starts with: `list_directory`, `read_text_file`, `search_files`, `get_file_info`, `directory_tree`, `query_freebusy`. */
 const READ_VERB = /^(?:read|list|search|get|find|query|fetch|view|show|describe|stat|lookup|count|directory_tree)(?:_|$)/i;
 
+/** The Browser connector's tools its checked entry seals as reads (`config/plugins/checked/browser.json`, `direction: read`): they do not start with a read verb (`browser_navigate`,
+ *  `browser_snapshot`), so `READ_VERB` cannot place them. A test keeps this list equal to that file's. */
+const BROWSER_READS = new Set(["browser_close", "browser_emulate_media", "browser_find", "browser_navigate", "browser_navigate_back", "browser_resize", "browser_snapshot", "browser_tabs",
+  "browser_take_screenshot", "browser_wait_for"]);
+/** What the Browser connector does that retrieves nothing: closing the page, sizing the window, a media emulation, a tab list. Evidence of no search or fetch. */
+const BROWSER_HOUSEKEEPING = new Set(["browser_close", "browser_emulate_media", "browser_resize", "browser_tabs"]);
+const BROWSER = "mcp__browser__";
+
 /** The tool as its connector names it: `write_file`, not `mcp__filesystem__write_file`. */
 const bareName = (tool: string): string => /^mcp__[^_].*?__(.+)$/.exec(tool)?.[1] ?? tool;
 
 /** Is this call one that only looks? A name this file cannot place is not one: the line stays quiet for a call that may have changed something. */
 export function isReadCall(tool: string | null | undefined): boolean {
   const name = String(tool ?? "");
+  if (name.startsWith(BROWSER)) return BROWSER_READS.has(bareName(name));
   return name.startsWith("mcp__") ? READ_VERB.test(bareName(name)) : READ_TOOLS.has(name);
 }
 
-/** Does this call reach the web: the built-in search and fetch, or any browser call? */
-const reachesTheWeb = (tool: string | null | undefined): boolean => tool === "web_search" || tool === "web_fetch" || String(tool ?? "").startsWith("mcp__browser__");
+/** Does this call reach the web: the built-in search and fetch, or a browser call that loads or reads a page (not its housekeeping: closing it, sizing it, listing its tabs)? */
+const reachesTheWeb = (tool: string | null | undefined): boolean => {
+  const name = String(tool ?? "");
+  return name === "web_search" || name === "web_fetch" || (name.startsWith(BROWSER) && !BROWSER_HOUSEKEEPING.has(bareName(name)));
+};
 
 /** What the line under this answer says, or null for none. The turn's calls are its `tool_call` rows that ran or were asked for (a row that only loaded its tool is none):
  *  - no call at all, and the answer prints a shell command (`NO_TOOL_CALLED`), or claims a change (`NO_TOOL_RAN`), or says it searched (`NO_SEARCH_RAN`);
  *  - calls that were all reads, and the answer says it wrote something (`ONLY_READS_RAN`);
- *  - calls with no `web_search`, `web_fetch` or browser call among them, and the answer says it searched (`NO_SEARCH_RAN`). */
+ *  - calls with no `web_search`, `web_fetch` or page-loading browser call among them, and the answer says it searched (`NO_SEARCH_RAN`). */
 export function noToolLine(answer: string | null | undefined, rows: readonly (SpanFrame | TraceStep)[] | undefined): string | null {
   const calls = ((rows ?? []) as Row[]).filter((row) => row.kind === "tool_call" && !isLoaded(row));
   if (calls.length === 0) {

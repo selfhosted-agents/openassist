@@ -66,7 +66,7 @@ class _Attached:
         return ("/mnt/docs",)
 
     def spelled_bare(self, name, arguments):
-        return folders.only_bare(arguments)
+        return folders.only_bare(arguments, (folders.Grant("echo", "/mnt/docs", "/Users/example/docs", False),))
 
     def call(self, name, arguments, *, ticket="", ns="", span=""):
         self.ran.append((name, arguments, ticket, ns))
@@ -138,6 +138,15 @@ def test_a_name_with_no_folder_in_front_is_the_models_to_fix_so_no_notice_is_dra
         told = loop.messages[0]["content"]
         assert "/mnt/docs" in told and "full path" in told and "do not ask the user to add a folder" in told
         assert "already been shown" not in told, "the owner is shown nothing, so the model is not told they were"
+
+
+def test_a_move_from_a_given_folder_to_a_bare_name_is_the_models_spelling_too(monkeypatch):
+    """#124 review: `/mnt/docs/a.txt` to `b.txt` was read as the owner's "Choose folders" because the granted source was an absolute path."""
+    given = {"source": "/mnt/docs/a.txt", "destination": "b.txt"}
+    loop = _drive(monkeypatch, mcp_session.Failure(OUTSIDE.format(path="/app/b.txt")), wall=1, arguments=given)
+    assert loop.reasons == ["folder_elsewhere"]
+    told = loop.messages[0]["content"]
+    assert "/mnt/docs" in told and "full path" in told and "already been shown" not in told
 
 
 def test_an_absolute_path_outside_every_folder_is_still_the_owners_notice(monkeypatch):

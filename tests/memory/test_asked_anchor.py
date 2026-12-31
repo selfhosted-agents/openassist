@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from core.memory.app.asked import fact_in, forget_in
@@ -47,3 +49,46 @@ def test_an_instruction_after_a_conjunction_or_closing_a_fact_is_carried_out_as_
 ])
 def test_a_question_a_bare_instruction_and_a_pasted_text_keep_nothing(said):
     assert fact_in(said) is None
+
+
+@pytest.mark.parametrize("said", [
+    "Create todo.txt in my Projects folder with three tasks. Save it.",
+    "Create todo.txt in my Projects folder with three tasks. Please save it.",
+    "Write the three tasks to notes.md, and save it.",
+    "Put the shopping list in groceries.txt. Just save it.",
+    "Draft the budget in budget.md. Keep it in mind for the layout, and note it down.",
+    "Draft the budget in budget.md. Store this.",
+])
+def test_a_file_instruction_that_ends_save_it_is_not_a_memory_fact(said):
+    """#124 review: only an explicit "remember" closes a fact; "Save it." after a file task is that task's, and made it a memory write before the model ran."""
+    assert fact_in(said) is None
+
+
+@pytest.mark.parametrize(("said", "kept"), [
+    ("I am allergic to penicillin. Please remember that for me.", "I am allergic to penicillin."),
+    ("I am allergic to penicillin, and remember it", "I am allergic to penicillin."),
+    ("I am allergic to penicillin.   \n  Remember that!  ", "I am allergic to penicillin."),
+])
+def test_a_closing_remember_may_carry_its_asides_and_odd_spacing(said, kept):
+    assert fact_in(said) == kept
+
+
+@pytest.mark.parametrize("build", [
+    lambda gap: gap,
+    lambda gap: "x" + gap,
+    lambda gap: ",remember it" + gap,
+    lambda gap: ", remember it" + gap + "x",
+    lambda gap: "I am allergic to penicillin" + gap + ",remember it" + gap + "x",
+    lambda gap: "a," + gap + "remember it" + gap,
+    lambda gap: "Also" + gap + "remember",
+    lambda gap: "Oh," + gap + "and" + gap + "remember" + gap,
+    lambda gap: "remember" + gap + ":" + gap,
+    lambda gap: "Please" + gap + "also" + gap + "remember it",
+])
+def test_a_long_run_of_spaces_never_makes_the_instruction_readers_crawl(build):
+    """CodeQL's polynomial-regex alert (#124): the closing-clause and lead-in patterns once cost quadratic time on 50,000 spaces (half a minute)."""
+    text = build(" " * 50_000)
+    began = time.perf_counter()
+    fact_in(text)
+    forget_in(text)
+    assert time.perf_counter() - began < 1.0

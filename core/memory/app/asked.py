@@ -33,15 +33,20 @@ PREAMBLES = (
 _ASIDES = r"(?:(?:\s*,\s*|\s+)(?:for\s+(?:me|later|next\s+time|the\s+future)|please)\b)*(?:\s+that\b)?"
 
 #: What an instruction may follow: "Also remember …", "And remember …", "Oh, and remember …".
-_LEAD_IN = r"(?:(?:(?:and|oh)\s+)?also|and|oh(?:,?\s+and)?)\s*,?\s+"
+_LEAD_IN = r"(?:(?:(?:and|oh)\s+)?also|and|oh(?:,?\s+and)?)(?:\s*,\s*|\s+)"
 
 _ASKED = re.compile(
-    r"^\s*(?:" + _LEAD_IN + r")?(?:" + "|".join(PREAMBLES) + r")" + _ASIDES + r"\s*[:,\-—]?\s*(?P<fact>.+)$",
+    r"^\s*(?:" + _LEAD_IN + r")?(?:" + "|".join(PREAMBLES) + r")" + _ASIDES + r"\s*(?:[:,\-—]\s*)?(?P<fact>.+)$",
     re.IGNORECASE | re.DOTALL)
 
-#: "I'm allergic to penicillin, please remember that.": the instruction closing the same sentence as its fact. (A closing sentence of its own,
-#: "Please remember that." or "Remember this.", is `claimtext.without_save_tail`'s.)
-_CLOSING_CLAUSE = re.compile(r"\s*[,;\u2014-]\s*(?:and\s+)?(?:please\s+)?remember\s+(?:this|that|it)\s*[.!]?\s*$", re.IGNORECASE)
+#: "I'm allergic to penicillin. Please remember that." or "…penicillin, please remember that.": a remember instruction closing the message, after a sentence end or a
+#: comma. It is read on the last `_CLOSING_TAIL_CHARS` of the message alone, and every run of white space in it is bounded, so no input can make it backtrack
+#: more than a few hundred steps (CodeQL's polynomial-regex alert on the unbounded `\s*` pair this replaced). Only "remember" closes a message: "Save it." does not,
+#: since that is as likely a file instruction as a fact to keep.
+_CLOSING_TAIL_CHARS = 64
+_CLOSING_ASK = re.compile(
+    r"(?:(?<=[.!?])\s{1,8}|\s{0,8}[,;\u2014-]\s{0,8}(?:and\s{1,8})?)(?:please\s{1,8})?remember\s{1,8}(?:this|that|it)"
+    r"(?:\s{1,8}(?:please|for\s{1,8}(?:me|later)))?$", re.IGNORECASE)
 
 #: A fact said first and kept on a closing "remember that" is one short paragraph: a longer one is a pasted text, and keeping it whole is the owner's to ask for.
 CLOSING_FACT_CHARS_MAX = 300
@@ -64,13 +69,12 @@ def _sentence(fact: str) -> str:
 def _said_before_a_closing_ask(text: str) -> str | None:
     """The fact a message states before it closes with "Please remember that." (a sentence of its own, or a clause after a comma), or `None`: none, a pasted
     text (`CLOSING_FACT_CHARS_MAX`, one paragraph), or nothing before the instruction."""
-    whole = text.strip()
-    head = claimtext.without_save_tail(whole)
-    if head == whole and (closing := _CLOSING_CLAUSE.search(whole)):
-        head = whole[:closing.start()]
-    elif head == whole:
+    body = text.rstrip().rstrip(".!").rstrip()
+    tail = body[-_CLOSING_TAIL_CHARS:]
+    if not (closing := _CLOSING_ASK.search(tail)):
         return None
-    return head if head.strip() and "\n" not in head.strip() and len(head.strip()) <= CLOSING_FACT_CHARS_MAX else None
+    head = body[:len(body) - len(tail) + closing.start()].strip()
+    return head if head and "\n" not in head and len(head) <= CLOSING_FACT_CHARS_MAX else None
 
 
 def fact_in(text: str) -> str | None:
@@ -102,7 +106,7 @@ FORGETS = (
 )
 
 _FORGET = re.compile(
-    r"^\s*(?:" + "|".join(FORGETS) + r")\s*[:,\-—]?\s*(?P<what>.+)$",
+    r"^\s*(?:" + "|".join(FORGETS) + r")\s*(?:[:,\-—]\s*)?(?P<what>.+)$",
     re.IGNORECASE | re.DOTALL)
 
 
