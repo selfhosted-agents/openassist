@@ -135,8 +135,8 @@ def test_google_workspace_reads_start_at_allow_and_a_draft_and_a_send_at_ask():
     assert len(shown) == 12 and starts(shown, Posture.ALLOW) == set(GOOGLE_READS)
     assert {shown[name].source for name in GOOGLE_READS} == {"checked list: read"}
     assert starts(shown, Posture.ASK) == set(shown) - set(GOOGLE_READS)
-    assert {name for name, effect in shown.items() if effect.direction is Direction.SEND} == {"draft_gmail_message", "send_gmail_message"}
-    assert {shown[name].source for name in ("draft_gmail_message", "send_gmail_message")} == {"checked list: send"}
+    assert {name for name, effect in shown.items() if effect.direction is Direction.SEND} == {"send_gmail_message"}, "a draft is a write, not a send (#102)"
+    assert {shown[name].source for name in ("draft_gmail_message", "send_gmail_message")} == {"checked list: write", "checked list: send"}
     assert starts(shown, Posture.ASK) == {"draft_gmail_message", "send_gmail_message"}
     assert dict(spec.directions) == {name: effect.direction for name, effect in shown.items()}
 

@@ -41,18 +41,17 @@ as you. **Listed is not audited:** the list vouches for the pin and the declared
 | `browser` | a headless browser for the sites it lists | medium |
 | `google-workspace` | Gmail and Calendar, with drafts and send: [Accounts](connectors.md) | medium |
 
-The tier sets where each tool starts: on low and medium a read starts at Allow and the rest at Ask; on high everything
-starts at Ask.
+A read starts at Allow and the rest at Ask; on a high tier everything starts at Ask.
 
 ## What keeps a connector in bounds
 
 - **A room per connector.** It starts on the connector's first call in a turn and stops when the turn ends. The browser keeps
-  its room for the whole chat, so the page stays open, until 10 idle minutes pass (50 minutes if it holds a key). A room with no
-  hosts has no network at all; one with hosts reaches only those, through its own proxy.
+  its room for the whole chat until 10 idle minutes pass (50 minutes if it holds a key). A room with no
+  hosts has no network; one with hosts reaches only those, through its own proxy.
 - **Folders are the ones you pick,** at no wider a mode than the connector asked. System places and hidden folders are
   refused.
 - **Keys are lent, never seen.** A token you type lives in the vault and appears inside the room as a read-only file.
-- **Each tool has Allow, Ask or Off:** [Approvals and tool settings](approvals.md).
+- **Each tool has Allow, Ask or Off,** but a tool that sends to people (email, messages, comments) is never Allow. [Approvals and tool settings](approvals.md).
 - **A changed tool list stops the room.** The list is checked against the pin at every start, and the connector's page says so.
 - **Nothing updates itself.** An update runs on your tap, and a version that reaches anything more files a new card.
 

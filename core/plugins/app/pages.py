@@ -301,6 +301,8 @@ class Pages:
                     "posture": now.value, "default_posture": start(how, plugin.settings.tier_in_force(spec.tier), tool_name in tightened).value, "legs": legs(spec, how)}
             if tool_name in (spec.off_only or ()):
                 item["off_only"] = True     # held Off for good by the checked list: the page draws the lock, not a switch
+            elif tool_name in (spec.ask_only or ()):
+                item["ask_only"] = True     # held at Ask for good (a send to people, or the checked list's word): the page offers Ask and Off, never Allow
             if now is not Posture.OFF and (lever := levers.refused_by(how, hosted(spec), self._denied)):
                 item["refused_by"] = lever
             if left and tool_name in left:

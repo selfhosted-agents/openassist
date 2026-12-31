@@ -304,8 +304,9 @@ func (r *request) acceptTap() (*tap, bool) {
 	// the tap was burned, so the room has no way to create one; see rungrants.go. The grant on a private mark comes only from a tap whose signed
 	// scope is `mark`, which the console gives only a private-data card: a `run` tap on any other card for this call mints none.
 	scope := c.ApprovalScope
-	if parkID != "" || r.gapCard {
-		// A gap card (read_check.go) is Allow once and Deny: no tap on it writes a grant of any kind, whatever scope the room says it signed.
+	if parkID != "" || r.gapCard || r.heldAtAsk() {
+		// A gap card (read_check.go) is Allow once and Deny: no tap on it writes a grant of any kind, whatever scope the room says it signed. So is the card of a tool its
+		// connector holds at Ask for good (a send to people): the next call asks again.
 		scope = ""
 	}
 	if scope == ScopeMark {
@@ -416,6 +417,9 @@ func spendTap(t *tap, trace string) error {
 // ruleHold, outsideWriteHolds and decideTaintedTurnAsks all ask this question, and ruleHold
 // precedes ruleTaintedTurnAsks in the chain.
 func alreadyGrantedForRun(r *request) bool {
+	if r.heldAtAsk() {
+		return false
+	}
 	c := r.call
 	return taintNarrowedGrant(r, c.TraceID, fingerprintGrant(liveFingerprint(c)), c.TraceID)
 }

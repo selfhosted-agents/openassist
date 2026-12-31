@@ -13,6 +13,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   integration) in Ubuntu, the one-liner in the Ubuntu terminal, the `.wslconfig` setting that keeps an idle distro
   running, and where Ollama must run for the containers to reach it. `install.sh` under WSL prints a note
   about both once, at install. CI runs it under Git Bash on a hosted Windows runner (`install-windows.yml`).
+## [0.2.1] - 2026-12-31
 
 ### Fixed
 - Chat works again after a restart. A restarted smokescreen could not write to its `/tmp` (`proxylist: open /tmp/acl.yaml:
@@ -26,6 +27,15 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 ### Changed
 - Plugins are now called Connectors, and History is now Activity, everywhere you read them. What was called a connector
   (the sign-in to an account such as Google) is now an Account. Paths, API routes and config folders are unchanged.
+- Tools that send to people (email, messages, comments) always ask now; an Allow you set on one returns to Ask. A draft
+  is a write, not a send, so you can still set it to Allow.
+
+### Fixed
+- The chat says only what ran. A connector given a read-write folder offers its model `write_file` at once, so "Create todo.txt
+  in my Projects folder" can reach its approval card even with Browser, Documents and Filesystem installed. A quiet line says
+  so under an answer that claims a write after only reads, or a web search when none ran. "Also remember ..." and
+  "<fact>. Please remember that." are kept at once, and "Nothing was saved to memory in this turn." shows without a reload.
+  A file name with no folder in front is told to the model, not shown to you as "Choose folders".
 
 ## [0.2.0] - 2026-12-30
 
@@ -127,7 +137,8 @@ The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.
 - Each release scans its images before pushing them: a fixable HIGH or CRITICAL CVE stops the release unless
   `deploy/trivyignore.yaml` accepts it, with a reason and an expiry date.
 
-[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/selfhosted-agents/openassist/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/selfhosted-agents/openassist/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/selfhosted-agents/openassist/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/selfhosted-agents/openassist/compare/v0.1.0...v0.1.1

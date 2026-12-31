@@ -27,7 +27,7 @@ from core.spaces.domain.failure import REFUSED, SIGNED_OUT, why
 from core.types import now_ms
 
 __all__ = ["CREDENTIAL_MISSING", "CREDENTIAL_REFUSED", "FOLDER_ELSEWHERE", "FOLDER_MISSING", "FOLDER_NOT_ALLOWED", "FOLDER_NOT_GIVEN", "FOLDER_READ_ONLY", "FOLDER_READ_ONLY_OUTSIDE", "OUTSIDE_WARNING", "OWNER_NOTICE", "REASONS",
-           "classify", "tell_owner", "elsewhere_hint", "for_the_model", "granted_at", "hint_for", "notice_of"]
+           "classify", "tell_owner", "bare_hint", "elsewhere_hint", "for_the_model", "granted_at", "hint_for", "notice_of"]
 
 CREDENTIAL_MISSING, CREDENTIAL_REFUSED = "credential_missing", "credential_refused"
 FOLDER_MISSING, FOLDER_NOT_ALLOWED = "folder_missing", "folder_not_allowed"
@@ -65,7 +65,8 @@ def _missing_root(text: str, roots: Collection[str]) -> bool:
 
 
 #: A path refused as outside the folders that names a given folder by its own name (`/Downloads` for
-#: `/mnt/downloads`): the model's spelling. No notice is drawn (not in `REASONS`); the model is told the path.
+#: `/mnt/downloads`), or that has no folder in front of it (`todo.txt`, `bare_hint`): the model's spelling. No notice is drawn (not in
+#: `REASONS`); the model is told the path.
 FOLDER_ELSEWHERE = "folder_elsewhere"
 
 
@@ -89,6 +90,19 @@ def elsewhere_hint(root: str) -> str:
     """What the model is told after the plugin's words when the folder it named is given at `root` (`granted_at`). The platform's words."""
     return (f"That folder is given to this connector at {root}. Call again with a path under {root}; "
             "do not ask the user to add the folder.")
+
+
+#: Most of a connector's folders a hint names, so a long list does not fill the model's context.
+HINT_ROOTS = 4
+
+
+def bare_hint(roots: Collection[str]) -> str:
+    """What the model is told after the plugin's words when the path it wrote had no folder in front (`core.tools.folders.only_bare`) and the room refused it as outside the
+    folders: the folders in the room it may use (`roots`). The platform's words; the owner is shown no notice, as a path under a folder was never theirs to fix."""
+    given = sorted(dict.fromkeys(posixpath.normpath(root) for root in roots))
+    where = ", ".join(given[:HINT_ROOTS]) + (f" and {len(given) - HINT_ROOTS} more" if len(given) > HINT_ROOTS else "")
+    return (f"That name has no folder in front of it, so it points outside the folders given to this connector. Call again with a full path under {where}; "
+            "do not ask the user to add a folder.")
 
 
 def classify(tool: str, text: str, roots: Callable[[], Collection[str]] = lambda: ()) -> str | None:

@@ -7,6 +7,7 @@ import pytest
 from core.agent.loop.frames import span_frame
 from core.runs import notices
 from core.runs.record import TOOL_FAILURES
+from core.tools import folders
 from core.types import Event
 
 GITHUB = "mcp__github__search_pull_requests"
@@ -133,6 +134,29 @@ def test_a_folder_given_under_another_name_is_no_notice_and_the_model_is_told_wh
     assert notices.classify(FILES, said, lambda: ("/mnt/notes",)) == notices.FOLDER_NOT_ALLOWED
     assert notices.granted_at(FILES, said, lambda: ("/mnt/notes",)) == ""
     assert notices.granted_at("bash", said, lambda: roots) == "", "a built-in tool's failure is the loop's own sentence"
+
+
+@pytest.mark.parametrize(("arguments", "bare"), [
+    ({"path": "todo.txt", "content": "x"}, True), ({"path": "Projects/todo.txt"}, True), ({"path": "./todo.txt"}, True), ({"path": "."}, True),
+    ({"paths": ["a.txt", "b/c.txt"]}, True), ({"source": "a.txt", "destination": "b.txt"}, True),
+    ({"path": "/Users/example/elsewhere/todo.txt"}, False), ({"path": "~/todo.txt"}, False), ({"path": "$HOME/todo.txt"}, False),
+    ({"source": "a.txt", "destination": "/tmp/b.txt"}, False), ({"paths": ["a.txt", "/tmp/b.txt"]}, False),
+    ({"content": "hello.txt"}, False), ({"path": ""}, False), ({}, False), ("todo.txt", False),
+])
+def test_a_call_names_only_bare_paths_when_every_path_it_names_has_no_folder_in_front(arguments, bare):
+    """The owner is shown "Choose folders" only for an absolute path outside every folder given; `content` is the model's words, never a path."""
+    assert folders.only_bare(arguments) is bare
+
+
+def test_a_name_with_no_folder_in_front_is_told_where_to_call_again_and_never_asks_the_owner_to_add_a_folder():
+    said = "write_file reported a failure: Error: Access denied - path outside allowed directories: /app/todo.txt not in /mnt/projects"
+    roots = ("/mnt/projects", "/mnt/docs")
+    assert notices.classify(FILES, said, lambda: roots) == notices.FOLDER_NOT_ALLOWED, "the words alone cannot tell it from a folder the owner left out: the call's own arguments do"
+    told = notices.bare_hint(roots)
+    assert "/mnt/docs" in told and "/mnt/projects" in told and "full path" in told and "do not ask the user to add a folder" in told
+    many = notices.bare_hint([f"/mnt/f{n}" for n in range(9)])
+    assert many.count("/mnt/f") == notices.HINT_ROOTS and "and 5 more" in many, "a long list of folders is counted, not said"
+    assert notices.FOLDER_ELSEWHERE in TOOL_FAILURES and notices.notice_of(FILES, notices.FOLDER_ELSEWHERE) is None, "the row's reason draws no notice"
 
 
 def test_a_notice_told_to_the_owner_is_in_the_bell_once_a_day_with_where_to_look(tmp_path):

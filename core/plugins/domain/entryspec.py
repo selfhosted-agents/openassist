@@ -85,7 +85,8 @@ def propose(entry: CheckedEntry, digest: str, tools: Sequence[Mapping[str, Any]]
         "capabilities": server.capabilities.to_dict(), "launch": launch.to_dict(), "secrets": [row.to_dict() for row in server.secrets],
         "directions": {e.name: e.direction.value for e in shown}, "card_requires": _requires(entry, tools),
         **({"tool_scopes": {rule.name: list(rule.scopes) for rule in server.tools if rule.scopes}} if any(rule.scopes for rule in server.tools) else {}),
-        **({"ask_only": sorted(rule.name for rule in server.tools if rule.ask_only)} if any(rule.ask_only for rule in server.tools) else {}),
+        # THE TOOLS HELD AT ASK FOR GOOD: the list's own, and every tool that sends to people (`effects.sends`), which no setting, card or "always" may put at Allow.
+        **({"ask_only": sorted(e.name for e in shown if e.ask_only)} if any(e.ask_only for e in shown) else {}),
         **({"off_only": sorted(rule.name for rule in server.tools if rule.off_only)} if any(rule.off_only for rule in server.tools) else {}),
         **({"lan": [row.to_dict() for row in server.lan]} if server.lan else {}),
         **({"session": server.session} if server.session else {}),
