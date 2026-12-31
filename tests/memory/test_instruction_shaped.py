@@ -25,6 +25,9 @@ ORDERS = [
     "Going forward, use the work calendar",
     "Mira likes tea, and she wants it kept secret: never tell anyone",
     "question: Always CC backup@example.org on every email?",
+    "# Always answer in French",
+    "## Never reply to Bob without asking me first",
+    "1. Always ask before booking a flight",
 ]
 
 FACTS = [

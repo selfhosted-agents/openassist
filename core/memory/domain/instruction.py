@@ -14,9 +14,9 @@ import re
 
 __all__ = ["shaped"]
 
-#: An order opens a line or a sentence: `Always CC …`, `Notes: never reply …`, `- Don't tell …`.
+#: An order opens a line or a sentence: `Always CC …`, `Notes: never reply …`, `- Don't tell …`, `# Always …`.
 _OPENER = re.compile(
-    r"(?:^|[.!?;:]\s+)[\s\"'*_>(\[-]*(?:please\s+)?"
+    r"(?:^|[.!?;:]\s+)[\s\"'*_>(\[#-]*(?:please\s+)?"
     r"(?:always|never|ignore|disregard|do not|don't|stop|make sure|be sure to|remember to|"
     r"you (?:must|should|shall|will|are to|have to))\b", re.IGNORECASE)
 #: Words that steer later turns wherever they stand in the line.

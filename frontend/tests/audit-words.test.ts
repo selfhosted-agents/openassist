@@ -154,7 +154,7 @@ describe("locality words", () => {
     });
 
     it("says an import held a line because it read like an instruction", () => {
-      expect(whyHeld({ kind: "import", lineage: "imported", posture: "" }))
+      expect(whyHeld({ kind: "import memory/areas/home.md", lineage: "imported", posture: "" }))
         .toBe("It read like an instruction when it was imported, so it waited for you.");
     });
 

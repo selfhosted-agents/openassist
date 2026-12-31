@@ -23,9 +23,9 @@ PENDING_HELD = "pending-head"
 #: A turn's write to a person's file, held for the owner; a keep files it in `source_path`.
 PERSON_KIND = "person "
 
-#: A line of an imported note that read like an order (`core.memory.domain.instruction`), held for the owner; a keep files it
-#: back in `source_path`, still `[imported]`. Until then it is in no note, so no turn is handed it.
-IMPORT_KIND = "import"
+#: A line of an imported note that read like an order (`core.memory.domain.instruction`), held for the owner as
+#: `import <note>: <claim>`; a keep files it back in `source_path` under its weakest label. Until then it is in no note.
+IMPORT_KIND = "import "
 
 #: The posture word of a person write curation held (`person <stem> (curation)`), beside the door's session postures.
 CURATION_POSTURE = "curation"
@@ -51,7 +51,7 @@ def hold(conn, *, kind: str, claim: str, day: str, source_path: str, trace_id: s
     """Append one head change, verbatim, to `folder.PENDING_FILE` through `append_line`.
 
     `kind` names what waited: `promote` (or `promote (tainted-derived)`), `supersede`, `strike`,
-    `review-due`, `area <slug>`, `import`, or `person <stem> (<posture>)`. `by` is a held supersede's replacement.
+    `review-due`, `area <slug>`, `import <note>`, or `person <stem> (<posture>)`. `by` is a held supersede's replacement.
     Returns whether a new line landed (`False` on a lost race or an existing line).
     """
     source = lineage.stamp(f"curation, from {source_path}", label)
@@ -147,7 +147,7 @@ def _origin_label(kind: str, claim: str, path: str, stamped: str) -> str:
     """The claim's original label, the weakest of the day-note lines that say it (`DERIVED` when none).
 
     A keep never launders a label upward; a held person write or import keeps the label it was stamped."""
-    if kind.startswith(PERSON_KIND) or kind == IMPORT_KIND:
+    if kind.startswith((PERSON_KIND, IMPORT_KIND)):
         return stamped or lineage.DERIVED
     try:
         origin = [c.lineage for c in folder.claims(path)
@@ -161,7 +161,7 @@ def _origin_label(kind: str, claim: str, path: str, stamped: str) -> str:
 
 def _to_head(mine: Held) -> bool:
     """Does a keep of `mine` land in `MEMORY.md`, and so count against its cap?"""
-    return mine.kind.startswith("promote") or (mine.kind == IMPORT_KIND and mine.source_path == folder.MEMORY_FILE)
+    return mine.kind.startswith("promote") or (mine.kind.startswith(IMPORT_KIND) and mine.source_path == folder.MEMORY_FILE)
 
 
 class NotHeld(ValueError):
@@ -205,7 +205,7 @@ def decide(conn, decisions: Sequence[dict], *, trace_id: str,
             path, heading = (folder.MEMORY_FILE, folder.MEMORY_HEADING)
             if mine.kind.startswith(PERSON_KIND):       # a turn's held write to a person's file
                 path, heading = mine.source_path, f"# {mine.kind.split()[1]}"
-            elif mine.kind == IMPORT_KIND:              # an imported line goes back where the folder had it
+            elif mine.kind.startswith(IMPORT_KIND):     # an imported line goes back where the folder had it
                 path, heading = mine.source_path, folder.heading_of(mine.source_path)
                 source = lineage.stamp(f"export {mine.source_path}", mine.lineage)
             written = folder.append_line(conn, path, mine.claim, f"{source}, {mine.day}",

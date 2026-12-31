@@ -121,7 +121,7 @@ class _Plan:
     skeleton: str                     # what a missing note is created with ("" for none)
     block: str                        # its frontmatter
     adds: list[tuple[str, str]] = field(default_factory=list)       # (text, source) to append
-    held: list[tuple[int, str]] = field(default_factory=list)       # (line in the file, text) of an order-shaped line
+    held: list[tuple[int, str, str]] = field(default_factory=list)  # (line in the file, text, label) of an order-shaped line
     present: int = 0
     conflicts: int = 0
     skipped: int = 0
@@ -205,7 +205,7 @@ def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportRepor
         kept = []
         for number, line in enumerate(block.split("\n"), start=1):
             if instruction.shaped(line):
-                plan.held.append((number, _fact(line)))
+                plan.held.append((number, _fact(line), lineage_mod.IMPORTED))
             else:
                 kept.append(line)
         plan.block = "\n".join(kept)
@@ -220,16 +220,18 @@ def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportRepor
             claim_text, source = (found[0].text, found[0].source) if found \
                 else (bare[2:], f"export {note.rel}, {today}")
             fact = _fact(claim_text)
-            same = {fact.casefold(), f"{MARK} {fact}".casefold()}
+            said = lineage_mod.bare(source)
+            whole = _fact(f"{fact} — {said}")       # a held line whose source is the order is kept whole
+            same = {fact.casefold(), f"{MARK} {fact}".casefold(), whole.casefold()}
             if any(text.casefold() in same for text, _ in standing):
                 plan.present += 1
                 continue
-            if instruction.shaped(fact):
-                plan.held.append((number, fact))
+            label = lineage_mod.weakest([lineage_mod.of(source), lineage_mod.IMPORTED])
+            if instruction.shaped(fact) or instruction.shaped(said):
+                plan.held.append((number, fact if instruction.shaped(fact) else whole, label))
                 continue
             beside = [(t, n) for t, n in standing if claimtext.restates(t, fact, pct)]
             text = f"{MARK} {fact}" if beside else fact
-            label = lineage_mod.weakest([lineage_mod.of(source), lineage_mod.IMPORTED])
             plan.adds.append((text, lineage_mod.stamp(source, label)))
             standing.append((text, 0))
             if beside:
@@ -239,7 +241,7 @@ def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportRepor
                                         f"{'line ' + str(held_no) + ' ' if held_no else ''}"
                                         f"{held[:70]!r}")
         elif fresh and instruction.shaped(bare):
-            plan.held.append((number, _fact(bare)))
+            plan.held.append((number, _fact(bare), lineage_mod.IMPORTED))
         else:
             keep.append(line)
     if fresh:
@@ -265,11 +267,14 @@ def _apply(conn: sqlite3.Connection, plan: _Plan, actor: str, trace_id: str,
         except (sw.SafeWriteError, folder.MemoryFileRefused, OSError, ValueError,
                 store.OutsideFolder) as exc:
             report.failed.append(f"{plan.rel}: {text[:60]!r} not written ({exc})")
-    for number, text in plan.held:
+    # The destination is part of what is held, so one order in two notes is two rows; a `: ` in a name would split the kind.
+    kind = f"{pending_mod.IMPORT_KIND}{plan.rel.replace(': ', ':')}"
+    for number, text, label in plan.held:
         try:
-            pending_mod.hold(conn, kind=pending_mod.IMPORT_KIND, claim=text, day=folder.today(),
-                             source_path=plan.rel, trace_id=trace_id, label=lineage_mod.IMPORTED,
-                             actor=actor)
+            landed = pending_mod.hold(conn, kind=kind, claim=text, day=folder.today(),
+                                      source_path=plan.rel, trace_id=trace_id, label=label, actor=actor)
+            if not landed and not pending_mod.standing(kind=kind, claim=text):
+                report.failed.append(f"{plan.rel}:{number}: held line not saved (a concurrent write won)")
         except (sw.SafeWriteError, folder.MemoryFileRefused, OSError, ValueError,
                 store.OutsideFolder) as exc:
             report.failed.append(f"{plan.rel}:{number}: held line not written ({exc})")
@@ -348,7 +353,7 @@ def run(conn: sqlite3.Connection, source: Path, *, apply: bool = True,
         row["files"] += 1
         row["added"] += len(plan.adds)
         row["held"] += len(plan.held)
-        report.held += [f"{plan.rel}:{number}: {text[:HELD_TEXT]}" for number, text in plan.held]
+        report.held += [f"{plan.rel}:{number}: {text[:HELD_TEXT]}" for number, text, _label in plan.held]
         row["present"] += plan.present
         row["conflicts"] += plan.conflicts
         row["skipped"] += plan.skipped
