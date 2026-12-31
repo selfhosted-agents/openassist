@@ -12,7 +12,8 @@ reload. Neither reads an Allow as one. Idempotent: nothing to move writes and sa
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from core.plugins.domain.canonical import seal
@@ -29,7 +30,7 @@ __all__ = ["DRAFTS", "line", "migrate"]
 
 #: Tools a checked entry sealed as a send before drafting was a write (0.3), by the origin that sealed them: re-sealed as writes, their positions kept,
 #: so an owner's Allow on drafting stays. Only these exact tools of these exact entries: a name alone never lowers a direction.
-DRAFTS = {"checked:google-workspace": frozenset({"draft_gmail_message"})}
+DRAFTS: Mapping[str, frozenset[str]] = MappingProxyType({"checked:google-workspace": frozenset({"draft_gmail_message"})})
 
 
 def line(tool: str) -> str:
