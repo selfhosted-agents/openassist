@@ -35,7 +35,7 @@ case "$*" in
   "info --format {{.OperatingSystem}}") echo "Docker Desktop" ;;
   "compose version --short") echo v2.32.1 ;;
   "compose ps --status running -q console") echo abc123 ;;
-  "compose pull"*) [ "${FAKE_PULL_RC:-0}" -eq 0 ] && : > "$FAKE_STATE/pulled"; exit "${FAKE_PULL_RC:-0}" ;;
+  "compose pull"*) echo "pull COMPOSE_PROGRESS=${COMPOSE_PROGRESS-}" >> "$FAKE_STATE/progress"; [ "${FAKE_PULL_RC:-0}" -eq 0 ] && : > "$FAKE_STATE/pulled"; exit "${FAKE_PULL_RC:-0}" ;;
   "image inspect --format {{.Id}} "*) case "$5" in *:local) echo "${FAKE_LOCAL_ID-}" ;; *) echo "${FAKE_RELEASE_ID-}" ;; esac ;;
   "ps --filter ancestor="*) printf '%s\n' "${FAKE_PS-}" ;;
   "compose port console 8080") [ -z "${FAKE_PUBLISHED-}" ] || echo "127.0.0.1:$FAKE_PUBLISHED" ;;
@@ -48,6 +48,7 @@ case "$*" in
   "compose run --rm --no-deps -T console python -m core.cli update copy") echo "$FAKE_DIGEST" ;;
   "compose run --rm --no-deps -T console python -m core.cli update restore"*) echo 1 ;;
   "compose up"*)
+    echo "up COMPOSE_PROGRESS=${COMPOSE_PROGRESS-}" >> "$FAKE_STATE/progress"
     rcs=$(cat "$FAKE_STATE/up" 2>/dev/null || echo 0); first=${rcs%% *}; rest=${rcs#"$first"}; echo "${rest# }" > "$FAKE_STATE/up"
     exit "${first:-0}" ;;
   "compose stop"*|"ps -a"*) ;;
@@ -149,6 +150,9 @@ def test_curl_to_bash_downloads_checks_unpacks_pulls_and_starts_the_release(tmp_
     tags = [i for i, line in enumerate(log) if line.startswith("docker tag ghcr.io/selfhosted-agents/")]
     assert len(tags) == 3 and all(line.endswith(":local") for line in log if line.startswith("docker tag ")) and min(tags) > pulled
     assert pulled < _at(log, "docker compose up -d --remove-orphans --wait --wait-timeout 600")
+    # THIS RUN'S OUTPUT IS PIPED (no terminal): compose is asked for no progress, one line per layer being thousands in a log.
+    assert log[pulled].endswith(" --quiet"), log[pulled]
+    assert (box.state / "progress").read_text(encoding="utf-8").splitlines() == ["pull COMPOSE_PROGRESS=", "up COMPOSE_PROGRESS=quiet"]
     assert not any(line.startswith("docker compose build") for line in log), "a release builds nothing"
     assert any(line.startswith("python3 deploy/doctor.py") for line in log)
     assert "release 0.2.0" in done.stdout and "./install.sh update" in done.stdout

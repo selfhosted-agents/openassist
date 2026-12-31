@@ -244,6 +244,9 @@ services:
       # THE DOCKER BRIDGE'S ADDRESS, for the one sentence that tells a Linux owner where Ollama must listen (`core/inference/ollama_reach.py`).
       # `install.sh` writes it to `.env` on Docker Engine only; empty elsewhere, and the sentence then names the bridge without an address.
       OPENASSIST_OLLAMA_BIND_IP: "${OPENASSIST_OLLAMA_BIND_IP:-}"
+      # THIS STACK'S COMPOSE PROJECT, so the commands a page prints (the sign-in's reset, Health's backup fix) and the backup files' label name this stack and not the default one
+      # (`core/util/stack.py`). Compose fills it from `COMPOSE_PROJECT_NAME` (the environment or `.env`); a stack that sets none is `openassist`.
+      OPENASSIST_PROJECT: "${COMPOSE_PROJECT_NAME:-openassist}"
       # THE ZONE A NEW INSTALL KEEPS TIME IN until its owner picks one in Settings (`core/settings/tz.py`). `install.sh` writes this machine's to `.env`; empty means UTC.
       # The agent reads it too (its prompt's clock), so both carry the one value.
       OPENASSIST_TZ: "${OPENASSIST_TZ:-}"

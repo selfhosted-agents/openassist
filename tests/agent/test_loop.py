@@ -330,6 +330,32 @@ def test_a_key_the_provider_refused_leaves_a_fact_the_page_links_to_the_provider
     assert refusal_mod.read(brain, "t-key") == expected
 
 
+@pytest.mark.parametrize(("before_send", "closing", "said"), [(True, {"sent": False}, []), (False, {}, ["sent MEMORY.md to qwen3:4b"])])
+def test_a_turn_that_fails_before_its_prompt_leaves_closes_on_a_row_that_says_so_and_writes_no_sent_line(brain, before_send, closing, said):
+    """The closing `model_call` row of every failed turn is bookkeeping: it says the prompt never left when it did not, and the thread's "sent MEMORY.md to ..." line follows."""
+    import json
+
+    from core.agent.loop import presenter
+    from core.db.events import SqliteEventSink
+
+    class Down:
+        provider = "ollama"
+
+        def chat(self, *a, **k):
+            raise ModelUnavailable("the call did not complete", before_send=before_send, human="qwen3:4b did not answer: ollama could not be reached")
+
+    loop = AgentLoop(brain, client=Down(), model="qwen3:4b")
+    events = drive(loop, Task(prompt="x", ns="memory"), Context(trace_id="t-down"), Caps())
+    assert events[-1].status == "error" and events[-1].timings == closing
+    sink = SqliteEventSink(brain)
+    for event in events:
+        sink.emit(event)
+    brain.execute("INSERT INTO runs (trace_id, task, adapter, started_ts, status, ns, tier, memory_used, model) VALUES ('t-down', 'q', 'provider:ollama', 1, 'error', 'memory', 'cheap', ?, 'qwen3:4b')",
+                  (json.dumps([{"path": "MEMORY.md", "reason": "head"}]),))
+    brain.commit()
+    assert presenter.did_lines(brain, "t-down") == said
+
+
 def test_an_expired_sign_in_is_not_asked_again_and_ends_on_its_own_line(brain, monkeypatch):
     import core.agent.turn as turn_mod
     from core.inference import chain as chain_mod

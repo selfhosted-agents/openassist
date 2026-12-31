@@ -15,6 +15,7 @@ import { useResource } from "../../kernel/lib/useResource";
 import { Button, Page } from "../../kernel/ui/kit";
 import { Shown } from "../../kernel/ui/Shown";
 import { Decided } from "./Decided";
+import { Missing, missingOf, type Waiting } from "./Missing";
 import { Paused } from "./Paused";
 import { Plans } from "./Plans";
 import { Queue } from "./Queue";
@@ -44,6 +45,9 @@ export default function Approvals() {
   const everything = useResource<Approval[] | null>(() => (filtered ? api<Approval[]>("/approvals?state=pending") : Promise.resolve(null)), [filtered, moved]);
   /* The plugins' titles, so a card says "Google Workspace" and not its slug; a list that cannot be read leaves the slugs. */
   const plugins = usePluginNames();
+  /* THE CONNECTORS THAT WAIT ON A TOKEN OR A FOLDER: the badge counts them, and they are no card, so the body lists them (`Missing`) and the empty queue steps aside for them. A narrowed list is of cards. */
+  const waiting = useResource<Waiting[]>(() => (filtered ? Promise.resolve([]) : api<Waiting[]>("/plugins")), [filtered, moved]);
+  const missing = filtered ? 0 : missingOf(waiting.data).length;
   const clear = () => setParams(paramsOf({ plugin: "", kind: "", none: false }));
   /* THE LINE UNDER THE TITLE SAYS THE BADGE'S NUMBER (`lib/needsyou`: the cards, the night's parked ones, a denied run still paused, a plan held for your yes and a plugin that waits on a token), so this page and the
      rail never disagree; the lists below it are each a part of it. Until that has answered, the cards this page holds. */
@@ -59,9 +63,10 @@ export default function Approvals() {
           </p>
         ) : null}
         {/* "Nothing waits on you" would contradict a run still waiting on a second Deny, so the empty queue steps aside for it. */}
-        {rows.data && rows.data.length === 0 && stuck > 0 ? null : <Queue rows={rows} filtered={filtered} clear={clear} plugins={plugins} card={cardOf(params)} />}
+        {rows.data && rows.data.length === 0 && stuck + missing > 0 ? null : <Queue rows={rows} filtered={filtered} clear={clear} plugins={plugins} card={cardOf(params)} />}
         <Paused paused={paused} plugins={plugins} />
         {filtered ? null : <Plans plans={plans} />}
+        {filtered ? null : <Missing plugins={waiting} />}
         <Decided held={held} plugins={plugins} />
       </div>
     </Page>

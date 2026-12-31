@@ -113,6 +113,14 @@ export const narrowed = (f: Filters): boolean => pairs(f).length > 0;
 /** The mark on a card that waited out the night, in the list's line for it; the card in front wears the amber tag in its own note (`ParkedNote`). */
 export const PARKED_MARK = "parked";
 
+/** The connectors the page's number counts that hold no card: installed, and waiting on a token or on a folder. Open goes to the connector's own page, where it is given. */
+export const MISSING = {
+  title: "Connectors waiting for you",
+  token: "Installed, but it cannot start until you add its token.",
+  folder: "Installed, but it can see no folder yet. Pick one.",
+  open: "Open the connector",
+} as const;
+
 /** The plans held for the owner's yes (`GET /waiting/plans`): Open goes to the conversation, where Accept and Change are; Reject is answered from the row. */
 export const PLANS = {
   title: "Plans waiting for you",

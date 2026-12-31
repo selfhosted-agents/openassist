@@ -59,6 +59,14 @@ def test_it_is_the_publishers_image_at_one_digest_reaching_the_one_practice_site
     assert all("SITE_PASSWORD" in notes[tool] for tool in FILLS) and "SITE_PASSWORD" not in found.entry.blurb, "the model's note says the name it types; the owner's line does not"
 
 
+def test_the_first_example_ask_and_the_line_both_say_the_one_site_it_reaches_is_a_demo():
+    """The only host the entry reaches is a practice site: an owner who asks it to open it, or reads the line, is told so, and is not left to find out."""
+    found = listed()
+    (host,) = found.entry.block.servers[0].hosts
+    assert host in found.entry.examples[0] and "demo site" in found.entry.examples[0]
+    assert "demo site" in found.entry.blurb and len(found.entry.blurb) <= 160
+
+
 def test_the_notes_neither_move_the_digest():
     found = listed()
     raw = json.loads((checked.path() / "browser.json").read_text())

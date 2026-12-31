@@ -5,9 +5,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { SpacePreset } from "../../contract/wire";
+import type { Approval, DecideResult } from "../../kernel/lib/approvaltypes";
 import { standing, type Standable } from "../../kernel/lib/words";
 import { spaceIcon } from "../../kernel/lib/spaces";
 import type { Started } from "../../kernel/lib/startcards";
+import { ApprovalCard } from "../../kernel/shell/ApprovalCard";
+import type { Verb } from "../../kernel/shell/decisionRecords";
 import { Icon } from "../../kernel/ui/Icon";
 import { Field } from "../../kernel/ui/Field";
 import { SpaceTile } from "../../kernel/ui/SpaceTile";
@@ -17,12 +20,25 @@ import { Shown } from "../../kernel/ui/Shown";
 import { TierMark } from "../../kernel/ui/Tier";
 import { Proactivity } from "../../kernel/ui/Proactivity";
 import type { Setting } from "../settings/parts";
-import { endpointLater } from "./resume";
+import { unsetEndpoint } from "./resume";
 import { OLLAMA_SLUG, PlainError, Trial, modelWords, sameAddress, type Plain, type Trying } from "./Trial";
 
 export type Provider = Standable & {
   slug: string; name?: string; group: string; on_machine?: boolean; needs_key?: boolean; has_key?: boolean; base_url?: string | null; suggest_chain_head?: string | null;
+  /** What the owner approved for this endpoint: its address and whether it was declared free (`GET /providers`); null before any approval. */
+  granted?: { base_url?: string | null; free?: boolean } | null;
 };
+
+/** WHAT A CUSTOM ENDPOINT'S FORM WOULD SEND that the endpoint does not already say: an address typed that is not the one it has, or, for an address already approved, the same address declared
+ *  free (or not) differently. The declaration is part of what the owner approves (`POST /providers/{slug}/enrol` files a card for it), so a changed tick is an enrolment as a new address is,
+ *  and it goes with the address in force. `waiting` is a card for this endpoint already on the page: it holds the change, and the tick is not sent again over it. */
+export function endpointToSend(p: Provider | undefined, url: string, free: boolean, waiting: boolean): { base_url: string; free: boolean } | null {
+  if (!p || p.group !== "custom") return null;
+  const typed = url.trim();
+  const moved = typed !== "" && !sameAddress(typed, p.base_url);
+  const redeclared = !waiting && Boolean(p.granted && p.base_url) && free !== Boolean(p.granted?.free);
+  return moved || redeclared ? { base_url: moved ? typed : p.base_url!, free } : null;
+}
 
 export type Entry = { name: string; title: string; tier: string; installed: boolean; blurb?: string;
   /** The optional pack it belongs to (`homelab`): never listed here unless the use case picks it. */
@@ -103,13 +119,19 @@ const heardOf = (ids: string[] | null, listing: Plain | null): Heard =>
 
 /** A row's one badge: what Models says of it once it is set up (Connected only while it answers, else why not), and where it runs before. */
 function Status({ p, heard }: { p: Provider; heard?: Heard }) {
-  if (endpointLater(p)) return <Pill tone="neutral">Set up in Models</Pill>;
+  if (unsetEndpoint(p)) return <Pill tone="neutral">Needs an address</Pill>;
   const now = p.state === "ready" ? standing(p, null, heard ?? "unasked") : null;
   return now ? <Pill tone={now.tone}>{now.word}</Pill> : <Pill tone={p.on_machine ? "here" : "sent"}>{p.on_machine ? "Local" : "Cloud"}</Pill>;
 }
 
-export function Model({ rows, picked, pick, key_, setKey, url, setUrl, chain, ids, listing, model, setModel, trying, skip, failed = null }: {
+export function Model({ rows, picked, pick, key_, setKey, url, setUrl, free, setFree, cards, onDecided, ceiling, chain, ids, listing, model, setModel, trying, skip, failed = null }: {
   rows: Provider[]; picked: string; pick: (slug: string) => void; key_: string; setKey: (v: string) => void; url: string; setUrl: (v: string) => void;
+  /** An endpoint you run costs nothing per call (ticked), or may bill: what Models' sheet asks of the same endpoint. */
+  free: boolean; setFree: (v: boolean) => void;
+  /** The cards that approve the picked provider's new address, drawn here as Models draws them on its row: the address is approved where it was typed. */
+  cards: Approval[]; onDecided: (verb: Verb, answered: Promise<DecideResult>) => void;
+  /** The daily ceiling in dollars on models that bill you (`caps.metered_budget_usd_per_day`), said before a cloud model is saved. */
+  ceiling: number;
   /** The chat chain in force: its first member answers a new chat. */
   chain: string[];
   ids: string[] | null; listing: Plain | null; model: string; setModel: (id: string) => void; trying: Trying;
@@ -119,9 +141,11 @@ export function Model({ rows, picked, pick, key_, setKey, url, setUrl, chain, id
   skip?: () => void;
 }) {
   const row = rows.find((p) => p.slug === picked);
-  const later = Boolean(row && endpointLater(row));
+  const custom = row?.group === "custom";
+  /* A MODEL THAT BILLS YOU: anything off this machine, and an endpoint you run unless it is ticked as free. The ceiling is said before such a model is saved. */
+  const bills = Boolean(row && !row.on_machine && !(custom && free));
   /* The models are asked only of a provider that answers, and nothing typed is waiting to be sent. */
-  const typed = Boolean(key_.trim()) || (row?.group === "custom" && Boolean(url.trim()) && !sameAddress(url, row.base_url));
+  const typed = Boolean(key_.trim()) || endpointToSend(row, url, free, cards.length > 0) !== null;
   return (
     <>
       <h1 className={H1}>Choose a model</h1>
@@ -141,9 +165,17 @@ export function Model({ rows, picked, pick, key_, setKey, url, setUrl, chain, id
         ))}
       </div>
       <div className="mx-auto mt-4 flex max-w-[35rem] flex-col gap-3">
-        {later && row ? <FinishInModels name={(row.name || row.slug).replace(/\s*[—(].*$/, "")} hasModel={chain.length > 0} /> : null}
-        {row?.needs_key && !later ? <Field label="API key" type="password" mono autoComplete="off" value={key_} placeholder={row.has_key ? "a key is stored — type one to replace it" : "Paste key"} onChange={(e) => setKey(e.target.value)} /> : null}
-        {row?.group === "custom" && !later ? <Field label="Base URL" mono value={url} placeholder={row.base_url || "https://…/v1"} onChange={(e) => setUrl(e.target.value)} /> : null}
+        {row?.needs_key ? <Field label="API key" type="password" mono autoComplete="off" value={key_} placeholder={row.has_key ? "a key is stored — type one to replace it" : "Paste key"} onChange={(e) => setKey(e.target.value)} /> : null}
+        {custom ? <Field label="Base URL" mono value={url} placeholder={row?.base_url || "https://…/v1"} onChange={(e) => setUrl(e.target.value)} /> : null}
+        {custom ? (
+          <label className="flex items-center gap-2 text-meta text-fg-dim">
+            <input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} />
+            free — it costs nothing per call
+          </label>
+        ) : null}
+        {/* THE NEW ADDRESS'S CARD, as Models draws it on the row: approving it here finishes the endpoint without leaving the steps. */}
+        {cards.map((card) => <ApprovalCard key={card.id} row={card} onDecided={onDecided} />)}
+        {bills ? <p data-testid="spend-ceiling" className="m-0 text-body text-fg-dim">{spendWords(ceiling)}</p> : null}
         {failed ? <PlainError error={failed} /> : null}
         {row && row.state === "ready" && !typed ? <Trial provider={row} ids={ids} listing={listing} model={model} setModel={setModel} trying={trying} /> : null}
         {/* NO MODEL IS A CHOICE THAT SAYS WHAT IT COSTS: with none picked and none set, the button says Skip for now and the page says what that means before the tap. */}
@@ -155,18 +187,9 @@ export function Model({ rows, picked, pick, key_, setKey, url, setUrl, chain, id
   );
 }
 
-/** AN ENDPOINT YOU RUN IS FINISHED ON MODELS: its new address waits on a card, and whether it costs nothing per call is a tick box there. These words
- *  say what Models will ask, and the step's button goes on; nothing is sent from here. */
-export const FINISH_IN_MODELS = "You finish this one on the Models page after setup. There you type its address and its API key, tick whether it costs nothing per call, and approve the new address on the card that appears on its row.";
-
-function FinishInModels({ name, hasModel }: { name: string; hasModel: boolean }) {
-  return (
-    <div data-testid="finish-in-models" className="rounded-m bg-surface-2 px-3.5 py-3 text-body text-fg-dim">
-      <p className="m-0"><b className="text-fg"><Shown text={name} /></b>{`: ${FINISH_IN_MODELS}`}</p>
-      <p className="m-0 mt-1.5">{hasModel ? "For now, continue with the model you have, or choose another provider above." : "For now, choose another provider above, or skip: chat will not reply until a model is set."}</p>
-    </div>
-  );
-}
+/** What a model that bills you may cost, said before the first one is saved: the day's ceiling stops it, and Activity is where it is changed. */
+export const spendWords = (ceiling: number): string =>
+  `A model that bills you stops at $${Number.isInteger(ceiling) ? ceiling : ceiling.toFixed(2)} a day. You can change that in Activity, under Usage, once setup is done.`;
 
 export function Connect({ entries, picks, toggle, none, preset }: { entries: Entry[]; picks: string[]; toggle: (name: string) => void; none: () => void; preset: string }) {
   const held = entries.some((e) => e.installed);
@@ -223,12 +246,15 @@ type Leave = (to: string, state?: { draft?: string; send?: string }) => void;
  *  checked, which can be after this step is drawn. */
 export const pluginsAsk = (n: number): string => `${n} connector${n === 1 ? "" : "s"} will ask for your OK in Connectors before ${n === 1 ? "it is" : "they are"} installed.`;
 
-/** The last step's line on what runs without asking, in the mode new chats start in (`policy/manual.go`, `policy/modes.go`). */
+/** Where a mode is changed, said once after the mode's own words. */
+const CHANGE_MODE = "You can change the mode in any chat.";
+
+/** The last step's line on what runs without asking, in the mode new chats start in (`policy/manual.go`, `policy/modes.go`). The mode is named as a mode, and what it means follows. */
 export function modeWords(mode: string): string {
-  if (mode === "manual" || mode === "ask" || mode === "act") return "New chats start in Manual: it asks before every edit and command; read-only commands run. Anything that leaves this machine still asks.";
-  if (mode === "plan") return "New chats start in Plan: it shows a plan first, and nothing runs until you accept it.";
-  if (mode === "auto") return "New chats start in Auto: edits, deletes and fetched code in its sandbox run without asking. Anything that leaves this machine still asks.";
-  return "New chats start in Accept edits: edits and builds in its sandbox run without asking. It asks before deletes, scripts and anything that leaves this machine.";
+  if (mode === "manual" || mode === "ask" || mode === "act") return `New chats start in Manual mode: it asks before every edit and command; read-only commands run. Anything that leaves this machine still asks. ${CHANGE_MODE}`;
+  if (mode === "plan") return `New chats start in Plan mode: it shows a plan first, and nothing runs until you accept it. ${CHANGE_MODE}`;
+  if (mode === "auto") return `New chats start in Auto mode: edits, deletes and fetched code in its sandbox run without asking. Anything that leaves this machine still asks. ${CHANGE_MODE}`;
+  return `New chats start in Accept edits mode: edits and builds in its sandbox run without asking. It asks before deletes, scripts and anything that leaves this machine. ${CHANGE_MODE}`;
 }
 
 /** A model on this computer can be slow to start its first answer: said before the
@@ -249,11 +275,13 @@ export function Ready({ name, got, connected = [], leave, model, busy = false, m
   const [ask, setAsk] = useState("");
   const n = got.started.length;
   const s = got.spaces;
+  /* ONE SHORT LINE EACH, never one paragraph of three sentences. A space is asked for through a card, which is in Approvals: said there, not as "its card". */
   const said = [
-    s.length ? `${s.length > 1 ? `${s.slice(0, -1).join(", ")} and ${s[s.length - 1]}` : s[0]} will be set up once you approve ${s.length === 1 ? "its card" : "their cards"}.` : "",
+    s.length ? `${s.length > 1 ? `${s.slice(0, -1).join(", ")} and ${s[s.length - 1]}` : s[0]} will be set up once you approve ${s.length === 1 ? "it" : "them"} in Approvals.` : "",
     n ? pluginsAsk(n) : "",
     connected.length ? connectedWords(connected) : "",
-  ].filter(Boolean).join(" ") || "Nothing connected yet.";
+  ].filter(Boolean);
+  const lines = (said.length ? said : ["Nothing connected yet."]).map((line) => <p key={line} className={`${LEAD} !mb-1.5`}>{line}</p>);
   const failed = got.failed.length ? (
     <ul aria-label="connectors that did not start" className="mx-auto mb-4 max-w-[35rem] list-none p-0">
       {got.failed.map((f) => <li key={f.title} role="alert" className="text-body text-stop">{`${f.title} did not start: ${f.why}`}</li>)}
@@ -263,7 +291,7 @@ export function Ready({ name, got, connected = [], leave, model, busy = false, m
     return (
       <>
         <h1 className={H1}>Almost ready{name ? `, ${name}` : ""}.</h1>
-        <p className={LEAD}>{said}</p>
+        {lines}
         {failed}
         <div data-testid="no-model-set" className="card mx-auto flex max-w-[35rem] flex-col items-center gap-3 p-5 text-center">
           <p className="m-0 text-lead font-semibold text-fg">No chat model is set yet.</p>
@@ -278,7 +306,8 @@ export function Ready({ name, got, connected = [], leave, model, busy = false, m
   return (
     <>
       <h1 className={H1}>Ready{name ? `, ${name}` : ""}.</h1>
-      <p className={LEAD}>{said} Ask your first question. <Shown text={model} /> answers it.{local ? ` ${LOCAL_FIRST}` : ""}</p>
+      {lines}
+      <p className={LEAD}>Ask your first question. <Shown text={model} /> answers it.{local ? ` ${LOCAL_FIRST}` : ""}</p>
       {failed}
       <form className="mx-auto flex max-w-[38.75rem] items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(ask); }}>
         <Field className="flex-1" label="Your first question" labelHidden value={ask} placeholder="Ask anything" onChange={(e) => setAsk(e.target.value)} />

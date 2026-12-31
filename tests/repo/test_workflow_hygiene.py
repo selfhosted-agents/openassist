@@ -18,7 +18,9 @@ ALLOWED_PERSIST: dict[tuple[str, str], str] = {}
 #: The GitHub-hosted labels the workflows use (`windows-latest` only for install-windows.yml: `install.sh` under Git Bash).
 #: Anything else (another label, a list, an expression, a group) may be a self-hosted runner: a self-hosted runner can
 #: carry a label such as `ubuntu-custom`.
-HOSTED = frozenset({"ubuntu-latest", "ubuntu-24.04", "ubuntu-22.04", "windows-latest"})
+#: `ubuntu-24.04-arm` is GitHub's own arm64 runner (free for a public repository), which the weekly's `arm64` job starts the images on:
+#: only a native machine says whether they start, and QEMU (release.yml's build) cannot be asked that.
+HOSTED = frozenset({"ubuntu-latest", "ubuntu-24.04", "ubuntu-22.04", "ubuntu-24.04-arm", "windows-latest"})
 
 PR_EVENTS = ("pull_request", "pull_request_target")
 

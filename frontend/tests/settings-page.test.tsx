@@ -1112,7 +1112,12 @@ describe("new controls", () => {
       fireEvent.change(screen.getByRole("combobox", { name: "Time zone" }), { target: { value: "Mars/Olympus" } });
       expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
       expect(screen.getByText('"Mars/Olympus" is not a zone this machine knows. Pick one from the list, such as Europe/London.')).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Use this browser's zone (Europe/London)" }));
+      /* A BUTTON WITH A PLATE AND A FINGER-SIZED HEIGHT ON A PHONE: drawn ghost, it read as plain text beside the box. */
+      const button = screen.getByRole("button", { name: "Use this browser's zone (Europe/London)" });
+      expect(button.className).toMatch(/border-line-hi/);
+      expect(button.className).not.toMatch(/border-transparent|bg-transparent/);
+      expect(button.className).toMatch(/max-nav:min-h-11/);
+      fireEvent.click(button);
       expect(save).toHaveBeenCalledWith("assistant.tz", "Europe/London");
       vi.restoreAllMocks();
     });

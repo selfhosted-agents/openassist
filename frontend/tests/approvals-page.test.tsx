@@ -23,7 +23,7 @@ import { ApiError } from "../src/kernel/lib/api";
 import { setSingleKeys } from "../src/kernel/lib/singlekeys";
 import { ApprovalCard } from "../src/kernel/shell/ApprovalCard";
 import Approvals from "../src/surfaces/approvals/Approvals";
-import { PAGE, READ_MS, waitedAgo, waitingLine } from "../src/surfaces/approvals/words";
+import { MISSING, PAGE, READ_MS, waitedAgo, waitingLine } from "../src/surfaces/approvals/words";
 
 type Init = { method?: string; body?: Record<string, unknown> };
 type Row = Record<string, unknown> & { id: number };
@@ -58,12 +58,14 @@ type World = {
   /** Only the decisions cannot be read. */
   failingHistory: string | null;
   answer: (id: number, body: Record<string, unknown>) => unknown;
+  /** What `GET /plugins` serves: the connectors, for their titles and for the ones that wait on a token or a folder. */
+  plugins: Record<string, unknown>[];
   decisions: { id: number; body: Record<string, unknown> }[];
 };
 
 function serve(over: Partial<World> = {}): World {
   const w: World = {
-    pending: [], history: [], paused: [], asked: [], failing: null, failingHistory: null, decisions: [],
+    pending: [], history: [], paused: [], asked: [], failing: null, failingHistory: null, decisions: [], plugins: [{ name: "widgets", title: "Widgets Pro" }],
     answer: (id) => ({ id, decision: "approved", resumed: false, status: "ok" }),
     ...over,
   };
@@ -87,7 +89,7 @@ function serve(over: Partial<World> = {}): World {
           && (q.get("conversation") !== "none" || r.session_id === null);
       }));
     }
-    if (url.pathname === "/plugins" && !init?.method) return Promise.resolve([{ name: "widgets", title: "Widgets Pro" }]);
+    if (url.pathname === "/plugins" && !init?.method) return Promise.resolve(w.plugins);
     const decide = /^\/approvals\/(\d+)\/decide$/.exec(url.pathname);
     if (decide && init?.method === "POST") {
       const id = Number(decide[1]);
@@ -560,6 +562,17 @@ describe("decided today", () => {
     expect(rows.find((r) => r.getAttribute("data-approval") === "811")!.querySelector("p")!.textContent).toBe("Start Nightly backup check");
   });
 
+  it("shows an install in words only: its record is a job's JSON, and the row never draws it", async () => {
+    const job = '{"job":"7f3a9c","source":"checked:filesystem","sha":"0123abcd"}';
+    serve({ history: [DONE(812, { kind: "plugin_install", tool: "plugin", plugin: "filesystem", sentence: null, rule: "PLUGIN:install", preview: null, input_digest: job })] });
+    open();
+    await waitFor(() => expect(screen.getAllByTestId("history-row").length).toBe(1));
+    const install = screen.getByTestId("history-row");
+    expect(install.querySelector("p")!.textContent).toBe("Install filesystem");
+    expect(within(install).queryByTestId("history-call")).toBeNull();
+    expect(install.textContent).not.toMatch(/\{|"job"|checked:|0123abcd/);
+  });
+
   it("links the heading to every permission the owner has given", async () => {
     serve({ history: [DONE(801)] });
     open();
@@ -574,6 +587,48 @@ describe("decided today", () => {
     w.failingHistory = null;
     fireEvent.click(screen.getAllByRole("button", { name: "Retry" })[0]!);
     expect(await screen.findByText("Nothing decided yet today.")).toBeTruthy();
+  });
+});
+
+describe("a connector that waits on you is a row of the body, so the line over the page and the page say the same", () => {
+  const waits = () => [
+    { name: "widgets", title: "Widgets Pro", state: "needs_secret" },
+    { name: "filesystem", title: "Filesystem", state: "ready", needs_folder: true },
+    { name: "gadgets", title: "Gadgets", state: "ready" },
+  ];
+
+  it("lists each one with what it waits for and where to give it, and no empty-queue sentence over them", async () => {
+    serve({ plugins: waits() });
+    open();
+    await waitFor(() => expect(screen.getAllByTestId("missing-row").length).toBe(2));
+    const [token, folder] = screen.getAllByTestId("missing-row");
+    expect(token!.textContent).toContain("Widgets Pro");
+    expect(token!.textContent).toContain(MISSING.token);
+    expect(within(token!).getByRole("link", { name: MISSING.open }).getAttribute("href")).toBe("/plugins/widgets");
+    expect(folder!.textContent).toContain("Filesystem");
+    expect(folder!.textContent).toContain(MISSING.folder);
+    expect(within(folder!).getByRole("link", { name: MISSING.open }).getAttribute("href")).toBe("/plugins/filesystem?pick=folder");
+    expect(screen.queryByText("Nothing waits on you.")).toBeNull();
+    expect(screen.queryByText("Gadgets")).toBeNull();
+  });
+
+  it("counts a connector that waits on a token once, and draws nothing when none waits", async () => {
+    serve({ plugins: [{ name: "widgets", title: "Widgets Pro", state: "needs_secret", needs_folder: true }] });
+    open();
+    await waitFor(() => expect(screen.getAllByTestId("missing-row").length).toBe(1));
+    expect(screen.getByTestId("missing-row").textContent).toContain(MISSING.token);
+    cleanup();
+    serve({ plugins: [{ name: "widgets", title: "Widgets Pro", state: "ready" }] });
+    open();
+    expect(await screen.findByText("Nothing waits on you.")).toBeTruthy();
+    expect(screen.queryByTestId("missing-row")).toBeNull();
+  });
+
+  it("draws none on a page narrowed to a connector, which is a list of its cards", async () => {
+    serve({ plugins: waits(), pending: [row()] });
+    open("/approvals?plugin=widgets");
+    await waitFor(() => expect(items().length).toBe(1));
+    expect(screen.queryByTestId("missing-row")).toBeNull();
   });
 });
 

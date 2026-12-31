@@ -111,7 +111,7 @@ def test_a_declared_free_endpoint_is_not_metered_either(tmp_path, monkeypatch, f
         # which is the other half of the same declaration. Its refusal IS the assertion.
         from core.security.admission import NotAdmitted
 
-        with pytest.raises(NotAdmitted, match="pricebook"):
+        with pytest.raises(NotAdmitted, match="has no price for"):
             client_for("x", provider="custom", model="a-model-nobody-priced",
                        enrolled=True, contained=False, budget_remaining_usd=5.0)
         return
