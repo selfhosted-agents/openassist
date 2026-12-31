@@ -13,8 +13,8 @@ FAIL for each check, and gives one line to run or change for anything short of O
 - **`./install.sh doctor`** (`make doctor` in a checkout) runs on the host and needs only `python3`. It checks Docker,
   memory, disk, the port, the containers, the runner's key, the host address, the model and its context window, and the
   provider endpoints, then prints the Health page's rows. It exits non-zero on any FAIL.
-- **Settings > Health** shows one row per thing the assistant relies on: the main services, the scheduler, the model
-  for each role, memory search, each connector, each chat channel, free disk and the age of your last backup. Most rows
+- **Settings > Health** shows one row per thing the assistant relies on: the services, the scheduler, each role's
+  model, memory search, connectors, channels, free disk and the age of your last backup. Most rows
   that are not OK carry a fix. A check that could not run reads "Not known", never OK.
 - **`docker compose exec console openassist doctor`** prints the same rows from inside the console.
 - **Activity > Full record** shows the decision ledger's hash-chain check from the daily run; a break names where.
@@ -30,7 +30,7 @@ FAIL for each check, and gives one line to run or change for anything short of O
 | Connectors will not start (Linux) | `OPENASSIST_DOCKER_GID` is missing from `.env` ([Install](../get-started/install.md#on-linux)); then `docker compose up -d rooms`. |
 | "no key enrolled and no Ollama" | Add a model: [First run](../get-started/first-run.md#3-add-a-model). |
 | Ollama is not reached | The doctor prints the exact fix for your platform. On Linux it must listen on the Docker bridge: [Install](../get-started/install.md#on-linux). |
-| Chat is refused: "less room than a chat turn needs" | Give Ollama a larger context (`OLLAMA_CONTEXT_LENGTH=32768`, as in [Install](../get-started/install.md#on-linux)); the doctor prints its own fix. |
+| Chat is refused: "less room than a chat turn needs" | Give Ollama a larger context ([Install](../get-started/install.md#on-linux)); the doctor prints the fix. |
 | The runner holds another key than `.env`, or none | `docker compose up -d --wait runner`, then run the doctor again. |
 | A page answers `400 foreign_host` | You reached the console by a name it was not told: [Remote access](remote-access.md). |
 | Forgot the password | [Forgotten password](README.md#forgotten-password). |
@@ -45,7 +45,6 @@ FAIL for each check, and gives one line to run or change for anything short of O
   last 50). Docker keeps up to 30 MB per container. A container's log goes with it, so the installer and the restore
   first copy every container's log, gzipped, into `<OPENASSIST_HOME>/logs/<project>/last/` (`~/.openassist` as shipped),
   and the one before into `before/`. That folder is owner-only because logs can quote your notes and addresses.
-  Docker's logging drivers can ship logs to your own system (Loki, syslog); that is out of scope here.
 
 ## Start over, or recover
 

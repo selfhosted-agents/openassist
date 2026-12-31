@@ -350,7 +350,7 @@ release_keep() {
 }
 
 # The images a release runs are named by digest in the compose file. The scripts under deploy/ (the doctor, backup and restore, the key
-# derivation) and the update's `:previous` copies use the names a source build makes, so each pulled image is also tagged `<name>:local`.
+# derivation) use the names a source build makes, so each pulled image is also tagged `<name>:local`.
 # Those names belong to the whole engine, not to one project, so a tag that a running container of ANOTHER project was made from, and that
 # would point at a different image, is left where it is. Naming the scripts' image per project instead would mean threading a name through
 # every one of them; leaving the tag costs only that the helpers run with the image the other stack runs, until it stops.
@@ -774,9 +774,9 @@ cred_helper_ok() {
 }
 
 # ---------------------------------------------------------------- update
-# `./install.sh update [--now]`, in this order (docs/specs/basics-1.md, A): record the commit and tag the running images
-# `:previous`; pull and build while the stack serves; wait until no turn or task runs, at most UPDATE_IDLE_MAX_S, then go on anyway
-# (`--now` does not wait: the rows it reads are the agent's, so a compromised agent can delay an update, never stop it); stop the agent
+# `./install.sh update [--now]`, in this order (docs/specs/basics-1.md, A): record the commit; once a newer one is known, write the ids of the
+# running images beside `.release-previous` (UPDATE_IMAGES_FILE); pull and build while the stack serves; wait until no turn or task runs,
+# at most UPDATE_IDLE_MAX_S, then go on anyway (`--now` does not wait: the rows it reads are the agent's, so a compromised agent can delay an update, never stop it); stop the agent
 # (its drain: running turns finish or stop with a sentence), then the rest; copy the state database with SQLite's backup call into its own
 # volume (`openassist update copy`, 0600, `core/db/update.py`); start and wait for health. A failure after the stop puts back the
 # commit, the images and the database copy, carries every approval spent since the copy forward, starts again and names the step that
@@ -785,8 +785,12 @@ cred_helper_ok() {
 #: Decision A2 (b): how long an update waits for running turns and tasks before it goes on anyway, and how often it asks.
 UPDATE_IDLE_MAX_S=600
 UPDATE_IDLE_EVERY_S=10
-#: The images the build makes, kept as `:previous` for a rollback.
+#: The images the build makes; their ids, as the update starts, are the rollback's target.
 UPDATE_IMAGES="openassist openassist-gateway openassist-smokescreen"
+#: One line per image, `<name> <image id>`, in the install's folder: the rollback's record. Each id is also tagged `<name>:rollback-<project>`, because
+#: an image `:local` has moved off is untagged and `docker image prune` deletes it. The tag carries the project, so a second install on the same engine
+#: cannot move it (a bare `:previous` was shared by all). tests/deploy/test_install_update.py holds both.
+UPDATE_IMAGES_FILE=".release-previous-images"
 # THE VOLUMES A ROLLBACK KNOWS. A new version's start may write only UPDATE_WRITES: `state` (the copy puts it back), `policy` (additive,
 # kept), `audit` and the rooms broker's journal `roomslog` (append-only, kept). UPDATE_LEAVES are not migrated by a start and are left as
 # they are; UPDATE_DERIVED are sockets and a derived host list, made again at every start. An update whose new compose file names a volume
@@ -799,13 +803,43 @@ UPDATE_FROM=""
 # version running; in a checkout it is the commit. tests/deploy/test_install_release.py drives that path.
 UPDATE_RELEASE=0
 
-# Tags every image in UPDATE_IMAGES `:$1` as `:$2`; an image with no `:$1` is skipped.
-update_retag() {
-  local image
+# `<base name> <image id>` for each container of project `$1`, newest first: the image a container of THIS project was made from, not what an engine-wide
+# name such as `openassist:local` points at now (another install may have moved it). The base name is the reference without registry, tag or digest, so
+# `openassist:local` and `ghcr.io/x/openassist-gateway@sha256:...` give `openassist` and `openassist-gateway`.
+update_project_images() {
+  local c
+  for c in $(docker ps -a --filter "label=com.docker.compose.project=$1" --format '{{.ID}}' 2>/dev/null); do
+    docker inspect -f '{{.Config.Image}}|{{.Image}}' "$c" 2>/dev/null || true
+  done | awk -F'|' 'NF == 2 { ref = $1; sub(/@.*/, "", ref); sub(/:[^\/]*$/, "", ref); n = split(ref, part, "/"); print part[n], $2 }'
+}
+
+# Writes the id of each UPDATE_IMAGES image this project runs to UPDATE_IMAGES_FILE and tags it `<image>:rollback-<project>`. An image none of this project's
+# containers was made from falls back to `<image>:local`, and one with neither is left out. A successful update leaves the tags: they are the next
+# rollback's target.
+update_images_keep() {
+  local image id project held
+  project="$(compose_project)"
+  held="$(update_project_images "$project")"
+  : > "$UPDATE_IMAGES_FILE" || return 1
   for image in $UPDATE_IMAGES; do
-    docker image inspect "$image:$1" >/dev/null 2>&1 || continue
-    docker tag "$image:$1" "$image:$2" || return 1
+    id="$(printf '%s\n' "$held" | awk -v n="$image" '$1 == n { print $2; exit }')"
+    [ -n "$id" ] || id="$(docker image inspect --format '{{.Id}}' "$image:local" 2>/dev/null)" || continue
+    [ -n "$id" ] || continue
+    printf '%s %s\n' "$image" "$id" >> "$UPDATE_IMAGES_FILE" || return 1
+    docker tag "$id" "$image:rollback-$project" || return 1
   done
+}
+
+# Tags each image UPDATE_IMAGES_FILE names `:local` again, by the id written there, or by its `:rollback-<project>` tag when the id is gone.
+# Fails when there is no file or an image is in neither place.
+update_images_back() {
+  local image id rc=0 project
+  [ -f "$UPDATE_IMAGES_FILE" ] || return 1
+  project="$(compose_project)"
+  while read -r image id; do
+    docker tag "$id" "$image:local" || docker tag "$image:rollback-$project" "$image:local" || rc=1
+  done < "$UPDATE_IMAGES_FILE"
+  return "$rc"
 }
 
 # Prints the first volume of this checkout's compose file that no update list names, and fails; quiet and 0 when every one is known.
@@ -853,7 +887,8 @@ update_back() {
   warn "the update failed at: $step; rolling back to ${UPDATE_FROM:0:12}"
   docker compose stop || true
   update_files_back
-  update_retag previous local || warn "could not put the :previous images back as :local" "docker tag openassist:previous openassist:local (and the gateway and smokescreen images)"
+  update_images_back || warn "could not put the previous images back as :local" \
+    "docker tag <name>:rollback-$(compose_project) <name>:local, for each image of $UPDATE_IMAGES"
   if [ -n "$digest" ]; then
     carried="$(docker compose run --rm --no-deps -T console python -m core.cli update restore --sha256 "$digest" | tail -n 1)" \
       || die "the database copy could not be put back, so the stack is left stopped" \
@@ -937,8 +972,6 @@ update() {
       "update by hand: replace the checkout, then ./install.sh"
   fi
   say OK "running ${UPDATE_FROM:0:12}"
-  update_retag local previous || die "could not tag the running images :previous; nothing was changed" "./install.sh doctor checks Docker itself"
-  say OK "the running images are kept as :previous"
 
   if [ "$UPDATE_RELEASE" -eq 1 ]; then
     echo "  fetching the new release and pulling its images (the stack keeps serving)"
@@ -956,18 +989,24 @@ update() {
     die "the new version names a volume this update cannot roll back: $stranger; nothing was changed" \
       "read the release notes, then update by hand$([ "$UPDATE_RELEASE" -eq 1 ] && printf '%s' ", passphrase.txt holding your backup passphrase: $(update_by_hand "$new")" || echo ": git pull, then ./install.sh")"
   fi
+  # Only now, with a newer version known: a no-op update leaves the last one's target where it is.
+  if ! update_images_keep; then
+    update_files_back
+    die "could not keep the running images for a rollback ($UPDATE_IMAGES_FILE and their :rollback- tags); nothing was changed" "./install.sh doctor checks Docker itself"
+  fi
+  say OK "the running images are kept for a rollback"
   mint first >/dev/null || true
   if [ "$UPDATE_RELEASE" -eq 1 ]; then
     if ! pull_images; then
       update_files_back
-      update_retag previous local || true
+      update_images_back || true
       die "the pull failed; the files and the images are back at release ${UPDATE_FROM}, which never stopped" "read the lines above"
     fi
     say OK "pulled release ${new}"
   else
     if ! build_images; then
       update_files_back
-      update_retag previous local || true
+      update_images_back || true
       die "the build failed; the checkout and the images are back at ${UPDATE_FROM:0:12}, which never stopped" "read the lines above"
     fi
     say OK "built ${new:0:12}"

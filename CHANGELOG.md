@@ -38,6 +38,10 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   providers, which are tested, and where to get access.
 
 ### Fixed
+- A restore names the step that failed and prints its phases. A slow service no longer ends it as "the extraction failed" before the
+  search index is rebuilt: the index is rebuilt whenever the files came back, and if it cannot be, the exact command is printed. An
+  update that finds nothing newer no longer replaces the rollback target, and a rollback restores the images the update started from
+  (kept by ID beside the install), so a second install on the same Docker engine cannot take them.
 - An answer no longer reads as success when its tools did not run. A turn whose calls were all refused or failed says "None of the steps ran: 5 refused, 1 failed" above the answer, and a request to open a page that opened none says "No page was opened in this turn". A Refused row gives its reason in plain words, a tool refused three times for the same reason is not offered again in that turn, and every refused call is listed under Activity › Refused.
 
 ## [0.2.1] - 2026-12-31
