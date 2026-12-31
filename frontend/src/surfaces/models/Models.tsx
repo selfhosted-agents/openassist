@@ -9,7 +9,7 @@ import { useLocation } from "react-router-dom";
 import { api } from "../../kernel/lib/api";
 import { useModelChoices } from "../../kernel/lib/modelchoice";
 import { reviewerPlace, reviewerWords } from "../../kernel/lib/words";
-import { useResource } from "../../kernel/lib/useResource";
+import { answered, useResource } from "../../kernel/lib/useResource";
 import { Button, Fold, Page } from "../../kernel/ui/kit";
 import { Loaded } from "../../kernel/ui/State";
 import { Said } from "../../kernel/ui/feedback";
@@ -93,7 +93,7 @@ export default function Models() {
   /* A clause of the lever's help, the rest kept as the line's title. */
   const help = (row: Setting) => ({ note: firstClause(row.help), titleAttr: row.help });
   return (
-    <Page title="Models" subtitle={leadLine(answering)}>
+    <Page title="Models" subtitle={leadLine(answered(choices.chain))}>
       <div className="flex flex-col gap-8">
         <Loaded resource={settings} skeleton={4} skeletonShape="row">
           {() => (<>

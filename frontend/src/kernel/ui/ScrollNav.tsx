@@ -31,9 +31,20 @@ function roomOf(el: HTMLElement, before: boolean, after: boolean) {
   return { left, from: left + (before ? REACH : 0), to: left + el.clientWidth - (after ? REACH : 0) };
 }
 
+/** Scroll the strip until the lit tab is first after the left chevron, unless it already stands clear of both chevrons' room. */
+function reveal(el: HTMLElement, on: HTMLElement) {
+  const { left } = roomOf(el, false, false);
+  const at = on.getBoundingClientRect();
+  const x = at.left - left;
+  if (x < REACH || at.right - left > el.clientWidth - REACH) el.scrollLeft = Math.max(0, el.scrollLeft + x - REACH);
+}
+
 export function ScrollNav({ label, className = STRIP, children }: { label: string; className?: string; children: ReactNode }) {
   const nav = useRef<HTMLElement>(null);
   const [cut, setCut] = useState({ before: false, after: false });
+  /* Whether the lit tab was whole at the last look: a strip narrowed under it (a window turned, a sidebar opened) draws it clear and unclickable, and the lit one has not changed, so
+     the effect below would not bring it back. */
+  const litWhole = useRef(true);
   const measure = useCallback(() => {
     const el = nav.current;
     if (!el) return;
@@ -45,7 +56,9 @@ export function ScrollNav({ label, className = STRIP, children }: { label: strin
       const at = tab.getBoundingClientRect();
       tab.toggleAttribute("data-cut-off", (before || after) && (at.left < from - 1 || at.right > to + 1));
     }
+    litWhole.current = !el.querySelector("[aria-current][data-cut-off]");
   }, []);
+
   /* The lit tab comes into view whenever the lit one changes, before paint, so the strip never shows it cut and then jumps. It is put first after the left chevron, which is
      where a swipe would leave it too (scroll snap), so the browser has nothing to move it from. */
   const lit = useRef<string | null>(null);
@@ -54,23 +67,27 @@ export function ScrollNav({ label, className = STRIP, children }: { label: strin
     if (!el) return;
     const on = el.querySelector<HTMLElement>("[aria-current]");
     const now = on?.getAttribute("href") ?? null;
-    if (on && now !== lit.current) {
-      const { left } = roomOf(el, false, false);
-      const at = on.getBoundingClientRect();
-      const x = at.left - left;
-      if (x < REACH || at.right - left > el.clientWidth - REACH) el.scrollLeft = Math.max(0, el.scrollLeft + x - REACH);
-    }
+    if (on && now !== lit.current) reveal(el, on);
     lit.current = now;
     measure();
   });
+  /* A RESIZE is not a scroll: the lit tab that was whole before it and is drawn clear after it is brought back, where a scroll the reader made away from it is left alone. */
+  const resized = useCallback(() => {
+    const el = nav.current;
+    if (!el) return;
+    const was = litWhole.current;
+    measure();
+    const on = el.querySelector<HTMLElement>("[aria-current][data-cut-off]");
+    if (was && on) { reveal(el, on); measure(); }
+  }, [measure]);
   useEffect(() => {
     const el = nav.current;
     if (!el) return;
     el.addEventListener("scroll", measure, { passive: true });
-    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resized);
     watch?.observe(el);
     return () => { el.removeEventListener("scroll", measure); watch?.disconnect(); };
-  }, [measure]);
+  }, [measure, resized]);
   /** A chevron steps to the next tab that is drawn clear on its side: that tab lands first after the left chevron, or last before the right one. */
   const step = (dir: 1 | -1) => {
     const el = nav.current;

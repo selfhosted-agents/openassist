@@ -428,10 +428,10 @@ describe("the card's layout", () => {
     /* AT 390 PX A TAB ROW NEVER CUTS A LABEL MID-WORD ("Pers…" read as a bug): a tab that does not fit whole between the chevrons is drawn clear, and a chevron at the edge
        steps to it. The tabs below are laid out as a browser would, each `[x, width]` in the strip, the strip 300 wide and scrolled by `nav.scrollLeft`. */
     const LAID = { Stored: [0, 70], Held: [74, 60], Persona: [138, 80], Import: [222, 70] } as Record<string, [number, number]>;
-    function lay(): void {
+    function lay(width: () => number = () => 300): void {
       const rect = (left: number, width: number) => ({ left, right: left + width, top: 0, bottom: 44, width, height: 44, x: left, y: 0, toJSON() {} }) as DOMRect;
       HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-        if (this.tagName === "NAV") return rect(0, 300);
+        if (this.tagName === "NAV") return rect(0, width());
         const at = LAID[this.textContent ?? ""];
         return at ? rect(at[0] - (this.closest("nav")?.scrollLeft ?? 0), at[1]) : rect(0, 0);
       };
@@ -470,6 +470,45 @@ describe("the card's layout", () => {
       const nav = screen.getByRole("navigation", { name: "memory" });
       expect(nav.scrollLeft, "scrolled until the lit tab is first after the left chevron").toBe(222 - 36);
       expect(screen.getByRole("link", { name: "Import" }).hasAttribute("data-cut-off")).toBe(false);
+    });
+
+    describe("a row narrowed under its lit tab (a window turned, a sidebar opened)", () => {
+      /** The metrics move with the test: `width` is the strip's, and the tabs run 360 wide whatever it is. */
+      const metrics = { scrollWidth: 360, clientWidth: 400 };
+      const watchers: Array<() => void> = [];
+      beforeEach(() => {
+        watchers.length = 0;
+        vi.stubGlobal("ResizeObserver", class { constructor(cb: () => void) { watchers.push(cb); } observe() {} disconnect() {} });
+      });
+      afterEach(() => { vi.unstubAllGlobals(); });
+      const narrow = (to: number) => act(() => { metrics.clientWidth = to; watchers.forEach((measure) => measure()); });
+
+      it("brings the lit tab back when the strip is narrowed until it would be drawn clear and could not be tapped", () => {
+        metrics.clientWidth = 400;
+        strip(metrics);
+        lay(() => metrics.clientWidth);
+        render(<MemoryRouter initialEntries={["/memory/import"]}><SubNav items={ITEMS} label="memory" /></MemoryRouter>);
+        const nav = screen.getByRole("navigation", { name: "memory" });
+        const lit = screen.getByRole("link", { name: "Import" });
+        expect(nav.scrollLeft, "it fits at 400: nothing moved").toBe(0);
+        expect(lit.hasAttribute("data-cut-off")).toBe(false);
+        narrow(300);                                      // Import ends at 292, past the 264 the right chevron leaves
+        expect(lit.hasAttribute("data-cut-off"), "the lit tab is whole again").toBe(false);
+        expect(nav.scrollLeft, "first after the left chevron").toBe(222 - 36);
+        expect(screen.getByRole("button", { name: EARLIER_TABS })).toBeTruthy();
+      });
+
+      it("leaves the strip where the reader put it when the lit tab was already scrolled away before the resize", () => {
+        metrics.clientWidth = 300;
+        strip(metrics);
+        lay(() => metrics.clientWidth);
+        render(<MemoryRouter initialEntries={["/memory"]}><SubNav items={ITEMS} label="memory" /></MemoryRouter>);
+        const nav = screen.getByRole("navigation", { name: "memory" });
+        act(() => { nav.scrollLeft = 186; fireEvent.scroll(nav); });          // the reader swiped to the end: Stored, the lit tab, is off to the left
+        expect(screen.getByRole("link", { name: "Stored" }).hasAttribute("data-cut-off")).toBe(true);
+        narrow(280);
+        expect(nav.scrollLeft, "a resize does not pull the strip back to a tab the reader left").toBe(186);
+      });
     });
 
     it("leaves a lit tab that is already whole where it is", () => {
@@ -706,11 +745,74 @@ describe("Allow waits until the whole box was on screen", () => {
         expect(Watcher.all[0]!.disconnect).toHaveBeenCalled();
       });
 
+      it("hands the observer the readable window as its root: the viewport less the phone's tab bar, and less a pinch zoom's hidden part", () => {
+        world.bar = 330;
+        render(<Probe />);
+        expect(Watcher.all.at(-1)!.options?.rootMargin, "768 - 330 of the window is under the bar").toBe("0px 0px -438px 0px");
+      });
+
+      it("makes the observer again when the window's edge moves (a bar that changes height), and only then", () => {
+        world.bar = 330; world.slot = 700;
+        render(<Probe />);
+        const first = Watcher.all.length;
+        act(() => { window.dispatchEvent(new Event("scroll")); });
+        expect(Watcher.all, "a scroll that moves no edge keeps the observer").toHaveLength(first);
+        world.bar = 400;
+        act(() => { window.dispatchEvent(new Event("resize")); });
+        expect(Watcher.all.length).toBe(first + 1);
+        expect(Watcher.all.at(-1)!.options?.rootMargin).toBe("0px 0px -368px 0px");
+        expect(Watcher.all[first - 1]!.disconnect, "the old one is let go").toHaveBeenCalled();
+      });
+
       it("does not read a box that moved but is still partly out of view", () => {
         world.boxTop = 600; world.slot = 500;
         render(<Probe />);
         world.boxTop = 470;                               // 30px of the 64 are inside the slot
         Watcher.all[0]!.moved();
+        expect(seen).toMatchObject({ atEnd: false, covered: true });
+      });
+    });
+
+    describe("an observer that speaks only when a threshold is crossed, as a browser's does", () => {
+      /** The box's share of the observer's root: the viewport (768 tall in jsdom) cut by `rootMargin`, the box measured as the page lays it out. A frame is `frame()`: nothing is said
+       *  unless the share has moved to another side of a threshold, so a box that stays whole inside the root says nothing. */
+      class Crossing {
+        static all: Crossing[] = [];
+        target: Element | null = null;
+        step = -1;
+        constructor(public tell: () => void, public options: IntersectionObserverInit = {}) { Crossing.all.push(this); }
+        observe(el: Element) { this.target = el; this.step = this.stepNow(); this.tell(); }     // a browser notifies once when it starts to watch
+        disconnect() { this.target = null; }
+        unobserve() {}
+        takeRecords() { return []; }
+        private share() {
+          const at = this.target!.getBoundingClientRect();
+          const [top, , bottom] = (this.options.rootMargin ?? "0px 0px 0px 0px").split(" ").map((m) => parseFloat(m));
+          const root = [-top!, window.innerHeight + bottom!];
+          const shown = Math.max(0, Math.min(at.bottom, root[1]!) - Math.max(at.top, root[0]!));
+          return shown / (at.bottom - at.top);
+        }
+        private stepNow() { const share = this.share(); return (this.options.threshold as number[]).filter((t) => share >= t).length; }
+        frame() { if (!this.target) return; const now = this.stepNow(); if (now !== this.step) { this.step = now; this.tell(); } }
+      }
+      beforeEach(() => { Crossing.all = []; vi.stubGlobal("IntersectionObserver", Crossing); });
+      afterEach(() => { vi.unstubAllGlobals(); });
+      const frames = () => act(() => { Crossing.all.forEach((one) => one.frame()); });
+
+      it("reads a box that moves clear of the fixed phone bar while it stays whole inside the viewport: Allow does not stay dimmed with no scroll", () => {
+        world.slot = 700; world.bar = 330; world.boxTop = 300;     // 30 of its 64px are over the bar, and all of it is inside the 768px viewport
+        render(<Probe />);
+        expect(seen).toMatchObject({ atEnd: false, covered: true });
+        world.boxTop = 250;                                       // the page laid out above it: clear of the bar, no scroll and no resize
+        frames();
+        expect(seen, "its share of the readable window went from under a half to all of it").toMatchObject({ atEnd: true, covered: false });
+      });
+
+      it("still needs the whole exact call: a move that clears only part of it reads none of the rest", () => {
+        world.slot = 700; world.bar = 330; world.boxTop = 310;     // 20 of 64px visible
+        render(<Probe />);
+        world.boxTop = 290;                                       // 40 visible: the share moved, the call is still not all seen
+        frames();
         expect(seen).toMatchObject({ atEnd: false, covered: true });
       });
     });

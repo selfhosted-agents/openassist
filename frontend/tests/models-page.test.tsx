@@ -805,13 +805,15 @@ describe("the page's first line and its words for auto", () => {
     { role: "chat", setting: "set", answers: ["custom/stub-large", "ollama-local/qwen3.8"], why: "the chat chain in Settings → Models", why_more: "", last_used: null },
     { role: "reader", setting: "auto", answers: ["custom/stub-large"], why: "nothing is set, so auto answers: your chat model", why_more: "", last_used: null },
   ];
-  /** The page with `GET /models/resolved` and `GET /models/chosen` answering what the test says. */
-  function serveRead(resolved: unknown, chosen: unknown = {}) {
+  /** The page with `GET /models/resolved`, `GET /models/chosen` and `GET /models/chain` answering what the test says (the chain as `world()` serves it unless `chain` is given; a function is a read that fails). */
+  function serveRead(resolved: unknown, chosen: unknown = {}, chain?: unknown) {
     serve(world());
     const served = mocks.api.getMockImplementation()!;
     mocks.api.mockImplementation((path: string, init?: { method?: string; body?: unknown }) => (
-      path === "/models/resolved" ? Promise.resolve(resolved) : path === "/models/chosen" ? Promise.resolve(chosen) : served(path, init)));
+      path === "/models/resolved" ? Promise.resolve(resolved) : path === "/models/chosen" ? Promise.resolve(chosen)
+        : path === "/models/chain" && chain !== undefined ? (typeof chain === "function" ? chain() : Promise.resolve(chain)) : served(path, init)));
   }
+  const member = (model: string, over: Record<string, unknown> = {}) => ({ model, available: true, answers_now: false, ...over });
 
   it("says which model answers chat and that the rest are fallbacks and helpers, first", async () => {
     serveRead(RESOLVED);
@@ -821,17 +823,41 @@ describe("the page's first line and its words for auto", () => {
     expect(line.compareDocumentPosition(screen.getByRole("heading", { name: "Main model" })) & Node.DOCUMENT_POSITION_FOLLOWING, "above the first section").toBeTruthy();
   });
 
-  it("says so when no model answers chat yet", async () => {
-    serveRead([{ ...RESOLVED[0], answers: [] }, RESOLVED[1]]);
+  it("names the backup that is answering, not the first model chosen, while that one is cooling down", async () => {
+    // `resolved` is the order the owner set (stub-large first); the chain is the health-aware read, where stub-large waits and qwen3.8 would answer now.
+    serveRead(RESOLVED, {}, { chain: [member("custom/stub-large", { available: false, reason: "rate-limited", unavailable_until_ms: 1_790_000_300_000 }), member("ollama-local/qwen3.8", { answers_now: true })],
+                              answers_now: "ollama-local/qwen3.8", answers_now_label: "qwen3.8" });
+    open();
+    expect(await screen.findByText(/^qwen3\.8 answers your chat; the other models are fallbacks and helpers\./)).toBeTruthy();
+    expect(screen.queryByText(/^stub-large answers your chat/)).toBeNull();
+  });
+
+  it("names the model the server says answers, by its own name, when only the id came", async () => {
+    serveRead(RESOLVED, {}, { chain: [member("custom/stub-large", { answers_now: true })], answers_now: "custom/stub-large" });
+    open();
+    expect(await screen.findByText(/^stub-large answers your chat;/)).toBeTruthy();
+  });
+
+  it("says so when no model answers chat yet: no chain is set", async () => {
+    serveRead([{ ...RESOLVED[0], answers: [] }, RESOLVED[1]], {}, { chain: [], answers_now: null });
     open();
     expect(await screen.findByText(/^No model answers your chat yet, so choose one below; the other models are fallbacks and helpers\./)).toBeTruthy();
   });
 
-  it("says what the page is for while the read has not come, never that nobody answers", async () => {
-    serveRead({});
+  it("says a chain that cannot answer now is not an empty one: every member waits or is refused, and the Main model section says why", async () => {
+    serveRead(RESOLVED, {}, { chain: [member("custom/stub-large", { available: false, reason: "rate-limited", unavailable_until_ms: 1_790_000_300_000 }),
+                                      member("ollama-local/qwen3.8", { available: false, reason: "the vault refused its key" })], answers_now: null });
+    open();
+    expect(await screen.findByText(/^No model can answer your chat right now; the Main model section says why; the other models are fallbacks and helpers\./)).toBeTruthy();
+    expect(screen.queryByText(/^No model answers your chat yet/)).toBeNull();
+    expect(screen.queryByText(/ answers your chat; the other/)).toBeNull();
+  });
+
+  it("says what the page is for while the read has not come or when it failed, never that nobody answers and never a name", async () => {
+    serveRead(RESOLVED, {}, () => Promise.reject(new Error("the chain did not load")));
     open();
     expect(await screen.findByText(/^Which model does each job, and where your words go\./)).toBeTruthy();
-    expect(screen.queryByText(/answers your chat/)).toBeNull();
+    expect(screen.queryByText(/answers your chat|No model/)).toBeNull();
   });
 
   it("explains auto in one line, once, above the first place the page says it", async () => {
@@ -839,7 +865,8 @@ describe("the page's first line and its words for auto", () => {
     open();
     const line = await screen.findByTestId("auto-line");
     expect(screen.getAllByTestId("auto-line")).toHaveLength(1);
-    expect(line.textContent).toBe("Auto means you have not set that job, so a default answers, taken from the models you chose. The Why column says which.");
+    expect(line.textContent).toBe("Auto means you have not set that job, so its default answers. The Why column says which model, or why none can.");
+    expect(line.textContent, "no claim of whose model: some defaults use a model on this machine nobody chose").not.toMatch(/you chose|you picked/);
     expect(line.compareDocumentPosition(await screen.findByText("qwen2.5:14b-instruct is installed on this machine. Use it for auto?")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(line.compareDocumentPosition(screen.getByTestId("role-table")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
