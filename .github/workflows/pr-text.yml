@@ -1,7 +1,7 @@
 # What a merge publishes for good: the PR's files, and its title and body, which a squash merge writes into master's
 # history. This check sweeps both with the identity sweep (`deploy/no-identity.py`, and `--message` for the text): no
-# co-author but a handle, a bot or the model, no private address, nothing of the owner's life, and nothing of the private
-# term list, the repository secret SCRUB_DENYLIST.
+# private address outside co-author and sign-off lines (an author names themselves as they choose), nothing of the owner's
+# life, and nothing of the private term list (trailers included), the repository secret SCRUB_DENYLIST.
 #
 # It runs the sweep as the BASE branch holds it and never runs the PR's code: the PR's files are checked out beside it
 # only to be read (OPENASSIST_IDENTITY_TREE). So a PR can neither loosen the rule that judges it nor reach the list. It
