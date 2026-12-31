@@ -1,8 +1,12 @@
 """Channel-format markers (Harmony's `<|channel|>`, `<|call|>`, `<|constrain|>`) that leak into a tool call's fields are the model's framing, not the call."""
 
+import random
+import re
+import time
+
 import pytest
 
-from core.inference.model import _parse_tool_calls
+from core.inference.model import _parse_tool_calls, strip_trailing_markers
 
 
 def _call(name, arguments):
@@ -41,3 +45,33 @@ def test_a_name_that_is_only_a_marker_is_skipped():
 def test_a_trailing_marker_in_the_arguments_is_dropped(raw, clean):
     (got,) = _parse_tool_calls(_call("web_search", raw))
     assert got.arguments == clean
+
+
+#: The single regex the linear strip replaced; the oracle for "the same bytes out on every input".
+_OLD_TRAILING_MARKER = re.compile(r"(?:<\|[A-Za-z0-9_]+\|>[ \t]*[A-Za-z0-9_]*)+\s*$")
+
+
+def test_the_linear_strip_gives_the_old_regexs_answer_on_random_strings():
+    pieces = ["<|", "|>", "<|a|>", "<|end|>", "<", "|", ">", "x", "9", "_", " ", "\t", "\n", "\u00a0", "-", "{", "}"]
+    rng = random.Random(161)
+    for _ in range(20000):
+        text = "".join(rng.choice(pieces) for _ in range(rng.randint(0, 14)))
+        assert strip_trailing_markers(text) == _OLD_TRAILING_MARKER.sub("", text).rstrip(), repr(text)
+
+
+@pytest.mark.parametrize("tail", ["", "!", " word and more", "\n", "\n\n  "])
+def test_fifty_thousand_markers_strip_in_under_a_second(tail):
+    """A long argument that echoes chat-template tokens stalled the turn: 16,000 took 11 s."""
+    text = "keep this" + "<|a|>" * 50_000 + tail
+    started = time.perf_counter()
+    got = strip_trailing_markers(text)
+    assert time.perf_counter() - started < 1.0
+    assert got == ("keep this" if tail.strip() == "" else text.rstrip())
+
+
+def test_fifty_thousand_markers_inside_a_tool_call_argument_parse_in_under_a_second():
+    argument = "<|channel|>commentary " * 50_000 + "tail"
+    started = time.perf_counter()
+    (got,) = _parse_tool_calls(_call("web_search", {"query": argument}))
+    assert time.perf_counter() - started < 1.0
+    assert got.arguments == {"query": argument}
