@@ -5,14 +5,15 @@
  * A call that waits (held on a card, parked for the owner) is no try: it ran, was refused and failed nowhere, so a turn that only waited gets no line, as `core/jobs/scheduler/honest.verdict`
  * counts a scheduled run. A call that ran, whatever it did, ends the matter: the line is for the turn where none did.
  *
- * ONE MORE FACT FROM THE ROWS: a message that names a page or says "open", "fetch" or "browse", and a turn in which no `web_fetch`, `web_search` or page-loading Browser call succeeded
+ * ONE MORE FACT FROM THE ROWS: a message that names a page or says "open", "fetch" or "browse", and a turn in which no `web_fetch`, `web_search` or Browser call that loads or reads a page succeeded
  * (including a turn that made no call at all, where a model invented a page's heading), says "No page was opened in this turn." One line at most: when the first one is shown, it already
  * says it. Both are quiet and neutral, facts about the turn and not warnings.
  */
 import type { SpanFrame, TraceStep } from "../../contract/wire";
 import { callsOf, outcomeOf, WAITS, type Call } from "../../kernel/lib/calls";
+import type { Message, Turn } from "../../kernel/lib/turntypes";
 
-import { reachesTheWeb } from "./NoToolRan";
+import { opensAPage } from "./NoToolRan";
 
 export const NO_PAGE_OPENED = "No page was opened in this turn.";
 
@@ -49,7 +50,19 @@ export const asksForAPage = (message: string | null | undefined): boolean => PAG
 /** "No page was opened in this turn." when the message asks for a page and no call that loads one succeeded. */
 export function noPageLine(message: string | null | undefined, rows: readonly (SpanFrame | TraceStep)[] | undefined): string | null {
   if (!asksForAPage(message)) return null;
-  return callsOf(rows).some((call) => reachesTheWeb(call.tool) && ran(call)) ? null : NO_PAGE_OPENED;
+  return callsOf(rows).some((call) => opensAPage(call.tool) && ran(call)) ? null : NO_PAGE_OPENED;
+}
+
+/** THE OWNER'S WORDS A STORED ANSWER ANSWERS: the question above it (the nearest message that is not one the run read mid-run) and the messages the run read while it worked (a message sent mid-run can be the one that names the page). */
+export function askedBefore(messages: Message[], answer: Message): string {
+  const above = messages.slice(0, Math.max(messages.findIndex((m) => m.id === answer.id), 0)).reverse().find((m) => m.role === "user" && m.steer !== "read");
+  const read = messages.filter((m) => m.role === "user" && m.steer === "read" && m.trace_id && m.trace_id === answer.trace_id).map((m) => m.content);
+  return [above?.kind === "followup" ? "" : above?.content, ...read].filter(Boolean).join("\n");
+}
+
+/** The same for a turn watched live: its prompt and the messages sent while it worked that the loop has read. */
+export function askedOfTurn(turn: Pick<Turn, "prompt" | "steers">): string {
+  return [turn.prompt, ...(turn.steers ?? []).filter((steer) => steer.state === "read").map((steer) => steer.text)].filter(Boolean).join("\n");
 }
 
 /** The one line, or nothing. `message` is the owner's words this answer answers. */

@@ -125,3 +125,42 @@ describe("a call the loop refused or the reviewer sent back, which the gateway w
     expect(await shown("all")).toHaveLength(1);
   });
 });
+
+describe("which card, paid allow and refusal belong to which call", () => {
+  const TOOL = "mcp__browser__browser_navigate";
+  const asked = (trace: string | null, over: object = {}) => ({ ts_ms: NOON - 70_000, trace_id: trace, span_id: "c1", tool: TOOL, decision: "need_approval", known: true, ...over });
+  const own = (trace: string, ts: number) => ({ ts_ms: ts, trace_id: trace, span_id: "c1", tool: TOOL, decision: "deny", known: true, fromEvents: true as const, plain: "The loop refused it" });
+  const card = (trace: string | null, over: object = {}) => ({ id: 9, span_id: "c1", trace_id: trace, decision: "approved", scope: "once", tool: TOOL, requested_at: NOON - 69_000, decided_at: NOON - 50_000, ...over });
+  const derive = (lines: object[], cards: object[]) => deriveCalls({ lines: lines as never, cards: cards as never, runs: [], show: "all" });
+
+  it("never lets another trace's card, with the same provider call id, settle this trace's refusal", () => {
+    const found = derive([asked("t1"), own("t1", NOON - 60_000)], [card("t2")]);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ kind: "refused", plain: "The loop refused it" });
+  });
+
+  it("never lets another trace's paid allow turn this trace's asked row into a ran one", () => {
+    const paid = { ts_ms: NOON - 49_000, trace_id: "t2", span_id: "c1", tool: TOOL, decision: "allow", approval_id: "9", known: true };
+    const found = derive([asked("t1"), paid], []);
+    expect(found.find((call) => call.trace === "t1")).toMatchObject({ kind: "asked", ran: null });
+  });
+
+  it("still matches an audit line with no trace to the card that names its span, and a card with no trace to the line", () => {
+    expect(derive([asked(null)], [card("t1")])[0]).toMatchObject({ kind: "asked", tag: { words: "allowed once" } });
+    expect(derive([asked("t1")], [card(null)])[0]).toMatchObject({ kind: "asked", tag: { words: "allowed once" } });
+  });
+
+  it("shows a refusal recorded after the owner's yes as refused: the later word stands, not the card's", () => {
+    const paid = { ts_ms: NOON - 49_000, trace_id: "t1", span_id: "c1", tool: TOOL, decision: "allow", approval_id: "9", known: true };
+    const found = derive([asked("t1"), paid, own("t1", NOON - 48_000)], [card("t1")]);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ kind: "refused", plain: "The loop refused it", ran: false });
+  });
+
+  it("keeps the card's row when the refusal came before the owner's answer, and an owner's own no after it", () => {
+    expect(derive([asked("t1"), own("t1", NOON - 60_000)], [card("t1")])[0]).toMatchObject({ kind: "asked" });
+    const no = derive([asked("t1"), own("t1", NOON - 40_000)], [card("t1", { decision: "denied", scope: null })]);
+    expect(no).toHaveLength(1);
+    expect(no[0]).toMatchObject({ kind: "asked", tag: { tone: "stop" } });
+  });
+});

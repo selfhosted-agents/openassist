@@ -92,9 +92,19 @@ export function isReadCall(tool: string | null | undefined): boolean {
 }
 
 /** Does this call reach the web: the built-in search and fetch, or a browser call that loads or reads a page (not its housekeeping: closing it, sizing it, listing its tabs)? */
-export const reachesTheWeb = (tool: string | null | undefined): boolean => {
+const reachesTheWeb = (tool: string | null | undefined): boolean => {
   const name = String(tool ?? "");
   return name === "web_search" || name === "web_fetch" || (name.startsWith(BROWSER) && !BROWSER_HOUSEKEEPING.has(bareName(name)));
+};
+
+/** What the Browser connector does that loads a page or reads the one it holds: opening a URL, going back, a snapshot or a screenshot of it, a find in it, a click (a link may load the next). A hover, a drag, a
+ *  dialog, a wait, a console read and the housekeeping load and read none. */
+const BROWSER_PAGES = new Set(["browser_navigate", "browser_navigate_back", "browser_snapshot", "browser_take_screenshot", "browser_find", "browser_click"]);
+
+/** Does this call fetch a page: `web_fetch`, `web_search`, or a Browser call that loads or reads one? What "No page was opened in this turn." (`NoneRan.tsx`) is said by the absence of. */
+export const opensAPage = (tool: string | null | undefined): boolean => {
+  const name = String(tool ?? "");
+  return name === "web_search" || name === "web_fetch" || (name.startsWith(BROWSER) && BROWSER_PAGES.has(bareName(name)));
 };
 
 /** What the line under this answer says, or null for none. The turn's calls are its `tool_call` rows that ran or were asked for (a row that only loaded its tool is none):

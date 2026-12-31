@@ -658,13 +658,15 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
             # decides before anything runs. On a pause or denial the loop below carries on with the decisions
             # taken, so `authorize` runs once per call.
             decided: dict[str, object] = {}
-            ready = self._gate_the_group(result.tool_calls, task, ctx, workdir, into=decided)
+            # A TOOL THE REPEAT CAP WITHDREW is in no group: the loop below refuses it without asking the gate (`repeats`), so no read runs for it here.
+            together = [call for call in result.tool_calls if not self._refusals.withdrawn(call.name)]
+            ready = self._gate_the_group(together, task, ctx, workdir, into=decided)
             done = (self._run_together(ready, task, ctx, workdir, caps, decided)
                     if ready else {})
             # A turn of web reads runs side by side, each decided as performed; emitted in the model's order.
             if not ready:
                 loopreads.fetch_together(
-                    result.tool_calls, task, ctx, workdir, conn=self.conn, into=decided, done=done,
+                    together, task, ctx, workdir, conn=self.conn, into=decided, done=done,
                     wall=self._wall_left(caps), conversation=self._conversation_of(ctx.trace_id),
                     offered=self.offered, unattended=self.unattended, influenced_by=self.influenced_by)
 

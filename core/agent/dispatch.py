@@ -269,6 +269,8 @@ class DispatchMixin:
                                 f"{verdict.reason} Revise your approach — or, if the "
                                 f"call is right as written, issue it again unchanged "
                                 f"and it will go to the user for approval.")
+                        # A model that changes one argument each time is never "again unchanged": the challenges of one tool count together.
+                        told = self._counted(call, "reviewer", told)
                         yield self._tool_event(call, task, ctx, turn_span, call_began,
                                                allowed=0, status="challenged", says=told)
                         self._append(_tool_message(call, told))

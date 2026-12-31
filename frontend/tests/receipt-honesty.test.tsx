@@ -482,6 +482,16 @@ describe("a message that asks for a page, in a turn that opened none", () => {
     }
   });
 
+  it("does not count a Browser call that loads or reads no page: a failed navigate beside a successful hover opened nothing", () => {
+    const failedNavigate = tool("c1", "mcp__browser__browser_navigate", { status: "error" });
+    for (const other of ["browser_hover", "browser_drag", "browser_select_option", "browser_handle_dialog", "browser_wait_for", "browser_console_messages"]) {
+      expect(noPageLine(ASKED, [model(), failedNavigate, tool("c2", `mcp__browser__${other}`)]), other).toBe(NO_PAGE_OPENED);
+    }
+    for (const reads of ["browser_navigate", "browser_navigate_back", "browser_snapshot", "browser_take_screenshot", "browser_find", "browser_click"]) {
+      expect(noPageLine(ASKED, [model(), failedNavigate, tool("c2", `mcp__browser__${reads}`)]), reads).toBeNull();
+    }
+  });
+
   it("gives way to the line about steps that did not run: one line at most", () => {
     render(<NoneRan message={ASKED} rows={[model(), tool("c1", "mcp__browser__browser_navigate", { allowed: 0, status: "denied" })]} />);
     expect(screen.queryByTestId("no-page")).toBeNull();

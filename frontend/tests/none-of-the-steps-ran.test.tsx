@@ -13,6 +13,7 @@ vi.mock("../src/kernel/lib/api", async (real) => ({ ...(await real<object>()), a
 import type { SpanFrame } from "../src/contract/wire";
 import { callsOf, outcomeOf, reasonOf } from "../src/kernel/lib/calls";
 import { TurnProvider } from "../src/kernel/lib/TurnStore";
+import { reduce } from "../src/kernel/lib/tracesteps";
 import type { Message, Turn } from "../src/kernel/lib/turntypes";
 import { NoneRan, noneRan, noneRanLine } from "../src/surfaces/chat/NoneRan";
 import { Steps } from "../src/surfaces/chat/Steps";
@@ -173,5 +174,55 @@ describe("above the answer in the thread", () => {
     const messages = [{ id: 2, seq: 2, role: "assistant", content: SAID, status: "ok", trace_id: "t1", created_ms: 2, work: [...rows, call(9)] }] as unknown as Message[];
     render(<TurnProvider><MemoryRouter><Thread messages={messages} turns={[]} busy={false} onRetry={() => {}} onPinnedChange={() => {}} pinned onSend={() => {}} /></MemoryRouter></TurnProvider>);
     expect(screen.queryByTestId("none-ran")).toBeNull();
+  });
+});
+
+describe("a refusal that arrives live", () => {
+  it("keeps its reason on the step, so the Refused row says it before any reload", () => {
+    const steps = reduce([["span", refused(1)], ["done", { status: "ok", output: SAID }]], "open example.org");
+    expect(steps.find((step) => step.kind === "tool_call")).toMatchObject({ why: WHY, status: "denied", allowed: 0 });
+    const [call1] = callsOf(steps);
+    expect(outcomeOf(call1!)).toMatchObject({ word: "Refused", note: WHY });
+    expect(noneRanLine(steps)).toBe(LINE("1 refused"));
+  });
+});
+
+describe("after a message the owner sent while the run worked", () => {
+  const props = { turns: [] as Turn[], busy: false, onRetry: () => {}, onPinnedChange: () => {}, pinned: true, onSend: () => {} };
+
+  it("counts only the calls of the answer under the line: what ran before the message is the earlier answer's", () => {
+    const messages = [
+      { id: 1, seq: 1, role: "user", content: "Look into it", created_ms: 1, trace_id: "t5" },
+      { id: 2, seq: 2, role: "assistant", content: "I looked first.", status: "ok", trace_id: "t5", created_ms: 2 },
+      { id: 3, seq: 3, role: "user", content: "and again", steer: "read", trace_id: "t5", created_ms: 1_000 },
+      { id: 4, seq: 4, role: "assistant", content: SAID, status: "ok", trace_id: "t5", created_ms: 6_000, work: [call(0, { ts: 100, latency_ms: 10 }), refused(1, { ts: 5_000, latency_ms: 10 })] },
+    ] as unknown as Message[];
+    render(<TurnProvider><MemoryRouter><Thread messages={messages} {...props} /></MemoryRouter></TurnProvider>);
+    expect(screen.getByTestId("none-ran").textContent).toBe(LINE("1 refused"));
+  });
+
+  it("reads a page the question named even when the last message read was a thanks, and one a message named", () => {
+    const stored = (first: string, steer: string) => [
+      { id: 1, seq: 1, role: "user", content: first, created_ms: 1, trace_id: "t6" },
+      { id: 2, seq: 2, role: "assistant", content: "Looking.", status: "ok", trace_id: "t6", created_ms: 2 },
+      { id: 3, seq: 3, role: "user", content: steer, steer: "read", trace_id: "t6", created_ms: 3 },
+      { id: 4, seq: 4, role: "assistant", content: "The heading reads Welcome.", status: "ok", trace_id: "t6", created_ms: 4, work: [] },
+    ] as unknown as Message[];
+    const { unmount } = render(<TurnProvider><MemoryRouter><Thread messages={stored("Open https://example.org", "thanks, go on")} {...props} /></MemoryRouter></TurnProvider>);
+    expect(screen.getAllByTestId("no-page").length).toBeGreaterThan(0);
+    unmount();
+    render(<TurnProvider><MemoryRouter><Thread messages={stored("Hello", "please open example.org")} {...props} /></MemoryRouter></TurnProvider>);
+    expect(screen.getAllByTestId("no-page").length).toBeGreaterThan(0);
+  });
+
+  it("on a turn just finished counts only the calls after the answer it had given, and reads the messages it had read", () => {
+    const steers = [{ id: "m5", text: "please open example.org", state: "read", messageId: 5 }];
+    const said = [{ text: "First answer.", messageIds: [5], steps: 1 }];
+    const turn = (over: object) => ({ key: 1, startedMs: 1_000, session: "s1", prompt: "hello", output: SAID, trace: [], state: "done", approvals: [], spent: 0, traceId: "t7", steers, said, ...over }) as unknown as Turn;
+    const { unmount } = render(<TurnProvider><MemoryRouter><Thread messages={[]} turns={[turn({ steps: [call(0), refused(1)] })]} busy={false} onRetry={() => {}} onPinnedChange={() => {}} pinned onSend={() => {}} /></MemoryRouter></TurnProvider>);
+    expect(screen.getByTestId("none-ran").textContent, "the first call ran before the message and is the earlier answer's").toBe(LINE("1 refused"));
+    unmount();
+    render(<TurnProvider><MemoryRouter><Thread messages={[]} turns={[turn({ steps: [], said: undefined })]} busy={false} onRetry={() => {}} onPinnedChange={() => {}} pinned onSend={() => {}} /></MemoryRouter></TurnProvider>);
+    expect(screen.getByTestId("no-page").textContent, "the page was named by a message the run read").toBe("No page was opened in this turn.");
   });
 });

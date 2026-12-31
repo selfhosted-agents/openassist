@@ -2,7 +2,7 @@
 
 A model that is refused a call tends to send it again, unchanged, in the same words: one turn retried a refused call 22 times. `Refusals` counts the refusals of a turn by tool and
 reason (the rule that said no); at `CAP` the tool is withdrawn: it leaves the tools the next request offers (`ContextOpsMixin._offered`), and a call to it anyway is refused here
-without asking the gate (`DispatchMixin`), under a row of its own so the receipt shows it. A tool refused for another reason has a count of its own. The count lives with the turn:
+without asking the gate (`DispatchMixin`), under a row of its own so the receipt shows it. A tool refused for another reason has a count of its own; a reviewer's challenges count as one reason whatever the arguments, since a model that changes a word each time is never "again unchanged". A reply's calls to a withdrawn tool are left out of the groups run side by side (`AgentLoop._run_task`). The count lives with the turn:
 a resumed leg starts it again.
 """
 

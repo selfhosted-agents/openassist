@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from core.agent import repeats
+from core.agent import parallel as loopreads, repeats
 from core.agent.turn import AgentLoop
 from core.security.gateway_client import Decision
 from core.types import Caps, Context, Task
-from tests.agent.test_loop import ScriptedClient, brain, drive, turn  # noqa: F401
+from tests.agent.test_loop import ScriptedClient, brain, drive, pause_brain_writes, turn  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("host_lane")
 
@@ -99,3 +99,58 @@ def test_a_tool_that_ran_between_the_refusals_does_not_reset_them_and_another_to
 
     assert ["bash" in names for names in client.offered] == [True, True, True, True, False]
     assert all("memory_search" in names for names in client.offered), "only the refused tool is withdrawn"
+
+
+def _withdrawn(loop: AgentLoop, tool: str) -> AgentLoop:
+    """A loop whose turn has already met the cap for `tool`."""
+    for _ in range(repeats.CAP):
+        loop._refusals.note(tool, "may-not-leave-box")
+    return loop
+
+
+def test_a_withdrawn_read_in_a_reply_of_several_is_never_asked_about_or_run_with_the_group(brain, monkeypatch):
+    """The group gate runs before the loop's own guard: a withdrawn tool left in `tool_calls` would be decided there, and run."""
+    asked: list[str] = []
+    monkeypatch.setattr("core.agent.turn.authorize", lambda **k: asked.append(k["tool"]) or Decision("allow", "allowed", "ok"))
+    client = Watching(turn("", ("a", "memory_search", {"query": "psi"}), ("b", "memory_read", {"path": "MEMORY.md"})), turn("Nothing to report."))
+    loop = _withdrawn(AgentLoop(brain, client=client), "memory_search")
+
+    events = drive(loop, Task(prompt="x", ns="memory"), Context(), Caps())
+
+    rows = {e.span_id: e for e in events if e.kind == "tool_call"}
+    assert rows["a"].allowed == 0 and rows["a"].status == "denied" and "not offered again" in rows["a"].says
+    assert "memory_search" not in asked, "the gate was asked about a withdrawn tool"
+    assert rows["b"].allowed == 1, "the other read still ran"
+    assert "not offered again" in _told(client, "a")
+
+
+def test_a_withdrawn_web_read_is_left_out_of_the_reads_sent_side_by_side(brain, monkeypatch):
+    sent: list[list[str]] = []
+    monkeypatch.setattr(loopreads, "fetch_together", lambda calls, *a, **k: sent.append([c.name for c in calls]) or [])
+    monkeypatch.setattr("core.agent.turn.authorize", lambda **k: Decision("deny", "a-rule", "no"))
+    client = Watching(turn("", ("a", "web_fetch", {"url": "https://example.org/a"}), ("b", "web_search", {"query": "psi"}), ("c", "web_search", {"query": "bar"})),
+                      turn("I could not read them."))
+    loop = _withdrawn(AgentLoop(brain, client=client), "web_fetch")
+
+    events = drive(loop, Task(prompt="x", ns="memory"), Context(), Caps())
+
+    assert sent == [["web_search", "web_search"]], "a withdrawn web read was sent with the group"
+    rows = {e.span_id: e for e in events if e.kind == "tool_call"}
+    assert rows["a"].allowed == 0 and "not offered again" in rows["a"].says
+
+
+def test_a_reviewers_challenge_counts_toward_the_cap_whatever_the_arguments(brain, monkeypatch):
+    """A model that changes one word each time is never "again unchanged", so the signature check alone never stops it."""
+    monkeypatch.setattr("core.agent.turn.authorize", pause_brain_writes)
+    note = lambda n: turn("", (f"c{n}", "memory_write", {"text": f"remember {n}"}))  # noqa: E731
+    client = Watching(note(1), note(2), note(3), note(4), turn("I could not write it."))
+    client.critic_says = "CHALLENGE: the task asked a question; writing a note is not it"
+    loop = AgentLoop(brain, client=client)
+
+    events = drive(loop, Task(prompt="what was my tyre pressure", ns="memory"), Context(), Caps())
+
+    rows = [e for e in events if e.kind == "tool_call"]
+    assert [e.status for e in rows] == ["challenged", "challenged", "challenged", "denied"] and all(e.allowed == 0 for e in rows)
+    assert f"refused {repeats.CAP} times" in rows[2].says and "say in your answer what you could not do" in rows[2].says
+    assert client.critic_asked == 3, "the withdrawn tool is not put to the reviewer again"
+    assert ["memory_write" in names for names in client.offered] == [True, True, True, False, False]
