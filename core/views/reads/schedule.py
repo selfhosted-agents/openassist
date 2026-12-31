@@ -185,6 +185,7 @@ def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:
     scan_rows = rails.agent_required_positive_int(RECENT_ROWS_MAX)
 
     jobs: list[dict] = []
+    shipped: set[str] = set()
     error = None
     try:
         # `manifest`, not `builtin`: this read model wants one sentence of copy per job,
@@ -195,6 +196,7 @@ def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:
         writes_7d = _writes_by_job(conn)
         recent_by_job = _recent_by_job(conn, rows_max=scan_rows)
         all_jobs = running_jobs()
+        shipped = {job.name for job in all_jobs if job.handler}
         output_7d = job_output.by_job(conn, all_jobs, card_for, writes_7d)
         lasts = {job.name: queue_mod.last_outcome(conn, job.name) for job in all_jobs}
         called = honest_mod.tool_calls(conn, [str(last["trace_id"]) for last in lasts.values() if last and last.get("trace_id")])
@@ -286,7 +288,9 @@ def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:
         **schedule_mod.connections(),
         # Each occurrence carries what its run cost, joined at read time from the
         # ledger — the only place the number is true — rather than stored on the row.
-        "history": _said_by_the_record(conn, _with_outcome(conn, occurrence_cost.attach(conn, queue_mod.recent(conn, limit=limit)))),
+        # `builtin`: a shipped upkeep job's firing (the memory pass, a sweep), which the mark and the tray's Working group leave alone (`docs/specs/feel.md`).
+        "history": [{**row, "builtin": row["job"] in shipped}
+                    for row in _said_by_the_record(conn, _with_outcome(conn, occurrence_cost.attach(conn, queue_mod.recent(conn, limit=limit))))],
         "history_limit": limit,  # a full page means older runs exist; a short one is all of them
         "approvals": pending_approvals(conn),
         # THERE ARE NO PLAN-WINDOW READINGS here: this product does not model a plan, so

@@ -63,6 +63,17 @@
         "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]{1,320}$"
       }
     },
+    "verbs": {
+      "description": "By tool, what the mark and the chat say while it runs, in the owner's words (\"Searching your mail\"): 3 to 40 letters, digits, spaces, hyphens and apostrophes, a capital first, the first word ending in -ing. A tool the block seals to write or send is never said to read (Reading, Searching, Looking, Checking, Listing, Finding): the reader refuses that. Not checked.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(?=[A-Za-z0-9' -]{3,40}$)[A-Z][A-Za-z0-9'-]*ing(?: [A-Za-z0-9' -]*)?$"
+      }
+    },
     "load_with": {
       "description": "Tools loaded with it.",
       "type": "object",

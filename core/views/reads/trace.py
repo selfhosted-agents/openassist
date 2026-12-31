@@ -87,6 +87,7 @@ from core.security import decision_mac
 from core.security import metered as metered_mod
 from core.security import posture as posture_mod
 from core.sessions import transcript as transcript_mod
+from core.tools import doing as doing_mod
 
 #: `{trace: scope}` for child runs — `core.views.reads.subagents.scopes_of`, injected by the caller.
 ScopesOf = Callable[[sqlite3.Connection, list[str]], dict[str, dict | None]]
@@ -210,6 +211,8 @@ def _tool_step(row, *, given, says: str, step: int, ran=None) -> dict:
            "latency_ms": row["latency_ms"], "step": step}
     if row["input_summary"]:
         out["input_summary"] = row["input_summary"]
+    if verb := doing_mod.doing(row["tool"] or ""):
+        out["doing"] = verb
     if (code := looprecord.exit_of(row["tool"], says, ran["exit_code"] if ran else None)) is not None:
         out["exit"] = code
     if ran and ran["ran_ms"] is not None:

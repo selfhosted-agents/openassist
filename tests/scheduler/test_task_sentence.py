@@ -138,6 +138,18 @@ def test_the_schedule_read_carries_the_words_of_an_authored_task_and_none_for_a_
     assert all(len(j["recent"]) <= 12 for j in jobs.values())
 
 
+def test_a_shipped_jobs_occurrence_is_marked_builtin_and_an_authored_tasks_is_not(store):
+    """The mark and the tray's Working group leave upkeep alone and watch the owner's tasks (`docs/specs/feel.md`)."""
+    from core.jobs.scheduler import queue as queue_mod
+    from core.views import reads
+
+    authored.create(**_fields())
+    conn = fresh_db(store.parent / "openassist.db")
+    queue_mod.claim(conn, "curate", 1)
+    queue_mod.claim(conn, "brief", 1)
+    assert {h["job"]: h["builtin"] for h in reads.schedule_dict(conn)["history"]} == {"curate": True, "brief": False}
+
+
 def _api(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 

@@ -15,6 +15,7 @@ from core.rooms.domain.ticket import plugin_of
 from core.runs import notices as notices_mod
 from core.runs.record import exit_of, parsed_tool_input, redacted_tool_input
 from core.security import metered as metered_mod
+from core.tools import doing as doing_mod
 from core.tools import folders as folders_mod
 from core.types import now_ms
 
@@ -86,8 +87,9 @@ def subagent_frame(subagent: str, title: str, status: str, model: str | None,
 def tool_started_frame(trace_id: str, span_id: str, tool: str, summary: str = "") -> dict:
     """A tool call has begun: the one live fact a stored span cannot say. Ring-only; its `span` frame ends it.
 
-    `plugin` is its room (null for built-ins); `summary` its redacted one-liner, so a helper shows what it runs."""
-    return {"trace_id": trace_id, "span_id": span_id, "tool": tool, "plugin": plugin_of(tool), "summary": summary, "ts": now_ms()}
+    `plugin` is its room (null for built-ins); `summary` its redacted one-liner, so a helper shows what it runs; `doing` is what the mark and the live line say while it runs (`core.tools.doing`), absent for a built-in."""
+    return {"trace_id": trace_id, "span_id": span_id, "tool": tool, "plugin": plugin_of(tool), "summary": summary, "ts": now_ms(),
+            **({"doing": verb} if (verb := doing_mod.doing(tool)) else {})}
 
 
 def tool_settled_frame(trace_id: str, span_id: str) -> dict:
@@ -160,6 +162,8 @@ def span_frame(event, purpose: str | None = None) -> dict:
         # The tool's output as the model saw it, on a tool_call only; untrusted, rendered as text.
         **({"says": event.says}
            if event.kind == "tool_call" and getattr(event, "says", "") else {}),
+        # What the mark and the live line said while the call ran (`core.tools.doing`), so the stored span agrees; none for a built-in.
+        **({"doing": verb} if event.kind == "tool_call" and event.tool and (verb := doing_mod.doing(event.tool)) else {}),
         **({"reason": event.reason}
            if event.kind == "tool_call" and getattr(event, "reason", None) else {}),
         # A shell call's exit code and how long the tool ran, as recorded, so its row reads "Failed · exit 1 · 0.4s" whatever the model says of it.
