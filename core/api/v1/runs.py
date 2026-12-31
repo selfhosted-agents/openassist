@@ -220,9 +220,9 @@ async def events_stream(request: Request) -> StreamingResponse:
 def list_events(request: Request, limit: int = Query(100, ge=1, le=500),
                 tool: str | None = None, ns: str | None = None, kind: str | None = None,
                 trace_id: str | None = None, since_ms: int | None = None,
-                status: str | None = None, model: str | None = None) -> dict:
-    """The ledger's rows, sliceable."""
-    filters = {"tool": tool, "ns": ns, "kind": kind, "trace_id": trace_id, "status": status, "model": model}
+                status: str | None = None, model: str | None = None, plugin: str | None = None) -> dict:
+    """The ledger's rows, sliceable: by tool, namespace, kind, trace, status, model, or one connector's tools (`plugin`). A denied tool call carries `says`, the words it was refused with."""
+    filters = {"tool": tool, "ns": ns, "kind": kind, "trace_id": trace_id, "status": status, "model": model, "plugin": plugin}
     with contextlib.closing(_conn(request)) as c:
         return reads.events_page(c, filters, since_ms=since_ms, limit=limit)
 

@@ -45,9 +45,9 @@ on what disconnecting does). `openassist connect` in a terminal lists what could
 
 **password** — changing it ends every other signed-in session.
 
-**sign out** — Settings › You and the account page. Signs this browser out and clears what it kept; other devices stay signed in.
+**sign out** — Settings › You. Signs this browser out and clears what it kept; other devices stay signed in.
 
-**time zone** — `assistant.tz`, Settings › You. Your days, quiet hours and task times follow it; unset, it is `OPENASSIST_TZ`, else the overnight tidy-up's zone, else UTC. "Use this browser's zone" sets it in one tap.
+**time zone** — `assistant.tz`, Settings › You. Your days, quiet hours and task times follow it; unset, it is `OPENASSIST_TZ` (installer-set), else the overnight tidy-up's zone, else UTC. First-run steps and "Use this browser's zone" save it in one tap.
 
 **new chats start in** — `chat.mode`, Settings › Assistant. Ask, Plan or Act; each chat can still switch in the composer.
 

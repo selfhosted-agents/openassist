@@ -10,10 +10,15 @@ from __future__ import annotations
 import re
 import urllib.parse
 
-__all__ = ["CODE", "HEADER", "FIX", "parse", "target", "configured", "sentence", "says"]
+__all__ = ["CODE", "HEADER", "FIX", "DOWN_HEADER", "DOWN", "DOWN_FIX", "parse", "target", "configured", "sentence", "says", "down_says"]
 
 CODE = "proxy_refused"
 HEADER = "X-OA-Unreached"
+#: Set (to `1`) by hostd on a 502 when the vault's proxy itself did not take the connection: the proxy is down or unreachable, which says nothing of the model's own server.
+DOWN_HEADER = "X-OA-Proxy-Down"
+#: What the owner reads when the proxy, and not the model, is the part that failed: a connection that never opened sent nothing. The agent's own line may say this too (it names no host).
+DOWN = "The vault's proxy is not answering, so no connection could be made and nothing was sent."
+DOWN_FIX = "Run ./install.sh doctor on the computer OpenAssist runs on: it names the part that is down and how to start it."
 #: A host name, or an IPv6 address without its brackets (as httpcore hands it to the CONNECT).
 _HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|[0-9A-Fa-f.]*:[0-9A-Fa-f:.]+")
 #: The fix: the proxy carries a host saved on the Models page AND approved on its card (`hostd/proxylist.py`),
@@ -52,3 +57,7 @@ def sentence(host: str, port: int) -> str:
 
 def says(host: str, port: int) -> str:
     return f"{sentence(host, port)} {FIX}"
+
+
+def down_says() -> str:
+    return f"{DOWN} {DOWN_FIX}"

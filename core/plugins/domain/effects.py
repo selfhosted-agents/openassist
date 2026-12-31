@@ -16,7 +16,7 @@ from core.plugins.domain.block import ToolRule
 from core.plugins.domain.settings import Posture
 from core.plugins.domain.workload_spec import Direction, Tier
 
-__all__ = ["CHANGE", "DOES", "Effect", "READ", "RUN", "SEND", "UNCHECKED_READ", "chosen", "direction", "does", "effects", "label", "start"]
+__all__ = ["CHANGE", "DOES", "Effect", "READ", "RUN", "SEND", "UNCHECKED_READ", "chosen", "direction", "does", "effects", "label", "sends", "start"]
 
 #: Where a read-only label came from when nothing vouches for it: the card and the page say so.
 UNCHECKED_READ = "server says read-only; not checked"
@@ -43,7 +43,7 @@ class Effect:
     default: Posture
     #: Where the direction came from, as the card prints it (`server: read-only`, `checked list: read`, ...).
     source: str
-    #: The checked list holds the tool at Ask for good (`ToolRule.ask_only`): an Allow is never written for it.
+    #: The tool is held at Ask for good: the checked list says so (`ToolRule.ask_only`), or it sends to people (`sends`). An Allow is never written for it.
     ask_only: bool = False
     #: The checked list holds the tool Off for good (`ToolRule.off_only`): it starts Off and nothing is ever written for it but Off.
     off_only: bool = False
@@ -71,14 +71,20 @@ def direction(tool: Mapping[str, Any], rule: ToolRule, ruled_by: str = "checked 
 
 def does(name: str, how: Direction) -> str:
     """Which of `DOES` a tool is for its page's groups: a sealed read is `read`, else its direction's group raised by its
-    name's verb, never lowered. Display only: the sentinel and cards use the sealed direction
-    (`test_shipped_entries.py` pins every shipped tool)."""
+    name's verb, never lowered. It groups a page and, for a send (`sends`), is written into the spec's `ask_only` when the install is built: the
+    sentinel and cards read the sealed `directions` and `ask_only`, never a name (`test_shipped_entries.py` pins every shipped tool)."""
     if how is Direction.READ:
         return READ
     sealed = SEND if how is Direction.SEND else CHANGE
     words = [found.lower() for found in _WORDS.findall(name)]
     said = RUN if words and words[0] in _RUNS else next((SEND if word in _SENDS else CHANGE for word in words if word in _SENDS or word in _CHANGES), sealed)
     return max(sealed, said, key=_REACH.index)
+
+
+def sends(name: str, how: Direction) -> bool:
+    """Whether a tool sends to people, so it can only ever be Ask or Off: its sealed direction is a send, or it is not a read and its name's verb says
+    one (`does`: send, post, comment, email...). A draft is a write, not a send."""
+    return how is Direction.SEND or does(name, how) == SEND
 
 
 def start(how: Direction, tier: Tier, tightened: bool = False) -> Posture:
@@ -96,7 +102,8 @@ def effects(tools: Sequence[Mapping[str, Any]], rules: Sequence[ToolRule], tier:
         name = str(tool["name"])
         rule = ruled.get(name, ToolRule(name))
         how, source = direction(tool, rule, ruled_by, vouched=vouched)
-        found.append(Effect(name, how, Posture.OFF if rule.off_only else start(how, tier, rule.default == "ask"), source, rule.ask_only, rule.off_only))
+        held = not rule.off_only and (rule.ask_only or sends(name, how))
+        found.append(Effect(name, how, Posture.OFF if rule.off_only else start(how, tier, rule.default == "ask"), source, held, rule.off_only))
     return tuple(found)
 
 

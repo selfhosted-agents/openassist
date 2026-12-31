@@ -249,3 +249,145 @@ def test_an_embedder_that_answers_off_this_machine_is_not_asked_and_today_says_s
     done = embed_mod.run(conn)
     assert not done.off and "answers off this machine" in done.why and done.embedded == 0
     assert hostd.requests == [], "not a single claim left"
+
+
+# ---- a pass that fails and then works: the retry, the receipt, and the words ------------------------------------------------------------------
+
+
+@pytest.fixture
+def retries(monkeypatch):
+    """The one retry as a timer the test fires itself: no thread, no wait. Its pass runs where `request` would have run it."""
+    armed: list = []
+
+    class Armed:
+        def __init__(self, seconds, fn):
+            self.seconds, self.fn = seconds, fn
+
+    monkeypatch.setattr(embed_mod, "_later", lambda seconds, fn: armed.append(Armed(seconds, fn)))
+    monkeypatch.setattr(embed_mod, "request", lambda: embed_mod._pass())
+    return armed
+
+
+def _health(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from core.api import create_app
+    from core.inference import modelcache
+
+    modelcache.remember("ollama-local", ["nomic-embed-text"])          # the Models page has listed this machine's models
+    monkeypatch.setenv("OPENASSIST_API_TOKEN", "test-token-abc")
+    client = TestClient(create_app(tmp_path / "m.db"))
+    client.headers.update({"Authorization": "Bearer test-token-abc"})
+    return client
+
+
+def _memory_search_row(client) -> dict:
+    return next(row for row in client.get("/api/v1/health/checks").json()["rows"] if row["id"] == "embedder")
+
+
+def test_a_pass_that_fails_at_start_is_tried_once_more_and_says_nothing_while_it_waits(home, retries, monkeypatch):
+    conn, hostd, tmp_path = home
+    client = _health(tmp_path, monkeypatch)
+    hostd.on(PATH, httpx2.Response(502, json={"detail": "ollama-local could not be reached."}))
+    embed_mod._pass()
+    assert [t.seconds for t in retries] == [embed_mod.RETRY_S]
+    assert client.get("/api/v1/memory/embedder").json()["last_error"] is None, "a start that fails is not yet a failure the owner is told"
+    embed_mod._pass()                                                    # a write's pass while the retry waits: still nothing said
+    assert len(retries) == 1 and client.get("/api/v1/memory/embedder").json()["last_error"] is None
+    hostd.on(PATH, by_meaning)                                           # the proxy list now carries the address
+    retries[0].fn()
+    assert vectors.coverage(conn, model="nomic-embed-text", dim=3) == (2, 2)
+    row = _memory_search_row(client)
+    assert row["state"] == "ok" and row["sentence"] == "2 of 2 memories can be found by meaning"
+
+
+def test_a_retry_that_fails_too_is_said_once_in_words_with_no_json_and_the_warn_opens_the_models_page_at_memory_search(home, retries, monkeypatch):
+    conn, hostd, tmp_path = home
+    client = _health(tmp_path, monkeypatch)
+    hostd.on(PATH, httpx2.Response(502, json={"detail": "ollama-local could not be reached."}))
+    embed_mod._pass()
+    retries[0].fn()                                                      # the retry comes, and fails
+    assert len(retries) == 1, "one retry, not one a minute"
+    said = client.get("/api/v1/memory/embedder").json()["last_error"]["reason"]
+    assert "ollama-local could not be reached." in said and "{" not in said and '"detail"' not in said, said
+    row = _memory_search_row(client)
+    assert row["state"] == "warn" and "{" not in row["sentence"]
+    assert (row["fix"], row["to"]) == ("Settings › Models › Memory search", "/models#memory-search")
+
+
+def test_a_working_pass_after_a_said_failure_clears_the_warn_and_the_doctor(home, retries, monkeypatch):
+    conn, hostd, tmp_path = home
+    client = _health(tmp_path, monkeypatch)
+    hostd.on(PATH, httpx2.Response(503, json={"error": "the model is loading"}))
+    embed_mod._pass()
+    retries[0].fn()
+    assert _memory_search_row(client)["state"] == "warn"
+    hostd.on(PATH, by_meaning)
+    embed_mod._pass()
+    health = client.get("/api/v1/memory/embedder").json()
+    assert health["last_error"] is None and (health["done"], health["total"]) == (2, 2)
+    row = _memory_search_row(client)
+    assert row["state"] == "ok" and "fix" not in row and "to" not in row
+    embed_mod._pass()
+    rows = conn.execute("SELECT status FROM job_runs WHERE job = ? ORDER BY id", (embed_mod.JOB,)).fetchall()
+    assert [r[0] for r in rows] == ["failed", "ok"], "a working pass after a working pass writes nothing more"
+
+
+def _receipts(conn) -> list[str]:
+    return [r[0] for r in conn.execute("SELECT status FROM job_runs WHERE job = ? ORDER BY id", (embed_mod.JOB,)).fetchall()]
+
+
+def test_a_timer_armed_before_a_pass_worked_spends_nothing_of_a_later_failures_retry(home, retries):
+    """Fail, recover, fail again: the first failure's timer goes off while the second failure waits for its own, and must not say the second one early."""
+    conn, hostd, _ = home
+    hostd.on(PATH, httpx2.Response(503, json={"error": "down"}))
+    embed_mod._pass()                                                    # the first failure arms timer 0
+    hostd.on(PATH, by_meaning)
+    embed_mod._pass()                                                    # recovered
+    hostd.on(PATH, httpx2.Response(503, json={"error": "down"}))
+    embed_mod._pass()                                                    # the second failure arms timer 1
+    assert len(retries) == 2
+    retries[0].fn()                                                      # the first one goes off late
+    assert embed_mod._fired is False and _receipts(conn) == [], "a stale timer says nothing and spends nothing"
+    retries[1].fn()                                                      # the second failure's own retry comes, and fails: now it is said
+    assert _receipts(conn)[-1] == "failed"
+
+
+def test_a_foreground_reindex_that_works_ends_the_failed_receipt_as_the_consoles_own_pass_does(home, retries, monkeypatch):
+    import argparse
+
+    from core.cli import memory as cli_mod
+
+    conn, hostd, tmp_path = home
+    client = _health(tmp_path, monkeypatch)
+    hostd.on(PATH, httpx2.Response(503, json={"error": "the model is loading"}))
+    embed_mod._pass()
+    retries[0].fn()
+    assert _memory_search_row(client)["state"] == "warn" and _receipts(conn) == ["failed"]
+    hostd.on(PATH, by_meaning)
+    assert cli_mod._memory_reindex(argparse.Namespace(force=False), conn) == 0
+    assert _receipts(conn) == ["failed", "ok"] and _memory_search_row(client)["state"] == "ok"
+    assert cli_mod._memory_reindex(argparse.Namespace(force=True), conn) == 0
+    assert _receipts(conn) == ["failed", "ok"], "a foreground pass after a working one writes nothing more"
+
+
+def test_a_pass_that_works_gives_the_retry_back_for_the_next_failure(home, retries):
+    conn, hostd, _ = home
+    hostd.on(PATH, httpx2.Response(503, json={"error": "down"}))
+    embed_mod._pass()
+    hostd.on(PATH, by_meaning)
+    embed_mod._pass()
+    hostd.on(PATH, httpx2.Response(503, json={"error": "down"}))
+    embed_mod._pass()
+    assert len(retries) == 2
+
+
+def test_a_refusal_with_a_json_body_reads_as_its_words():
+    from core.memory.adapters import embedder
+
+    plain = embedder._plain
+    assert plain(RuntimeError('the provider answered 502: {"detail":"ollama-local could not be reached."}')) == "the provider answered 502: ollama-local could not be reached."
+    assert plain(RuntimeError('the provider answered 404: {"error": {"message": "model not found"}}')) == "the provider answered 404: model not found"
+    assert plain(RuntimeError("the provider answered 502: not json {")) == "the provider answered 502: not json {"
+    assert plain(RuntimeError("hostd did not answer")) == "hostd did not answer"
+    assert plain(RuntimeError('refused: {"other": 1}')) == 'refused: {"other": 1}'

@@ -499,7 +499,7 @@ def test_a_new_host_files_a_card_and_writes_nothing_until_it_is_tapped(updating,
 
     reply = tap(updating, done["card_id"])
 
-    assert reply.status_code == 200 and reply.json()["status"] == "installed" and "widgets is updated" in reply.json()["output"]
+    assert reply.status_code == 200 and reply.json()["status"] == "installed" and reply.json()["output"].startswith("Each tool is where you had put it.")
     now = stored()
     assert now.spec.egress == ("api.widgets.example", "cdn.widgets.example") and now.spec.identity.version == "1.1"
     assert dict(now.settings.tools) == dict(before.settings.tools), "the owner's positions are carried across the tap"

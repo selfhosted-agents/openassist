@@ -71,7 +71,7 @@ def test_the_word_for_what_it_cost_is_the_gates_own_for_each_kind_of_endpoint(fa
 @pytest.mark.parametrize("slug,model,kwargs,said", [
     ("openai", PRICED, {}, "was not established"),                        # a metered call with no budget established
     ("openai", PRICED, {"contained": True, "budget_remaining_usd": 10.0}, "pinned to this machine"),
-    ("openai", "some-model-nobody-priced", {"budget_remaining_usd": 10.0}, "pricebook"),
+    ("openai", "some-model-nobody-priced", {"budget_remaining_usd": 10.0}, "has no price for"),
     ("custom", "m", {}, "has no endpoint"),
 ])
 def test_a_call_the_gate_refuses_sends_nothing_and_says_why(fake_hostd, slug, model, kwargs, said):

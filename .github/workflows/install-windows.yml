@@ -1,0 +1,60 @@
+# `install.sh` under Git Bash on a hosted Windows runner. OpenAssist runs on Windows only inside WSL2, so what Git Bash must do
+# is stop before it changes anything, name WSL2 and link the install page's Windows section, not tell the owner to install
+# Docker Engine. Both ways an owner starts it are run: `bash install.sh`, and the one-liner's pipe into bash.
+# A hosted Windows runner has no WSL2 and cannot run Linux containers, so this is all it can show: a full Windows walk is a
+# manual check before each minor release (docs/maintainers/releasing.md).
+# Runs only for a pull request that changes `install.sh` or this file (the paths below), so it is no required check. Hosted
+# `windows-latest`, read-only token, no secret (docs/maintainers/README.md, "Where checks run").
+name: install-windows
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'install.sh'
+      - '.github/workflows/install-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per ref; a pull request pushed twice in a row only needs its latest.
+  group: install-windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  git-bash:
+    name: install.sh in Git Bash
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # `shell: bash` on a Windows runner is Git Bash (the default there is PowerShell).
+      - name: install.sh stops, names WSL2 and changes nothing
+        shell: bash
+        run: |
+          uname -s
+          case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) echo "this runner is not Git Bash"; exit 1 ;; esac
+          check() {
+            local how="$1" rc=0 out
+            # "$BASH" is the Git Bash running this step: a bare `bash` on a Windows runner can be WSL's launcher.
+            if [ "$how" = file ]; then out="$("$BASH" install.sh 2>&1)" || rc=$?
+            else out="$("$BASH" < install.sh 2>&1)" || rc=$?; fi
+            printf '%s\n' "--- $how (exit $rc)" "$out"
+            [ "$rc" -eq 1 ] || { echo "expected exit 1"; exit 1; }
+            grep -q 'Git Bash on Windows' <<< "$out" || { echo "the message does not say this is Git Bash"; exit 1; }
+            grep -q 'WSL2' <<< "$out" || { echo "the message does not name WSL2"; exit 1; }
+            grep -q 'get-started/install/#on-windows-community-tested' <<< "$out" || { echo "the message has no link to the Windows steps"; exit 1; }
+            if grep -q 'Docker' <<< "$out"; then echo "it still talks about Docker, the Linux advice"; exit 1; fi
+          }
+          check file
+          check piped
+          [ ! -e "$HOME/.openassist" ] || { echo "it wrote ~/.openassist"; exit 1; }
+          [ ! -e "$HOME/openassist" ] || { echo "it wrote ~/openassist"; exit 1; }
+          [ -z "$(git status --porcelain)" ] || { echo "it changed the checkout"; git status --porcelain; exit 1; }

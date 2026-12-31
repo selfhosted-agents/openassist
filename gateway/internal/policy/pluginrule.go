@@ -131,6 +131,12 @@ func pluginLevers(d effects.Declaration) []string {
 	return out
 }
 
+// heldAtAsk reports whether this call's tool is one its connector's spec holds at Ask for good: every tool that sends to people, and the ones the checked list holds.
+// Its card is Allow once and Deny. No tap on it writes a grant (acceptTap), and no earlier grant covers it (alreadyGrantedForRun), a run's or a chat's, so each call asks.
+func (r *request) heldAtAsk() bool {
+	return r.plugin != nil && r.plugin.askOnly
+}
+
 // postureYields reports whether the position the owner gave this plugin tool sets the direction rule aside: Allow is the owner's
 // yes to the tool, and Ask is a card the owner will see, whatever the pause. Off never gets this far.
 func (r *request) postureYields() bool {

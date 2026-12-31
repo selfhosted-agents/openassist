@@ -16,7 +16,7 @@ from core.runs import notices
 from core.jobs.scheduler import honest
 from core.security import jobledger
 
-__all__ = ["BUDGET_SLACK_S", "budget_s", "claim", "finish", "finish_running", "record_failed", "record_skip", "state_of", "recent", "running_rows",
+__all__ = ["BUDGET_SLACK_S", "budget_s", "claim", "finish", "finish_running", "record_failed", "record_ok", "record_skip", "state_of", "recent", "running_rows",
            "pending_count", "start_now"]
 
 #: What an occurrence is given beyond its attempts' own wall clocks: the sentinel's asks (`daemon.MINT_RETRY_WAITS_S`) and the row's writes.
@@ -303,6 +303,22 @@ def record_failed(conn: sqlite3.Connection, job: str, reason: str, *, trace_id: 
                 "status, attempt, reason) VALUES (?, ?, ?, ?, ?, 'failed', 1, ?)",
                 (job, at, at, at, trace_id, reason))
             _told(conn, "id = ?", cursor.lastrowid)
+        return int(cursor.lastrowid)
+    except sqlite3.IntegrityError:
+        return None
+
+
+def record_ok(conn: sqlite3.Connection, job: str, reason: str, *, trace_id: str) -> int | None:
+    """A run the clock never claimed that worked, written as the occurrence it was: what ends a `record_failed` row's reading as the job's last word (the memory-search check
+    reads the newest row). Stamped after the job's newest row, so it is always the one read."""
+    newest = conn.execute("SELECT MAX(scheduled_for) FROM job_runs WHERE job = ?", (job,)).fetchone()[0] or 0
+    at = max(now_ms(), int(newest) + 1)
+    try:
+        with conn:
+            cursor = conn.execute(
+                "INSERT INTO job_runs (job, scheduled_for, started_ts, finished_ts, trace_id, "
+                "status, attempt, reason) VALUES (?, ?, ?, ?, ?, 'ok', 1, ?)",
+                (job, at, at, at, trace_id, reason))
         return int(cursor.lastrowid)
     except sqlite3.IntegrityError:
         return None

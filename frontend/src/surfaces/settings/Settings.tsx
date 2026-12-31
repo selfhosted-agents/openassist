@@ -48,7 +48,8 @@ import { useSave } from "./saved";
 import Security from "./Security";
 import { Setup } from "./Setup";
 import { DefaultModeItem, SlotsItem } from "./AssistantLevers";
-import { SignOutItem, TimezoneItem, TZ_KEY } from "./You";
+import { SignOutItem, TimezoneItem } from "./You";
+import { TZ_KEY } from "../../kernel/lib/zone";
 
 /* A TAB IS 32px TO LOOK AT AND 44 TO TOUCH on a phone: the link is the 44px box and the lit or hovered pill is drawn 32 high behind the words, so the strip looks as it did. */
 const TAB = "relative isolate whitespace-nowrap px-2.5 py-1.5 text-ui font-medium text-fg-dim no-underline before:absolute before:inset-x-0 before:inset-y-0 before:-z-10 before:rounded-sm before:content-[''] "

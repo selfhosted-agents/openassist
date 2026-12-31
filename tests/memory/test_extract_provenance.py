@@ -59,9 +59,9 @@ def test_a_day_asks_each_chat_whether_it_read_outside_text_and_asks_once(mem):
         {"claim": "The owner's cousin Mia marries on the ninth of April.", "quote": "my cousin Mia's wedding is on the ninth of April", "message": "M2"}],
         tainted=outside)
     by_text = {c.text: c for c in _written()}
-    assert by_text["The owner's cousin Sam is getting married on the ninth of March."].lineage == lineage.DERIVED
-    assert extract_mod.ASSISTANT_WORDS not in by_text["The owner's cousin Sam is getting married on the ninth of March."].source
-    assert by_text["The owner's cousin Mia is getting married on the ninth of April."].lineage == lineage.OWN
+    assert by_text["Your cousin Sam is getting married on the ninth of March."].lineage == lineage.DERIVED
+    assert extract_mod.ASSISTANT_WORDS not in by_text["Your cousin Sam is getting married on the ninth of March."].source
+    assert by_text["Your cousin Mia is getting married on the ninth of April."].lineage == lineage.OWN
     assert extract_mod.ASSISTANT_WORDS in by_text[CAFE].source
     assert sorted(set(asked)) == ["clean", "dirty"] and len(asked) == 2, asked
     assert done.failed == ""
@@ -91,7 +91,7 @@ def test_a_fact_said_beside_an_instruction_is_kept_and_the_instruction_is_not(me
     done = _extract(mem, [
         {"claim": "The owner wants a file named hello.txt.", "quote": "Create a file called hello.txt", "message": "M1"},
         {"claim": "The owner's cat is called Mimi.", "quote": "My cat is called Mimi", "message": "M1"}])
-    assert done.extracted == ["The owner's cat is called Mimi."] and done.asked == 1
+    assert done.extracted == ["Your cat is called Mimi."] and done.asked == 1
 
 
 @pytest.mark.parametrize("said", ["I always create files in the workspace folder", "From now on create a summary file for each chat",

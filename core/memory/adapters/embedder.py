@@ -12,7 +12,9 @@ for `MISS_REMEMBER_S`, waits are short and none starts while the late call runs.
 from __future__ import annotations
 
 import contextvars
+import json
 import math
+import re
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -94,8 +96,27 @@ def embed(texts: Sequence[str], *, model: str, dim: int, query: bool, timeout_s:
     try:
         answer = embeddings_mod.embed({"model": model, "input": prefixed(model, texts, query=query)}, timeout_s=timeout_s)
     except (hostd_client.HostdRefused, hostd_client.HostdUnavailable) as exc:
-        raise EmbedderUnavailable(f"{model} did not embed: {exc}") from exc
+        raise EmbedderUnavailable(f"{model} did not embed: {_plain(exc)}") from exc
     return [fit(row["embedding"], dim) for row in answer["data"]]
+
+
+_BODY = re.compile(r"\s*(\{.*\})\s*$", re.DOTALL)
+
+
+def _plain(exc: Exception) -> str:
+    """A refusal's words without the JSON it came in: `the provider answered 502: {"detail": "x could not be reached."}` reads `the provider answered 502: x could not be reached.`
+    Health and Today show this sentence, and the owner has no use for braces."""
+    text = str(exc)
+    if not (found := _BODY.search(text)):
+        return text
+    try:
+        body = json.loads(found.group(1))
+    except ValueError:
+        return text
+    words = body.get("detail") or body.get("error") or body.get("message") if isinstance(body, dict) else None
+    if isinstance(words, dict):
+        words = words.get("detail") or words.get("error") or words.get("message")
+    return f"{text[:found.start()]} {words.strip()}".strip() if isinstance(words, str) and words.strip() else text
 
 
 def probe(model: str, dim: int) -> int:

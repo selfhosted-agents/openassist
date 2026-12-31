@@ -175,7 +175,7 @@ def test_a_packages_card_says_its_host_is_the_taps_to_admit_for_its_room_alone_w
 def test_the_tap_on_a_package_admits_its_hosts_for_its_room_and_adds_none_to_anything_the_agent_may_reach(api, world, sentinel, tmp_path):
     world.admitted = []
     body = tap(api, card_of(api, package(world))).json()
-    assert body["status"] == "installed" and "gadgets is installed" in body["output"]
+    assert body["status"] == "installed" and "gadgets" not in body["output"], "the card's page names it once, by its title: the result never says it again under its slug"
     assert "It is ready to use." in body["output"] and "It is off" not in body["output"]
     assert policystore.files().read("gadgets").spec.egress == ("api.gadgets.example",), "its host is in its own sealed spec, which the sentinel reads for its room"
     assert sentinel.asked == [("gadgets",)]

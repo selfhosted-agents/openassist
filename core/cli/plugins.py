@@ -231,7 +231,7 @@ def _install(name: str, args: argparse.Namespace, bearer: str, source: str = "")
         raise
     if done.get("status") != "installed":
         raise _Refused(str(done.get("output") or f"approving the card did not install {name}"))
-    _say(str(done.get("output", "")))
+    _say(f"{name} is installed. {done.get('output') or ''}".strip())      # the console's line no longer names the plugin: the card's page does, and this has no page
     for flow in done.get("connect") or ():
         if flow.get("url"):
             _say(f"Connect {flow.get('name')}: {flow['url']}")

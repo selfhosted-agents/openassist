@@ -630,3 +630,60 @@ def test_a_search_naming_a_plugin_and_a_word_only_some_of_its_tools_hold_still_l
     loaded: list[str] = []
     shelf.answer(["read file from my vault"], lambda wire: loaded.append(wire) or "loaded")
     assert "mcp__obsidian__read_note" in loaded, loaded
+
+
+class _NoBroker:
+    """Nothing is started: offering tools reads the store and never a room."""
+
+    def __getattr__(self, name):
+        raise AssertionError(f"a room was asked for ({name}) while only offering tools")
+
+
+def shipped_run(tmp_path, *, mode: str) -> mcptools.Attached:
+    """A deferred run over the shipped Browser, Documents and Filesystem connectors as the first ten minutes installs them, Filesystem given `/mnt/projects` in `mode`."""
+    from core.plugins.adapters.policystore import PolicyStore
+    from core.plugins.domain import entryspec, origin
+    from core.plugins.domain.settings import Settings
+    from tests.plugins.labfile import EXAMPLE
+    from tests.plugins.shipped_store import CLOSURE, FOLDERS, VECTORS, tools_of
+
+    folders = {**FOLDERS, "filesystem": [{"path": "/mnt/projects", "host_dir": "/Users/example/projects", "mode": mode}]}
+    store = PolicyStore(tmp_path)
+    for name in ("browser", "documents", "filesystem"):
+        listed = checked.load(lab=EXAMPLE)[name]
+        tools = tools_of(VECTORS[name])
+        spec, shown = entryspec.propose(listed.entry, listed.source_digest, tools, CLOSURE, listed.entry.tier, origin.of(f"checked:{name}"))
+        store.install(spec, tools, Settings.from_dict({"tools": {effect.name: effect.default.value for effect in shown}, "tier_override": None, "runtime": None,
+                                                       "files": folders[name]}), rev=None)
+    held = mcptools.attach(store=store, broker=_NoBroker())
+    held.defer([], window=200_000)
+    return held
+
+
+def test_the_shipped_example_ask_to_create_a_file_is_offered_its_write_with_browser_documents_and_filesystem_installed(tmp_path):
+    """#115: above fifteen connector tools a folder connector showed only its three reads, so "Create todo.txt in my Projects folder ..." (Filesystem's own example ask)
+    reached a model that was never shown `write_file`, and the model said it had made the file."""
+    held = shipped_run(tmp_path, mode="rw")
+    assert names(held)[0] == mcptools.SEARCH, "the run is held back behind a search: 15 or more tools"
+    pins = names(held)[1:]
+    assert [pin.split("__")[1].split("_")[0] for pin in pins] == ["list", "search", "read", "write"] and pins[-1] == "filesystem__write_file" and len(pins) == 4, (
+        f"the reads that `ls`, `find` and `cat` would have done, and the one write the example ask needs, in the same place every run: {pins}")
+    assert "browser__browser_navigate" not in json.dumps(held.specs) and "documents__convert_to_markdown" not in json.dumps(held.specs), "no other connector pins anything"
+    assert "write_file" in json.dumps(held.specs[0]), "and every other write is still found in the catalogue or by its name"
+
+
+def test_a_folder_the_owner_gave_read_only_pins_no_write(tmp_path):
+    held = shipped_run(tmp_path, mode="ro")
+    assert [pin.split("__")[1].split("_")[0] for pin in names(held)[1:]] == ["list", "search", "read"], "a write there is refused, so it earns no pin"
+
+
+def test_the_write_pin_is_the_first_write_named_write_else_create_and_never_a_deprecated_one():
+    plain = [discovery.Tool(f"mcp__fs__{name}", "fs", name, f"{name}", (), read, not read) for name, read in
+             (("list_dir", True), ("search_in", True), ("read_it", True), ("move_it", False), ("create_dir", False), ("write_it", False), ("write_more", False))]
+    assert discovery.pinned([], plain, folders={"fs"}, writable={"fs"})[0][-1] == "mcp__fs__write_it", "the first named write"
+    assert discovery.pinned([], plain[:5], folders={"fs"}, writable={"fs"})[0][-1] == "mcp__fs__create_dir", "else the first named create"
+    assert discovery.pinned([], plain[:4], folders={"fs"}, writable={"fs"})[0] == [t.wire for t in plain[:3]], "else none: a move is found by a search"
+    old = [*plain[:3], discovery.Tool("mcp__fs__write_old", "fs", "write_old", "Write. DEPRECATED: use write_it.", (), False, True), plain[5]]
+    assert discovery.pinned([], old, folders={"fs"}, writable={"fs"})[0][-1] == "mcp__fs__write_it"
+    assert discovery.pinned([], plain, folders={"fs"})[0] == [t.wire for t in plain[:3]], "a plugin whose folders are not writable pins no write"
+    assert discovery.pinned([], plain, folders=set(), writable={"fs"}) == ([], []), "and a plugin that holds no folder pins nothing"

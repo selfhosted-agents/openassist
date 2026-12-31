@@ -40,7 +40,8 @@ export function ProviderSheet({ row, word, listing, ids, chain, onChain, onClose
   const [url, setUrl] = useState(row.base_url ?? "");
   const moved = local && url.trim() !== "" && url.trim() !== (row.base_url ?? "").trim();
   const [key, setKey] = useState("");
-  const [free, setFree] = useState(Boolean(row.granted?.free));
+  /* A subscription bridge is the owner's own flat-rate subscription: no price per call, so its form starts with Free ticked until an address was granted without it. */
+  const [free, setFree] = useState(row.granted ? Boolean(row.granted.free) : row.slug === "bridge");
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [said, setSaid] = useState<string | null>(null);

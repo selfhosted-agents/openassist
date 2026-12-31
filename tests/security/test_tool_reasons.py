@@ -170,7 +170,7 @@ def test_an_in_process_tool_called_without_its_argument_says_malformed_call(monk
         pytest.param("create_standing_task", {}, False, "malformed_call",
                      "needs the instructions", id="create_task_missing_instructions"),
         pytest.param("create_standing_task",
-                     {"instructions": "Say what changed.", "name": "Not Valid!"},
+                     {"instructions": "Say what changed.", "name": "!!!"},
                      False, "not_run", "Refused:", id="create_task_task_refused"),
         pytest.param("set_setting",
                      {"key": "caps.metered_budget_usd_per_day", "value": "not a number"},

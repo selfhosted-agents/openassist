@@ -36,10 +36,14 @@ esac
     script.chmod(0o755)
 
 
-def _install(tmp_path: Path, *args: str, cwd: Path | None = None, **env: str) -> subprocess.CompletedProcess:
-    """Run a copy of install.sh that sits outside any checkout, so only the cwd or OPENASSIST_DIR can name one."""
+def _install(tmp_path: Path, *args: str, cwd: Path | None = None, proc_version: Path | None = None, **env: str) -> subprocess.CompletedProcess:
+    """Run a copy of install.sh that sits outside any checkout, so only the cwd or OPENASSIST_DIR can name one.
+    `proc_version` is a stand-in for the kernel's `/proc/version`, which the copy reads instead."""
     copy = tmp_path / "install.sh"
-    shutil.copy(REPO / "install.sh", copy)
+    if proc_version is None:
+        shutil.copy(REPO / "install.sh", copy)
+    else:
+        copy.write_text((REPO / "install.sh").read_text(encoding="utf-8").replace("/proc/version", str(proc_version)), encoding="utf-8")
     path = f"{tmp_path / 'bin'}:/usr/bin:/bin:/usr/sbin:/sbin"
     return subprocess.run(["bash", str(copy), *args], cwd=cwd or tmp_path, capture_output=True, text=True, check=False,
                           env={"PATH": path, "HOME": str(tmp_path), **env})
@@ -168,6 +172,39 @@ def test_the_install_settles_the_group_the_host_address_and_the_bridge_before_th
     assert 'OPENASSIST_OLLAMA_BIND_IP: "${OPENASSIST_OLLAMA_BIND_IP:-}"' in compose, "the console reads it from its environment"
 
 
+def _stdout_is(tmp_path: Path, call: str, *, terminal: bool) -> str:
+    """`call` run in install.sh sourced, with its stdout a terminal (a pty) or a pipe, and what it printed."""
+    argv = ["bash", "-c", f'source "$1"; {call}', "oa-test", str(REPO / "install.sh")]
+    env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(tmp_path)}
+    if not terminal:
+        return subprocess.run(argv, capture_output=True, text=True, check=True, env=env).stdout
+    import pty
+    try:
+        master, slave = pty.openpty()
+    except OSError:
+        pytest.skip("this machine hands out no pty")
+    try:
+        subprocess.run(argv, stdout=slave, check=True, env=env)
+        return os.read(master, 4096).decode()            # read with the slave still open: closing it first drops what was written
+    finally:
+        os.close(master)
+        os.close(slave)
+
+
+def test_compose_is_asked_for_no_progress_only_when_stdout_is_not_a_terminal(tmp_path):
+    """A pipe or a log file gets one line per layer; a person at a terminal keeps the live progress. Asked once at load, since inside `$(...)` fd 1 is never a terminal."""
+    show = 'echo "pull=[$(quiet_pull)] up=[$(quiet_up)]"'
+    assert _stdout_is(tmp_path, show, terminal=False).strip() == "pull=[--quiet] up=[COMPOSE_PROGRESS=quiet]"
+    assert _stdout_is(tmp_path, show, terminal=True).strip() == "pull=[] up=[]"
+
+
+def test_the_release_pull_and_the_start_carry_those_words_and_the_build_does_not():
+    text = (REPO / "install.sh").read_text(encoding="utf-8")
+    assert "docker compose pull console sentinel smokescreen $(quiet_pull)" in text
+    assert text.count("env $(quiet_up) docker compose up -d --remove-orphans --wait --wait-timeout 600") == 2, "the first start and the update's"
+    assert "quiet_pull" not in text[text.index("build_images() {"):text.index("quiet_pull() {")], "a build's output is what a failed build is read from"
+
+
 def _note_ollama(tmp_path: Path, *, curl: str | None, env_line: str = "", **env: str):
     """`note_ollama` alone: install.sh sourced, with a `curl` shim standing in for the host's Ollama. With `curl=None` the PATH holds only `grep` and `cut`."""
     fakes = tmp_path / "bin"
@@ -277,6 +314,73 @@ def test_no_address_but_the_bridges_is_kept_and_a_stale_one_goes(tmp_path, where
     host = "192.168.1.20" if "gateways" in where else "172.17.0.1"
     done, env = _settle_bridge(tmp_path, env=f"OPENASSIST_MACHINE_HOST_IP={host}\nOPENASSIST_OLLAMA_BIND_IP=172.17.0.1\nOTHER=1\n", **where)
     assert env == f"OPENASSIST_MACHINE_HOST_IP={host}\nOTHER=1\n", env
+
+
+def _settle_tz(tmp_path: Path, *, link: str | None = None, timezone_file: str | None = None, env_line: str = "", **env: str):
+    """`settle_tz` alone: install.sh sourced, with a stand-in `/etc/localtime` (a link to `link`) and `/etc/timezone` (holding `timezone_file`); `.env` after it, and what it said."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    repo = tmp_path / "repo"
+    repo.mkdir(exist_ok=True)
+    if env_line:
+        (repo / ".env").write_text(env_line + "\n", encoding="utf-8")
+    localtime, timezone = tmp_path / "localtime", tmp_path / "timezone"
+    if link is not None:
+        localtime.symlink_to(link)
+    if timezone_file is not None:
+        timezone.write_text(timezone_file, encoding="utf-8")
+    done = subprocess.run(["bash", "-c", 'source "$1"; settle_tz "$2" "$3" "$4"', "oa-test", str(REPO / "install.sh"), str(repo), str(localtime), str(timezone)],
+                          capture_output=True, text=True, check=False, env={"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(tmp_path), **env})
+    return done, (repo / ".env").read_text(encoding="utf-8") if (repo / ".env").exists() else ""
+
+
+@pytest.mark.parametrize("link, zone", [
+    ("/usr/share/zoneinfo/Europe/Berlin", "Europe/Berlin"),                          # Linux with systemd
+    ("/var/db/timezone/zoneinfo/America/Los_Angeles", "America/Los_Angeles"),        # macOS
+    ("../usr/share/zoneinfo/Asia/Tokyo", "Asia/Tokyo"),                              # a relative link
+    ("/usr/share/zoneinfo/posix/Europe/London", "Europe/London"),
+    ("/usr/share/zoneinfo/America/Argentina/Salta", "America/Argentina/Salta"),
+    ("/usr/share/zoneinfo/UTC", "UTC")])
+def test_the_install_writes_the_zone_this_machines_clock_links_to_so_a_new_task_runs_on_the_owners_hour(tmp_path, link, zone):
+    done, env = _settle_tz(tmp_path, link=link)
+    assert done.returncode == 0, done.stderr
+    assert env == f"OPENASSIST_TZ={zone}\n" and f"time zone for new tasks: {zone} (written to .env" in done.stdout
+
+
+def test_a_machine_with_only_a_timezone_file_gives_its_first_line(tmp_path):
+    done, env = _settle_tz(tmp_path, timezone_file="Europe/Berlin\nignored\n")
+    assert env == "OPENASSIST_TZ=Europe/Berlin\n" and done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize("what", [
+    {}, {"timezone_file": ""}, {"timezone_file": "not a zone\n"}, {"timezone_file": "$(touch pwned)/x\n"}, {"link": "/usr/share/zoneinfo/Bad;Zone/X"},
+    {"link": "/somewhere/else"}, {"timezone_file": "Local time zone must be set--see zic manual page\n"}])
+def test_a_zone_the_machine_does_not_say_is_one_line_and_never_fails_the_install_or_touches_env(tmp_path, what):
+    done, env = _settle_tz(tmp_path, env_line="OTHER=1", **what)
+    assert done.returncode == 0 and done.stderr == "", (done.stdout, done.stderr)
+    assert env == "OTHER=1\n" and "could not be read" in done.stdout and not (tmp_path / "pwned").exists()
+
+
+def test_a_zone_already_in_env_is_kept_and_a_second_run_writes_nothing(tmp_path):
+    done, env = _settle_tz(tmp_path / "kept", link="/usr/share/zoneinfo/Europe/Berlin", env_line="OPENASSIST_TZ=Asia/Tokyo")
+    assert env == "OPENASSIST_TZ=Asia/Tokyo\n" and "Asia/Tokyo (from .env)" in done.stdout
+    first, written = _settle_tz(tmp_path / "fresh", link="/usr/share/zoneinfo/Europe/Berlin")
+    again, second = _settle_tz(tmp_path / "fresh", env_line=written.strip())
+    assert first.returncode == again.returncode == 0 and second == written == "OPENASSIST_TZ=Europe/Berlin\n"
+
+
+def test_a_zone_the_owner_names_in_the_environment_replaces_the_one_in_env_and_a_bad_name_is_refused_in_a_warning(tmp_path):
+    done, env = _settle_tz(tmp_path / "named", env_line="OPENASSIST_TZ=Asia/Tokyo\nOTHER=1", OPENASSIST_TZ="Europe/London")
+    assert env == "OTHER=1\nOPENASSIST_TZ=Europe/London\n" and done.returncode == 0, done.stderr
+    bad, kept = _settle_tz(tmp_path / "bad", env_line="OTHER=1", OPENASSIST_TZ="Mars Olympus")
+    assert bad.returncode == 0 and kept == "OTHER=1\n" and "is not a time zone name" in bad.stderr
+
+
+def test_the_install_settles_the_zone_after_the_bearers_and_before_the_stack_starts_and_compose_hands_it_to_the_console_and_the_agent():
+    text = (REPO / "install.sh").read_text(encoding="utf-8")
+    main = text[text.index("main() {"):]
+    assert main.index("mint first") < main.index('settle_tz "$repo"') < main.index("docker compose up -d --remove-orphans --wait")
+    compose = (REPO / "docker-compose.yml").read_text(encoding="utf-8")
+    assert compose.count('OPENASSIST_TZ: "${OPENASSIST_TZ:-}"') == 2, "the console (tasks, the day) and the agent (its clock) both read it"
 
 
 def _mint(tmp_path: Path) -> subprocess.CompletedProcess:
@@ -635,3 +739,97 @@ def test_the_doctor_names_the_project_env_names(tmp_path, monkeypatch):
     monkeypatch.delenv("COMPOSE_PROJECT_NAME")
     (tmp_path / ".env").unlink()
     assert doctor._project(doctor.Probe(repo=tmp_path)) == "openassist"
+
+
+#: What `uname -s` says in Git Bash, MSYS2 and Cygwin on Windows 10.
+_WINDOWS_SHELLS = ["MINGW64_NT-10.0-19045", "MINGW32_NT-10.0-19045", "MSYS_NT-10.0-19045", "CYGWIN_NT-10.0-19045"]
+#: A kernel's `/proc/version`: WSL2's, WSL1's (a capital M), a Linux distribution's, and a Raspberry Pi's.
+_WSL2_KERNEL = "Linux version 5.15.153.1-microsoft-standard-WSL2 (root@1c602f52c2e4) (gcc (GCC) 11.2.0) #1 SMP Fri Mar 29 23:14:13 UTC 2024"
+_WSL1_KERNEL = "Linux version 4.4.0-19041-Microsoft (builder@example.com) (gcc version 5.4.0 (GCC) ) #1237-Microsoft Sat Sep 11 14:32:00 PST 2021"
+_PLAIN_KERNEL = "Linux version 6.8.0-45-generic (buildd@lcy02-amd64-051) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.2.0-23ubuntu4) 13.2.0) #45-Ubuntu SMP"
+
+
+def _fake_windows_shell(tmp_path: Path, uname: str) -> Path:
+    """A `uname` that says Git Bash, and a `docker` that records that it ran: nothing may ask Docker, or write anything, in Git Bash."""
+    ran = tmp_path / "docker-ran"
+    _shims(tmp_path / "bin", {"uname": f"echo {uname}", "docker": f'echo "$*" >> "{ran}"; exit 99'})
+    return ran
+
+
+@pytest.mark.parametrize("uname", _WINDOWS_SHELLS)
+def test_git_bash_stops_before_anything_and_points_to_wsl2_not_to_docker_engine(tmp_path, uname):
+    ran = _fake_windows_shell(tmp_path, uname)
+    done = _install(tmp_path)
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "Git Bash on Windows" in done.stderr and "WSL2" in done.stderr and "wsl --install" in done.stderr
+    assert "get-started/install/#on-windows-community-tested" in done.stderr
+    assert "Docker Engine" not in done.stdout + done.stderr, "the Linux advice for a machine that cannot run it"
+    assert done.stdout == "" and not ran.exists(), "it stops before it checks Docker or prints a step"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["bin", "install.sh"], "and before it writes anything"
+
+
+@pytest.mark.parametrize("args", [("doctor",), ("update",), ("logs",), ("--help",)])
+def test_git_bash_stops_every_command_not_only_the_install(tmp_path, args):
+    ran = _fake_windows_shell(tmp_path, "MINGW64_NT-10.0-19045")
+    done = _install(tmp_path, *args)
+    assert done.returncode == 1 and "runs inside WSL2" in done.stderr and not ran.exists(), done.stdout + done.stderr
+
+
+def test_linux_and_a_mac_are_not_taken_for_git_bash(tmp_path):
+    for uname in ("Linux", "Darwin"):
+        _shims(tmp_path / "bin", {"uname": f"echo {uname}"})
+        _fake_docker(tmp_path / "bin", info_rc=1, info_err="Cannot connect to the Docker daemon")
+        done = _install(tmp_path)
+        assert done.returncode == 1 and "Docker is not running" in done.stderr and "WSL2" not in done.stderr, (uname, done.stderr)
+
+
+def test_the_docs_link_the_installer_prints_is_a_heading_of_the_install_page():
+    """The installer's link ends at the install page's Windows section: a renamed heading would send the reader to the top of the page."""
+    text = (REPO / "install.sh").read_text(encoding="utf-8")
+    url = next(line.split('"')[1] for line in text.splitlines() if line.startswith("WINDOWS_DOCS="))
+    page, anchor = url.removeprefix("https://selfhosted-agents.github.io/openassist/").split("#")
+    assert page == "get-started/install/"
+    assert "## On Windows (community-tested)" in (REPO / "docs" / "get-started" / "install.md").read_text(encoding="utf-8")
+    assert anchor == "on-windows-community-tested"
+
+
+def _note_wsl(tmp_path: Path, kernel: str | None) -> subprocess.CompletedProcess:
+    """`note_wsl` alone: install.sh sourced, reading a stand-in `/proc/version` (`None`: none at all, as on a Mac)."""
+    version = tmp_path / "proc-version"
+    if kernel is not None:
+        version.write_text(kernel + "\n", encoding="utf-8")
+    return subprocess.run(["bash", "-c", 'source "$1"; note_wsl "$2"', "oa-test", str(REPO / "install.sh"), str(version)],
+                          capture_output=True, text=True, check=False, env={"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(tmp_path)})
+
+
+@pytest.mark.parametrize("kernel", [_WSL2_KERNEL, _WSL1_KERNEL, _WSL2_KERNEL.replace("microsoft", "MICROSOFT")])
+def test_under_wsl_the_install_says_the_idle_shutdown_and_the_ollama_on_windows_once_with_the_link(tmp_path, kernel):
+    done = _note_wsl(tmp_path, kernel)
+    assert done.returncode == 0 and done.stderr == "", done.stderr
+    assert done.stdout.count("NOTE") == 1 and "stops an idle distro, and OpenAssist with it" in done.stdout
+    assert "the containers may not reach an Ollama on Windows" in done.stdout
+    assert done.stdout.count("get-started/install/#on-windows-community-tested") == 1
+
+
+@pytest.mark.parametrize("kernel", [_PLAIN_KERNEL, None])
+def test_off_wsl_there_is_no_note(tmp_path, kernel):
+    done = _note_wsl(tmp_path, kernel)
+    assert done.returncode == 0 and done.stdout == "" and done.stderr == ""
+
+
+def test_the_wsl_note_comes_with_the_install_and_with_no_other_command(tmp_path):
+    """Run whole against a stand-in `/proc/version`: the install prints it once (before Docker is asked), `doctor`, `update` and `logs` print none."""
+    version = tmp_path / "proc-version"
+    version.write_text(_WSL2_KERNEL + "\n", encoding="utf-8")
+    _fake_docker(tmp_path / "bin")
+    installed = _install(tmp_path, proc_version=version)
+    assert installed.returncode == 1, "no checkout to install from: the run ends after its checks"
+    assert installed.stdout.count("this is WSL") == 1 and installed.stdout.index("this is WSL") < installed.stdout.index("Docker engine")
+    for command in ("doctor", "update", "logs"):
+        other = _install(tmp_path, command, proc_version=version)
+        assert "this is WSL" not in other.stdout + other.stderr, command
+    off = tmp_path / "plain"
+    off.mkdir()
+    (off / "proc-version").write_text(_PLAIN_KERNEL + "\n", encoding="utf-8")
+    assert "this is WSL" not in _install(tmp_path, proc_version=off / "proc-version").stdout
+

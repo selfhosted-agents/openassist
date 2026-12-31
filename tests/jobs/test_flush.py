@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 
 import pytest
 
@@ -60,6 +61,12 @@ def _flush(conn, model):
 
 def _today():
     return folder.claims(folder.daily_path(folder.today()))
+
+
+def _day_written(conn, session):
+    """The owner's day the conversation was written on, which is not `folder.today()` in the half hour after midnight: a message 30 minutes old is yesterday's."""
+    (first,) = conn.execute("SELECT MIN(created_ms) FROM messages WHERE session_id = ?", (session,)).fetchone()
+    return folder.today(datetime.fromtimestamp(first / 1000, UTC))
 
 
 def test_a_quiet_conversation_is_due_and_a_busy_one_is_not(mem):
@@ -260,8 +267,9 @@ def test_the_nights_extraction_asks_each_chat_whether_it_read_a_page_as_the_flus
                 "VALUES (?, 's', 'dirty', 'a page')", (cur.lastrowid,))
     mem.commit()
     use_job_model(monkeypatch, _answer())
-    builtin.curate_now(mem, day=folder.today(), attended=False)
-    (claim,) = _today()
+    day = _day_written(mem, "T")
+    builtin.curate_now(mem, day=day, attended=False)
+    (claim,) = folder.claims(folder.daily_path(day))
     assert claim.lineage == lineage.DERIVED
 
 

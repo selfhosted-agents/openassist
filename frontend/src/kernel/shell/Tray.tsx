@@ -32,6 +32,7 @@ import { DockPill } from "../ui/DockPill";
 import { Kbd } from "../ui/Kbd";
 import { Mark } from "../ui/Mark";
 import { NowLine } from "../ui/NowLine";
+import { chordLabel } from "./chordLabel";
 import { MarkLive } from "./MarkLive";
 import { useHotkey } from "./hotkeys";
 
@@ -184,11 +185,11 @@ export default function Tray() {
   /* THE PILL, ONCE. It renders either portalled into the rail's foot or, with no mount,
      in the old fixed corner — one element, two homes. */
   const pill = (
-    <DockPill expanded={open} onClick={toggle} title="What is running (⌘J)" label={name}>
+    <DockPill expanded={open} onClick={toggle} title={`What is running (${chordLabel("J")})`} label={name}>
       <Mark size={18} state={mark.state} beat={beat} />
       {said ? <span className="min-w-0 truncate"><NowLine line={line} /></span> : null}
       {amber ? <i data-testid="tray-dot" className="inline-block h-[0.4375rem] w-[0.4375rem] flex-none rounded-full bg-signal" /> : null}
-      <Kbd>⌘J</Kbd>
+      <Kbd>{chordLabel("J")}</Kbd>
     </DockPill>
   );
   const phoneButton = (

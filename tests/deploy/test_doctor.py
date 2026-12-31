@@ -228,6 +228,43 @@ def test_the_doctor_and_the_console_give_one_ollama_fix():
     assert "usually 172.17.0.1" in doctor.ollama_reach.unreachable("Ollama on this machine"), "no address known: the bridge, said as usual"
 
 
+def test_ollama_on_localhost_only_gets_the_override_as_commands_to_paste_with_the_bridge_address_filled_in():
+    """Under Linux, Ollama answers on this machine and not the vault: the fix ends in the systemd override as bare commands, one per line. No `#` anywhere
+    (an unquoted `#` is an argument to the owner's zsh), no `<placeholder>`, never 0.0.0.0."""
+    answers = {"providers": (0, PROVIDERS.format(key="—")), "network inspect": (0, "10.9.0.1 \n")}
+    r = doctor.check_model(FakeProbe(platform="linux", answers=answers, on_host_ollama=True,
+                                     env={"OPENASSIST_OLLAMA_BIND_IP": "10.9.0.1", "OPENASSIST_EXEC_PUBLIC_KEY": "k"}))
+    head, block = r.fix.split("\nTo paste on this machine:\n")
+    assert head.startswith(doctor.ollama_reach.linux_fix("10.9.0.1"))
+    assert block.splitlines() == [
+        "sudo mkdir -p /etc/systemd/system/ollama.service.d",
+        "printf '[Service]\\nEnvironment=\"OLLAMA_HOST=10.9.0.1:11434\"\\n' | sudo tee /etc/systemd/system/ollama.service.d/openassist.conf",
+        "sudo systemctl daemon-reload",
+        "sudo systemctl restart ollama"]
+    assert "#" not in block and "<" not in block and "0.0.0.0" not in block
+    out = io.StringIO()
+    doctor.run(FakeProbe(platform="linux", answers=answers, on_host_ollama=True, env={"OPENASSIST_OLLAMA_BIND_IP": "10.9.0.1", "OPENASSIST_EXEC_PUBLIC_KEY": "k"}), out)
+    printed = out.getvalue().splitlines()
+    assert any(line.strip() == "sudo systemctl restart ollama" for line in printed), "every command is on a line of its own, indented, with nothing after it"
+
+
+def test_with_no_bridge_address_known_the_fix_prints_no_commands_to_paste_and_a_mac_gets_none():
+    answers = {"providers": (0, PROVIDERS.format(key="—")), "network inspect": (1, "no such network")}
+    r = doctor.check_model(FakeProbe(platform="linux", answers=answers, on_host_ollama=True, env={"OPENASSIST_EXEC_PUBLIC_KEY": "k"}))
+    assert "To paste" not in r.fix and "sudo" not in r.fix.split("sudo systemctl edit ollama")[0]
+    r = doctor.check_model(FakeProbe(platform="darwin", answers=answers, on_host_ollama=True, env={"OPENASSIST_EXEC_PUBLIC_KEY": "k"}))
+    assert "To paste" not in r.fix and "systemctl" not in r.fix
+
+
+@pytest.mark.parametrize("bridge", [None, "", "0.0.0.0", "127.0.0.1", "8.8.8.8", "172.17.0.1; rm -rf ~", "172.17.0.1 && id", "$(id)"])
+def test_the_override_is_never_written_for_an_address_that_is_not_a_private_bridge_one(bridge):
+    assert doctor.ollama_reach.linux_paste(bridge) == []
+
+
+def test_the_override_names_the_port_the_stack_was_told():
+    assert "OLLAMA_HOST=172.17.0.1:11500" in doctor.ollama_reach.linux_paste("172.17.0.1", 11500)[1]
+
+
 def test_the_fix_names_an_address_only_when_it_is_the_docker_bridges():
     """The address in Ollama's fix is the bridge's gateway, and only when `host.docker.internal` means it here: never another (a LAN address a
     host-gateway setting names, say); then the sentence names the bridge without one, as the console does with nothing in its environment."""

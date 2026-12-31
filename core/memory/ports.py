@@ -23,7 +23,7 @@ from core.memory.domain.shapes import (
 )
 from core.memory.domain.cut import cut_on_line
 from core.memory.domain.asks import told as asks_told
-from core.memory.domain.changes import Edit as ChangeEdit, BY_HAND_SOURCE, by_of as change_by, parse as parse_change, run_sentence, sentence as change_sentence
+from core.memory.domain.changes import Edit as ChangeEdit, BY_HAND_SOURCE, IDLE_SOURCE, IDLE_TASK, by_of as change_by, run_by as change_run_by, parse as parse_change, run_sentence, sentence as change_sentence
 from core.memory.domain.claimview import ClaimPage, ClaimView, RosterEntry, Scope, Totals
 from core.memory.domain.claimid import claim_ids, normalise, pins_of
 from core.memory.domain.claimedit import parent_of
@@ -32,7 +32,7 @@ from core.memory.domain import fate
 __all__ = [
     "fate", "claim_ids", "normalise", "pins_of", "parent_of", "MemoryServiceError", "OutsideFolder", "WriteConflict", "NotUTF8", "RevertRefused",
     "SensitiveClaimRefused", "MemoryFileRefused", "SnapshotFailed", "InvalidInput", "HeldNotLive",
-    "HeldNoRoom", "ImportRefused", "BadClaimQuery", "ClaimPage", "ClaimView", "RosterEntry", "Scope", "Totals", "ChangeEdit", "BY_HAND_SOURCE", "change_by", "parse_change",
+    "HeldNoRoom", "ImportRefused", "BadClaimQuery", "ClaimPage", "ClaimView", "RosterEntry", "Scope", "Totals", "ChangeEdit", "BY_HAND_SOURCE", "IDLE_SOURCE", "IDLE_TASK", "change_by", "change_run_by", "parse_change",
     "run_sentence", "change_sentence", "cut_on_line", "asks_told",
     "NoteHit", "ClaimHit", "Claim", "WriteReceipt", "Written",
     "Reverted", "ExtractionSummary", "CurationSummary", "HeldClaim", "HeldDecided",

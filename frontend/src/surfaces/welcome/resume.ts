@@ -40,9 +40,9 @@ export function forgetStep(): void {
   try { window.localStorage.removeItem(STEP_KEY); window.localStorage.removeItem(HERE_KEY); } catch { /* nothing kept, nothing to forget */ }
 }
 
-/** AN ENDPOINT YOU RUN THAT IS NOT SET UP YET IS FINISHED ON MODELS: its address waits on a card, and whether it costs nothing per call is asked there, so the
- *  steps say so and go on rather than half-enrol it. One already set up (`ready`) is tested here like any other. */
-export const endpointLater = (p: { group: string; state: string }): boolean => p.group === "custom" && p.state !== "ready";
+/** AN ENDPOINT YOU RUN THAT IS NOT SET UP YET (its address waits on the owner): the step takes its address, its key and whether it costs nothing per call, and puts the
+ *  card that approves the address in front of the owner, as the Models page does, so setup is finished here. Such a row is offered after the ones that already answer. */
+export const unsetEndpoint = (p: { group: string; state: string }): boolean => p.group === "custom" && p.state !== "ready";
 
 /** THE CHAIN A TESTED MODEL MAKES: it in place of the chain's first model, which is never kept behind it as a fallback (a model picked at setup and then
  *  replaced kept answering when the new one was slow, and the owner never chose it). The backups the owner added after the first model stay where they were;

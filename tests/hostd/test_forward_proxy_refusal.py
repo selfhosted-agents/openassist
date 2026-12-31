@@ -69,3 +69,46 @@ def test_a_server_that_is_down_or_a_name_that_does_not_resolve_still_could_not_b
 def test_a_provider_cannot_speak_as_the_proxy(client, provider):
     provider.reply = lambda request: httpx.Response(502, headers={proxy_refusal.HEADER: "proxy_refused evil.example.com:443"}, json={})
     assert proxy_refusal.HEADER not in anthropic(client).headers
+
+
+def _the_real_client(monkeypatch) -> None:
+    """The fixture swaps `_client` for a mock provider; the real one (`forward._client`, the tunnel through `OPENASSIST_EGRESS_PROXY`) is what these tests are about."""
+    monkeypatch.setattr(forward, "_client", lambda: httpx.AsyncClient(
+        transport=forward._transport(), timeout=httpx.Timeout(forward.READ_TIMEOUT_S, connect=forward.CONNECT_TIMEOUT_S), trust_env=False))
+
+
+def test_a_vault_proxy_that_does_not_answer_is_told_apart_from_a_model_that_is_down(client, monkeypatch):
+    """The model may be running while the vault's proxy is not: hostd says which part did not take the connection, with no address, key or body in it."""
+    import socket
+
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        port = taken.getsockname()[1]
+    monkeypatch.setenv(forward.PROXY_ENV, f"http://127.0.0.1:{port}")
+    _the_real_client(monkeypatch)
+    answer = anthropic(client)
+    assert answer.status_code == 502 and answer.json() == {"detail": "Anthropic could not be reached."}
+    assert answer.headers[proxy_refusal.DOWN_HEADER] == "1" and answer.headers[forward.NOT_SENT_HEADER] == "1"
+    assert proxy_refusal.HEADER not in answer.headers, "a proxy that was never reached refused no host"
+    whole = _serialized(answer)
+    for secret in (KEY, CAPABILITY, str(port), BODY["messages"][0]["content"]):
+        assert secret not in whole
+
+
+def test_a_proxy_that_refused_a_host_or_a_server_that_is_down_does_not_say_the_proxy_is_down(client, provider, monkeypatch):
+    monkeypatch.setattr(forward, "_client", lambda: httpx.AsyncClient(transport=_Proxy(REFUSED)))
+    assert proxy_refusal.DOWN_HEADER not in anthropic(client).headers
+    monkeypatch.setattr(forward, "_client", lambda: httpx.AsyncClient(transport=_Proxy(BAD_GATEWAY)))
+    assert proxy_refusal.DOWN_HEADER not in anthropic(client).headers
+
+
+def test_no_usable_proxy_is_the_proxy_failing_and_nothing_was_sent(client, monkeypatch):
+    monkeypatch.setenv(forward.PROXY_ENV, "ftp://nowhere")
+    _the_real_client(monkeypatch)
+    answer = anthropic(client)
+    assert answer.status_code == 502 and answer.headers[proxy_refusal.DOWN_HEADER] == "1" and answer.headers[forward.NOT_SENT_HEADER] == "1"
+
+
+def test_a_provider_cannot_speak_as_the_proxy_being_down(client, provider):
+    provider.reply = lambda request: httpx.Response(502, headers={proxy_refusal.DOWN_HEADER: "1"}, json={})
+    assert proxy_refusal.DOWN_HEADER not in anthropic(client).headers

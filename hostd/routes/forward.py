@@ -59,7 +59,7 @@ from hostd import forwards
 from hostd import spend as spend_mod
 from hostd import wire_shape
 
-__all__ = ["RESERVATION_HEADER", "REFUSED_BY_HEADER", "GUARD_DOWN_HEADER", "NOT_SENT_HEADER", "UNREACHED_HEADER", "ProxyRefused",
+__all__ = ["RESERVATION_HEADER", "REFUSED_BY_HEADER", "GUARD_DOWN_HEADER", "NOT_SENT_HEADER", "UNREACHED_HEADER", "PROXY_DOWN_HEADER", "ProxyRefused",
            "build_router", "mount"]
 
 _log = logging.getLogger(__name__)
@@ -103,6 +103,8 @@ NOT_SENT_HEADER = "X-OA-Not-Sent"
 #: Set on the 502 when the proxy refused the CONNECT (smokescreen's 407): `proxy_refused <host>:<port>` (`ProxyRefused`).
 #: The body stays the sentence the agent quotes; only the console reads this, to tell the owner which host to add.
 UNREACHED_HEADER = proxy_refusal.HEADER
+#: Set (to `1`) on the 502 when the vault's proxy itself did not take the connection (down, or no usable one declared), which is not the model's server being down.
+PROXY_DOWN_HEADER = proxy_refusal.DOWN_HEADER
 #: Smokescreen's answer to a CONNECT its list does not allow (a host not listed, an address not allowed). A 502 from it is a name that did not resolve or a server that is down.
 PROXY_REFUSED_STATUS = 407
 
@@ -139,8 +141,8 @@ _HOP_BY_HOP = frozenset({"connection", "keep-alive", "proxy-authenticate", "prox
 _MAX_TOKENS_REPORTED = 100_000_000
 
 
-#: What the proxy answered to this call's CONNECT, `{"gate": int | None}`, set by `_send` around `client.send` and filled
-#: by `_Tunnel._connect`: a context variable, since the connection is made inside httpcore.
+#: What the proxy answered to this call's CONNECT, `{"gate": int | None, "refused": ProxyRefused | None, "proxy_down": bool}`, set by `_send` around `client.send` and filled
+#: by `_Tunnel`: a context variable, since the connection is made inside httpcore.
 _CROSSING: contextvars.ContextVar[dict | None] = contextvars.ContextVar("hostd_forward_crossing", default=None)
 
 
@@ -172,8 +174,13 @@ class _Tunnel(httpcore.AnyIOBackend):
     async def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
         if urllib.request.proxy_bypass_environment(host):
             return await super().connect_tcp(host, port, timeout, local_address, socket_options)
-        stream = await super().connect_tcp(self._proxy.hostname, self._proxy.port, timeout, local_address,
-                                           socket_options)
+        try:
+            stream = await super().connect_tcp(self._proxy.hostname, self._proxy.port, timeout, local_address,
+                                               socket_options)
+        except BaseException:
+            if (crossing := _CROSSING.get()) is not None:
+                crossing["proxy_down"] = True               # the proxy itself did not take the connection: not the model's server
+            raise
         try:
             await self._connect(stream, f"{host}:{port}", CONNECT_TIMEOUT_S if timeout is None else timeout)
         except BaseException:
@@ -296,10 +303,10 @@ def how_priced(slug: str, endpoint: str) -> str:
 
 
 def _relayed(headers: httpx.Headers, *, drop: tuple[str, ...] = ()) -> dict[str, str]:
-    """A provider's headers for the caller, minus the connection's own and hostd's own words (`REFUSED_BY_HEADER`, `NOT_SENT_HEADER`, `UNREACHED_HEADER`): a provider cannot speak as hostd."""
+    """A provider's headers for the caller, minus the connection's own and hostd's own words (`REFUSED_BY_HEADER`, `NOT_SENT_HEADER`, `UNREACHED_HEADER`, `PROXY_DOWN_HEADER`): a provider cannot speak as hostd."""
     return {name: value for name, value in headers.items()
             if name.lower() not in _HOP_BY_HOP and name.lower() not in drop
-            and name.lower() not in (REFUSED_BY_HEADER.lower(), NOT_SENT_HEADER.lower(), UNREACHED_HEADER.lower())}
+            and name.lower() not in (REFUSED_BY_HEADER.lower(), NOT_SENT_HEADER.lower(), UNREACHED_HEADER.lower(), PROXY_DOWN_HEADER.lower())}
 
 
 def _holder(authorization: str | None) -> str:
@@ -592,8 +599,9 @@ async def _send(name: str, request: Request, url: str, headers: dict[str, str], 
         await run_in_threadpool(_discard, reservation)
         await run_in_threadpool(forwards.unreached, row, gate=None)
         _log.error("forward %s: %s", name, exc)
-        raise HTTPException(status_code=502, detail=f"{name} could not be reached.", headers={NOT_SENT_HEADER: "1"}) from None
-    crossing: dict = {"gate": None, "refused": None}
+        raise HTTPException(status_code=502, detail=f"{name} could not be reached.",
+                            headers={NOT_SENT_HEADER: "1", PROXY_DOWN_HEADER: "1"}) from None
+    crossing: dict = {"gate": None, "refused": None, "proxy_down": False}
     marked = _CROSSING.set(crossing)
     try:
         wait = getattr(request.state, "wait", None)
@@ -610,8 +618,9 @@ async def _send(name: str, request: Request, url: str, headers: dict[str, str], 
         await run_in_threadpool(forwards.unreached, row, gate=crossing["gate"])
         _log.error("forward %s: %s", name, redact.redact(f"{type(exc).__name__}: {exc}", headers))
         refused = crossing["refused"].headers() if never_left and crossing["refused"] else {}
+        down = {PROXY_DOWN_HEADER: "1"} if never_left and crossing["proxy_down"] else {}
         raise HTTPException(status_code=502, detail=f"{name} could not be reached.",
-                            headers={NOT_SENT_HEADER: "1", **refused} if never_left else None) from None
+                            headers={NOT_SENT_HEADER: "1", **refused, **down} if never_left else None) from None
     finally:
         _CROSSING.reset(marked)
     if upstream is None:

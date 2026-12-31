@@ -121,5 +121,6 @@ OpenAssist assumes the model can be fooled and takes away what a fooled model wo
 !!! warning "Honest limits"
 
     The boundary is Docker containers on a shared kernel, and a kernel or Docker escape defeats it. Some controls are
-    heuristics. Installed from source on a clean Linux VM and from a release on macOS; not tried on Windows. Read
+    heuristics. Installed from source on a clean Linux VM and from a release on macOS; community-tested through
+    [WSL2](get-started/install.md#on-windows-community-tested) on Windows. Read
     [the security model](security.md) and [Status](project/status.md) before you trust it with anything.

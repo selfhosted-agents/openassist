@@ -405,7 +405,7 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
                 # `_terminal` sets `last_status`.
                 self.last_output = does_not_fit
                 self._record_refusal(ctx.trace_id)
-                yield self._terminal(task, ctx, "refused", started, does_not_fit)
+                yield self._terminal(task, ctx, "refused", started, does_not_fit, sent=False)       # said before anything was sent
                 return
             # A MODEL THE DAEMON HAD NOT LOADED has a context nobody can read yet: its first answer is checked against it below.
             unconfirmed = self._daemon_unconfirmed()
@@ -493,8 +493,10 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
                     self._checkpoint(ctx.trace_id, refusal_facts.KIND, {"reason": refusal_facts.PROXY_REFUSED, **where})
                 elif exc.status in (401, 403) and not exc.by_hostd and not refusal_mod.about_the_host(exc.status, exc.account):
                     self._checkpoint(ctx.trace_id, refusal_facts.KIND, {"reason": refusal_facts.KEY_REFUSED})
+                # WHETHER THE PROMPT LEFT is the chain's word (a try waited out counts); a client with none says it by the call's own `before_send`.
+                left = getattr(self.client, "prompt_left", None)
                 yield self._terminal(task, ctx, "error", started, str(exc),
-                                     detail=str(exc))
+                                     detail=str(exc), sent=left() if callable(left) else not exc.before_send)
                 return
 
             # Consumed. The flag governs exactly the call above and nothing after it.

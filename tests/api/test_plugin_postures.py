@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 import importlib
 import json
 import os
@@ -12,6 +13,7 @@ import subprocess
 import time
 import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,7 +22,7 @@ from core.api import create_app
 from core.plugins.adapters import changes, policystore
 from core.plugins.domain.block import Listed
 from core.plugins.domain.block import parse_entry
-from core.plugins.domain.settings import Settings
+from core.plugins.domain.settings import Posture, Settings
 from core.plugins.domain.workload_spec import WorkloadSpec
 from core.plugins.ports import ConflictError, StoreError
 from core.rooms.domain.ticket import wire_name
@@ -36,6 +38,12 @@ MANIFEST = widgets.spec_dict()["pins"]["manifest"]
 REPO = Path(__file__).resolve().parents[2]
 
 
+#: The fixture's `create_issue` as a write: a send can never be set to Allow (#102), so the Allow, warning and confirm flows here run on a write; the
+#: tests about a send install `SENDS`, the fixture's own directions.
+WRITES = {"get_me": "read", "create_issue": "write", "search_code": "read"}
+SENDS = widgets.spec_dict()["directions"]
+
+
 class World:
     def __init__(self) -> None:
         self.digest = MANIFEST
@@ -46,7 +54,7 @@ class World:
         return {entry.name: Listed(entry, self.digest, raw)}
 
     def install(self, tools=None, **change) -> None:
-        spec = WorkloadSpec.from_dict({**widgets.spec_dict(), **change})
+        spec = WorkloadSpec.from_dict({**widgets.spec_dict(), "directions": WRITES, **change})
         store = policystore.files()
         held = store.read("widgets")
         store.install(spec, tools or widgets.TOOLS, Settings.from_dict(widgets.SETTINGS), rev=held.rev if held else None)
@@ -140,7 +148,7 @@ def test_a_flip_keeps_one_line_in_the_plugins_activity_in_the_words_a_group_writ
     assert put(api, "get_me", "off").status_code == 200
     assert put(api, "create_issue", "allow", confirm=True).status_code == 200
     assert put(api, "create_issue", "ask").status_code == 200
-    assert activity(api) == ["You set the send tool create_issue to Ask.", "You set the send tool create_issue to Allow.", "You turned off the read tool get_me."]
+    assert activity(api) == ["You set the write tool create_issue to Ask.", "You set the write tool create_issue to Allow.", "You turned off the read tool get_me."]
 
 
 def test_a_flip_that_wrote_nothing_keeps_no_line(api):
@@ -169,7 +177,7 @@ def test_a_flip_that_loses_every_race_says_its_change_was_not_saved(api, monkeyp
     assert "That change was not saved: the connector's settings moved or the connector went off." in activity(api)
 
 
-REASON = "medium: a send tool, from a checked publisher"
+REASON = "medium: a write tool, from a checked publisher"
 
 
 def test_an_allow_on_a_send_tool_without_confirm_writes_nothing_and_answers_the_reason(api):
@@ -216,6 +224,19 @@ def test_a_tool_the_spec_holds_at_ask_for_good_is_refused_an_allow_confirmed_or_
     assert put(api, "create_issue", "allow").json()["error"] == "ask_only"
 
 
+def test_a_send_to_people_is_refused_an_allow_confirmed_or_not_says_why_and_the_page_draws_it_asking_for_good(api, world):
+    """#102: a connector from the checked list holds every send tool at Ask for good, so no setting reaches Allow."""
+    world.install(ask_only=["create_issue"], directions=SENDS)
+    for confirm in (False, True):
+        reply = put(api, "create_issue", "allow", confirm=confirm)
+        assert reply.status_code == 400 and reply.json()["error"] == "ask_only" and postures()["create_issue"] == "ask"
+        assert "sends to people" in reply.json()["detail"] and "Ask or Off" in reply.json()["detail"]
+    tools = {tool["name"]: tool for tool in api.get("/api/v1/plugins/widgets").json()["tools"]}
+    assert tools["create_issue"]["ask_only"] is True and tools["create_issue"]["direction"] == "send"
+    assert "ask_only" not in tools["get_me"] and "ask_only" not in tools["search_code"]
+    assert put(api, "create_issue", "off").json() == {"posture": "off"} and put(api, "create_issue", "ask").json() == {"posture": "ask"}
+
+
 def test_a_tool_the_spec_holds_off_for_good_is_refused_every_position_but_off_and_no_group_turns_it_back_on(api, world):
     """A browser's `browser_evaluate` could read the password field the room filled and hand it back encoded."""
     from core.plugins.app import postures as postures_mod
@@ -238,8 +259,8 @@ def test_a_read_tool_is_allowed_without_a_word(api):
 
 
 @pytest.mark.parametrize(("change", "reason"), [
-    ({"tier": "low"}, "low: a send tool, from a checked publisher"),
-    ({"tier": "high"}, "high: a send tool, from a checked publisher"),
+    ({"tier": "low"}, "low: a write tool, from a checked publisher"),
+    ({"tier": "high"}, "high: a write tool, from a checked publisher"),
 ])
 def test_the_warning_carries_the_tier_it_is_on(api, world, change, reason):
     world.install(**change)
@@ -249,17 +270,17 @@ def test_the_warning_carries_the_tier_it_is_on(api, world, change, reason):
 def test_a_plugin_the_checked_list_no_longer_vouches_for_says_so_in_the_reason(api, world):
     world.digest = "00" * 32
     assert put(api, "create_issue", "allow").json()["warning"]["reason"] == (
-        "medium: a send tool, from a publisher the checked list no longer vouches for")
+        "medium: a write tool, from a publisher the checked list no longer vouches for")
 
 
 def test_a_plugin_from_the_registry_says_where_it_is_from_and_not_that_the_list_stopped_vouching(api, world):
     world.install(origin="registry:io.example/widgets-server")
-    assert put(api, "create_issue", "allow").json()["warning"]["reason"] == "medium: a send tool, from the MCP registry, where nothing was reviewed"
+    assert put(api, "create_issue", "allow").json()["warning"]["reason"] == "medium: a write tool, from the MCP registry, where nothing was reviewed"
 
 
 def test_a_plugin_from_a_package_says_where_it_is_from(api, world):
     world.install(origin="package:https://downloads.example.org/widgets-1.0.tgz#sha256=" + "0f" * 32)
-    assert put(api, "create_issue", "allow").json()["warning"]["reason"] == "medium: a send tool, from a package, where nothing was reviewed"
+    assert put(api, "create_issue", "allow").json()["warning"]["reason"] == "medium: a write tool, from a package, where nothing was reviewed"
 
 
 @pytest.mark.parametrize(("body", "error"), [
@@ -403,13 +424,38 @@ def test_a_flip_is_live_for_the_sentinel_with_no_reload_and_no_restart(api, sent
 
 
 @pytest.mark.slow
-def test_an_allow_that_asked_to_be_confirmed_changes_nothing_for_the_sentinel(api, sentinel):
+def test_an_allow_that_asked_to_be_confirmed_changes_nothing_for_the_sentinel(api, sentinel, world):
+    """On a write: a send to people has no Allow to confirm (#102)."""
+    world.install(directions={"get_me": "read", "create_issue": "write", "search_code": "read"})
+    gateway_client.reload()
     first = decided("create_issue", title="Hello")
     assert first.startswith("need_approval/")
     assert put(api, "create_issue", "allow").json()["warning"]
     assert decided("create_issue", title="Hello") == first, "nothing was written, so the position is the one it was"
     assert put(api, "create_issue", "allow", confirm=True).status_code == 200
     assert decided("create_issue", title="Hello") == "allow/allowed"
+
+
+@pytest.mark.slow
+def test_a_send_an_older_console_left_at_allow_is_never_allowed_by_the_sentinel_before_or_after_the_start_up_step_and_asks_after_it(api, sentinel, world):
+    """The ordering of `core.plugins.app.sendsask` against the sentinel, end to end: its settings are refused (never read as Allow) until the console moves them."""
+    from core.plugins.app import sendsask
+
+    world.install(directions=SENDS)
+    store = policystore.files()
+    held = store.read("widgets")
+    assert held is not None and held.spec.ask_only is None
+    allowed = tuple(sorted({**dict(held.settings.tools), "create_issue": Posture.ALLOW}.items()))
+    store.install(held.spec, held.tools, dataclasses.replace(held.settings, tools=allowed), rev=held.rev)
+    gateway_client.reload()
+    assert not decided("create_issue", title="Hello").startswith("allow/"), "a sentinel that reads first refuses an Allow on a send"
+    lines: list[str] = []
+    assert sendsask.migrate(store, SimpleNamespace(record=lambda plugin, says: lines.append(says)), lambda _: None) == ("widgets",)
+    assert lines == ["create_issue now always asks: it sends to people"]
+    assert not decided("create_issue", title="Hello").startswith("allow/"), "a sentinel that loaded the old spec holds the connector off until its reload"
+    gateway_client.reload()
+    assert decided("create_issue", title="Hello").startswith("need_approval/")
+    assert decided("get_me") == "allow/allowed", "every other position is kept"
 
 
 @pytest.mark.slow
