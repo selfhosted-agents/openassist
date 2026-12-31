@@ -15,9 +15,10 @@ WORKFLOWS = sorted((Path(__file__).resolve().parents[2] / ".github" / "workflows
 #: (workflow, job) -> why that job's checkout keeps the token in .git/config. Empty: no job pushes with a checkout's token.
 ALLOWED_PERSIST: dict[tuple[str, str], str] = {}
 
-#: The GitHub-hosted labels the workflows use. Anything else (another label, a list, an expression, a group) may be a
-#: self-hosted runner: a self-hosted runner can carry a label such as `ubuntu-custom`.
-HOSTED = frozenset({"ubuntu-latest", "ubuntu-24.04", "ubuntu-22.04"})
+#: The GitHub-hosted labels the workflows use (`windows-latest` only for install-windows.yml: `install.sh` under Git Bash).
+#: Anything else (another label, a list, an expression, a group) may be a self-hosted runner: a self-hosted runner can
+#: carry a label such as `ubuntu-custom`.
+HOSTED = frozenset({"ubuntu-latest", "ubuntu-24.04", "ubuntu-22.04", "windows-latest"})
 
 PR_EVENTS = ("pull_request", "pull_request_target")
 

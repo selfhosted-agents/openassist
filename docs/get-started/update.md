@@ -5,13 +5,13 @@ description: Update a running install, roll back a bad update, or remove OpenAss
 
 # Update and uninstall
 
-Run `./install.sh update` in the install's folder. It keeps your data, waits for running turns, and puts the old version
-back by itself if the new one is not healthy. To remove OpenAssist, see [Uninstall](#uninstall).
+Run `./install.sh update` in the install's folder. It keeps your data, waits for running turns, and rolls back by
+itself if the new version is not healthy.
 
 ## Update
 
 ```sh
-./install.sh update          # waits up to 10 minutes for running turns and tasks
+./install.sh update
 ./install.sh update --now    # does not wait
 ./install.sh doctor          # afterwards
 ```
@@ -26,22 +26,21 @@ In order, the update:
 
 !!! note "Chat is down only between steps 4 and 5"
 
-    The build is outside that window. A turn that was running finishes or stops with a sentence; a run waiting on your
-    card is untouched. A message sent during the restart is told to send it again in a minute.
+    The build is outside it. A running turn finishes or stops with a sentence; a run waiting on your card is untouched;
+    a message sent during the restart is told to send it again in a minute.
 
 **An install from a release** moves to the newest release (never an older one; `OPENASSIST_VERSION=X.Y.Z` names one),
 checks the bundle against `SHA256SUMS` and pulls its images instead of building.
 
-`git pull && ./install.sh` also works but takes no copy and has no way back. Prefer `update`.
+`git pull && ./install.sh` works but takes no copy and cannot roll back.
 
 ## If the new version is not healthy
 
 The update does this by itself: it stops the new version, puts back the commit, the `:previous` images and the
-database copy, keeps spent every approval the new version spent, starts the old version and names the step that
-failed. The failed version's logs are in `<OPENASSIST_HOME>/logs/<project>/last/` (`~/.openassist` as shipped). Rollback reaches back one update.
+database copy (every approval the new version spent stays spent), starts the old version and names the step that
+failed. Its logs are in `<OPENASSIST_HOME>/logs/<project>/last/` (`~/.openassist` as shipped). Rollback reaches back one update.
 
-A new version may write only `state` (put back from the copy), `policy`, `audit` and the rooms broker's journal
-(append-only, kept). A compose file that names a volume the installer does not know is refused before anything stops.
+A compose file that names a volume the installer does not know is refused before anything stops.
 A broker refuses a data file newer than it knows: if an update raises one's version (the rooms journal, `rooms.db`, is
 at 10), copy it first; to roll back, stop the stack (the broker holds it open) and put the copy back.
 
@@ -49,17 +48,17 @@ at 10), copy it first; to roll back, stop the stack (the broker holds it open) a
 
 !!! danger "Only one command deletes your vault"
 
-    `docker compose down` stops the stack and keeps everything. `docker compose down -v` also deletes the volumes: your
-    notes, and the vault with the only copy of its key. Use it only when you mean to remove everything.
+    `docker compose down` stops the stack and keeps everything. `docker compose down -v` also deletes your notes and the
+    vault with the only copy of its key.
 
 1. **Keep what you want.** Run a [backup](../running/backup-restore.md) and copy it off the machine.
-2. **Stop it:** `docker compose down` in the install's folder (`~/openassist` for a release).
-3. **Delete the data**, only if you are sure: `docker compose down -v` there.
-4. **Delete the images:** `docker image rm openassist:local openassist-gateway:local openassist-smokescreen:local`
-   (and the `:previous` tags). A release install pulled `ghcr.io/selfhosted-agents/*` images: list them with
-   `docker image ls 'ghcr.io/selfhosted-agents/*'` and remove each by image ID.
-5. **Delete what the installer wrote outside that folder:** `~/.openassist` holds the services' credentials, backups and
+2. **Stop it:** `docker compose down` in the install's folder (`~/openassist` for a release). If you are sure,
+   delete the data too: `docker compose down -v`.
+3. **Delete the images:** `docker image rm openassist:local openassist-gateway:local openassist-smokescreen:local`
+   (and the `:previous` tags). A release install's `ghcr.io/selfhosted-agents/*` images (`docker image ls
+   'ghcr.io/selfhosted-agents/*'`): remove each by ID.
+4. **Delete what the installer wrote outside that folder:** `~/.openassist` holds the services' credentials, backups and
    logs. A backup in it is encrypted; delete it only when you do not need it.
-6. **Delete the folder:** the checkout, or `~/openassist` for a release.
+5. **Delete the folder:** the checkout, or `~/openassist` for a release.
 
 Nothing else is installed on the host: no service, no cron job, no package.

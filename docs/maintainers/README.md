@@ -83,6 +83,8 @@ Every job runs on a GitHub-hosted runner.
   `tools/repo_sets.py` (`AREA_TESTS`), and the base branch's copy decides, so a PR cannot switch its own tests off.
   Dependabot's PRs run it too. **A fork's PR** runs `check-fork`: the same lanes plus the unit suites, read-only token,
   no secret. `security-scan.yml` runs gitleaks (blocking) and CodeQL (report-only).
+- **`install.sh` under Git Bash** runs in `install-windows.yml` (hosted `windows-latest`) for a PR that changes `install.sh`
+  or that file, and is not a required check: it asserts that the installer stops, names WSL2 and changes nothing.
 - **The full check** is the nightly's on master, `check-full.yml` on a dispatch, or a maintainer's own `make check`.
 - **The nightly** runs `make check` on master if anything landed in 25 hours; red opens the one
   `ci-nightly` issue, which means master is red: fix it first.

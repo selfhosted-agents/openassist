@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from core.agent import citations
 from core.agent import dispatch as dispatch_mod
 from core.security import metered
-from core.tools import mcp_session
+from core.tools import folders, mcp_session
 from core.types import Caps
 from core.agent.dispatch import DispatchMixin
 
@@ -65,19 +65,22 @@ class _Attached:
     def roots_of(self, name):
         return ("/mnt/docs",)
 
+    def spelled_bare(self, name, arguments):
+        return folders.only_bare(arguments, (folders.Grant("echo", "/mnt/docs", "/Users/example/docs", False),))
+
     def call(self, name, arguments, *, ticket="", ns="", span=""):
         self.ran.append((name, arguments, ticket, ns))
         self.span = span
         return self.output
 
 
-def _drive(monkeypatch, output, wall, ticket=""):
+def _drive(monkeypatch, output, wall, ticket="", arguments=None):
     asked = []
     monkeypatch.setattr(dispatch_mod.loopgate, "decide", lambda *a, **kw: asked.append(kw) or SimpleNamespace(
         allowed=True, needs_approval=False, rule="ok", reason="", exec_ticket=ticket))
     loop = _Loop()
     loop.asked, loop.attached = asked, _Attached(output)
-    call = SimpleNamespace(id="c1", name="mcp__echo__shout", arguments={"text": "hi"})
+    call = SimpleNamespace(id="c1", name="mcp__echo__shout", arguments=arguments or {"text": "hi"})
 
     async def run():
         async for _ in loop._dispatch_tool_calls(
@@ -122,6 +125,36 @@ def test_a_plugin_that_failed_on_a_folder_it_was_given_is_filed_under_that_reaso
     loop = _drive(monkeypatch, mcp_session.Failure("Error: ENOENT: no such file or directory, scandir '/mnt/docs'"), wall=1)
     assert loop.reasons == ["folder_missing"] and "ENOENT" not in loop.messages[0]["content"]
     assert "already been shown" in loop.messages[0]["content"], "a notice is drawn for this one, so it is true"
+
+
+OUTSIDE = "write_file reported a failure: Error: Access denied - path outside allowed directories: {path} not in /mnt/docs"
+
+
+def test_a_name_with_no_folder_in_front_is_the_models_to_fix_so_no_notice_is_drawn_and_it_is_told_where_to_call_again(monkeypatch):
+    """#115: "todo.txt" was read against the room's own folder, refused as outside the folders, and the owner was told to "Choose folders"."""
+    for given in ({"path": "todo.txt", "content": "x"}, {"path": "Projects/todo.txt", "content": "x"}):
+        loop = _drive(monkeypatch, mcp_session.Failure(OUTSIDE.format(path="/app/" + given["path"])), wall=1, arguments=given)
+        assert loop.reasons == ["folder_elsewhere"], "the row a surface draws no notice from"
+        told = loop.messages[0]["content"]
+        assert "/mnt/docs" in told and "full path" in told and "do not ask the user to add a folder" in told
+        assert "already been shown" not in told, "the owner is shown nothing, so the model is not told they were"
+
+
+def test_a_move_from_a_given_folder_to_a_bare_name_is_the_models_spelling_too(monkeypatch):
+    """#124 review: `/mnt/docs/a.txt` to `b.txt` was read as the owner's "Choose folders" because the granted source was an absolute path."""
+    given = {"source": "/mnt/docs/a.txt", "destination": "b.txt"}
+    loop = _drive(monkeypatch, mcp_session.Failure(OUTSIDE.format(path="/app/b.txt")), wall=1, arguments=given)
+    assert loop.reasons == ["folder_elsewhere"]
+    told = loop.messages[0]["content"]
+    assert "/mnt/docs" in told and "full path" in told and "already been shown" not in told
+
+
+def test_an_absolute_path_outside_every_folder_is_still_the_owners_notice(monkeypatch):
+    for given in ({"path": "/Users/example/elsewhere/todo.txt", "content": "x"}, {"path": "~/todo.txt", "content": "x"},
+                  {"source": "a.txt", "destination": "/tmp/b.txt"}):
+        loop = _drive(monkeypatch, mcp_session.Failure(OUTSIDE.format(path="/tmp/b.txt")), wall=1, arguments=given)
+        assert loop.reasons == ["folder_not_allowed"], given
+        assert "already been shown" in loop.messages[0]["content"] and "full path" not in loop.messages[0]["content"]
 
 
 def test_a_tool_call_says_it_has_begun_before_the_sentinel_is_asked_so_a_web_fetch_the_gateway_performs_is_seen_while_it_is_under_way(monkeypatch):

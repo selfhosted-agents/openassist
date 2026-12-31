@@ -2,9 +2,10 @@
 
 Local models often skip the write tool, and someone typing "remember this: …" has already chosen the fact.
 So an explicit imperative is carried out by script before the turn (`core/chat.py`), and the turn is told.
-High precision, low recall: only an imperative at the start matches; a miss costs nothing, as
-`memory_write` is still the model's. It is the owner's instruction, not a model's, so it does not pass the
-gateway, and it is recorded in `memory_writes` like every write.
+High precision, low recall: only an imperative at the start ("Remember …", "Also remember …") or a closing
+"Please remember that." after one short fact matches; a miss costs nothing, as `memory_write` is still the
+model's. It is the owner's instruction, not a model's, so it does not pass the gateway, and it is recorded in
+`memory_writes` like every write.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ __all__ = ["fact_in", "forget_in", "owner_words", "PREAMBLES", "FORGETS"]
 #: The imperatives, anchored at the start ("I should remember to…" does not match); the rest is the note.
 PREAMBLES = (
     r"remember(?:\s+(?:this|that|it))?",
-    r"please\s+remember(?:\s+(?:this|that|it))?",
+    r"please\s+(?:also\s+)?remember(?:\s+(?:this|that|it))?",
     r"keep\s+(?:this|that|it)(?:\s+in\s+mind)?",
     r"note\s+(?:this|that|it)\s+down",
     r"make\s+a\s+note(?:\s+(?:of|that))?",
@@ -31,9 +32,24 @@ PREAMBLES = (
 #: Asides that belong to the instruction, not the fact ("for me", "please", a following "that").
 _ASIDES = r"(?:(?:\s*,\s*|\s+)(?:for\s+(?:me|later|next\s+time|the\s+future)|please)\b)*(?:\s+that\b)?"
 
+#: What an instruction may follow: "Also remember …", "And remember …", "Oh, and remember …".
+_LEAD_IN = r"(?:(?:(?:and|oh)\s+)?also|and|oh(?:,?\s+and)?)(?:\s*,\s*|\s+)"
+
 _ASKED = re.compile(
-    r"^\s*(?:" + "|".join(PREAMBLES) + r")" + _ASIDES + r"\s*[:,\-—]?\s*(?P<fact>.+)$",
+    r"^\s*(?:" + _LEAD_IN + r")?(?:" + "|".join(PREAMBLES) + r")" + _ASIDES + r"\s*(?:[:,\-—]\s*)?(?P<fact>.+)$",
     re.IGNORECASE | re.DOTALL)
+
+#: "I'm allergic to penicillin. Please remember that." or "…penicillin, please remember that.": a remember instruction closing the message, after a sentence end or a
+#: comma. It is read on the last `_CLOSING_TAIL_CHARS` of the message alone, and every run of white space in it is bounded, so no input can make it backtrack
+#: more than a few hundred steps (CodeQL's polynomial-regex alert on the unbounded `\s*` pair this replaced). Only "remember" closes a message: "Save it." does not,
+#: since that is as likely a file instruction as a fact to keep.
+_CLOSING_TAIL_CHARS = 64
+_CLOSING_ASK = re.compile(
+    r"(?:(?<=[.!?])\s{1,8}|\s{0,8}[,;\u2014-]\s{0,8}(?:and\s{1,8})?)(?:please\s{1,8})?remember\s{1,8}(?:this|that|it)"
+    r"(?:\s{1,8}(?:please|for\s{1,8}(?:me|later)))?$", re.IGNORECASE)
+
+#: A fact said first and kept on a closing "remember that" is one short paragraph: a longer one is a pasted text, and keeping it whole is the owner's to ask for.
+CLOSING_FACT_CHARS_MAX = 300
 
 #: Shorter than this, the "fact" is a fragment of the instruction.
 MIN_FACT_CHARS = 12
@@ -50,6 +66,17 @@ def _sentence(fact: str) -> str:
     return fact if _ENDED.search(fact) else f"{fact}."
 
 
+def _said_before_a_closing_ask(text: str) -> str | None:
+    """The fact a message states before it closes with "Please remember that." (a sentence of its own, or a clause after a comma), or `None`: none, a pasted
+    text (`CLOSING_FACT_CHARS_MAX`, one paragraph), or nothing before the instruction."""
+    body = text.rstrip().rstrip(".!").rstrip()
+    tail = body[-_CLOSING_TAIL_CHARS:]
+    if not (closing := _CLOSING_ASK.search(tail)):
+        return None
+    head = body[:len(body) - len(tail) + closing.start()].strip()
+    return head if head and "\n" not in head and len(head) <= CLOSING_FACT_CHARS_MAX else None
+
+
 def fact_in(text: str) -> str | None:
     """The fact in an explicit remember instruction, as one sentence, or `None`.
 
@@ -57,9 +84,10 @@ def fact_in(text: str) -> str | None:
     rephrased.
     """
     match = _ASKED.match(text or "")
-    if not match:
+    said = match.group("fact") if match else _said_before_a_closing_ask(text or "")
+    if said is None:
         return None
-    fact = claimtext.without_save_tail(" ".join(match.group("fact").split())).strip(" .,:;-—")
+    fact = claimtext.without_save_tail(" ".join(said.split())).strip(" .,:;-—")
     # A MESSAGE THAT IS ONLY AN INSTRUCTION HAS NO FACT IN IT: "remember: just save it" keeps nothing, and the turn goes to the model as it would have.
     if claimtext.only_tells_how_to_save(fact):
         return None
@@ -78,7 +106,7 @@ FORGETS = (
 )
 
 _FORGET = re.compile(
-    r"^\s*(?:" + "|".join(FORGETS) + r")\s*[:,\-—]?\s*(?P<what>.+)$",
+    r"^\s*(?:" + "|".join(FORGETS) + r")\s*(?:[:,\-—]\s*)?(?P<what>.+)$",
     re.IGNORECASE | re.DOTALL)
 
 

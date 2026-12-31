@@ -163,7 +163,7 @@ back) and *exfil* (any tool of a plugin that reaches a host, since any argument 
 **Where a tool starts** (`core/plugins/domain/effects.py`): a read at Allow, everything else at Ask, and every tool of a high-tier
 plugin at Ask. On low and medium tiers a server's own `readOnlyHint` decides which of its unlisted tools start at Allow, and only where the checked list vouches for the server: off it, the tool is a write ("server says read-only; not checked"), and installs made before that are rewritten at start (`core/plugins/app/unvouched.py`). A server's annotations are hints: an unlabelled tool is a write, and a label never lowers a direction the checked
 list set. Only you set Off. Allowing a write, send or destructive tool answers a warning first and is written only when you
-confirm (`PUT /plugins/{name}/tools/{tool}`). A tool marked `ask_only` in the checked list can never be put at Allow.
+confirm (`PUT /plugins/{name}/tools/{tool}`). A send to people, or an `ask_only` tool, can never be put at Allow.
 
 **The risk profile is data.** `config/risk-profile.json` is an ordered list of rows; the first whose `when` matches sets the tier
 (`low`, `medium`, `high`), and the card names the row. After the rows, two rules sit in code (`core/plugins/domain/risk.py`): an
@@ -244,7 +244,7 @@ Mail and calendar come through the checked `google-workspace` plugin: `workspace
   mints a one-hour access token, laid out as `/tmp/creds/{{account}}.json` with `refresh_token: null`. The refresh token and the
   OAuth client never enter a room, so when the hour ends the server fails closed; the 50-minute room cap keeps that to a revoked
   grant. A tool answer that is exactly the proxy's refusal of a refresh is read as a token no longer good, and the room is let go.
-- **Positions.** Reads start at Allow; `draft_gmail_message` and `send_gmail_message` are sends at Ask with
+- **Positions.** Reads start at Allow; `send_gmail_message` (a send) and `draft_gmail_message` (a write) start at Ask with
   `card_requires: ["to", "subject", "body"]`. A tool's position limits what the model can ask for; the plugin's own code holds a
   token with every scope you granted (hostd refreshes with no narrower `scope`).
 - **What the server can do beyond Google.** Read at 2.2.0: `draft_gmail_message` can forward a message (`forward_message_id`) and

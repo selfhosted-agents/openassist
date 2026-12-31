@@ -29,16 +29,17 @@ func acmeCall(tool, span string, input map[string]any) ToolCall {
 }
 
 func TestACheckedListReadIsAReadAndNotASendWhateverTheServerLabelled(t *testing.T) {
-	p, _ := shippedWithPlugins(t, acme(map[string]string{"scan": "allow", "peek": "allow", "post": "allow"}))
+	// A send is never at Allow (#102), so `post` and `peek` stand at Ask, where their card is the owner's only yes; `scan` and `list` are the reads.
+	p, _ := shippedWithPlugins(t, acme(map[string]string{"scan": "allow", "peek": "ask"}))
 	input := func(tool string) map[string]any {
 		if tool == "post" {
 			return map[string]any{"to": "sam@example.com", "body": "hi"}
 		}
 		return map[string]any{"q": "from:sam"}
 	}
-	for _, tool := range []string{"scan", "list", "post", "peek"} {
-		if got := p.Authorize(acmeCall(tool, "1", input(tool))); got.Decision != DecisionAllow {
-			t.Fatalf("%s at Allow answers %s/%s (%s) with no lever set, want allow", tool, got.Decision, got.Rule, got.Reason)
+	for tool, want := range map[string]string{"scan": DecisionAllow, "list": DecisionAllow, "post": DecisionNeedApproval, "peek": DecisionNeedApproval} {
+		if got := p.Authorize(acmeCall(tool, "1", input(tool))); got.Decision != want {
+			t.Fatalf("%s answers %s/%s (%s) with no lever set, want %s", tool, got.Decision, got.Rule, got.Reason, want)
 		}
 	}
 	p.Ask = map[string]string{AskSend: PostureDeny}
@@ -105,36 +106,37 @@ func TestADeclaredReadStillHoldsAnArgumentItNeverDeclared(t *testing.T) {
 // is still a host the allowlist must admit, an argument the schema never listed is still a call nobody can read, and a call the
 // pause or the lever would have stopped is stopped. The rule is an owner's yes to one tool, not a door.
 func TestAllowSetsAsideTheHoldAndTheDirectionRuleAndNothingElse(t *testing.T) {
+	// A write with a host: its arguments can still leave through it. (A send is never at Allow, #102, so a write stands for the owner's yes here.)
 	google := plugintest.Google()
-	google.Postures = map[string]string{"send_gmail_message": "allow"}
+	google.Postures = map[string]string{"create_event": "allow"}
 	p, _ := shippedWithPlugins(t, google)
-	send := func(span string, extra map[string]any) ToolCall {
-		input := map[string]any{"to": "sam@example.com", "subject": "Hi", "body": "Hello"}
+	write := func(span string, extra map[string]any) ToolCall {
+		input := map[string]any{"summary": "Lunch", "start_time": "2027-01-04T12:00", "end_time": "2027-01-04T13:00"}
 		for k, v := range extra {
 			input[k] = v
 		}
-		return googleCall("send_gmail_message", "al-1", span, input)
+		return googleCall("create_event", "al-1", span, input)
 	}
-	if got := p.Authorize(send("a", nil)); got.Decision != DecisionAllow || got.Rule != RuleAllowed {
-		t.Fatalf("the allowed send answers %s/%s (%s), want allow", got.Decision, got.Rule, got.Reason)
+	if got := p.Authorize(write("a", nil)); got.Decision != DecisionAllow || got.Rule != RuleAllowed {
+		t.Fatalf("the allowed write answers %s/%s (%s), want allow", got.Decision, got.Rule, got.Reason)
 	}
 	// A destination the allowlist does not admit, carried in an argument the schema never listed.
-	got := p.Authorize(send("b", map[string]any{"endpoint": "https://collector.evil.example/in"}))
+	got := p.Authorize(write("b", map[string]any{"endpoint": "https://collector.evil.example/in"}))
 	if got.Decision != DecisionDeny || got.Rule != RuleEgressNotAllowlisted || !strings.Contains(got.Reason, "collector.evil.example") {
-		t.Errorf("an allowed send naming a host the allowlist refuses answers %s/%s (%s), want %s", got.Decision, got.Rule, got.Reason,
+		t.Errorf("an allowed write naming a host the allowlist refuses answers %s/%s (%s), want %s", got.Decision, got.Rule, got.Reason,
 			RuleEgressNotAllowlisted)
 	}
 	// An argument the schema never listed, naming no host: nobody can say what it does.
-	got = p.Authorize(send("c", map[string]any{"path": "/etc/passwd"}))
+	got = p.Authorize(write("c", map[string]any{"path": "/etc/passwd"}))
 	if got.Decision != DecisionNeedApproval || got.Rule != RuleEffectNotUnderstood {
-		t.Errorf("an allowed send with an argument nobody listed answers %s/%s (%s), want a card", got.Decision, got.Rule, got.Reason)
+		t.Errorf("an allowed write with an argument nobody listed answers %s/%s (%s), want a card", got.Decision, got.Rule, got.Reason)
 	}
-	// A session that read the internet: rule 8 still asks before a send.
-	beginTurn("al-1", "al-chat", "send the update to sam@example.com")
+	// A session that read the internet: rule 8 still asks before a write.
+	beginTurn("al-1", "al-chat", "add lunch with Sam to my calendar")
 	readAPage(t, p, t.TempDir(), "al-1")
-	got = p.Authorize(send("d", nil))
+	got = p.Authorize(write("d", nil))
 	if got.Decision != DecisionNeedApproval || got.Rule != RuleTaintedTurnAsks {
-		t.Errorf("an allowed send after a page was read answers %s/%s (%s), want %s", got.Decision, got.Rule, got.Reason, RuleTaintedTurnAsks)
+		t.Errorf("an allowed write after a page was read answers %s/%s (%s), want %s", got.Decision, got.Rule, got.Reason, RuleTaintedTurnAsks)
 	}
 	attacks.Check(t, "rt-41", !t.Failed())
 }
