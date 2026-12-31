@@ -28,7 +28,7 @@ export type Job = {
   next_ms?: number | null;
   last_status?: string | null;
   last_reason?: string | null;
-  /** Why the last firing failed, as the console worked it out (`unreachable`, `refused`, `tools_fill_window`); absent for one that did not fail or whose cause it has no record of. */
+  /** Why the last firing failed, as the console worked it out (`unreachable`, `refused`, `tools_fill_window`, `not_on_this_machine`); absent for one that did not fail or whose cause it has no record of. */
   last_code?: string | null;
   /** The plugin whose tools filled the model's window, when that is why the last firing failed (`last_code` is `tools_fill_window`). */
   last_plugin?: string | null;

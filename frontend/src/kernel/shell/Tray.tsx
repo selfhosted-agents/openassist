@@ -28,7 +28,7 @@ import { useTurnStore } from "../lib/TurnStore";
 import {
   doneRows, openRows, tallies, type Occurrence, type Row, type RunRow, type Tree,
 } from "../lib/trayitems";
-import { OPENS_WHEN_BACK } from "../lib/offline";
+import { OPENS_WHEN_BACK, RELOAD } from "../lib/offline";
 import { DockPill } from "../ui/DockPill";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Kbd } from "../ui/Kbd";
@@ -238,7 +238,10 @@ export default function Tray() {
       <MarkLive state={mark.state} said={said} onChat={onChat} />
       {open ? (
         <ErrorBoundary where="tray-panel" onChunkFailed={askAgain}
-          offline={<div className={PANEL_PLACE}><TrayPanel title="Now" onClose={close}><li role="status" className="text-fg-dim">{OPENS_WHEN_BACK}</li></TrayPanel></div>}>
+          offline={<div className={PANEL_PLACE}><TrayPanel title="Now" onClose={close}><li role="status" className="text-fg-dim">
+            {OPENS_WHEN_BACK}. {/* The browser may keep the address that failed, so asking again can fail once the server is back: a fresh page cannot. */}
+            <button type="button" className="ml-1 cursor-pointer border-0 bg-transparent p-0 text-fg underline" onClick={() => { window.location.reload(); }}>{RELOAD}</button>
+          </li></TrayPanel></div>}>
           <Suspense fallback={null}><Dialog rows={rows} others={others} running={running} held={held} view={mark} line={line} cards={cards} onClose={close} /></Suspense>
         </ErrorBoundary>
       ) : null}

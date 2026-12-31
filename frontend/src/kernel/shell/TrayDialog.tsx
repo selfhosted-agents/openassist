@@ -129,9 +129,12 @@ export default function TrayDialog({ rows, others, running, held, view, line, ca
             ) : null}
           </TrayItem>
         ) : null}
-        <li data-testid="tray-counts" className="tray-s text-fg-dim">
-          <span className="num font-semibold text-fg">{running}</span> running{held ? <> · <span className="num font-semibold text-fg">{held}</span> needs you</> : null}
-        </li>
+        {/* WHILE THE LINK IS DOWN the panel cannot say what is running, with rows from before or none: it says so, and draws no live count until the link is back. */}
+        {view.state === "offline" ? <li data-testid="tray-cant-ask" className="tray-s text-fg-dim">{CANT_ASK}</li> : (
+          <li data-testid="tray-counts" className="tray-s text-fg-dim">
+            <span className="num font-semibold text-fg">{running}</span> running{held ? <> · <span className="num font-semibold text-fg">{held}</span> needs you</> : null}
+          </li>
+        )}
         {target ? <TurnSteps trace={target.trace} live={target.turn?.steps} onClose={onClose} /> : null}
         {GROUPS.map(({ group, label }) => {
           const list = rows.filter((row) => row.group === group);
@@ -149,7 +152,7 @@ export default function TrayDialog({ rows, others, running, held, view, line, ca
             </Fragment>
           );
         })}
-        {rows.length || others ? null : <li className="text-fg-dim">{view.state === "offline" ? CANT_ASK : "Nothing is running."}</li>}
+        {rows.length || others || view.state === "offline" ? null : <li className="text-fg-dim">Nothing is running.</li>}
       </TrayPanel>
     </div>
   );

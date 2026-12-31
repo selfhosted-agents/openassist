@@ -114,7 +114,7 @@ Built **on read** by `core.views.reads.digest`: no job, no table. It reads one n
 
 ### On the page
 
-`surfaces/today/DigestCard.tsx` (new), titled "What I learned, what I let go", below Needs you and above While you
+`surfaces/today/DigestCard.tsx`, titled "What I learned, what I let go", below Needs you and above While you
 slept, one column at every width. Each line: the kind word, the claim (`Shown`), `was` when there is one, then
 **Undo** and **That's wrong**, whose accessible names carry the claim ("Undo: learned Theo starts at the library…").
 Every string is in `words.ts` (the census test).
@@ -127,7 +127,7 @@ Every string is in `words.ts` (the census test).
 |---|---|---|---|---|
 | rest | nothing below holds | pane lower right, brand blue | same | any event |
 | heard | `accepted` of a turn this tab sent | pane pops once, 240 ms | pane lower right, drawn a size larger | after 600 ms, to the turn's next state |
-| thinking | `routed`, `delta`, a `model_call` or `thinking` span, `waiting`, `compacting`, `queued`, `steer_taken`; a working tray row with no frames here (another tab, a task) | the pane walks, as today | pane upper left (today's still) | a tool frame, `done` |
+| thinking | `routed`, `delta`, a `model_call` or `thinking` span, `waiting`, `compacting`, `queued`, `steer_taken`; a working tray row with no frames here (another tab, a task) | the pane walks | pane upper left | a tool frame, `done` |
 | working | `tool_started`, `tool_progress`, `finishing` | the pane steps one quarter per tool call, still between | pane upper right | `tool_settled` or the tool `span`: back to thinking |
 | waiting | `done{needs_approval\|needs_spec}`; a pending card in the needs-you provider's `/approvals` read (`needsyou.tsx`), not one held for Undo | amber, one nudge on arrival, then still | amber pane lower right | no pending card |
 | done | `done{ok*}` of a turn this tab watched; a tray row moving to Done | one blink of the pane in brand blue **(here: green means only "stayed on your machine")** | frame drawn in brand | 1.2 s, to rest |
@@ -143,14 +143,14 @@ lists them.
 the highest state wins, and the line names the run that set it, with "+1 more".
 
 **Dwell.** Every state shows at least 600 ms, so a 50 ms tool call is still one beat. Offline, waiting and stopped
-never wait out a dwell. Under reduced motion the dwells hold; only the movement goes.
+never wait out a dwell. Brief states held behind another still show whole. Under reduced motion the dwells hold; only the movement goes.
 
 **No state outlives its source.** Thinking and working end when this tab has no turn in flight (`turnsInFlight`) and
 the tray's reads list nothing working: the same `ENDED_SETTLE_MS` re-reads `Tray.tsx` does. Built-in upkeep jobs keep their tray
 row and leave the mark alone **(here)**; `GET /schedule` marks
 them `builtin: true`.
 
-`kernel/lib/markstate.ts` (new) is a pure reducer: a frame or event and the clock in, a state out. `applyFrame`
+`kernel/lib/markstate.ts` is a pure reducer: a frame or event and the clock in, a state out. `applyFrame`
 (`chatframes.ts`) stays the one place frames become a turn.
 
 ### The "now" line
@@ -168,7 +168,7 @@ them `builtin: true`.
 | rest | nothing | |
 
 One line, cut with an ellipsis. Tool names, card titles and claims are untrusted and drawn through `Shown`.
-`kernel/lib/nowline.ts` (new) is one pure function over the turn store, the tray rows, the pending cards and the link.
+`kernel/lib/nowline.ts` is one pure function over the turn store, the tray rows, the pending cards and the link.
 
 **The mark decides nothing.** Waiting links to the card; no Allow or Deny is drawn in the mark, the pill or the panel
 (#123).
@@ -197,7 +197,7 @@ same words: "Reading a web page · 2 so far".
 |---|---|---|
 | 1 · Now | the pill in the rail's foot; the phone's top bar | the mark and the now line; always drawn, rest included |
 | 2 · This turn | the panel the tap opens (`TrayDialog.tsx`, titled "Now") | the now line whole, and what it waits for with "Open the card"; then this turn's steps as plain sentences, each with the gate's word (Allowed, Asked you, Refused, Failed), from `callsOf`; then the existing Needs you, Working, Done groups |
-| 3 · The full log | a step's tap | the run's trace page (`/chat/run/<trace_id>`, `RunOpened.tsx`) at that step (`?span=<span_id>`, new); the sentinel's exact record |
+| 3 · The full log | a step's tap | the run's trace page (`/chat/run/<trace_id>`, `RunOpened.tsx`) at that step (`?span=<span_id>`); the sentinel's exact record |
 
 "This turn" is the run that set the mark's state; with none, this tab's last finished turn for 10 minutes; then
 none, and layer 2 opens on the groups. Steps of a run with no live frames here are read from `GET /runs/{id}/trace`.

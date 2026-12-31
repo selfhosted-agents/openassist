@@ -10,6 +10,7 @@ from core.agent.loop import replay
 from core.agent.subagents import heavy as heavy_mod
 from core.runs import inbox as inbox_mod
 from core.runs import record as record_mod
+from core.runs import refusal as refusal_mod
 from core.sessions import blocks as blocks_mod
 from core.inference import model as model_mod
 from core.runs import cancel as cancel_mod
@@ -57,6 +58,11 @@ async def execute_provider(task, route, ctx, sink, *, conn, on_event=None, on_wa
             built.append((member, client, None))
     if not any(client is not None for _, client, _ in built):
         refused = [(m, why) for m, _, why in built]
+        if all(why == admission_mod.TASK_NOT_LOCAL for _, why in refused):
+            # Its own code, so Tasks and Today say the whole of it (`core/jobs/scheduler/outcomes`), not the first sentence of a line.
+            if conn is not None:
+                replay.checkpoint(conn, ctx.trace_id, refusal_mod.KIND, {"reason": refusal_mod.NOT_ON_THIS_MACHINE})
+            return "refused", admission_mod.TASK_NOT_LOCAL, 0
         if len(refused) == 1:
             return "refused", refused[0][1], 0
         return "refused", ("no model in the chain could be admitted — " + " · ".join(

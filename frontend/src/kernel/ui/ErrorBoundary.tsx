@@ -9,14 +9,14 @@
  * also call it for the errors React never sees: an unhandled promise rejection, a listener
  * that throws.
  *
- * IT CLAIMS ONLY WHAT IS TRUE. "This is the browser, not the server" and "already reported" are said once a report reached the server; one that did not says so. A chunk
+ * IT CLAIMS ONLY WHAT IS KNOWN. It says whether the report was saved and nothing of the cause or of what else stopped: a saved report does not show the browser caused it, an unsaved one does not show the server is down. A chunk
  * that could not be fetched is the server being out of reach, not a render fault: it says that in place of the part that did not open (`offline` where the caller has a
  * place for it, else the part's whole box), and `onChunkFailed` lets the caller ask again next time, since React keeps a rejected `lazy()` rejected for good.
  */
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 import { report } from "../lib/clientError";
-import { BROWSER_NOT_SERVER, isChunkLoadError, NOT_REPORTED, OPENS_WHEN_BACK, RELOAD } from "../lib/offline";
+import { isChunkLoadError, OPENS_WHEN_BACK, RELOAD, REPORT_NOT_SAVED, REPORT_SAVED } from "../lib/offline";
 
 type Props = { children: ReactNode; where?: string; offline?: ReactNode; onChunkFailed?: () => void };
 /** `reported`: null while the report is on its way, then whether it reached the server. */
@@ -67,19 +67,14 @@ export class ErrorBoundary extends Component<Props, State> {
 
     /* Deliberately not a generic apology. Error copy says what went wrong and what to do, and
        the most useful thing it can say is whether anyone knows: said once the report has
-       reached the server, and said otherwise when it did not, because otherwise the reasonable
+       saved, and said otherwise when it was not, because otherwise the reasonable
        assumption is that nobody knows. Reload is offered rather than performed: a boundary
        that reloads itself can loop on a deterministic render error. */
     return (
       <div className="p-6 max-w-2xl">
         <h2 className="text-lg font-semibold mt-0">This screen stopped rendering</h2>
-        {reported === true ? <p>{BROWSER_NOT_SERVER}</p> : null}
-        {reported === true ? (
-          <p className="text-sm opacity-80">
-            Already reported — it is recorded in the server's <code>client_errors</code> table.
-          </p>
-        ) : null}
-        {reported === false ? <p>{NOT_REPORTED}</p> : null}
+        {reported === true ? <p>{REPORT_SAVED}</p> : null}
+        {reported === false ? <p>{REPORT_NOT_SAVED}</p> : null}
         {/* Token classes only: `index.css` switches Tailwind's default palette off
             (`--color-*: initial`), so a default-palette class here compiles to nothing and the
             block holding the error text would be transparent. The app picks its theme with

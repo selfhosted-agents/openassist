@@ -1,6 +1,6 @@
 /* THE MARK WHEN THE SERVER IS OUT OF REACH. The panel's chunk is asked for when the browser is idle; one that cannot be fetched (a rejected dynamic import) says "Can't reach your OpenAssist;
  * this opens when it is back" in the panel's place, never the app-wide error screen, and the next open asks again (React keeps a rejected `lazy()` rejected for good). A panel that did open says
- * it cannot ask while the link is down, and not "Nothing is running". The error screen says "the browser, not the server" and "already reported" only when a report reached the server. */
+ * it cannot ask while the link is down, and not "Nothing is running". The error screen says only whether its report was saved. */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -54,8 +54,8 @@ describe("a panel whose chunk cannot load", () => {
     await settle();
     fireEvent.click(pill());
     const panel = await screen.findByRole("dialog", { name: "Now" });
-    expect(within(panel).getByRole("status").textContent).toBe("Can't reach your OpenAssist; this opens when it is back");
-    expect(document.body.textContent, "not the app-wide error").not.toMatch(/stopped rendering|the browser, not the server|Already reported/);
+    expect(within(panel).getByRole("status").textContent).toContain("Can't reach your OpenAssist; this opens when it is back");
+    expect(document.body.textContent, "not the app-wide error").not.toMatch(/stopped rendering|the browser, not the server|Already reported|report of this/);
     expect(pill(), "the mark is still there").toBeTruthy();
     // closed, and the server is back: the next open asks for the chunk again and draws the panel
     fireEvent.click(within(panel).getByRole("button", { name: "Close" }));
@@ -64,6 +64,21 @@ describe("a panel whose chunk cannot load", () => {
     fireEvent.click(pill());
     await waitFor(() => expect(screen.getByText("Nothing is running.")).toBeTruthy());
     expect(screen.queryByText(/this opens when it is back/)).toBeNull();
+  });
+
+  it("offers a fresh page, since the browser may keep the address that failed and the next open can fail once the server is back", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    try {
+      render(app());
+      await settle();
+      fireEvent.click(pill());
+      const panel = await screen.findByRole("dialog", { name: "Now" });
+      fireEvent.click(within(panel).getByRole("button", { name: "Reload this page" }));
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("is asked for when the browser is idle, before any tap", async () => {
@@ -89,25 +104,52 @@ describe("a panel opened while the link is down", () => {
   });
 });
 
+describe("a panel with rows from before the link went down", () => {
+  it("says it cannot ask what is running while the link is down, draws no live count, and the count returns with the link", async () => {
+    chunk.fail = false;
+    mocks.api.mockImplementation((path: string) => (path === "/runs?state=running" ? Promise.resolve({ items: [{ trace_id: "t-1", raw_prompt: "tidy my notes", started_ts: Date.now() }] })
+      : path.startsWith("/runs?") ? Promise.resolve({ items: [] }) : path === "/schedule" ? Promise.resolve({ history: [] })
+      : path === "/runs/t-1/subagents" ? Promise.resolve({ root: { trace_id: "t-1", parent_trace_id: null, title: null, status: "running", started: null, pending_card: null }, subagents: [] })
+      : Promise.resolve([])));
+    const view = render(app());
+    await settle();
+    fireEvent.click(pill());
+    const panel = await screen.findByRole("dialog", { name: "Now" });
+    await waitFor(() => expect(within(panel).getByTestId("tray-counts").textContent, "live: counted").toBe("1 running"));
+    expect(within(panel).queryByText("Can't ask what is running right now.")).toBeNull();
+    mocks.shown = "down";
+    view.rerender(app());
+    await settle();
+    expect(within(panel).getByText("Can't ask what is running right now."), "the notice shows over the rows it still has").toBeTruthy();
+    expect(within(panel).queryByTestId("tray-counts"), "no stale live count").toBeNull();
+    expect(within(panel).queryByText("Nothing is running.")).toBeNull();
+    mocks.shown = "live";
+    view.rerender(app());
+    await settle();
+    await waitFor(() => expect(screen.getByTestId("tray-counts").textContent).toBe("1 running"));
+    expect(screen.queryByText("Can't ask what is running right now.")).toBeNull();
+  });
+});
+
 describe("the error screen's claims", () => {
   const Broken = ({ words }: { words: string }): never => { throw new Error(words); };
   const quiet = () => vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-  it("says the browser, not the server, and already reported, once the report reached the server", async () => {
+  it("says the report was saved, once it was, and claims nothing of the cause or of what else stopped", async () => {
     const spy = quiet();
     mocks.api.mockImplementation(() => Promise.resolve({}));
     render(<ErrorBoundary where="view:x"><Broken words="render broke A" /></ErrorBoundary>);
-    expect(await screen.findByText(/this is the browser, not the server/)).toBeTruthy();
-    expect(screen.getByText(/Already reported/)).toBeTruthy();
+    expect(await screen.findByText("A report of this was saved.")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/browser|server|interrupted|Already reported|could not be saved/);
     spy.mockRestore();
   });
 
-  it("says neither, and that it could not be reported, when the server cannot be reached", async () => {
+  it("says only that it could not be saved when the report could not be sent, and claims no outage", async () => {
     const spy = quiet();
     mocks.api.mockImplementation(() => Promise.reject(new Error("down")));
     render(<ErrorBoundary where="view:x"><Broken words="render broke B" /></ErrorBoundary>);
-    expect(await screen.findByText("This could not be reported: your OpenAssist could not be reached.")).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/the browser, not the server|Already reported/);
+    expect(await screen.findByText("A report of this could not be saved.")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/browser|server|reached|Already reported|was saved/);
     spy.mockRestore();
   });
 
@@ -116,7 +158,7 @@ describe("the error screen's claims", () => {
     mocks.api.mockImplementation(() => Promise.reject(new Error("down")));
     render(<ErrorBoundary where="view:x"><Broken words="error loading dynamically imported module: /assets/Memory.js" /></ErrorBoundary>);
     expect((await screen.findByRole("alert")).textContent).toContain("Can't reach your OpenAssist; this opens when it is back");
-    expect(document.body.textContent).not.toMatch(/stopped rendering|the browser, not the server|Already reported/);
+    expect(document.body.textContent).not.toMatch(/stopped rendering|the browser, not the server|Already reported|report of this/);
     spy.mockRestore();
   });
 

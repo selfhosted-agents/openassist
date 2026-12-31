@@ -46,7 +46,9 @@ export default function Today() {
   const night = nightOf(r.parked.error ? null : r.parked.data);
   const parkedN = waitingCount(night);
   const days = (night?.readable ? byDay(night.cards.filter((card) => card.approval_id != null), now) : []).map((day) => ({ day: day.day, ago: day.ago, n: day.cards.length }));
-  const rows = r.approvals.data && parkedN !== null ? r.approvals.data.filter((row) => !row.parked) : r.approvals.data;
+  const parkedOut = r.approvals.data && parkedN !== null ? r.approvals.data.filter((row) => !row.parked) : r.approvals.data;
+  /* A CARD THIS TAB ANSWERED IS NOT WAITED ON, here as in the lede, the badge and the mark (`useAnswered`): the approvals read still names it until the stream moves. */
+  const rows = parkedOut && answered.size ? parkedOut.filter((row) => !answered.has(row.id)) : parkedOut;
   const needing = { ...r.approvals, data: rows };
   const stuck = Array.isArray(r.paused.data) ? r.paused.data : [];
   const plans = Array.isArray(r.plans.data) ? r.plans.data : [];
@@ -64,7 +66,8 @@ export default function Today() {
       {/* A send is the deliberate act: it carries the words to a new chat, which sends them as a typed message does. */}
       <AskBox label={ASK.label} placeholder={ASK.placeholder} sendLabel={ASK.send} tools={<ModelMenu value={model} onChange={setModel} models={r.models.data?.data ?? []} chain={r.chain.data} />}
         onSend={ask} />
-      {empty ? <>{waiting || r.approvals.error ? needsYouSection : null}{digestCard}{sleptSection}<Nothing ask={ask} /></> : (
+      {/* THE CLEAN START draws Needs you for whatever it holds: a row in hand, or a read that failed, whether or not the other reads that make the lede's number have answered. */}
+      {empty ? <>{waiting || rows?.length || r.approvals.error ? needsYouSection : null}{digestCard}{sleptSection}<Nothing ask={ask} /></> : (
         <>
           <Strip strip={r.strip} now={now} />
           {needsYouSection}

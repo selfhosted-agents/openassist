@@ -9,6 +9,8 @@ import pytest
 from core.agent.loop import executors
 from core.db.events import SqliteEventSink
 from core.inference import model as model_mod
+from core.jobs.scheduler import outcomes
+from core.runs import refusal as refusal_mod
 from core.security.admission import TASK_NOT_LOCAL, NotAdmitted, NotOnThisMachine
 from core.types import Caps, Context, Route, Task
 
@@ -28,6 +30,18 @@ def test_a_task_refused_off_this_machine_is_told_how_to_fix_it(db, monkeypatch):
     status, said, _ = _run(db, monkeypatch, NotOnThisMachine(GATE), unattended=True)
     assert status == "refused" and said == TASK_NOT_LOCAL
     assert said == "This task may only use a model on this machine. Pick one for it in Tasks, or let it use cloud models."
+
+
+def test_it_leaves_its_own_code_for_tasks_and_today_to_say_all_of_it(db, monkeypatch):
+    """The words alone would be read as the first sentence; the refusal record is what gives the run its own code (`outcomes.code_of`)."""
+    _run(db, monkeypatch, NotOnThisMachine(GATE), unattended=True)
+    assert refusal_mod.read(db, "t-task") == {"reason": "not_on_this_machine"}
+    assert outcomes.code_of("refused", TASK_NOT_LOCAL, refusal_mod.read(db, "t-task"), ran=True) == "not_on_this_machine"
+
+
+def test_a_turn_someone_is_watching_leaves_no_such_record(db, monkeypatch):
+    _run(db, monkeypatch, NotOnThisMachine(GATE), unattended=False)
+    assert refusal_mod.read(db, "t-task") is None
 
 
 def test_a_turn_someone_is_watching_keeps_the_gates_own_words(db, monkeypatch):

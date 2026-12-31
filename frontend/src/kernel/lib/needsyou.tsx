@@ -14,8 +14,8 @@ import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNo
 import { api } from "./api";
 import type { Approval } from "./approvaltypes";
 import { nightOf, waitingCount } from "./morning";
-import { useHolds } from "./decidehold";
-import { useDecidedHere } from "../shell/decisionRecords";
+import { useHolds, useSendingNow } from "./decidehold";
+import { reconcile, useDecidedHere } from "../shell/decisionRecords";
 import { useRevision } from "./stream";
 import { onRunsSettled } from "./runsended";
 import { PARKED_READ } from "./useParked";
@@ -30,12 +30,14 @@ export const needsAFolder = (p: Row): boolean => p.needs_folder === true && p.st
 
 type Reads = { approvals: Approval[] | null; paused: unknown; plans?: unknown; parked: ParkedRead | null; parkedFailed: boolean; plugins: Row[] | null; pluginsFailed?: boolean; held?: ReadonlySet<number> };
 
-/** The cards this tab has answered, as far as the owner can tell: each in its hold for Undo (`lib/decidehold`), and each with a decision record (`shell/decisionRecords`), which stands from the tap
- *  until the server's list stops naming the card, and goes if the tap landed nothing. The number and the mark leave them, so a card whose decide is posted and not yet read back is not waited on again. */
+/** The cards this tab has answered, as far as the owner can tell: each in its hold for Undo or on its way with none (a password, Always: `lib/decidehold`), and each with a decision record
+ *  (`shell/decisionRecords`), which stands from the tap until the server's list stops naming the card, and goes if the tap landed nothing. The number and the mark leave them, so a card whose
+ *  decide is posted and not yet read back is not waited on again, and one whose decide was refused is waited on again. */
 export function useAnswered(): ReadonlySet<number> {
   const holds = useHolds();
+  const sending = useSendingNow();
   const decided = useDecidedHere();
-  return useMemo(() => new Set([...holds.map((h) => h.id), ...decided]), [holds, decided]);
+  return useMemo(() => new Set([...holds.map((h) => h.id), ...sending, ...decided]), [holds, sending, decided]);
 }
 
 /** The cards waiting, from the approvals read: not one this tab has answered (`useAnswered`), and not one the night parked once that read has answered, which `parked` counts. Null while the approvals are not read. */
@@ -88,6 +90,10 @@ function useNeedsYouRead(skip: boolean): Read {
   const plugins = useResource<Row[] | null>(() => (skip ? none<Row[]>() : api<Row[]>("/plugins")), [approvalsRev, skip]);
   const all = (value: unknown): Row[] | null => (Array.isArray(value) ? (value as Row[]) : null);
   const answered = useAnswered();
+  /* A TAP WHOSE FATE WAS NOT KNOWN is settled by the next approvals read that succeeds: a card it still lists waits again (`decisionRecords.reconcile`). */
+  useEffect(() => {
+    if (!skip && approvals.error === null && Array.isArray(approvals.data)) reconcile(new Set(approvals.data.map((row) => row.id)));
+  }, [skip, approvals.data, approvals.error]);
   const cards = useMemo(() => (skip ? NO_CARDS : pendingCards({ approvals: all(approvals.data) as Approval[] | null, parked: parked.data, parkedFailed: parked.error !== null,
                                                                  held: answered })), [skip, approvals.data, parked.data, parked.error, answered]);
   if (skip) return { value: undefined, cards };
