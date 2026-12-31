@@ -8,6 +8,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-31
+
 ### Fixed
 - Chat works again after a restart. A restarted smokescreen could not write to its `/tmp` (`proxylist: open /tmp/acl.yaml:
   permission denied`), so no model could be reached until it was recreated. Every `/tmp` now keeps its mode across a restart,
@@ -118,7 +120,8 @@ The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.
 - Each release scans its images before pushing them: a fixable HIGH or CRITICAL CVE stops the release unless
   `deploy/trivyignore.yaml` accepts it, with a reason and an expiry date.
 
-[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/selfhosted-agents/openassist/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/selfhosted-agents/openassist/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/selfhosted-agents/openassist/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/selfhosted-agents/openassist/compare/v0.1.0...v0.1.1
