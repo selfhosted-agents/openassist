@@ -124,6 +124,39 @@ def test_changes_names_a_tidy_you_ran_yours_and_a_scheduled_run_overnight(api, m
     assert by[runs["night"]] == "curator", "the clock's own run is the overnight tidy-up"
 
 
+def test_changes_names_the_extraction_after_a_quiet_chat_after_your_chat_not_the_overnight_run(api, monkeypatch, tmp_path):
+    """The gap step's idle extraction (`builtin.flush_idle`) runs in the day, under the same job as the overnight pass; its row says what it is, and so do the rows
+    it made before the run was tagged (they carry the task it was filed under)."""
+    from contextlib import closing
+    from types import SimpleNamespace
+
+    from core.db import migrate as migrations
+    from core.jobs import builtin
+    from core.memory import ports as memory_types
+
+    _world(api, monkeypatch)
+    job = SimpleNamespace(name="curate", tier="cheap", task="extract yesterday and curate")
+    with closing(migrations.connect(tmp_path / "openassist.db")) as conn:
+        tagged = builtin._run_maintenance_job(conn, job, work=lambda conn, trace_id: "kept nothing", source=memory_types.IDLE_SOURCE).trace_id
+        older = builtin._run_maintenance_job(conn, SimpleNamespace(name="curate", tier="cheap", task=memory_types.IDLE_TASK), work=lambda conn, trace_id: "kept nothing").trace_id
+        overnight = builtin._run_maintenance_job(conn, job, work=lambda conn, trace_id: "kept nothing").trace_id
+        with conn:
+            conn.execute("UPDATE runs SET status = 'failed' WHERE trace_id IN (?, ?, ?)", (tagged, older, overnight))
+    by = {r["run"]: r["by"] for r in api.get("/api/v1/memory/changes").json()}
+    assert (by[tagged], by[older], by[overnight]) == ("idle", "idle", "curator")
+
+
+def test_flush_idle_files_its_run_as_the_idle_one(monkeypatch):
+    from core.jobs import builtin
+    from core.memory import ports as memory_types
+
+    seen = {}
+    monkeypatch.setattr(builtin.flush_mod, "due", lambda conn: ["s1"])
+    monkeypatch.setattr(builtin, "_run_maintenance_job", lambda conn, job, **kwargs: seen.update(job=job, **kwargs))
+    builtin.flush_idle(object())
+    assert (seen["source"], seen["job"].task) == (memory_types.IDLE_SOURCE, memory_types.IDLE_TASK) and not seen.get("by_hand")
+
+
 def test_the_confirm_makes_the_plan_once_with_no_second_ask_and_one_undo_takes_it_back(api, monkeypatch):
     model = _world(api, monkeypatch)
     plan = _tidy(api, {"preview": True})["plan"]

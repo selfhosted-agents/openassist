@@ -16,6 +16,7 @@ import contextlib
 import fcntl
 import json
 import re
+import unicodedata
 from collections.abc import Iterator
 from datetime import datetime
 from typing import Any
@@ -29,7 +30,7 @@ from core.types import now_ms
 from core.util import shape
 
 __all__ = [
-    "TaskRefused", "STORE", "NAME_GRAMMAR", "WRITABLE", "MAX_ATTEMPTS", "MAX_TASKS", "MAX_TASK_CHARS", "DELIVERS", "ABOUT",
+    "TaskRefused", "STORE", "NAME_GRAMMAR", "as_name", "WRITABLE", "MAX_ATTEMPTS", "MAX_TASKS", "MAX_TASK_CHARS", "DELIVERS", "ABOUT",
     "path", "read", "entries", "tasks", "create", "update", "remove", "about", "check", "SESSION_ID",
 ]
 
@@ -42,6 +43,17 @@ STORE = "authored-tasks.json"
 #: A name is an identifier (the queue keys on (job, occurrence); `load_jobs` raises on duplicates),
 #: shaped like a namespace.
 NAME_GRAMMAR = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
+
+
+def as_name(raw: object) -> str:
+    """The key a name a person or a model wrote is stored under: "Daily Summary" is `daily_summary`, "7am digest" is `task_7am_digest`. Accents go, every run of anything but a letter or
+    digit is one underscore, a name that does not start with a letter gets `task_` first, and it is cut at the 40 characters `NAME_GRAMMAR` allows. "" for a name with no letter or
+    digit in it, which cannot become one; the store still checks what this returns."""
+    plain = unicodedata.normalize("NFKD", str(raw or "")).encode("ascii", "ignore").decode("ascii")
+    words = re.sub(r"[^a-z0-9]+", "_", plain.lower()).strip("_")
+    if words and not words[0].isalpha():
+        words = f"task_{words}"
+    return words[:40].rstrip("_")
 
 #: Fields an authored task may set. `handler` is absent and that absence IS the rail: an allowlist is a guard
 #: a later edit must defeat deliberately, where a denylist is one it can forget to extend.

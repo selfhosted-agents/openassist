@@ -40,8 +40,8 @@ export const LEGEND = [
   ["from a page or the assistant", "built from a web page or other text you did not write, or the assistant's own words"],
 ] as const;
 
-/** Whether a Changes row is a run with a page of its own: the overnight tidy-up, or one the owner started by hand (it decided something or did not finish, which the owner's other rows never do). */
-export const ranAsRun = (row: MemoryChange) => row.by === "curator" || row.decisions.length > 0 || row.status !== "ok";
+/** Whether a Changes row is a run with a page of its own: the overnight tidy-up, the extraction after a chat, or one the owner started by hand (it decided something or did not finish, which the owner's other rows never do). */
+export const ranAsRun = (row: MemoryChange) => row.by === "curator" || row.by === "idle" || row.decisions.length > 0 || row.status !== "ok";
 
 export const NOT_FOUND = (path: string) => `There is nothing at ${path}.`;
 

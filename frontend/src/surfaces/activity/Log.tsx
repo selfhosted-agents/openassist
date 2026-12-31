@@ -27,7 +27,7 @@ import { Sheet } from "../../kernel/ui/Sheet";
 import { Loaded } from "../../kernel/ui/State";
 import type { Plugin } from "../plugins/types";
 import { GrantChip } from "../../kernel/shell/decisionRecords";
-import { deriveCalls, granted, opensTrace, stamp, type Audit, type Call, type Run, type Runs, type Show } from "./callRows";
+import { deriveCalls, firstLine, granted, opensTrace, stamp, type Audit, type AuditLine, type Call, type Run, type Runs, type Show } from "./callRows";
 import { LOG, ruleWords, SHEET, tagOf } from "./words";
 
 export const SHOWN = 200;
@@ -57,10 +57,34 @@ export async function readChanges(show: Show, plugin: string | null, since: numb
   return { items: page.items ?? [], more: page.next !== null && page.next !== undefined };
 }
 
+/** The console's own refusal of a call, as the loop wrote it on the call's event: "Denied by policy [rule]: why". */
+const DENIED = /^Denied by policy \[([^\]]+)\]:\s*([\s\S]*)$/;
+type RefusedEvent = { ts?: number; trace_id?: string | null; span_id?: string | null; tool?: string | null; ns?: string | null; says?: string | null };
+
+/** THE CALLS THE CONSOLE REFUSED BEFORE THEY REACHED THE GATEWAY, as lines of the log: a task name no one could file, a tool this chat was not offered, a connector whose room is down.
+ *  The gateway never saw them, so its record has no line for them, yet the chat says "Refused" and the owner looks here: each denied call event whose span no gateway line names is
+ *  one. When the gateway's lines were cut short, only the events after the oldest line read are considered, so an older refusal the gateway did write is not counted as one it did not. */
+async function refusedBeforeTheGate(lines: AuditLine[], truncated: boolean, plugin: string | null): Promise<AuditLine[]> {
+  const page = await api<{ events?: RefusedEvent[] }>("/events?kind=tool_call&status=denied&limit=200");
+  const named = new Set(lines.flatMap((line) => [line.span_id, line.tool_use_id]).filter(Boolean));
+  const stamps = lines.map((line) => Number(line.ts_ms || 0)).filter(Boolean);
+  const floor = truncated && stamps.length ? Math.min(...stamps) : 0;
+  return (page.events ?? []).filter((event) => event.span_id && !named.has(event.span_id) && Number(event.ts || 0) >= floor
+    && (!plugin || String(event.tool ?? "").startsWith(`mcp__${plugin}__`))).map((event) => {
+    const said = DENIED.exec(String(event.says ?? "").trim());
+    return { ts_ms: event.ts, trace_id: event.trace_id, span_id: event.span_id, tool: event.tool, ns: event.ns, decision: "deny", known: true,
+      rule: said?.[1] ?? "before-the-gate", plain: firstLine(said ? said[2] : event.says, 160) };
+  });
+}
+
 export async function readAudit(show: Show, plugin: string | null): Promise<Audit> {
   const got = await Promise.all(DECISIONS[show].map((decision) => api<Audit>(
     `/audit?limit=${SHOWN}${decision ? `&decision=${decision}` : ""}${plugin ? `&plugin=${encodeURIComponent(plugin)}` : ""}`)));
-  return { lines: got.flatMap((g) => g.lines ?? []), truncated: got.some((g) => g.truncated) };
+  const lines = got.flatMap((g) => g.lines ?? []), truncated = got.some((g) => g.truncated);
+  /* A call asked about on a card is listed whatever the owner decided; a call refused before the gate is a refusal, so it is read for every reading but Asked.
+   * It is an addition to the gateway's record: when the events cannot be read, the gateway's own lines still show. */
+  const before = show === "asked" ? [] : await refusedBeforeTheGate(lines, truncated, plugin).catch(() => []);
+  return { lines: [...lines, ...before], truncated };
 }
 
 /* The host a call reached, and whether it stayed on this machine's network. A call that did not run reached nothing, so its chip says where

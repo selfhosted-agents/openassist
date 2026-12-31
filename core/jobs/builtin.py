@@ -134,14 +134,15 @@ def _job_ttl_s(job, manifest: dict) -> float:
     return float(manifest[job.name].get("ttl_secs_max") or 0)
 
 
-def _run_maintenance_job(conn: sqlite3.Connection, job, *, work, by_hand: bool = False) -> BuiltinOutcome:
+def _run_maintenance_job(conn: sqlite3.Connection, job, *, work, by_hand: bool = False, source: str | None = None) -> BuiltinOutcome:
     """The shared shell every builtin runs inside, giving each a real run row in the ledger. `by_hand` marks the row the owner's
-    (`BY_HAND_SOURCE`), which Changes reads: the owner's press, never a claim of a run's own."""
+    (`BY_HAND_SOURCE`), which Changes reads: the owner's press, never a claim of a run's own. `source` tags a run of the clock's own that Changes names
+    for what it is (`IDLE_SOURCE`)."""
     trace_id = new_id()
     sink = SqliteEventSink(conn)
     started = now_ms()
     sink.start_run(trace_id, f"[job] {job.name}", MEMORY_NS, job.tier or "cheap", "builtin",
-                   Caps(), started, raw_prompt=job.task, source=memory_types.BY_HAND_SOURCE if by_hand else None)
+                   Caps(), started, raw_prompt=job.task, source=memory_types.BY_HAND_SOURCE if by_hand else source)
     with conn:
         conn.execute("UPDATE runs SET job = ? WHERE trace_id = ?", (job.name, trace_id))
 
@@ -352,9 +353,8 @@ def flush_idle(conn: sqlite3.Connection) -> BuiltinOutcome | None:
             raise (Failed if kind == "failed" else Blocked)(reason, detail=summary)
         return summary
 
-    job = SimpleNamespace(name=CURATE_JOB, tier="cheap",
-                          task="extract an idle conversation's facts into today's note")
-    return _run_maintenance_job(conn, job, work=work)
+    job = SimpleNamespace(name=CURATE_JOB, tier="cheap", task=memory_types.IDLE_TASK)
+    return _run_maintenance_job(conn, job, work=work, source=memory_types.IDLE_SOURCE)
 
 
 def run_curation_agreement_job(conn: sqlite3.Connection, job, *,

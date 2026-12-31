@@ -17,10 +17,10 @@ CLAIM_IN_QUOTE_AT = 0.6
 _STOPWORDS = frozenset([
     "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have", "in", "is",
     "it", "its", "of", "on", "or", "that", "the", "to", "was", "were", "with"])
-#: Words a third-person rewrite adds ("my NAS" -> "the owner's NAS"); not counted against a claim.
+#: Words a third-person or second-person rewrite adds ("my NAS" -> "the owner's NAS", "your NAS"); not counted against a claim.
 _REWRITE_WORDS = frozenset([
     "owner", "owners", "their", "theirs", "they", "them", "he", "him", "his", "she", "her",
-    "hers", "user", "person"])
+    "hers", "user", "person", "you", "your", "yours", "yourself"])
 _WS = re.compile(r"\s+")
 _WORD = re.compile(r"[A-Za-z0-9]+")
 #: The letter an apostrophe leaves behind: Dana's, isn't, I'm, he'd.

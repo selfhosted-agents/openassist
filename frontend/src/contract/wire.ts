@@ -898,8 +898,8 @@ export type MemoryChange = {
   run: string;
   status: string;
   decisions: MemoryDecision[];
-  /** Who made it: the nightly upkeep, the owner (the page, "remember" in chat, or a tidy-up they ran by hand), the assistant in a turn, or the system. */
-  by: "curator" | "you" | "assistant" | "system";
+  /** Who made it: the nightly upkeep, the owner (the page, "remember" in chat, or a tidy-up they ran by hand), the extraction made after a chat went quiet (`idle`), the assistant in a turn, or the system. */
+  by: "curator" | "idle" | "you" | "assistant" | "system";
   /** The claims the retained diffs took out and put in, in words. */
   removed: string[];
   added: string[];

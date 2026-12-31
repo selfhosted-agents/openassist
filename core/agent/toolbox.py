@@ -305,7 +305,8 @@ def create_task(ns: str, arguments: dict, *, conn: sqlite3.Connection | None = N
             "a one-off needs its date: pass `every` as \"once YYYY-MM-DD\".",
             "malformed_call")
     fields = dict(
-        name=str(arguments.get("name") or ""),
+        # "Daily Summary" is filed as `daily_summary`: the name is a key the queue uses, not a label (`authored.as_name`).
+        name=authored_mod.as_name(arguments.get("name")) or str(arguments.get("name") or ""),
         task=instructions,
         every=every_raw,
         at=str(arguments.get("at") or "08:00"),
@@ -433,12 +434,12 @@ def unreadable(name: str, arguments: dict) -> str | None:
 
 
 def _task_name_refused(arguments: dict) -> str | None:
+    """A task name no one could file: "Daily Summary" is filed as `daily_summary` (`authored.as_name`, as the New task sheet names a task from its words),
+    so only a name with no letter or digit in it is refused here, before any card."""
     raw = str(arguments.get("name") or "")
-    if not authored_mod.NAME_GRAMMAR.match(raw.strip().lower()):
-        return (f"create_standing_task cannot run with the name {raw!r}: a task name "
-                f"is lower-case letters, digits and underscores, starting with a "
-                f"letter, up to 40 characters. Fix the name and call again — no "
-                f"approval was asked.")
+    if not authored_mod.as_name(raw):
+        return (f"create_standing_task cannot run with the name {raw!r}: a task name needs at least one letter or digit, like "
+                f"\"daily_summary\". Give it a name and call again — no approval was asked.")
     return None
 
 

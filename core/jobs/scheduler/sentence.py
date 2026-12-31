@@ -49,7 +49,9 @@ class Reading:
 
 
 #: Where an instruction's name stops: the word that starts a second thing it says, and the words a name must not end on.
-_NAME_BREAKS = frozenset({"and", "then", "to", "so", "that", "with", "for", "from", "but", "because", "when", "while"})
+_NAME_BREAKS = frozenset({"and", "then", "to", "so", "that", "with", "for", "from", "but", "because", "when", "while",
+                          # A question word opens a clause the name would leave half said: "give me a two line summary of what ..." is named for the summary.
+                          "what", "which", "who", "where", "how", "if", "whether"})
 _NAME_TAILS = _NAME_BREAKS | {"a", "an", "the", "of", "in", "on", "at", "by", "or", "my", "me", "i", "it", "is", "are", "be", "still", "each"}
 #: The most words a name takes, the word a break may not come before (`remind me | to call Dana` is one thought), and the fewest a trailing-word trim leaves.
 _NAME_WORDS, _NAME_BREAK_AFTER, _NAME_LEAST = 8, 3, 2

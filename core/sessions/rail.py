@@ -31,7 +31,8 @@ __all__ = ["SNIPPET_CHARS", "TASKS_PER_ROW", "RUNS_PER_TASK", "MATCH_BEFORE", "M
 
 #: Longest line the list shows under a conversation's name.
 SNIPPET_CHARS = 140
-_MARKUP = re.compile(r"[*_`#>]+|\[Source \d+\]|\[\d+\]")
+#: An underscore is markup (`_italic_`, `__bold__`) only at the edge of a word: inside one it is part of a name, and `friday_print_order_reminder` keeps it.
+_MARKUP = re.compile(r"[*`#>]+|(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9])|\[Source \d+\]|\[\d+\]")
 
 
 def snippet_of(text: str | None) -> str | None:
