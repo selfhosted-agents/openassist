@@ -63,10 +63,15 @@ describe("what moves the mark", () => {
     expect(screen.getAllByRole("button", { name: "OpenAssist: waiting for you, Waiting for you: Send the report to Mara" }).length).toBeGreaterThan(0);
   });
 
-  it("is a change to memory that is not the owner's, as a noted line with the claim", async () => {
+  it("is a change to memory that is not the owner's and newer than the last one seen, as a noted line with the claim", async () => {
+    mocks.revision.memory = "r1";
+    world.changes = [{ run: "t0", when: 1, by: "curator", added: ["Last night's claim"], removed: [] }];
+    const view = render(tray());
+    await settle();
+    expect(mark(), "the row on the page at the start is last night's, not news").toBe("rest");
+    world.changes = [{ run: "t1", when: 2, by: "curator", added: ["Theo starts at the library"], removed: [] }];
     mocks.revision.memory = "r2";
-    world.changes = [{ by: "curator", added: ["Theo starts at the library"], removed: [] }];
-    render(tray());
+    view.rerender(tray());
     await waitFor(() => expect(mark()).toBe("noted"));
     expect(screen.getAllByRole("button", { name: "OpenAssist: noted, Noted: “Theo starts at the library”" }).length).toBeGreaterThan(0);
   });
@@ -97,10 +102,26 @@ describe("what leaves the mark alone", () => {
   });
 
   it("is the owner's own write to memory", async () => {
-    mocks.revision.memory = "r2";
-    world.changes = [{ by: "you", added: ["I take the 8:10 train"], removed: [] }];
-    render(tray());
+    mocks.revision.memory = "r1";
+    const view = render(tray());
     await settle();
+    world.changes = [{ run: "t1", when: 2, by: "you", added: ["I take the 8:10 train"], removed: [] }];
+    mocks.revision.memory = "r2";
+    view.rerender(tray());
+    await settle();
+    expect(mark()).toBe("rest");
+  });
+
+  it("is memory moving with no new row to list: an index, a source or a note kept by no run", async () => {
+    mocks.revision.memory = "r1";
+    world.changes = [{ run: "t0", when: 1, by: "curator", added: ["Last night's claim"], removed: [] }];
+    const view = render(tray());
+    await settle();
+    for (const revision of ["r2", "r3"]) {
+      mocks.revision.memory = revision;
+      view.rerender(tray());
+      await settle();
+    }
     expect(mark()).toBe("rest");
   });
 

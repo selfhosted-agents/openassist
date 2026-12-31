@@ -134,6 +134,15 @@ describe("the tool_started and tool_settled frames", () => {
     expect(lines).toEqual([]);
     expect(turn).toEqual({ waitingFor: undefined, output: "so far", state: "running", toolUnder: undefined, writing: false });
   });
+
+  it("carry what the call is doing with the tool under way, and take both away together", () => {
+    const turn: Record<string, unknown> = { state: "running" };
+    const sink = sinkOver(turn);
+    applyFrame("tool_started", { trace_id: "t1", span_id: "c1", tool: "mcp__google-workspace__search_gmail_messages", plugin: "google-workspace", ts: 1, doing: "Searching your mail" }, sink);
+    expect(turn).toMatchObject({ toolUnder: "mcp__google-workspace__search_gmail_messages", doingUnder: "Searching your mail" });
+    applyFrame("span", { trace_id: "t1", span_id: "c1", kind: "tool_call", tool: "mcp__google-workspace__search_gmail_messages", status: "ok", ts: 2 }, sink);
+    expect(turn).toMatchObject({ toolUnder: undefined, doingUnder: undefined });
+  });
 });
 
 /* The `done` frame's PARK, not a failure. `needs_approval` and `needs_spec` close the

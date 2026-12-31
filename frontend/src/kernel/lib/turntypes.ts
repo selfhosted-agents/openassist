@@ -274,6 +274,8 @@ export type Turn = {
   updated?: boolean;
   /** The tool a call is under way in, from its `tool_started` to its span (or the start taken back): the working line names it while it runs. */
   toolUnder?: string;
+  /** What that call is doing, as the server words it (`ToolStartedFrame.doing`): the Steps line names it, as the mark does. Cleared with `toolUnder`. */
+  doingUnder?: string;
   /** That call's last lines while it runs (`tool_progress`), until its span lands, the start is taken back or another call begins (`LiveTail`). */
   toolTail?: ToolProgressFrame;
   trace: TraceLine[];

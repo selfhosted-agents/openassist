@@ -120,7 +120,7 @@ function _read(turn: Turn, frame: SteerTakenFrame): Turn {
   return { ...turn, steersRead: [...(turn.steersRead ?? []), ...ids],
            steers: (turn.steers ?? []).map((s) => (s.messageId != null && ids.includes(s.messageId) ? { ...s, state: "read" as const } : s)),
            said: [...(turn.said ?? []), { text: "", messageIds: ids, ...(earlier.length ? { earlier } : {}), steps: (turn.steps ?? []).length }],
-           output: goesOn ? turn.output : "", fold: goesOn, streamBlock: undefined, earlier: [], writing: false, toolUnder: undefined, toolTail: undefined };
+           output: goesOn ? turn.output : "", fold: goesOn, streamBlock: undefined, earlier: [], writing: false, toolUnder: undefined, doingUnder: undefined, toolTail: undefined };
 }
 
 /** The blocks said so far, with `text` after them when it says anything. */

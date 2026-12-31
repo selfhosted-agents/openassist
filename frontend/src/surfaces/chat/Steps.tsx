@@ -1,5 +1,5 @@
 /* THE STEPS BLOCK: one quiet line above an answer, "Used 5 tools · 4 s", that opens to each tool the
- * turn called and the gate's word on it. Live it reads "Reading a web page · 2 so far" (the words the mark says, `nowline.verbOf`), with the thinking mark, and it NEVER OPENS ON
+ * turn called and the gate's word on it. Live it reads "Reading a web page · 2 so far" (the words the mark says, `nowline.verbOf`, for the call under way, else the last that ended), with the thinking mark, and it NEVER OPENS ON
  * ITS OWN: a list growing above the answer pushed the words being read down with every call. It opens when the reader taps it, and stays
  * as they left it (`LiveLine`, the shared collapsed-live-line primitive).
  *
@@ -63,10 +63,12 @@ function grouped(calls: Call[], waiting: boolean) {
   return [...rows.values()];
 }
 
-export function Steps({ calls, live = false, waiting = false, ms }: {
+export function Steps({ calls, live = false, going, waiting = false, ms }: {
   calls: Call[];
   /** The turn is running now: the line says so and wears the live mark; it still opens only when tapped. */
   live?: boolean;
+  /** The call under way, which the live line names as the mark does; none between calls, and then the line names the last that ended. */
+  going?: { tool: string; doing?: string };
   /** A card is pending: the last held call reads "Waiting", not "Asked". */
   waiting?: boolean;
   /** How long the turn took, when the server said. */
@@ -75,7 +77,7 @@ export function Steps({ calls, live = false, waiting = false, ms }: {
   if (!calls.length) return null;
   const took = ms != null && ms > 0 ? ` · ${formatDuration(ms)}` : "";
   const last = calls[calls.length - 1]!;
-  const verb = verbOf(last.tool, last.doing);
+  const verb = going ? verbOf(going.tool, going.doing) : verbOf(last.tool, last.doing);
   const label = live ? <>{verb.bare ? <span className="font-mono"><Shown text={verb.words} /></span> : <Shown text={verb.words} />} · {calls.length} so far</>
     : `Used ${calls.length} tool${calls.length === 1 ? "" : "s"}${took}`;
   return (

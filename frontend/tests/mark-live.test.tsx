@@ -20,102 +20,128 @@ const frame = (name: string, payload: Record<string, unknown> = {}) => feed({ on
 const later = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 
 describe("what the live region says", () => {
-  let watch: MutationObserver;
   const said: string[] = [];
-
-  /** Every message put into the region so far: a message is a new element, so the observer counts the ones that carry words. */
-  const spoken = (): string[] => {
-    for (const record of watch.takeRecords()) record.addedNodes.forEach((node) => { if (node.textContent) said.push(node.textContent); });
-    return said;
-  };
+  let region: HTMLElement;
+  let was = "";
 
   function mount(onChat = false) {
     const view = render(<Live onChat={onChat} />);
-    watch = new MutationObserver(() => undefined);
-    watch.observe(view.container, { childList: true, subtree: true });
+    region = view.getByTestId("mark-live");
     return view;
   }
 
-  beforeEach(() => { vi.useFakeTimers(); resetMark(); said.length = 0; });
-  afterEach(() => { watch?.disconnect(); cleanup(); vi.useRealTimers(); });
+  /** Moves the clock on in small steps and notes each time words arrive in the region. It is emptied before each message, so words that repeat the last arrive too. */
+  const wait = (ms: number) => {
+    for (let t = 0; t < ms; t += 10) {
+      later(10);
+      const now = region.textContent ?? "";
+      if (now && !was) said.push(now);
+      was = now;
+    }
+  };
+
+  beforeEach(() => { vi.useFakeTimers(); resetMark(); said.length = 0; was = ""; });
+  afterEach(() => { cleanup(); vi.useRealTimers(); });
 
   it("is one polite region, visually hidden", () => {
     const { getByTestId } = mount();
-    const region = getByTestId("mark-live");
-    expect(region.getAttribute("role")).toBe("status");
-    expect(region.getAttribute("aria-live")).toBe("polite");
-    expect(region.className).toContain("sr-only");
+    const live = getByTestId("mark-live");
+    expect(live.getAttribute("role")).toBe("status");
+    expect(live.getAttribute("aria-live")).toBe("polite");
+    expect(live.className).toContain("sr-only");
   });
 
-  it("says nothing for ten tool frames, a thought, a note and a heard message", async () => {
+  it("is the same element for every message, emptied a moment before the words go in, so the same words again are heard again", () => {
+    const { getByTestId } = mount();
+    act(() => { frame("accepted", { message_id: 1 }); frame("routed", { allowed: true }); });
+    wait(1000);
+    act(() => frame("done", { status: "needs_approval" }));
+    wait(1000);
+    act(() => frame("resumed"));
+    wait(1000);
+    act(() => frame("done", { status: "needs_approval" }));
+    wait(1000);
+    expect(said).toEqual(["Waiting for you", "Waiting for you"]);
+    expect(getByTestId("mark-live")).toBe(region);
+    expect(region.isConnected).toBe(true);
+  });
+
+  it("says nothing for ten tool frames, a thought, a note and a heard message", () => {
     mount();
     act(() => { frame("accepted", { message_id: 1 }); frame("routed", { allowed: true }); });
     for (let i = 0; i < 10; i += 1) {
-      later(700);
+      wait(700);
       act(() => frame("tool_started", { tool: "web_fetch", span_id: `s${i}` }));
-      later(700);
+      wait(700);
       act(() => frame("span", { kind: "tool_call", tool: "web_fetch", span_id: `s${i}`, status: "ok" }));
     }
     act(() => { frame("span", { kind: "thinking" }); feed({ on: "noted", text: "Theo starts at the library" }); });
-    later(2000);
-    expect(spoken()).toEqual([]);
+    wait(2000);
+    expect(said).toEqual([]);
+    expect(region.textContent, "nothing ever went in").toBe("");
   });
 
   it("says waiting, done, stopped, offline and back online once each", () => {
     mount();
     act(() => { frame("accepted", { message_id: 1 }); frame("routed", { allowed: true }); });
-    later(1000);
+    wait(1000);
     act(() => frame("done", { status: "needs_approval" }));
-    expect(spoken()).toEqual(["Waiting for you"]);
-    later(MIN_GAP_MS + 1000);
+    wait(1000);
+    expect(said).toEqual(["Waiting for you"]);
+    wait(MIN_GAP_MS + 1000);
     act(() => { frame("resumed"); });
-    later(1000);
+    wait(1000);
     act(() => frame("done", { status: "ok" }));
-    expect(spoken()).toEqual(["Waiting for you", "Done"]);
-    later(MIN_GAP_MS + 1000);
+    wait(1000);
+    expect(said).toEqual(["Waiting for you", "Done"]);
+    wait(MIN_GAP_MS + 1000);
     act(() => { frame("accepted", { message_id: 2 }); });
-    later(1000);
+    wait(1000);
     act(() => frame("done", { status: "cancelled" }));
-    expect(spoken()).toEqual(["Waiting for you", "Done", "Stopped"]);
-    later(MIN_GAP_MS + 1000);
+    wait(1000);
+    expect(said).toEqual(["Waiting for you", "Done", "Stopped"]);
+    wait(MIN_GAP_MS + 1000);
     act(() => feed({ on: "link", down: true }));
-    expect(spoken().at(-1)).toBe("Can't reach your OpenAssist");
-    later(1000);
+    wait(1000);
+    expect(said.at(-1)).toBe("Can't reach your OpenAssist");
     act(() => feed({ on: "link", down: false }));
-    expect(spoken().at(-1)).toBe(BACK_ONLINE);
-    expect(spoken()).toHaveLength(5);
+    wait(1000);
+    expect(said.at(-1)).toBe(BACK_ONLINE);
+    expect(said).toHaveLength(5);
   });
 
   it("holds a done and a stopped within ten seconds of the last message, and never a waiting or an offline", () => {
     mount();
     act(() => { frame("accepted", { message_id: 1 }); });
-    later(1000);
+    wait(1000);
     act(() => frame("done", { status: "ok" }));
-    later(1000);
-    expect(spoken()).toEqual(["Done"]);
+    wait(1000);
+    expect(said).toEqual(["Done"]);
     act(() => { frame("accepted", { message_id: 2 }); });
-    later(1000);
+    wait(1000);
     act(() => frame("done", { status: "error" }));
-    later(1000);
-    expect(spoken(), "a stopped inside the ten seconds is held").toEqual(["Done"]);
-    later(1000);
+    wait(1000);
+    expect(said, "a stopped inside the ten seconds is held").toEqual(["Done"]);
     act(() => feed({ on: "link", down: true }));
-    expect(spoken().at(-1)).toBe("Can't reach your OpenAssist");
+    wait(1000);
+    expect(said.at(-1)).toBe("Can't reach your OpenAssist");
   });
 
   it("says only waiting and offline on the chat of the turn it watches: the thread has its own line", () => {
     mount(true);
     act(() => { frame("accepted", { message_id: 1 }); });
-    later(1000);
+    wait(1000);
     act(() => frame("done", { status: "ok" }));
-    later(MIN_GAP_MS + 1000);
+    wait(MIN_GAP_MS + 1000);
     act(() => { frame("accepted", { message_id: 2 }); });
-    later(1000);
+    wait(1000);
     act(() => frame("done", { status: "needs_approval" }));
-    expect(spoken()).toEqual(["Waiting for you"]);
-    later(MIN_GAP_MS + 1000);
+    wait(1000);
+    expect(said).toEqual(["Waiting for you"]);
+    wait(MIN_GAP_MS + 1000);
     act(() => feed({ on: "link", down: true }));
-    expect(spoken().at(-1)).toMatch(/^Can't reach your OpenAssist/);
+    wait(1000);
+    expect(said.at(-1)).toMatch(/^Can't reach your OpenAssist/);
   });
 });
 

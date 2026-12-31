@@ -40,12 +40,17 @@ export function useMarkFeeds(rows: readonly Row[], turnsHere: number): void {
   }, [rows, turnsHere]);
   useEffect(() => feed({ on: "cards", n: cards.length }), [cards]);
   useEffect(() => feed({ on: "link", down: shown === "down" }), [shown]);
+  /* THE NEWEST ROW SEEN, so Noted is for a row newer than it: memory's revision also moves for an index, a source or a note no row lists, and the row from last night is not news again. The
+   * first read only takes the baseline; undefined until it has. */
+  const newest = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (!memory) return;
     let live = true;
     api<MemoryChange[]>("/memory/changes?limit=1").then((changes) => {
-      const [newest] = Array.isArray(changes) ? changes : [];
-      if (live && notable(newest)) feed({ on: "noted", text: newest.added[0] });
+      const [row] = Array.isArray(changes) ? changes : [];
+      const id = row ? `${row.run}@${row.when}` : null;
+      const before = newest.current;
+      newest.current = id;
+      if (live && before !== undefined && id !== before && notable(row)) feed({ on: "noted", text: row.added[0] });
     }, () => undefined);
     return () => { live = false; };
   }, [memory]);

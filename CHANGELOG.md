@@ -19,6 +19,10 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   integration) in Ubuntu, the one-liner in the Ubuntu terminal, the `.wslconfig` setting that keeps an idle distro
   running, and where Ollama must run for the containers to reach it. `install.sh` under WSL prints a note
   about both once, at install. CI runs it under Git Bash on a hosted Windows runner (`install-windows.yml`).
+
+### Changed
+- Today now shows Needs you above While you slept, so the card for the night's memory sits between them.
+
 ## [0.2.1] - 2026-12-31
 
 ### Fixed

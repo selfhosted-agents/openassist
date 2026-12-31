@@ -527,6 +527,7 @@ export function Thread({ messages, turns, stored, busy, onRetry, onPinnedChange,
                 : undefined}>
             <Steps calls={callsOf(turn.steps?.slice(saidSpans(turn.said).rest))} waiting={turn.state === "paused"}
               live={(turn.state === "running" || turn.state === "reconnecting") && !turn.writing}
+              going={turn.toolUnder ? { tool: turn.toolUnder, doing: turn.doingUnder } : undefined}
               ms={turn.state === "done" ? turn.tookMs : null} />
             <Narration blocks={turn.earlier} answer={turn.output} />
             {turn.spec && onSend ? (

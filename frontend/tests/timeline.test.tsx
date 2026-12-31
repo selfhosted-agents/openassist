@@ -1048,6 +1048,16 @@ describe("steps", () => {
       expect(screen.getByRole("button", { name: "Reading a web page · 2 so far" })).toBeTruthy();
     });
 
+    it("live, names the call under way, as the mark does, and the last that ended between calls", () => {
+      const ended = [{ tool: "web_fetch" }];
+      const { rerender } = render(<Steps calls={ended} live going={{ tool: "mcp__google-workspace__search_gmail_messages", doing: "Searching your mail" }} />);
+      expect(screen.getByRole("button", { name: "Searching your mail · 1 so far" })).toBeTruthy();
+      rerender(<Steps calls={ended} live going={{ tool: "mcp__google-workspace__get_events" }} />);
+      expect(screen.getByRole("button", { name: /^get_events · 1 so far$/ })).toBeTruthy();
+      rerender(<Steps calls={ended} live />);
+      expect(screen.getByRole("button", { name: "Reading a web page · 1 so far" })).toBeTruthy();
+    });
+
     it("live, takes the verb from the span the call arrives in, so the line and the mark say the same words", () => {
       const span = { kind: "tool_call", span_id: "s1", tool: "mcp__google-workspace__search_gmail_messages", status: "ok", doing: "Searching your mail" } as SpanFrame;
       render(<Steps calls={callsOf(applySpan([], span))} live />);
