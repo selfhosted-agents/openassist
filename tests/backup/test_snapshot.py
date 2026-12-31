@@ -75,6 +75,9 @@ def _archive_while_writing(root: Path, db: Path) -> tuple[bytes, int]:
     out = io.BytesIO()
     try:
         assert snapshot.write(root, VOLUMES, out) == 1
+        deadline = time.monotonic() + 5.0
+        while writer.rows <= before and writer.error is None and time.monotonic() < deadline:
+            time.sleep(0.01)
     finally:
         writer.stop.set()
         writer.join()
