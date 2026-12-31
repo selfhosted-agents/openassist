@@ -3655,7 +3655,7 @@
     },
     "/api/v1/memory/pending": {
       "get": {
-        "description": "The claims held in `PENDING-HEAD.md`, live ones only. `lineage` is the label a keep would\nwrite; `posture` is the word for what the session had read when a turn held its own write to a\nperson (`clean`, `memory`, `internet`, `memory+internet`, `unknown`), else empty.",
+        "description": "The claims held in `PENDING-HEAD.md`, live ones only. `lineage` is the label a keep would\nwrite; `posture` is the word for what the session had read when a turn held its own write to a\nperson (`clean`, `memory`, `internet`, `memory+internet`, `unknown`), else empty; `by` is the newer\nclaim of a held `supersede` (its `claim` is the line it would replace), else empty.",
         "operationId": "memory_pending_api_v1_memory_pending_get",
         "responses": {
           "200": {

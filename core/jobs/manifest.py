@@ -18,7 +18,7 @@ CARDS: dict[str, dict] = {
     "curate": {
         "writes": "Each night it files yesterday's chat as that day's note, then moves what will still be true into "
                   "MEMORY.md or a person's file, striking a line a newer one replaces. It never deletes a line, and "
-                  "with no local model the run is blocked, not skipped. Run it now after a long day to see the result sooner.",
+                  "with no local model the run is blocked, not skipped. Run now updates Memory › Changes now; Today's card shows only the nightly run.",
         "produces": "notes"},
     "curation-agreement": {
         "writes": "Weekly, it writes nothing to memory: one line in the job history of how many promotions you struck "

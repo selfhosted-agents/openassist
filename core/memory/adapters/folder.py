@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -262,13 +263,16 @@ def append_claim(conn: sqlite3.Connection | None, day: str, text: str, source: s
 
 
 def append_line(conn: sqlite3.Connection | None, path: str, text: str, source: str, *,
-                heading: str, actor: str, trace_id: str, repeats: bool = False) -> Written:
+                heading: str, actor: str, trace_id: str, repeats: bool = False,
+                strikes: Callable[[Claim], str] | None = None) -> Written:
     """Append `- <text> — <source>` to `path`, opening it with `heading` when empty.
 
     Text and compare-and-swap sha come from one read; a refused write is recomposed up to
     `APPEND_ATTEMPTS` times. A claim standing word for word is not written twice. With `repeats`, a line
     saying the same (`claimtext.repeats`) with the same label and area is left as is; a different label
     is a different witness and a different area a different seal, so those are written.
+    `strikes` names a reason for each live claim this line takes the place of: they are struck in the same
+    write, so a refused write leaves them standing, never struck with nothing in their place.
     """
     path = _canonical(path)
     _may_write(path, actor)
@@ -281,13 +285,18 @@ def append_line(conn: sqlite3.Connection | None, path: str, text: str, source: s
     for attempt in range(APPEND_ATTEMPTS):
         expected, block, body = sw.read_for_write(path)
         before = block + body
-        for claim in claims(path, before):
-            if not claim.struck and (claim.text.casefold() == fact.casefold() or (
-                    repeats and claim.lineage == said and claimedit.area_of_source(claim.source) == in_area
-                    and claimtext.repeats(claim.text, fact))):
-                return Written(path, claim.line_no, before.split("\n")[claim.line_no - 1],
-                               "", attempt)
-        after = f"{before.rstrip(chr(10)) if before.strip() else heading}\n{line}\n"
+        found = claims(path, before)
+        standing = next((c for c in found if not c.struck and (c.text.casefold() == fact.casefold() or (
+            repeats and c.lineage == said and claimedit.area_of_source(c.source) == in_area
+            and claimtext.repeats(c.text, fact)))), None)
+        replaced = {c.line_no: strikes(c) for c in found if strikes and not c.struck and strikes(c)}
+        if standing and not replaced:
+            return Written(path, standing.line_no, before.split("\n")[standing.line_no - 1], "", attempt)
+        lines = before.split("\n")
+        for line_no, why in replaced.items():
+            lines[line_no - 1] = _struck(lines[line_no - 1].strip(), why)
+        before = "\n".join(lines)
+        after = before if standing else f"{before.rstrip(chr(10)) if before.strip() else heading}\n{line}\n"
         try:
             receipt = _replace(conn, path, after, actor=actor, trace_id=trace_id,
                                expected_sha256=expected)
@@ -295,6 +304,8 @@ def append_line(conn: sqlite3.Connection | None, path: str, text: str, source: s
             if attempt + 1 >= APPEND_ATTEMPTS:
                 raise
             continue
+        if standing:       # only the replaced lines were struck: no new line landed
+            return Written(path, standing.line_no, lines[standing.line_no - 1], "", attempt)
         # `after` ends with "\n", so the claim is the last real line, numbered as `claims()` counts.
         return Written(path, len(after.split("\n")) - 1, line, receipt.audit_id, attempt)
     raise AssertionError("unreachable: the last attempt returns or raises")
@@ -325,12 +336,17 @@ def supersede(conn: sqlite3.Connection | None, path: str, line_no: int, why: str
     match = _CLAIM.match(current)
     if not match:
         raise ValueError(f"{path}:{line_no} is not a claim line: {current[:80]!r}")
-    reason = f" ({' '.join(why.split())})" if why and why.strip() else ""
-    struck = f"- ~~{current[2:]}~~ superseded {day or today()}{reason}"
+    struck = _struck(current, why, day)
     lines[line_no - 1] = struck
     receipt = _replace(conn, path, "\n".join(lines), actor=actor, trace_id=trace_id,
                        expected_sha256=expected, reverts_audit_id=reverts_audit_id)
     return Written(path, line_no, struck, receipt.audit_id)
+
+
+def _struck(current: str, why: str = "", day: str | None = None) -> str:
+    """`current`, a live claim line, struck through: `- ~~<text> — <source>~~ superseded <day> (<why>)`."""
+    reason = f" ({' '.join(why.split())})" if why and why.strip() else ""
+    return f"- ~~{current[2:]}~~ superseded {day or today()}{reason}"
 
 
 def _line_holding(path: str, text: str, line_no: int, expect: str) -> int:

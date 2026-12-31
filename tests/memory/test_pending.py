@@ -209,3 +209,124 @@ def test_strike_one_finds_a_held_claim_whose_em_dash_was_stored_as_a_hyphen(mem)
                             source_path=folder.daily_path(DAY), trace_id="t1")
     assert pending_mod.strike_one(mem, "promote", claim, DAY, "t2") == 1
     assert all(c.struck for c in folder.claims(folder.PENDING_FILE))
+
+
+OLD, NEW = "Mira's dentist is Dr. Hale", "Mira's dentist is now Dr. Park"
+
+
+def _hold_a_supersede(mem, *, trace="c1", newer=(NEW,), by="D1", label="own"):
+    """The real path: an unattended run proposes that the owner's newer day claim replaces a head line, and holds it for a yes."""
+    from core.memory.app import curate as curate_mod
+    from core.memory.domain import lineage
+    from tests.doubles import scripted_asker, write_note
+    from tests.memory.test_curate import Scripted
+
+    if not folder.claims(folder.MEMORY_FILE):
+        write_note("MEMORY.md", f"# MEMORY\n- {OLD} — {lineage.stamp('you, chat, 2026-09-01', lineage.OWN)}\n")
+    for text in newer:
+        if text not in [c.text for c in folder.claims(folder.daily_path(DAY))]:
+            folder.append_claim(mem, DAY, text, "you, chat", actor="owner:chat", trace_id="t0", lineage=label)
+    model = Scripted({"promote": [], "supersede": [{"memory": "M1", "by": by}]})
+    curate_mod.curate(mem, trace_id=trace, day=DAY, asker=scripted_asker(model), attended=False)
+
+
+def test_a_held_supersede_names_both_facts_and_wears_the_newer_claims_label(mem):
+    """The old fact is in no day note, so reading its label there found none and tagged the owner's own fact "from a web page"."""
+    _hold_a_supersede(mem)
+    (held,) = pending_mod.held()
+    assert (held.kind, held.claim, held.by, held.lineage) == ("supersede", OLD, NEW, "own")
+    assert f"supersede: {OLD} (replaced by: {NEW})" in folder.read(folder.PENDING_FILE)
+
+
+def test_a_held_supersede_of_a_fact_built_from_outside_still_wears_that_label(mem):
+    _hold_a_supersede(mem, label="tainted-derived")
+    assert [h.lineage for h in pending_mod.held()] == ["tainted-derived"]
+
+
+def test_keep_on_a_held_supersede_strikes_the_old_line_for_the_day_claim_that_replaces_it(mem):
+    from core.memory.domain import claimid, fate
+
+    _hold_a_supersede(mem)
+    (held,) = pending_mod.held()
+    done = pending_mod.decide(mem, [{"line": held.line, "text": held.claim, "decision": "keep"}], trace_id="d1")
+    (old,) = folder.claims(folder.MEMORY_FILE)
+    day_claim = folder.claims(folder.daily_path(DAY))[0]
+    assert old.struck and old.text == OLD
+    assert fate.superseded_by(old.struck_why) == claimid.claim_ids(folder.daily_path(DAY), [day_claim.text])[0]
+    assert [(d["decision"], d["path"]) for d in done] == [("keep", folder.MEMORY_FILE)] and done[0]["audit_id"]
+    assert pending_mod.held() == [] and folder.claims(folder.PENDING_FILE)[0].struck_why == "kept by the owner"
+
+
+def test_discard_on_a_held_supersede_keeps_the_old_line(mem):
+    _hold_a_supersede(mem)
+    (held,) = pending_mod.held()
+    pending_mod.decide(mem, [{"line": held.line, "text": held.claim, "decision": "drop"}], trace_id="d1")
+    assert [(c.text, c.struck) for c in folder.claims(folder.MEMORY_FILE)] == [(OLD, False)]
+    assert pending_mod.held() == [] and folder.claims(folder.PENDING_FILE)[0].struck_why == "dropped by the owner"
+
+
+def test_keep_on_a_held_supersede_whose_old_line_is_gone_strikes_only_the_question(mem):
+    _hold_a_supersede(mem)
+    (held,) = pending_mod.held()
+    folder.supersede(mem, folder.MEMORY_FILE, 2, "forgotten by the owner", actor="owner:api", trace_id="t7", expect=OLD)
+    done = pending_mod.decide(mem, [{"line": held.line, "text": held.claim, "decision": "keep"}], trace_id="d1")
+    assert done[0]["audit_id"] == "" and pending_mod.held() == []
+    assert folder.claims(folder.MEMORY_FILE)[0].struck_why == "forgotten by the owner"
+
+
+def test_a_second_run_holding_the_same_claim_replaces_the_waiting_line_instead_of_adding_one(mem):
+    other = "Mira's dentist is now Dr. Okafor"
+    _hold_a_supersede(mem)
+    _hold_a_supersede(mem, trace="c2", newer=(NEW, other), by="D2")
+    (held,) = pending_mod.held()
+    assert (held.claim, held.by) == (OLD, other)
+    assert [(c.struck, c.struck_why) for c in folder.claims(folder.PENDING_FILE)] == [(True, "replaced by a newer hold"), (False, "")]
+
+
+def test_a_second_run_holding_the_very_same_replacement_adds_nothing(mem):
+    _hold_a_supersede(mem)
+    _hold_a_supersede(mem, trace="c2")
+    assert len(folder.claims(folder.PENDING_FILE)) == 1 and len(pending_mod.held()) == 1
+
+
+def test_a_replacing_hold_strikes_the_old_question_and_adds_the_new_one_in_one_write(mem, monkeypatch):
+    _hold_a_supersede(mem)
+    writes = []
+    real = folder._replace
+    monkeypatch.setattr(folder, "_replace", lambda *a, **k: writes.append(a[1]) or real(*a, **k))
+    other = "Mira's dentist is now Dr. Okafor"
+    landed = pending_mod.hold(mem, kind="supersede", claim=OLD, by=other, day=DAY, source_path=folder.daily_path(DAY), trace_id="c2")
+    assert landed is True and writes == [folder.PENDING_FILE]
+    assert [(c.struck, _split_by(c.text)) for c in folder.claims(folder.PENDING_FILE)] == [(True, NEW), (False, other)]
+
+
+def _split_by(text):
+    return text.rsplit("(replaced by: ", 1)[1].removesuffix(")")
+
+
+def test_a_replacing_hold_that_cannot_land_leaves_the_old_question_waiting(mem, monkeypatch):
+    """The strike and the new line are one write: a refused write used to leave the claim struck with no question in its place."""
+    _hold_a_supersede(mem)
+
+    other, real = "Mira's dentist is now Dr. Okafor", folder._replace
+
+    def refuse_the_new_question(*a, **k):
+        if other in a[2]:
+            raise sw.Diverged("lost the race", expected="a", found="b")
+        return real(*a, **k)
+
+    monkeypatch.setattr(folder, "_replace", refuse_the_new_question)
+    landed = pending_mod.hold(mem, kind="supersede", claim=OLD, by=other, day=DAY,
+                              source_path=folder.daily_path(DAY), trace_id="c2")
+    assert landed is False
+    (held,) = pending_mod.held()
+    assert (held.claim, held.by) == (OLD, NEW) and [c.struck for c in folder.claims(folder.PENDING_FILE)] == [False]
+
+
+def test_keep_is_for_the_kinds_decide_keeps_and_the_digest_counts_by_the_same_list(mem):
+    assert pending_mod.shapes.KEEPABLE_KINDS == ("promote", "supersede", pending_mod.PERSON_KIND, pending_mod.IMPORT_KIND)
+    folder.append_line(mem, folder.PENDING_FILE, "area money: The mortgage is fixed", f"curation, from {folder.daily_path(DAY)}, {DAY}",
+                       heading="# Pending head changes", actor="curation", trace_id="t1")
+    (held,) = pending_mod.held()
+    with pytest.raises(ValueError, match="judge it with"):
+        pending_mod.decide(mem, [{"line": held.line, "text": held.claim, "decision": "keep"}], trace_id="d1")

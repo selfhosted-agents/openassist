@@ -1,8 +1,8 @@
 """The morning digest: what memory changed in the night, as at most five lines the owner can undo.
 
-BUILT ON READ, NO TABLE AND NO JOB. A line is one claim the night changed (`docs/specs/feel.md`): Learned (a promotion, a person's copy, a claim a chat or an import added), Updated (a strike
-paired with the promotion built on the day claim it names, or a merge), Let go (a strike left unpaired, a lone merge strike, a claim a chat removed) and Didn't finish (the clock's curate run did not
-end well). The night is `slept.night`; the owner's own writes, a run they started by hand, a strike that follows their own forget and a trace already reverted are left out.
+BUILT ON READ, NO TABLE AND NO JOB. A line is one claim the night changed (`docs/specs/feel.md`): Learned (a promotion, a person's copy, a filing into an area note, a claim a chat or an import added),
+Updated (a strike paired with the promotion built on the day claim it names, a merge, or an area line rewritten to restate one), Let go (a strike left unpaired, a lone merge strike, a claim a chat
+removed) and Didn't finish (the clock's curate run did not end well). The night is `slept.night`; the owner's own writes, a run they started by hand, a strike that follows their own forget and a trace already reverted are left out.
 
 PAIRING IS RECORDED, NEVER GUESSED: a curate strike names the day claim that replaced it (`fate.superseded_by`) and the promotion built on that claim carries its id (`parent_of`). One promotion
 makes an Updated line; none or two make a Let go beside a Learned, since shared words cannot say which line replaced which.
@@ -37,7 +37,7 @@ _FEED = 200
 #: The states of a line whose act has been done: a second press writes nothing.
 SETTLED = ("undone", "wrong", "restored")
 
-_COUNTED = ("promoted", "person-file", "struck", "consolidated")
+_COUNTED = ("promoted", "person-file", "area-file", "area-rewrite", "struck", "consolidated")
 _HOLD = "pending-head"
 #: The notes a write of a chat may touch that hold no claims of the night: the index, and the held lines a yes has not made claims yet.
 _NOT_CLAIMS = ("INDEX.md", memory_types.PENDING_FILE)
@@ -75,12 +75,13 @@ class Night:
     lines: tuple[Line, ...]     # every line the night has, ranked: the card shows the first `MAX_LINES`
     held: int
     agreement: dict | None
+    newest: str = ""            # the id of the line made last: a close hides the lines it saw, so a later one reopens the card
 
     def find(self, line_id: str) -> Line | None:
         return next((line for line in self.lines if line.id == line_id), None)
 
     def public(self) -> dict:
-        return {"night": {"from_ms": self.from_ms, "to_ms": self.to_ms},
+        return {"night": {"from_ms": self.from_ms, "to_ms": self.to_ms, "newest": self.newest},
                 "lines": [line.public() for line in self.lines[:MAX_LINES]], "more": max(0, len(self.lines) - MAX_LINES),
                 "held": self.held, "agreement": self.agreement}
 
@@ -176,6 +177,10 @@ def _curated(conn: sqlite3.Connection, writes: _Writes, run: str) -> tuple[list[
                 strikes.append((d["claim"], path, why, when))
         else:
             source = next((s for t, s in edit.added if t == d["claim"]), "")
+            if d["decision"] == "area-rewrite" and len(edit.removed) == 1:
+                # An area line that restated one: its strike stays in the note, so the old words can be put back.
+                found.append(_Seen("updated", path, d["claim"], "curator", run, when, source=source, olds=tuple(edit.removed)))
+                continue
             found.append(_Seen("learned", path, d["claim"], "curator", run, when, source=source))
             if d["decision"] == "promoted":
                 promoted.setdefault(memory_types.parent_of(source), []).append((d["claim"], path, source, when))
@@ -251,24 +256,37 @@ def _rank(changes: list[tuple[Line, int]]) -> list[Line]:
 
 
 _AGREED: dict[tuple, dict | None] = {}
+#: The actor of a write the digest's "That's wrong" made (`claimrows.actor_of`), whoever wrote the line.
+_WRONG_ACTOR = "owner:digest:wrong"
 
 
-def _agreement(conn: sqlite3.Connection, memory: memory_types.MemoryService, begin: int) -> dict | None:
-    """The footer's figures, kept for the night and the memory's revision: the retained diffs are read once, not on every visit."""
-    key = (str(memory.memory_root()), begin, push.revisions(conn)["memory"])
+def _nights(zone: ZoneInfo, begin: int) -> list[tuple[int, int]]:
+    """The footer's window: the night that began at `begin` and the ones before it, `AGREEMENT_DAYS` in all, newest first."""
+    out = [slept.night(zone, begin)]
+    while len(out) < AGREEMENT_DAYS:
+        out.append(slept.night(zone, out[-1][0] - 1))
+    return out
+
+
+def _agreement(conn: sqlite3.Connection, memory: memory_types.MemoryService, zone: ZoneInfo, ranked: list[Line], parts: tuple[_Writes, _Notes],
+               begin: int) -> dict | None:
+    """The footer's figures: THE CARD'S OWN COUNT over the last seven nights (a Learned or Updated line, whoever made it) and the "That's wrong" acts since the oldest began,
+    kept for the night and the memory's revision so the nights are read once, not on every visit."""
+    key = (str(memory.memory_root()), str(zone), begin, push.revisions(conn)["memory"])
     if key not in _AGREED:
         _AGREED.clear()
-        found = memory.agreement(days=AGREEMENT_DAYS)
-        _AGREED[key] = ({"days": AGREEMENT_DAYS, "learned": found["promoted"], "wrong": found["struck"]["wrong"]}
-                        if found["promoted"] else None)
+        nights = _nights(zone, begin)
+        earlier = [line for b, e in nights[1:] for line, _ in _night(conn, memory, *parts, b, e)[0]]
+        learned = sum(1 for line in [*ranked, *earlier] if line.kind in ("learned", "updated"))
+        marks = conn.execute("SELECT audit_id, trace_id FROM memory_writes WHERE actor = ? AND committed_ms >= ?", (_WRONG_ACTOR, nights[-1][0])).fetchall()
+        taken_back = memory_reads.reverted_of(conn, [audit_id for audit_id, _ in marks])      # a committed undo, unless that was undone in turn
+        wrong = len({trace_id for audit_id, trace_id in marks if not taken_back[audit_id]})
+        _AGREED[key] = {"days": AGREEMENT_DAYS, "learned": learned, "wrong": wrong} if learned else None
     return _AGREED[key]
 
 
-def of_night(conn: sqlite3.Connection, zone: ZoneInfo, now: int) -> Night:
-    """The most recent night's digest as it stands at `now`."""
-    memory = memory_service(conn)
-    begin, end = slept.night(zone, now)
-    writes, notes = _Writes(memory), _Notes(memory)
+def _night(conn: sqlite3.Connection, memory: memory_types.MemoryService, writes: _Writes, notes: _Notes, begin: int, end: int) -> tuple[list[tuple[Line, int]], list[str]]:
+    """The lines a night made, each with when, and the claims the clock's run held for the owner's yes."""
     clock = next((r for r in slept.runs(conn, begin, end) if r["job"] == CURATE_JOB), None)
     seen: list[_Seen] = []
     held: list[str] = []
@@ -277,8 +295,24 @@ def of_night(conn: sqlite3.Connection, zone: ZoneInfo, now: int) -> Night:
         seen = _stopped(clock, conn)
         curated, held = _curated(conn, writes, clock["trace_id"])
         seen += curated
-    live = {memory_types.normalise(h.claim) for h in memory.held_claims()}
     seen += _chats(conn, memory, writes, begin, end)
-    ranked = _rank([(_line(notes, s), s.when) for s in seen])
-    waiting = {memory_types.normalise(claim) for claim in held} & live
-    return Night(begin, end, tuple(ranked), len(waiting), _agreement(conn, memory, begin))
+    return [(_line(notes, s), s.when) for s in seen], held
+
+
+def _asks_a_yes(held: memory_types.HeldClaim) -> bool:
+    """Whether Memory › Suggestions draws a Keep that works for it: a kind `pending.decide` keeps (`KEEPABLE_KINDS`), and not a line built from outside, which is only
+    ever discarded (`fromOutside` in `frontend/src/surfaces/memory/context.ts`)."""
+    return held.kind.startswith(memory_types.KEEPABLE_KINDS) and (held.lineage != memory_types.LINEAGE_DERIVED or held.kind.startswith("person "))
+
+
+def of_night(conn: sqlite3.Connection, zone: ZoneInfo, now: int, *, footer: bool = True) -> Night:
+    """The most recent night's digest as it stands at `now`; `footer` False leaves the week's figures out (an act reads the lines alone)."""
+    memory = memory_service(conn)
+    begin, end = slept.night(zone, now)
+    parts = (_Writes(memory), _Notes(memory))
+    changes, held = _night(conn, memory, *parts, begin, end)
+    ranked = _rank(changes)
+    asking = {memory_types.normalise(h.claim) for h in memory.held_claims() if _asks_a_yes(h)}
+    waiting = {memory_types.normalise(claim) for claim in held} & asking
+    newest = max(changes, key=lambda pair: pair[1])[0].id if changes else ""
+    return Night(begin, end, tuple(ranked), len(waiting), _agreement(conn, memory, zone, ranked, parts, begin) if footer else None, newest)

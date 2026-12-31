@@ -280,13 +280,15 @@ export function actName(act: DigestAct, line: Pick<DigestLine, "kind" | "text">)
   return `${act === "undo" ? DIGEST.undo : DIGEST.wrong}: ${DIGEST.kinds[line.kind].toLowerCase()} ${claim}`;
 }
 
-/** Which night's card this browser closed: the night's own start, so the next night's card draws. Kept in `localStorage` with every read and write in try/catch. */
+/** Which lines of which night this browser closed: the night's own start and the newest line it saw, so the next night's card draws and so does a line made later the same night.
+ *  Kept in `localStorage` with every read and write in try/catch. */
 export const CLOSED_KEY = "openassist.today.digest-closed";
-export function closedNight(): number | null {
-  try { return Number(window.localStorage.getItem(CLOSED_KEY)) || null; } catch { return null; }
+export const closedKey = (night: { from_ms: number; newest?: string }): string => `${night.from_ms}:${night.newest ?? ""}`;
+export function closedNight(): string | null {
+  try { return window.localStorage.getItem(CLOSED_KEY) || null; } catch { return null; }
 }
-export function closeNight(from_ms: number): void {
-  try { window.localStorage.setItem(CLOSED_KEY, String(from_ms)); } catch { /* a browser that keeps nothing shows the card again */ }
+export function closeNight(key: string): void {
+  try { window.localStorage.setItem(CLOSED_KEY, key); } catch { /* a browser that keeps nothing shows the card again */ }
 }
 
 /* ------------------------------------------------------------------------------ the quiet line */

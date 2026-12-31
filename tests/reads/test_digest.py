@@ -273,7 +273,7 @@ def test_a_run_that_did_not_finish_is_a_stopped_line_with_no_claim(mem):
 
 
 def test_held_counts_only_the_holds_still_waiting(mem):
-    day_note("Theo starts at the library on Monday")
+    day_note("The mortgage is fixed", "The visa runs to 2028")
     record_run(mem, "r1")
     report = curate_mod.Curated(day=DAY)
     for claim in ("The mortgage is fixed", "The visa runs to 2028"):
@@ -307,3 +307,105 @@ def test_the_footer_reads_the_week_and_is_drawn_only_when_something_was_learned(
     day_note("Theo starts at the library on Monday")
     curate_night(mem, {"promote": [promote(1, "Theo starts at the library on Monday", "Theo starts at the library on Monday")], "supersede": []})
     assert night(mem).agreement == {"days": 7, "learned": 1, "wrong": 0}
+
+
+MORTGAGE, MORTGAGE_NOW = "The mortgage is 410000 at Crestline", "The mortgage is 395000 at Crestline"
+MONEY = "memory/areas/money.md"
+
+
+def file_in_money(claim: str, day: str, trace: str) -> None:
+    """A night before: curation filed `claim` into the money area, outside the night the tests read."""
+    write_note(folder.daily_path(day), f"# {day}\n- {claim} — you, chat, {day}")
+    curate_mod.curate(None, trace_id=trace, day=day, asker=scripted_asker(Model({"promote": [promote(1, claim, claim, area="money")], "supersede": []})), attended=True)
+
+
+def test_a_fact_filed_into_an_area_note_is_a_learned_line_there_and_the_head_is_untouched(mem):
+    """Curation sends most facts to an area note (`area-file`), never to MEMORY.md: they are most of what a night learned."""
+    day_note(MORTGAGE)
+    curate_night(mem, {"promote": [promote(1, MORTGAGE, MORTGAGE, area="money")], "supersede": []})
+    [line] = night(mem).lines
+    assert (line.kind, line.text, line.where, line.by, line.state) == ("learned", MORTGAGE, MONEY, "curator", "open")
+    assert line.was == "" and line.claim_id and not folder.claims(folder.MEMORY_FILE)
+
+
+def test_an_area_line_that_restated_one_is_an_updated_line_with_what_it_was(mem):
+    file_in_money(MORTGAGE, "2026-12-01", "r0")
+    day_note(MORTGAGE_NOW)
+    curate_night(mem, {"promote": [promote(1, MORTGAGE_NOW, MORTGAGE_NOW, area="money")], "supersede": []})
+    [line] = night(mem).lines
+    assert (line.kind, line.text, line.where, line.state, line.was) == ("updated", MORTGAGE_NOW, MONEY, "open", MORTGAGE)
+    assert len(line.olds) == 1 and [(c.text, c.struck) for c in folder.claims(MONEY)] == [(MORTGAGE, True), (MORTGAGE_NOW, False)]
+
+
+def test_an_area_rewrite_whose_old_line_the_kept_diff_does_not_show_is_a_learned_line(mem):
+    file_in_money(MORTGAGE, "2026-12-01", "r0")
+    day_note(MORTGAGE_NOW)
+    curate_night(mem, {"promote": [promote(1, MORTGAGE_NOW, MORTGAGE_NOW, area="money")], "supersede": []})
+    mem.execute("UPDATE memory_writes SET diff_path = '/nonexistent.diff' WHERE trace_id = 'r1' AND path = ?", (MONEY,))
+    mem.commit()
+    [line] = night(mem).lines
+    assert (line.kind, line.text, line.was) == ("learned", MORTGAGE_NOW, "")
+
+
+def test_a_person_file_copy_and_an_area_filing_of_one_night_are_two_lines(mem):
+    day_note("Ada pays the mortgage at Crestline", "Ada runs the payroll")
+    curate_night(mem, {"promote": [promote(1, "Ada pays the mortgage at Crestline", "Ada pays the mortgage at Crestline", area="money"),
+                                   promote(2, "Ada runs the payroll", "Ada runs the payroll", person="Ada")], "supersede": []})
+    assert sorted(line.where for line in night(mem).lines) == ["MEMORY.md", MONEY, "memory/people/ada.md"]
+
+
+def test_the_footer_counts_what_the_card_counts_over_the_week_whoever_wrote_the_line(mem):
+    """Area filings and chat-written lines count, an earlier night within seven counts, one past it does not."""
+    day_note(MORTGAGE)
+    curate_night(mem, {"promote": [promote(1, MORTGAGE, MORTGAGE, area="money")], "supersede": []})
+    chat_wrote(mem, "t-chat", "assistant", "Mara likes tea")
+    chat_wrote(mem, "t-before", "assistant", "Mara likes coffee", when=at(4, day=11))
+    chat_wrote(mem, "t-long-ago", "assistant", "Mara likes cake", when=at(4, day=5))
+    assert night(mem).agreement == {"days": 7, "learned": 3, "wrong": 0}
+
+
+def test_the_newest_line_is_the_one_made_last(mem):
+    day_note(THEO)
+    curate_night(mem, {"promote": [promote(1, THEO, THEO)], "supersede": []})
+    mem.execute("UPDATE memory_writes SET committed_ms = ?, intent_ms = ? WHERE trace_id = 'r1'", (at(3), at(3)))        # the run's writes dated inside the night, as the clock's are
+    mem.commit()
+    first = night(mem)
+    assert first.newest == first.lines[0].id and first.public()["night"]["newest"] == first.newest
+    chat_wrote(mem, "t-chat", "assistant", "Mara likes tea", when=at(6))
+    later = night(mem)
+    assert later.newest != first.newest and later.newest in {line.id for line in later.lines}
+    assert night(mem, at(8, day=15)).newest == "", "a night with no line has none"
+
+
+OLD_DENTIST = "- Mira's dentist is Dr. Hale — [own] you, chat, 2026-12-01"
+
+
+def test_a_held_supersede_of_the_owners_own_fact_counts_once_in_the_footer_and_is_a_row_with_a_yes(mem):
+    write_note("MEMORY.md", "# MEMORY\n" + OLD_DENTIST)
+    write_note(folder.daily_path(DAY), f"# {DAY}\n- Mira's dentist is now Dr. Park — [own] you, chat, {DAY}")
+    curate_night(mem, {"promote": [], "supersede": [{"memory": "M1", "by": "D1"}]}, attended=False)
+    [held] = memory_service(mem).held_claims()
+    assert (held.kind, held.claim, held.by, held.lineage) == ("supersede", "Mira's dentist is Dr. Hale", "Mira's dentist is now Dr. Park", "own")
+    assert night(mem).held == 1
+
+
+def test_a_held_line_built_from_outside_has_no_yes_and_is_not_counted(mem):
+    write_note("MEMORY.md", "# MEMORY\n" + OLD_DENTIST)
+    write_note(folder.daily_path(DAY), f"# {DAY}\n- Alice's flight lands on Friday — [tainted-derived] mail, {DAY}")
+    curate_night(mem, {"promote": [promote(1, "Alice's flight lands on Friday", "Alice's flight lands on Friday")], "supersede": []}, attended=False)
+    assert [h.lineage for h in memory_service(mem).held_claims()] == ["tainted-derived"]
+    assert night(mem).held == 0
+
+
+def test_a_held_private_area_filing_has_no_keep_and_is_not_counted(mem):
+    """`pending.decide` keeps a promotion, a replacement, a person's line and an import: an `area <slug>` hold is judged by upkeep, so the footer must not ask for its yes."""
+    day_note("The mortgage is fixed", "The visa runs to 2028")
+    record_run(mem, "r1")
+    report = curate_mod.Curated(day=DAY)
+    curate_mod._hold_pending(mem, report, kind="area money", claim="The mortgage is fixed", day=DAY, source_path=folder.daily_path(DAY), trace_id="r1")
+    curate_mod._hold_pending(mem, report, kind="promote", claim="The visa runs to 2028", day=DAY, source_path=folder.daily_path(DAY), trace_id="r1")
+    builtin._write_decisions(mem, "r1", report.decisions)
+    clock_ran(mem, "r1")
+    held = {h.kind: h for h in memory_service(mem).held_claims()}
+    assert held["area money"].lineage != "tainted-derived", "an own-labelled hold, so the outside rule does not hide it"
+    assert night(mem).held == 1, "only the promotion has a Keep that works"
