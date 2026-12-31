@@ -51,8 +51,9 @@ commit, no change a person still requests, and every thread resolved with an ans
 requests one and stops; a head pushed after the review lands only with `WITHOUT_COPILOT='<what changed since>'`, posted
 on the PR with the commit Copilot did review. Then GitHub squashes it (`gh pr merge --squash`, bound to that head):
 one commit per PR on `master`, the PR shown as merged, the PR's author as author and every `Co-authored-by` in its
-commits kept. No bypass: while there is one maintainer the ruleset asks for no approval (an author can't
-approve their own PR), so GitHub's own gate (checks, threads, CodeQL) applies to every merge.
+commits kept. While there is one maintainer the ruleset asks for no approval (an author can't approve their
+own PR), so GitHub's own gate (checks, threads, CodeQL) applies to a branch PR's merge. A fork's PR fails `pr-text` by
+design (no secret, so no private list); there `make merge` applies the list itself and passes `--admin`.
 
 - **A fork's PR** runs its workflows only after a maintainer approves the run; its code runs with a read-only token
   and no secret (`ci.yml`). GitHub withholds the private term list from it too, so its `pr-text` fails saying so;
