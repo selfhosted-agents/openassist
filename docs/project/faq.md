@@ -18,9 +18,8 @@ install and more approval cards.
 
 You bring the model; nothing picks one for you. Supported: Anthropic and OpenAI with your own API key, Ollama running
 on the same machine, and any OpenAI-compatible endpoint you run or rent (a gateway, a router, a local server). A
-bridge over a vendor CLI, such as [openai-shim](https://github.com/selfhosted-agents/openai-shim), works as one of
-those. Run it on the vendor's API key: a subscription plan's sign-in is governed by the provider's terms, which
-change, so read them first; it is your risk. Pick and test one in [First run](../get-started/first-run.md#3-add-a-model).
+CLI bridge such as [openai-shim](https://github.com/selfhosted-agents/openai-shim) works too: run it on an API key,
+as plan sign-in terms change. Pick and test one in [First run](../get-started/first-run.md#3-add-a-model).
 
 **Which to start with:** a capable hosted model on a key you already have. A small model on your own machine works,
 but was too slow for daily use.
