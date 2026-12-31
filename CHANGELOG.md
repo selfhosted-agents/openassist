@@ -10,11 +10,15 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ### Added
 - The install page has a Windows section, community-tested: `wsl --install`, Docker Engine (or Docker Desktop's WSL
-  integration) in Ubuntu, the one-liner in the Ubuntu terminal, and the two `.wslconfig` settings a first tester needed
-  (WSL stopping an idle distro, and where Ollama must run for the containers to reach it). `install.sh` under WSL prints a note
+  integration) in Ubuntu, the one-liner in the Ubuntu terminal, the `.wslconfig` setting that keeps an idle distro
+  running, and where Ollama must run for the containers to reach it. `install.sh` under WSL prints a note
   about both once, at install. CI runs it under Git Bash on a hosted Windows runner (`install-windows.yml`).
 
 ### Fixed
+- Chat works again after a restart. A restarted smokescreen could not write to its `/tmp` (`proxylist: open /tmp/acl.yaml:
+  permission denied`), so no model could be reached until it was recreated. Every `/tmp` now keeps its mode across a restart,
+  connector containers' too, and the journey restarts smokescreen to prove it. If you hit this on 0.2.0, update, or run
+  `docker compose up -d --force-recreate --no-deps smokescreen` in the install folder.
 - `install.sh` run in Git Bash, MSYS2 or Cygwin on Windows now stops before it checks or changes anything and points to
   WSL2, instead of telling the owner to install Docker Engine.
 - The search shortcut shows Ctrl K, and the tray's Ctrl J, on Windows and Linux; ⌘ stays on macOS, iPadOS and iOS.

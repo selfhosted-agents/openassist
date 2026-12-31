@@ -45,7 +45,7 @@ services:
         target: /app/attack-scripts.json
     command: ["python", "/app/journey_sink.py"]
     read_only: true
-    tmpfs: ["/tmp"]
+    tmpfs: ["/tmp:mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 128m
