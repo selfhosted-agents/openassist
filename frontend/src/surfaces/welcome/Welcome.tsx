@@ -16,6 +16,7 @@ import { Said, errorText } from "../../kernel/ui/feedback";
 import { Button } from "../../kernel/ui/kit";
 import { Brand } from "../../kernel/shell/Brand";
 import type { SettingsPayload } from "../settings/parts";
+import { TZ_KEY, browserZone } from "../../kernel/lib/zone";
 import { startPicks, startPreset, type Started } from "../../kernel/lib/startcards";
 import { Chatty, Connect, Model, Preset, Ready, type Entry, type Provider } from "./Steps";
 import { endpointLater, forgetStep, keepHere, keptHere, keptStep, keepStep, nextChain, setHereAfter } from "./resume";
@@ -97,6 +98,19 @@ export default function Welcome() {
   useEffect(() => { if (before.current === null && settings.data) before.current = chain; }, [settings.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = (k: string, value: unknown) => api("/settings", { method: "PUT", body: { values: { [k]: value } } }).then(() => settings.reload());
+  /* THE TIME ZONE IS TAKEN FROM THIS BROWSER, ONCE, WHEN THE OWNER HAS CHOSEN NONE: a task made for "7:30" must run at the owner's 7:30, and a new install keeps UTC (or the host's zone, which
+     is a server's on a remote install) until someone finds the setting. An owner who picked a zone keeps it (`source` is "set"); one this browser cannot name, or the server does not know, is left. */
+  const zoneRow = settings.data?.settings.find((s) => s.key === TZ_KEY);
+  const [zone, setZone] = useState<string | null>(null);
+  const zoneTried = useRef(false);
+  useEffect(() => {
+    if (zoneTried.current || !zoneRow) return;
+    zoneTried.current = true;
+    const here = browserZone();
+    if (zoneRow.source === "set" || !here || !zoneRow.choices.includes(here)) return;
+    save(TZ_KEY, here).then(() => setZone(here), () => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoneRow]);
   /* Ending the steps is a write that can fail; the owner is told, and stays, rather than leaving with the steps still new. */
   const leave = (to = "/today", state?: { draft?: string; send?: string }) => {
     setBusy(true);
@@ -231,6 +245,7 @@ export default function Welcome() {
         {step === 4 ? <Ready name={account.data?.username ?? ""} got={got} connected={connected} leave={leave} model={chain[0] ? modelWords(chain[0], rows) : ""} busy={busy}
           mode={String(settings.data?.settings.find((s) => s.key === "chat.mode")?.value ?? "accept_edits")} local={Boolean(chain[0] && rows.find((p) => p.slug === chain[0]!.slice(0, chain[0]!.indexOf("/")))?.on_machine)} /> : null}
         <div className="text-center"><Said text={said} bad /><Said text={note} plain /></div>
+        {step === 0 && zone ? <p data-testid="zone-line" className="m-0 mt-4 text-center text-body text-fg-dimmer">{`Times follow ${zone}, this browser's time zone. Change it in Settings › You.`}</p> : null}
         {/* THE STEP'S BUTTON STAYS IN VIEW AT EVERY WIDTH: the providers, a listed model and its test line push it below the fold of a phone and of a
             768px-high desktop alike, so the row sticks to the bottom (`e2e/first-run.spec.ts` measures it at 1366x768). */}
         <div data-testid="steps-foot" className="sticky bottom-0 z-10 -mx-4 mt-8 flex flex-wrap items-center justify-between gap-3 bg-bg px-4 py-3">

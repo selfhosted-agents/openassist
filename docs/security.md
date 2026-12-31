@@ -98,8 +98,8 @@ hold each one are listed on the [coverage page](reference/security-coverage.md#t
   that settles each call is the agent's own report (rt-37, not built). The vault reads a model call only to price it
   and applies no private-data rule to its content: which model sees your words is your choice. A chat channel's token
   is lent to the channels service alone.
-- **A send and a standing task meet a card** at the shipped posture, or once a chat has read outside text (a tool you
-  set to Allow sends unasked in a chat that read nothing outside). The card shows the exact action and what the chat
+- **A send and a standing task meet a card** at the shipped posture, or once a chat has read outside text. A connector tool that
+  sends to people can only be Ask or Off, never Allow. The card shows the exact action and what the chat
   read; your tap authorises that call once, and a call whose arguments changed after you saw it decides nothing. This
   is held against a scripted model that copies every planted instruction (the gate's best case); that grid runs with a
   stricter setting than the shipped policy for outside words copied into a background task.

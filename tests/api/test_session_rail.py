@@ -47,6 +47,8 @@ def _chat(conn, title="chat", turns=2):
     ("One line.", "One line."),
     ("First.\n\nThe **last** line, with `code` [Source 2] and [3].", "The last line, with code and ."),
     ("It is mild today.\n</thinking>", "It is mild today."),
+    ("Made the task friday_print_order_reminder, and _it_ is __on__.", "Made the task friday_print_order_reminder, and it is on."),
+    ("Open daily_summary or `weekly_plan_2`.", "Open daily_summary or weekly_plan_2."),
     ("", None),
     ("   \n\n", None),
     ("x" * 300, "x" * 139 + "…"),

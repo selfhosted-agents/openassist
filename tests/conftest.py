@@ -48,6 +48,19 @@ def _what_ollama_has_loaded_is_not_remembered_between_tests():
 
 
 @pytest.fixture
+def clock_at(monkeypatch):
+    """`clock_at("00:05")`: the wall clock the product reads says that time today in the owner's zone, and runs on from there (`doubles.set_wall_clock`)."""
+    return lambda at: doubles.set_wall_clock(monkeypatch, at)
+
+
+@pytest.fixture(autouse=True)
+def _the_clock_the_run_asked_for(_data_dir_is_never_the_owners, monkeypatch):
+    """`OPENASSIST_TEST_CLOCK=HH:MM` sets every test's clock at its start. Unset, the suite reads the real one."""
+    if at := os.environ.get(doubles.WALL_CLOCK_ENV):
+        doubles.set_wall_clock(monkeypatch, at)
+
+
+@pytest.fixture
 def fake_hostd(monkeypatch):
     """hostd's forward routes behind the provider SDKs, and a turn capability in flight."""
     import httpx2
@@ -213,6 +226,16 @@ def _the_vault_audit_forgets_the_last_tests_trails():
     if audit is not None:
         audit._SEEN_NON_EMPTY.clear()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_embedding_retry_outlives_its_test(monkeypatch):
+    """A failed embedding pass arms one retry on a timer (`core.jobs.embed`); none may fire in another test's data dir, and the flags that say it is armed are per test."""
+    from core.jobs import embed
+
+    monkeypatch.setattr(embed, "_later", lambda seconds, work: None)
+    monkeypatch.setattr(embed, "_retried", False)
+    monkeypatch.setattr(embed, "_fired", False)
 
 
 @pytest.fixture(scope="session")

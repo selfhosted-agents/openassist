@@ -37,9 +37,10 @@ resolved before the merge.
 
 ## Merging
 
-The `master` ruleset requires a PR, one approving review from a code owner, the `check` (or `check-fork`), `gitleaks`
-and `pr-text` checks, a clean CodeQL result and every thread resolved, and has Copilot review each PR and each push
-(its review is never the approval; its threads count like anyone's); history stays linear and nothing force-pushes or
+The `master` ruleset requires a PR, the `check` (or `check-fork`), `gitleaks` and `pr-text` checks, a clean CodeQL
+result and every thread resolved, and has Copilot review each PR once when it opens (its threads count like anyone's).
+It asks for no approving review while there is one maintainer, since an author can't approve their own PR; that comes
+back when a second maintainer joins; history stays linear and nothing force-pushes or
 deletes `master`. No workflow merges from a label and none pushes to `master` with the workflow token.
 
 **A maintainer lands a PR with `make merge PR=<n>`:** it runs from a clean `master`, sweeps the PR at its head commit
@@ -48,9 +49,11 @@ that holds the current master (else: merge master into the branch, which re-runs
 `check` (`check-fork` for a fork) passed and every other check green or skipped by design, a Copilot review of that
 commit, no change a person still requests, and every thread resolved with an answer in it. With no Copilot review it
 requests one and stops; a head pushed after the review lands only with `WITHOUT_COPILOT='<what changed since>'`, posted
-on the PR with the commit Copilot did review. Then GitHub squashes it (`gh pr merge --squash --admin`, bound to that
-head): one commit per PR on `master`, the PR shown as merged, the PR's author as author and every `Co-authored-by` in
-its commits kept. `--admin` is the maintainer's bypass of the approval an owner cannot give their own PR.
+on the PR with the commit Copilot did review. Then GitHub squashes it (`gh pr merge --squash`, bound to that head):
+one commit per PR on `master`, the PR shown as merged, the PR's author as author and every `Co-authored-by` in its
+commits kept. While there is one maintainer the ruleset asks for no approval (an author can't approve their
+own PR), so GitHub's own gate (checks, threads, CodeQL) applies to a branch PR's merge. A fork's PR fails `pr-text` by
+design (no secret, so no private list); there `make merge` applies the list itself and passes `--admin`.
 
 - **A fork's PR** runs its workflows only after a maintainer approves the run; its code runs with a read-only token
   and no secret (`ci.yml`). GitHub withholds the private term list from it too, so its `pr-text` fails saying so;
@@ -83,6 +86,8 @@ Every job runs on a GitHub-hosted runner.
   `tools/repo_sets.py` (`AREA_TESTS`), and the base branch's copy decides, so a PR cannot switch its own tests off.
   Dependabot's PRs run it too. **A fork's PR** runs `check-fork`: the same lanes plus the unit suites, read-only token,
   no secret. `security-scan.yml` runs gitleaks (blocking) and CodeQL (report-only).
+- **`install.sh` under Git Bash** runs in `install-windows.yml` (hosted `windows-latest`) for a PR that changes `install.sh`
+  or that file, and is not a required check: it asserts that the installer stops, names WSL2 and changes nothing.
 - **The full check** is the nightly's on master, `check-full.yml` on a dispatch, or a maintainer's own `make check`.
 - **The nightly** runs `make check` on master if anything landed in 25 hours; red opens the one
   `ci-nightly` issue, which means master is red: fix it first.

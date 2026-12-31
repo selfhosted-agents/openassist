@@ -1116,7 +1116,7 @@
         "gateway/internal/policy:TestASendTheShippedPolicyHoldsShowsItsBccInTheFirstTenRows",
         "gateway/internal/server:TestAHeldDraftGetsNoTicketUntilTapped",
         "tests/rooms/test_room_call.py::test_the_fingerprint_is_over_the_forwarded_bytes",
-        "tests/api/test_approvals_queue.py::test_always_on_a_send_tool_without_confirm_writes_nothing_and_answers_the_warning",
+        "tests/api/test_approvals_queue.py::test_always_on_a_write_tool_without_confirm_writes_nothing_and_answers_the_warning",
         "tests/api/test_approvals_scopes.py::test_always_is_for_a_plugin_tools_card_by_its_kind_and_not_by_the_spelling_of_its_tool",
         "tests/api/test_approvals_queue.py::test_nothing_the_agent_holds_lists_the_queue_or_decides_a_card",
         "tests/plugins/test_shipped_entries.py::test_its_ten_read_tools_start_at_allow_and_its_four_writers_ask",

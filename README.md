@@ -115,7 +115,7 @@ More in [how it works](https://selfhosted-agents.github.io/openassist/how-it-wor
   defeats it; the shell reader, the reviewer model and key redaction can be bypassed
   ([the security model](https://selfhosted-agents.github.io/openassist/security/)). It is untested against a determined attacker with a capable model.
 - **A heavy install and many approvals.** 14 containers (2 one-shot), and cards are frequent on the first day.
-- **Narrow and young.** One user, two chat channels, six checked connectors; installed on Linux and macOS, not on Windows;
+- **Narrow and young.** One user, two chat channels, six checked connectors; installed on Linux and macOS, and on Windows through [WSL2](https://selfhosted-agents.github.io/openassist/get-started/install/#on-windows-community-tested), community-tested;
   a restore from backup has not been tried live.
 
 ## Contributing, security, licence

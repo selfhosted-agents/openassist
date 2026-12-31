@@ -65,9 +65,9 @@ Where a tool starts: on a low or medium risk tier a read starts at Allow and eve
 every tool starts at Ask. An unlabelled tool counts as a write.
 
 - **Loosening is proved, tightening is free.** Moving a tool to Allow, or back on from Off, asks for your password and
-  shows a warning first for a write or a send. Moving an on tool from Allow to Ask, or turning it Off, never asks.
+  shows a warning first for a write. Moving an on tool from Allow to Ask, or turning it Off, never asks.
 - **Allow is not the last word.** Your safety settings still apply, a send after the turn read outside text asks
-  again, and a tool the checked list marks ask-only can never be set to Allow.
+  again, and a tool that sends to people, or that the checked list marks ask-only, can never be set to Allow.
 - **A card shows three marks:** *private* (the connector holds a secret or folder), *untrusted* (a read that brings outside
   text back) and *exfil* (it can send arguments to a host). Keep a tool with all three at Ask.
 - **Test** on the connector's page runs one read through the same path a model's call takes.

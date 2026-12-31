@@ -17,6 +17,7 @@ import { say } from "../lib/said";
 import { useTurnStore } from "../lib/TurnStore";
 import { errorText } from "../ui/feedback";
 import { VIEWS } from "../../surfaces";
+import { chordLabel } from "./chordLabel";
 import { useCommandSource, type Command } from "./commands";
 import { SLOT_LABEL } from "../../contract";
 import { saveTheme } from "./ThemeToggle";
@@ -161,7 +162,7 @@ export function ShellCommands({ spaces = null }: { spaces?: SpaceRow[] | null })
         id: "verb:settings",
         title: "Open settings",
         group: "do",
-        hint: "the levers you go looking for on purpose — ⌘,",
+        hint: `the levers you go looking for on purpose — ${chordLabel(",")}`,
         keywords: "preferences levers budget setting gear",
         run: () => navigate("/settings"),
       },
@@ -177,7 +178,7 @@ export function ShellCommands({ spaces = null }: { spaces?: SpaceRow[] | null })
            something false about your own machine. */
         inert: () => (running.length
           ? null
-          : "No chat reply is running in this window, so there is nothing here to stop. Runs from tasks are in the tray (⌘J)."),
+          : `No chat reply is running in this window, so there is nothing here to stop. Runs from tasks are in the tray (${chordLabel("J")}).`),
         run: stopAll,
       },
       ...THEMES.map((theme) => ({

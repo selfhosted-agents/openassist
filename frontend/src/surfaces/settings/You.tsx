@@ -8,17 +8,12 @@
 import { useId, useState } from "react";
 
 import { signOut } from "../../kernel/lib/signout";
+import { browserZone } from "../../kernel/lib/zone";
 import { Button } from "../../kernel/ui/kit";
 import { Said, errorText, notSaved } from "../../kernel/ui/feedback";
 
 import { Item, type Save, type Setting } from "./parts";
 
-export const TZ_KEY = "assistant.tz";
-
-/** This browser's zone, or "" when it cannot say. */
-export const browserZone = (): string => {
-  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; }
-};
 
 export function SignOutItem({ go }: { go?: (to: string) => void }) {
   const [busy, setBusy] = useState(false);

@@ -41,6 +41,9 @@ WINDOW_SHARE = 20
 #: a model can list, find and read a file without `bash` (which cannot see the folders) or a search. A pin is
 #: paid on every call, so only these earn it; every other tool is reached by search or by name.
 FOLDER_VERBS = ("list", "search", "read")
+#: And a plugin the owner gave a folder to read AND WRITE pins one write, the first starting with the first of these that any write does (`write_file`):
+#: "Create todo.txt in my Projects folder" is the connector's own example ask, and a model never shown a write says it did one (`#115`). Not a read-only folder's.
+FOLDER_WRITE_VERBS = ("write", "create")
 #: The most a run's searches and calls add (Anthropic: keep 3 to 5 loaded; here 10), and what one query loads.
 FOUND_CAP = 10
 PER_QUERY = 5
@@ -67,7 +70,7 @@ _STATE = {"loaded": "loaded", "already": "already in your tool list", "full": f"
 
 @dataclass(frozen=True)
 class Tool:
-    """One tool a deferred run can find: its wire name, plugin, bare name, the server's description, its argument names and whether its spec seals it as a read."""
+    """One tool a deferred run can find: its wire name, plugin, bare name, the server's description, its argument names and whether its spec seals it as a read or as a write."""
 
     wire: str
     plugin: str
@@ -75,6 +78,7 @@ class Tool:
     description: str
     params: tuple[str, ...] = ()
     read: bool = False
+    write: bool = False
 
 
 def schema_tokens(specs: Sequence[Mapping[str, Any]]) -> int:
@@ -165,9 +169,11 @@ def queries_of(arguments: Mapping[str, Any] | None) -> list[str]:
     return [" ".join(item.split())[:QUERY_CHARS] for item in items if isinstance(item, str) and item.strip()][:MAX_QUERIES]
 
 
-def pinned(trail: Sequence[Sequence[tuple[str, bool]]], tools: Sequence[Tool], folders: Collection[str] = ()) -> tuple[list[str], list[str]]:
+def pinned(trail: Sequence[Sequence[tuple[str, bool]]], tools: Sequence[Tool], folders: Collection[str] = (),
+           writable: Collection[str] = ()) -> tuple[list[str], list[str]]:
     """`(pins, carried)`, wire names. The pins are the same bytes for the same install: for each plugin in
-    `folders`, its first read named for each of `FOLDER_VERBS`, never one marked `DEPRECATED:`
+    `folders`, its first read named for each of `FOLDER_VERBS`, and, for each of them also in `writable` (one of its folders is
+    read and write), its first write named for `FOLDER_WRITE_VERBS`; never one marked `DEPRECATED:`
     (`tests/tools/test_hi_budget.py` holds them). `trail` is each run of the chat, this one last, with the
     tools it loaded or called in that order, each `(wire, called)`; `carried` is the list they built: a run appends what is new to it, and
     at each run's start `_evict` trims it. A tool keeps its place, so a run's list starts with the last run's (`test_tool_search`), and a
@@ -177,6 +183,9 @@ def pinned(trail: Sequence[Sequence[tuple[str, bool]]], tools: Sequence[Tool], f
     first = [next((tool for tool in live if tool.plugin == plugin and tool.name.lower().startswith(verb)), None)
              for plugin in sorted(set(folders)) for verb in FOLDER_VERBS]
     pins = list(dict.fromkeys(tool.wire for tool in first if tool is not None))
+    for plugin in sorted(set(folders) & set(writable)):
+        if (write := _first_write(tools, plugin)) is not None and write.wire not in pins:
+            pins.append(write.wire)
     carried: list[str] = []
     last_called: dict[str, int] = {}
     for at, run in enumerate(trail):
@@ -189,6 +198,12 @@ def pinned(trail: Sequence[Sequence[tuple[str, bool]]], tools: Sequence[Tool], f
             if called:
                 last_called[wire] = at
     return pins, carried
+
+
+def _first_write(tools: Sequence[Tool], plugin: str) -> Tool | None:
+    """`plugin`'s write the folder pins carry: the first one named for the first of `FOLDER_WRITE_VERBS` that any of its writes starts with, never one marked `DEPRECATED:`."""
+    live = [tool for tool in tools if tool.plugin == plugin and tool.write and "deprecated:" not in tool.description.lower()]
+    return next((tool for verb in FOLDER_WRITE_VERBS for tool in live if tool.name.lower().startswith(verb)), None)
 
 
 def _evict(carried: list[str], last_called: dict[str, int]) -> None:

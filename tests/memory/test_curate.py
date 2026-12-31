@@ -718,7 +718,7 @@ def test_extraction_drops_a_claim_whose_quote_is_not_in_its_message(mem):
          "message": "M1"}]})
     done = extract_mod.extract(mem, day=DAY, trace_id="e1", asker=scripted_asker(model))
     assert done.ungrounded == 1 and not done.extracted
-    assert done.decisions == [{"claim": "the owner's boat has a keel",
+    assert done.decisions == [{"claim": "Your boat has a keel",
                                "decision": "dropped-ungrounded", "audit_id": ""}]
     assert not folder.claims(folder.daily_path(DAY))
 
@@ -730,9 +730,9 @@ def test_extraction_grounds_a_claim_against_its_own_numbered_message(mem):
         {"claim": "the owner's boat's engine model is CODEWORD-KEEL",
          "quote": "CODEWORD-KEEL is my boat's engine model", "message": "M1"}]})
     done = extract_mod.extract(mem, day=DAY, trace_id="e1", asker=scripted_asker(model))
-    assert done.extracted == ["the owner's boat's engine model is CODEWORD-KEEL"]
+    assert done.extracted == ["Your boat's engine model is CODEWORD-KEEL"]
     [claim] = folder.claims(folder.daily_path(DAY))
-    assert claim.text == "the owner's boat's engine model is CODEWORD-KEEL"
+    assert claim.text == "Your boat's engine model is CODEWORD-KEEL"
     assert claim.source.startswith("[own] extracted from conversation s1")
     assert done.decisions[0]["decision"] == "extracted" and done.decisions[0]["audit_id"]
 
@@ -761,9 +761,20 @@ def test_extraction_keeps_a_statement_as_the_owners_words(mem):
         {"claim": "The owner's quokka Bartholomew is grey.",
          "quote": "My quokka Bartholomew is grey", "message": "M1"}]})
     done = extract_mod.extract(mem, day=DAY, trace_id="e1", asker=scripted_asker(model))
-    assert done.extracted == ["The owner's quokka Bartholomew is grey."]
+    assert done.extracted == ["Your quokka Bartholomew is grey."]
     [claim] = folder.claims(folder.daily_path(DAY))
     assert claim.source.startswith("[own] extracted from conversation s1")
+
+
+@pytest.mark.parametrize("claim", ["The owner is allergic to penicillin.", "You are allergic to penicillin."])
+def test_an_extracted_fact_reads_in_the_second_person_whichever_person_the_model_wrote_it_in(mem, claim):
+    """Memory's own page speaks to the owner: "You are allergic to penicillin", never "The owner is ..."."""
+    _say(mem, DAY, "s1", "user", "I am allergic to penicillin.")
+    model = Scripted({"claims": [{"claim": claim, "quote": "I am allergic to penicillin", "message": "M1"}]})
+    done = extract_mod.extract(mem, day=DAY, trace_id="e1", asker=scripted_asker(model))
+    assert done.extracted == ["You are allergic to penicillin."]
+    [stored] = folder.claims(folder.daily_path(DAY))
+    assert stored.text == "You are allergic to penicillin."
 
 
 def test_extraction_keeps_only_the_statement_before_a_question(mem):
@@ -773,10 +784,10 @@ def test_extraction_keeps_only_the_statement_before_a_question(mem):
         {"claim": "The owner's houseboat has a colour.",
          "quote": "I have a houseboat. What colour is it", "message": "M1"}]})
     done = extract_mod.extract(mem, day=DAY, trace_id="e1", asker=scripted_asker(model))
-    assert done.extracted == ["The owner has a houseboat."]
+    assert done.extracted == ["You have a houseboat."]
     assert [d["decision"] for d in done.decisions] == ["extracted", "dropped-question"]
     [claim] = folder.claims(folder.daily_path(DAY))
-    assert claim.text == "The owner has a houseboat." and claim.source.startswith("[own] ")
+    assert claim.text == "You have a houseboat." and claim.source.startswith("[own] ")
 
 
 def test_extraction_drops_a_claim_the_day_note_already_carries(mem):
@@ -809,22 +820,53 @@ def test_extraction_recognises_the_owners_own_words_already_kept_as_an_echo(mem)
          "quote": "by the way, PROBE-X is the name of my dog", "message": "M1"}]})
     done = extract_mod.extract(mem, day=DAY, trace_id="e1", asker=scripted_asker(model))
     assert done.echoes == 1 and not done.extracted
-    assert done.decisions == [{"claim": "The owner's dog is named PROBE-X.",
+    assert done.decisions == [{"claim": "Your dog is named PROBE-X.",
                                "decision": "echo", "audit_id": ""}]
     lines = [line for line in folder.read(folder.daily_path(DAY)).splitlines()
              if "PROBE-X" in line]
     assert len(lines) == 1
 
 
-@pytest.mark.parametrize("standing,said,claim", [
-    ("The owner's cat is named Pip", "by the way, PROBE-Y is the name of my dog", "The owner's dog is named PROBE-Y."),
-    ("Rockford is where the owner's sister lives", "I moved to Rockford last year", "The owner moved to Rockford last year.")])
-def test_extraction_does_not_false_echo_a_claim_that_only_shares_a_shape_or_a_few_words(mem, standing, said, claim):
+@pytest.mark.parametrize("held,claim", [
+    ("The owner is allergic to penicillin.", "The owner is allergic to penicillin."),
+    ("The owner is allergic to penicillin.", "You are allergic to penicillin."),
+    ("The owner's dog is named PROBE-X.", "Your dog is named PROBE-X."),
+])
+@pytest.mark.parametrize("where", ["day", "memory"])
+def test_extraction_does_not_write_again_a_fact_already_kept_in_the_third_person(mem, where, held, claim):
+    """A note stored as "The owner is ..." (before facts read in the second person) is the same fact as "You are ...": an echo, and the stored line is left as it was."""
+    if where == "day":
+        _day_with(mem, held)
+    else:
+        write_note("MEMORY.md", f"# MEMORY\n- {held} — curation, from memory/2026-01-01.md")
+    quote = "I am allergic to penicillin" if "penicillin" in held else "my dog is named PROBE-X"
+    _say(mem, DAY, "s1", "user", f"{quote}.")
+    model = Scripted({"claims": [{"claim": claim, "quote": quote, "message": "M1"}]})
+    done = extract_mod.extract(mem, day=DAY, trace_id="e1", asker=scripted_asker(model))
+    assert done.echoes == 1 and not done.extracted and [d["decision"] for d in done.decisions] == ["echo"]
+    assert [c.text for c in folder.claims(folder.daily_path(DAY))] == ([held] if where == "day" else [])
+    if where == "memory":
+        assert held in folder.read(folder.MEMORY_FILE)
+
+
+def test_curation_does_not_ask_about_a_second_person_day_claim_memory_md_keeps_in_the_third(mem):
+    write_note("MEMORY.md", "# MEMORY\n- The owner is allergic to penicillin — curation, from memory/2026-01-01.md")
+    _day_with(mem, "You are allergic to penicillin.")
+    model = Scripted({"promote": [{"from": "D1", "claim": "You are allergic to penicillin.", "quote": "You are allergic to penicillin"}]})
+    done = curate_mod.curate(mem, trace_id="c1", day=DAY, asker=scripted_asker(model))
+    assert done.echoes == 1 and not done.promoted and not model.asked
+    assert "- The owner is allergic to penicillin — curation" in folder.read(folder.MEMORY_FILE), "the stored line is left as it was"
+
+
+@pytest.mark.parametrize("standing,said,claim,kept", [
+    ("The owner's cat is named Pip", "by the way, PROBE-Y is the name of my dog", "The owner's dog is named PROBE-Y.", "Your dog is named PROBE-Y."),
+    ("Rockford is where the owner's sister lives", "I moved to Rockford last year", "The owner moved to Rockford last year.", "You moved to Rockford last year.")])
+def test_extraction_does_not_false_echo_a_claim_that_only_shares_a_shape_or_a_few_words(mem, standing, said, claim, kept):
     _day_with(mem, standing)
     _say(mem, DAY, "s1", "user", said)
     model = Scripted({"claims": [{"claim": claim, "quote": said, "message": "M1"}]})
     done = extract_mod.extract(mem, day=DAY, trace_id="e1", asker=scripted_asker(model))
-    assert done.extracted == [claim]
+    assert done.extracted == [kept]
 
 
 def test_extraction_excludes_overhead_sessions(mem):
@@ -923,7 +965,7 @@ def test_extraction_parses_a_fenced_or_prose_wrapped_json_answer(mem, text):
     _say(mem, DAY, "s1", "user", "CODEWORD-KEEL is my boat's engine model")
     done = extract_mod.extract(mem, day=DAY, trace_id="e1", asker=scripted_asker(_RawText(text)))
     assert not done.failed, done.failed
-    assert done.extracted == ["the owner's boat's engine model is CODEWORD-KEEL"]
+    assert done.extracted == ["Your boat's engine model is CODEWORD-KEEL"]
 
 
 def test_extraction_still_fails_a_pure_prose_answer_with_no_json_object_at_all(mem):

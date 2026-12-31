@@ -11,6 +11,7 @@ import sys
 from core.cli import memory_import
 from core.db import migrate as migrations
 from core.jobs import builtin as builtin_mod
+from core.jobs import embed as embed_mod
 from core.memory import ports as memory_errors
 from core.memory import ports as memory_types
 from core.memory.factory import service as memory_service
@@ -46,6 +47,8 @@ def _memory_reindex(args: argparse.Namespace, conn) -> int:
     print(f"conversation index: {turns} turn(s)", file=sys.stderr)
     # THE VECTORS ARE DERIVED TOO: a pass fills what is missing, and `--force` makes the whole set again (a model or width change does the same by itself).
     embedded = memory.embed_missing(restart=bool(getattr(args, "force", False)))
+    if not embedded.why:
+        embed_mod.recovered(conn)             # a pass that works in the foreground ends a failed receipt too, as the console's own pass does
     print(f"meaning vectors: {embedded.embedded} made{f' ({embedded.why})' if embedded.why else ''}", file=sys.stderr)
     return 1 if summary["refused"] else 0
 

@@ -89,6 +89,19 @@ describe("the waiting frame", () => {
   });
 });
 
+/* The `done` frame ends a turn on the words the server stored, not on the ones that streamed (#115): the line the store puts under an answer that says it kept something when nothing
+ * was kept ("Nothing was saved to memory in this turn.", `core/chat.py`) is in the open chat when the turn ends, with no reload. */
+describe("the done frame's words", () => {
+  it("replace what streamed, so a line the server added under the answer is on screen without a reload", () => {
+    const streamed = "I've noted that you are allergic to penicillin.";
+    const stored = `${streamed}\n\nNothing was saved to memory in this turn.`;
+    const turn: Record<string, unknown> = { output: streamed, state: "running" };
+    applyFrame("done", { status: "ok", output: stored, message_id: 9 }, sinkOver(turn));
+    expect(turn.output).toBe(stored);
+    expect(turn.state).toBe("done");
+  });
+});
+
 /* The `subagent` frame (`frames.subagent_frame`): this turn started a background task. One
  * trace line naming it; the turn's own output and state are left alone, because the task's
  * report lands later as its own row in the thread. */

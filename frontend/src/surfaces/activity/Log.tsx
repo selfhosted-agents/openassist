@@ -27,7 +27,7 @@ import { Sheet } from "../../kernel/ui/Sheet";
 import { Loaded } from "../../kernel/ui/State";
 import type { Plugin } from "../plugins/types";
 import { GrantChip } from "../../kernel/shell/decisionRecords";
-import { deriveCalls, granted, opensTrace, stamp, type Audit, type Call, type Run, type Runs, type Show } from "./callRows";
+import { deriveCalls, firstLine, granted, opensTrace, stamp, type Audit, type AuditLine, type Call, type Run, type Runs, type Show } from "./callRows";
 import { LOG, ruleWords, SHEET, tagOf } from "./words";
 
 export const SHOWN = 200;
@@ -57,10 +57,54 @@ export async function readChanges(show: Show, plugin: string | null, since: numb
   return { items: page.items ?? [], more: page.next !== null && page.next !== undefined };
 }
 
-export async function readAudit(show: Show, plugin: string | null): Promise<Audit> {
+/** The console's own refusal of a call, as the loop wrote it on the call's event: "Denied by policy [rule]: why". */
+const DENIED = /^Denied by policy \[([^\]]+)\]:\s*([\s\S]*)$/;
+/** One row of `GET /events` for a denied tool call: `says` is the refusal in words (`core/views/reads/charts.py`, off `tool_outputs`). */
+type RefusedEvent = { ts?: number; trace_id?: string | null; span_id?: string | null; tool?: string | null; ns?: string | null; says?: string | null };
+const EVENTS_READ = 200;
+
+/** `Audit`, and what could not be read for it: the console's own refusals, when `/events` failed (`missed` holds why). */
+export type AuditRead = Audit & { missed?: string };
+
+/** THE CALLS THE CONSOLE REFUSED BEFORE THEY REACHED THE GATEWAY, as lines of the log: a task name no one could file, a tool this chat was not offered, a connector whose room is down.
+ *  The gateway never saw them, so its record has no line for them, yet the chat says "Refused" and the owner looks here: each denied call event whose trace AND span no gateway line names is
+ *  one (a provider's call ids repeat between traces). The connector and the window are the server's, so the cap of 200 is of the rows wanted, never of other connectors' newer ones. When the
+ *  gateway's lines were cut short, only the events from the oldest line read on are asked for, so an older refusal the gateway did write is not counted as one it did not.
+ *  `cut` is true when the events wanted were more than the 200 read. */
+async function refusedBeforeTheGate(lines: AuditLine[], truncated: boolean, plugin: string | null): Promise<{ lines: AuditLine[]; cut: boolean }> {
+  const stamps = lines.map((line) => Number(line.ts_ms || 0)).filter(Boolean);
+  const floor = truncated && stamps.length ? Math.min(...stamps) : 0;
+  const query = new URLSearchParams({ kind: "tool_call", status: "denied", limit: String(EVENTS_READ) });
+  if (floor) query.set("since_ms", String(floor));
+  if (plugin) query.set("plugin", plugin);
+  const page = await api<{ events?: RefusedEvent[]; total?: number }>(`/events?${query}`);
+  const events = page.events ?? [];
+  /* A gateway line with no trace names its span for any trace. */
+  const named = new Set(lines.flatMap((line) => [line.span_id, line.tool_use_id].filter(Boolean).map((span) => `${line.trace_id ?? ""}\u0000${span}`)));
+  const written = (event: RefusedEvent) => named.has(`${event.trace_id ?? ""}\u0000${event.span_id}`) || named.has(`\u0000${event.span_id}`);
+  return {
+    cut: (page.total ?? 0) > events.length,
+    lines: events.filter((event) => event.span_id && !written(event)).map((event) => {
+      const said = DENIED.exec(String(event.says ?? "").trim());
+      return { ts_ms: event.ts, trace_id: event.trace_id, span_id: event.span_id, tool: event.tool, ns: event.ns, decision: "deny", known: true,
+        rule: said?.[1] ?? "before-the-gate", plain: firstLine(said ? said[2] : event.says, 160) };
+    }),
+  };
+}
+
+export async function readAudit(show: Show, plugin: string | null): Promise<AuditRead> {
   const got = await Promise.all(DECISIONS[show].map((decision) => api<Audit>(
     `/audit?limit=${SHOWN}${decision ? `&decision=${decision}` : ""}${plugin ? `&plugin=${encodeURIComponent(plugin)}` : ""}`)));
-  return { lines: got.flatMap((g) => g.lines ?? []), truncated: got.some((g) => g.truncated) };
+  const lines = got.flatMap((g) => g.lines ?? []), truncated = got.some((g) => g.truncated);
+  /* A call asked about on a card is listed whatever the owner decided; a call refused before the gate is a refusal, so it is read for every reading but Asked.
+   * It is an addition to the gateway's record: when the events cannot be read, the gateway's own lines still show, and `missed` says the list may lack some. */
+  if (show === "asked") return { lines, truncated };
+  try {
+    const before = await refusedBeforeTheGate(lines, truncated, plugin);
+    return { lines: [...lines, ...before.lines], truncated: truncated || before.cut };
+  } catch (error) {
+    return { lines, truncated, missed: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 /* The host a call reached, and whether it stayed on this machine's network. A call that did not run reached nothing, so its chip says where
@@ -176,7 +220,7 @@ function Rows({ show, plugin, plugins, cards, cardWindow, runs, failed }: {
   const [opened, setOpened] = useState<string | null>(null);
   const eventsRev = useRevision("events");
   const approvalsRev = useRevision("approvals");
-  const audit = useResource<Audit>(() => readAudit(show, plugin), [show, plugin, eventsRev, approvalsRev]);
+  const audit = useResource<AuditRead>(() => readAudit(show, plugin), [show, plugin, eventsRev, approvalsRev]);
   const conversationOf = new Map(runs.map((r) => [r.trace_id, r.conversation_id]));
   const all = audit.data ? deriveCalls({ lines: audit.data.lines ?? [], cards, runs, show }) : [];
   /* `?rule=` is a card's rule chip: the calls held or decided under that rule, in either spelling of it. */
@@ -206,9 +250,10 @@ function Rows({ show, plugin, plugins, cards, cardWindow, runs, failed }: {
   return (
     <>
       {lost ? <p role="alert" className="m-0 text-meta text-stop">part of the stream did not load, so some rows lack their turn or their card: {visible(lost)}</p> : null}
+      {audit.data?.missed ? <p role="alert" data-testid="refusals-unread" className="m-0 text-meta text-stop">{LOG.beforeGateUnread(visible(audit.data.missed))}</p> : null}
       <Loaded resource={audit} read="its calls" skeleton={8} skeletonShape="row" firstRun={!filtered && !held} filtered={filtered}
         isEmpty={() => !rows.length}
-        empty={plugin ? { title: show === "all" ? `No calls from ${who} yet.` : `Nothing from ${who} in this reading.`, hint: EMPTY[show].hint } : EMPTY[show]}>
+        empty={audit.data?.missed ? LOG.unsure : plugin ? { title: show === "all" ? `No calls from ${who} yet.` : `Nothing from ${who} in this reading.`, hint: EMPTY[show].hint } : EMPTY[show]}>
         {() => (
           <ul aria-label="calls" className="m-0 list-none overflow-hidden rounded-card bg-surface p-0 shadow-rest">
             {rows.map((row) => "call" in row

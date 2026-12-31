@@ -35,8 +35,8 @@ flowchart LR
     DAY --> RECALL
 ```
 
-- **"Remember this: …"** at the start of a message keeps it in today's note, word for word, before the answer is
-  written, and the answer says where it went.
+- **"Remember this: …"** or **"Also remember …"** opening a message, or a fact closing with **"Please remember that."**, is
+  kept in today's note, word for word, before the answer is written; the answer says where it went.
 - **"Forget …"** strikes the claims that say it, in every file, and the answer says which.
 - **keep this** under an answer keeps that answer as a claim in today's note.
 - The model may keep a durable fact itself as a claim in
@@ -45,7 +45,7 @@ flowchart LR
 - **The secret shape** is checked everywhere first: anything shaped
   like a password, PIN, API key or token is dropped, and the decision row carries a placeholder, never the text.
 - A compaction pass keeps the exact values a conversation named inside its checkpoint and writes nothing to memory.
-- A wrong write is tombstoned: a fresh conversation really does not know it.
+- A wrong write is tombstoned: a fresh conversation does not know it.
 
 ## curation
 
@@ -70,7 +70,7 @@ say it knows nothing about you yet.
 Every write to the folder, newest first: who made it, what it did, how the size changed, and the approval that
 permitted it. **See the diff** shows the lines; **undo this write** puts the file back. Undo rebuilds the previous
 content from the retained diff and hashes it against what the write recorded; anything that does not match exactly
-is refused, never restored best-effort (*This note has changed since that write*).
+is refused, never restored best-effort.
 
 ## a note
 
