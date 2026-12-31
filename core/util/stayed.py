@@ -12,17 +12,17 @@ from collections.abc import Iterable, Mapping
 
 from core.types import SENT_STATUS
 
-__all__ = ["COLUMNS", "UNSAID", "of_events", "stayed"]
+__all__ = ["COLUMNS", "SENT", "UNSAID", "of_events", "stayed"]
 
 #: A prompt that left for an endpoint: a model call, or a chain member sent it that failed (`SENT_STATUS`).
 #: A member passed over unasked, or a `resumed` row, made no call.
-_SENT = (f"((e.kind = 'model_call' AND COALESCE(e.status, '') <> 'resumed') "
+SENT = (f"((e.kind = 'model_call' AND COALESCE(e.status, '') <> 'resumed') "
          f"OR (e.kind = 'model_skip' AND e.status = '{SENT_STATUS}'))")
 
 #: Calls, stayed and left, summed on the spend's join (events aliased `e`); unrecorded is in `calls` only.
-COLUMNS = (f"COALESCE(SUM({_SENT}), 0) AS calls, "
-           f"COALESCE(SUM({_SENT} AND e.on_machine = 1), 0) AS here, "
-           f"COALESCE(SUM({_SENT} AND e.on_machine = 0), 0) AS away")
+COLUMNS = (f"COALESCE(SUM({SENT}), 0) AS calls, "
+           f"COALESCE(SUM({SENT} AND e.on_machine = 1), 0) AS here, "
+           f"COALESCE(SUM({SENT} AND e.on_machine = 0), 0) AS away")
 
 #: The same columns on a store behind 136, which has no `on_machine`: nothing was recorded, so every run is unsaid.
 UNSAID = "0 AS calls, 0 AS here, 0 AS away"

@@ -11,7 +11,7 @@ vi.mock("../src/kernel/lib/stream", async (real) => {
   return { ...actual, useRevision: (kind: string) => (kind === "approvals" ? mocks.approvals.revision : actual.useRevision(kind)) };
 });
 
-import { PrivateChip } from "../src/surfaces/chat/PrivateChip";
+import { PRIVATE_WHY, PrivateChip } from "../src/surfaces/chat/PrivateChip";
 
 let reads: unknown[];
 beforeEach(() => {
@@ -36,6 +36,18 @@ describe("the private chip", () => {
     expect(chip.getAttribute("title")).toContain("Start clean");
     expect(chip.getAttribute("title"), "a cloud reader on the chat's own provider may read pages").not.toContain("only a model on this machine");
     expect(chip.getAttribute("title")).toContain("fixed question");
+  });
+
+  it("says in one visible line why it asks and what Start clean does, with no hover needed", async () => {
+    reads = [["your notes or mail"]];
+    render(<PrivateChip session="s1" />);
+    const why = await screen.findByTestId("private-why");
+    expect(why.textContent).toBe(PRIVATE_WHY);
+    expect(why.textContent).toMatch(/read something from outside/);
+    expect(why.textContent).toMatch(/asks before it writes or sends/);
+    expect(why.textContent).toMatch(/Start clean drops that/);
+    expect(why.getAttribute("title"), "the reason is not left to a tooltip").toBeNull();
+    expect(why.closest("[data-testid=private-chip]")).toBeNull();
   });
 
   it("is read again when the approvals revision moves, so a Start clean from elsewhere clears it", async () => {

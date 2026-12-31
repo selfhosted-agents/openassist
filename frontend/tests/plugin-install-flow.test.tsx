@@ -344,7 +344,7 @@ describe("the Google connect", () => {
   it("a flow that could not start says why in one sentence, once, and points at the connector's page, with no button to press", async () => {
     /* The wire as the console answers it for a machine with no Google client: the flow carries the owner's sentence, and the output no longer repeats it. */
     const says = "Google sign-in is not set up on this machine yet. Set it up in Settings, under Account and connected accounts, and then sign in.";
-    const output = "mail-bridge is installed, each tool at the position its card showed. The safety check has loaded it.";
+    const output = "Each tool is at the position its card showed. The safety check has loaded it.";
     serve(mocks.api, { plugin: hosted({ tier: "low" }), decide: () => Promise.resolve({ id: CARD_ID, status: "installed", resumed: false, output, connect: [{ name: "google-oauth", service: "google", scopes: GOOGLE_SCOPES, says }] }) });
     open();
     await screen.findByRole("heading", { name: "Mail Bridge" });

@@ -8,6 +8,12 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ## [Unreleased]
 
+### Fixed
+- Words and screens say what happened. An unpriced model, a failing bridge and a downed proxy each say so in chat, and a call that never left writes no
+  "sent" line. Approvals lists the connectors waiting on you, and Setup finishes an endpoint you run (address, free tick, its approval card) and shows the daily ceiling.
+- Setup no longer pre-ticks Google for Personal, and the last step is short lines. A space is no longer listed as a connector. Install and doctor
+  name your stack's project and print the `OLLAMA_HOST` override to paste. A captured install is quiet.
+
 ### Changed
 - Plugins are now called Connectors, and History is now Activity, everywhere you read them. What was called a connector
   (the sign-in to an account such as Google) is now an Account. Paths, API routes and config folders are unchanged.

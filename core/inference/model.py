@@ -54,7 +54,7 @@ class ModelUnavailable(RuntimeError):
                  retry_after_s: float | None = None, human: str | None = None,
                  spoke: bool = False, attempts: list | None = None, by_hostd: bool = False,
                  before_send: bool = False, account: str | None = None, guard_down: bool = False, partial: str = "",
-                 unreached: dict | None = None) -> None:
+                 unreached: dict | None = None, proxy_down: bool = False) -> None:
         super().__init__(message)
         self.status = status
         #: The provider's own words, without the sentence around them. A 403 is read for one model from these
@@ -69,6 +69,8 @@ class ModelUnavailable(RuntimeError):
         self.guard_down = guard_down
         #: `{host, port}` when the vault's proxy refused the endpoint (`core/inference/proxy_refusal`): for the owner's screens only; `human` and `account` never say it.
         self.unreached = unreached
+        #: True when hostd could not reach the vault's own proxy (`proxy_refusal.DOWN_HEADER`): the call never left, and the model's server is not the part that failed.
+        self.proxy_down = proxy_down
         self.retry_after_s = retry_after_s
         self.human = human or message
         #: True when words had already streamed: the chain never hands such a turn to another model.
@@ -168,18 +170,22 @@ def account_without_body(text: str) -> str:
 def provider_error_line(model: str, provider: str, *, status: int | str | None,
                         retry_after_s: float | None, said: str = "",
                         silent_s: float | None = None, on_machine: bool = False, by_hostd: bool = False,
-                        model_only: bool = False, guard_down: bool = False, not_sent: bool = False, host_only: bool = False) -> str:
+                        model_only: bool = False, guard_down: bool = False, not_sent: bool = False, host_only: bool = False,
+                        proxy_down: bool = False) -> str:
     """One sentence for a failed call, from status and wait only, so a cloud body never reaches a
     conversation. `said` (local providers only) must be `provider_said`'s redacted text. `on_machine` drops
     the status; `by_hostd` blames the vault service, never a key; `not_sent` is hostd's word that no
-    connection opened; `model_only` blames one model, not the key; `host_only` the host this machine reached the endpoint as."""
+    connection opened; `model_only` blames one model, not the key; `host_only` the host this machine reached the endpoint as; `proxy_down` the vault's proxy,
+    which did not take the connection."""
     name = model.split("/", 1)[-1] if model else "the model"
     if status == SLOW:
         # At the ceiling (`wire`), the wait was cut short of what the prompt's size asked for: say it is the most a first word is waited for, not that the model hung.
         return f"{name} sent nothing for {round(silent_s or 0)} s" + (", the longest a first word is waited for" if (silent_s or 0) >= wire.FIRST_WORD_WAIT_CEILING_S else "")
     if guard_down:
         return f"{name} did not answer: the guard (sentinel) is down, so the vault could not check this turn"
-    who = "the router" if _is_router(provider) else provider or "the provider"
+    if proxy_down:
+        return f"{name} did not answer: the vault's proxy is not answering, so no connection opened and nothing was sent"
+    who = "the bridge" if provider in RUNS_HERE else "the router" if _is_router(provider) else provider or "the provider"
     wait = f", retry after {round(retry_after_s)} s" if retry_after_s else ""
     code = (lambda n: "") if on_machine else (lambda n: f" ({n})")
     if status == 429:
@@ -373,6 +379,11 @@ def _refused(provider: str, model: str, fields: list[str]) -> None:
         _LOG.warning("%s/%s refused the thinking setting (%s); it is sent none while this process runs", provider, model, ", ".join(fields))
 
 
+#: Providers whose own error line is quoted though what they forward goes to a cloud: the bridge is a program the owner runs on this machine, so its failure is its own
+#: first line (`provider_said` still redacts and caps it). A cloud provider's body is never quoted, since the agent's line is read by the model.
+RUNS_HERE = frozenset({"bridge"})
+
+
 class ProviderClient:
     """One provider (`provider` is the slug), one turn at a time, through hostd, which holds the key.
     `tests/test_zero_egress.py` counts hostd as egress: that port is the one address that can spend."""
@@ -396,6 +407,11 @@ class ProviderClient:
         self.budget_remaining_usd = budget_remaining_usd
         #: Which role this client answers for, and `:auto` when no owner setting named its model (`sdk.PICK_HEADER`): a word for hostd's note, deciding nothing.
         self.pick = ""
+
+    @property
+    def quotes_endpoint(self) -> bool:
+        """Whether a failure line quotes the endpoint's own message: it runs on this machine (`on_machine`), or it is a program the owner runs (`RUNS_HERE`)."""
+        return self.on_machine or self.provider in RUNS_HERE
 
     def chat(
         self,
@@ -452,19 +468,21 @@ class ProviderClient:
             # Nothing was sent when no try was made, or when hostd refused every try before anything left (`sdk._not_sent`).
             tried = detail.get("attempts") or []
             account = detail.get("message") or str(exc)
+            proxy_down = by_hostd and bool(detail.get("proxy_down"))
             raise ModelUnavailable(
-                f"the call to {self.provider}/{model} did not complete: {account}",
+                f"the call to {self.provider}/{model} did not complete: {account}"
+                + (" (the vault's proxy did not answer, so nothing was sent)" if proxy_down else ""),
                 status=status, retry_after_s=wait,
                 human=provider_error_line(
                     model, self.provider, status=status, retry_after_s=wait,
-                    said=provider_said(str(account)) if self.on_machine else "",
+                    said=provider_said(str(account)) if self.quotes_endpoint else "",
                     silent_s=detail.get("idle_s") or first_token_s, on_machine=self.on_machine, by_hostd=by_hostd, guard_down=guard_down,
                     not_sent=bool(detail.get("not_sent")), model_only=not by_hostd and refusal_mod.about_the_model(status, str(account)),
-                    host_only=not by_hostd and refusal_mod.about_the_host(status, str(account))),
+                    host_only=not by_hostd and refusal_mod.about_the_host(status, str(account)), proxy_down=proxy_down),
                 spoke=bool(detail.get("spoke")), partial=str(detail.get("partial") or ""),
                 attempts=detail.get("attempts") if isinstance(detail.get("attempts"), list)
                 else None, by_hostd=by_hostd, guard_down=guard_down, before_send=not tried or bool(detail.get("not_sent")), account=str(account),
-                unreached=detail.get("unreached")) from None
+                unreached=detail.get("unreached"), proxy_down=proxy_down) from None
 
         refused = [name for name in answer.get("refused") or () if name in THINK_FIELDS]
         if refused:

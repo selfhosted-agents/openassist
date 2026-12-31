@@ -11,20 +11,28 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import type { SpacePreset } from "../../contract/wire";
 import { api } from "../../kernel/lib/api";
+import type { Approval } from "../../kernel/lib/approvaltypes";
+import { useRevision } from "../../kernel/lib/stream";
 import { useResource } from "../../kernel/lib/useResource";
+import { isHostCard } from "../../kernel/shell/cardWords";
 import { Said, errorText } from "../../kernel/ui/feedback";
 import { Button } from "../../kernel/ui/kit";
 import { Brand } from "../../kernel/shell/Brand";
 import type { SettingsPayload } from "../settings/parts";
 import { startPicks, startPreset, type Started } from "../../kernel/lib/startcards";
 import { Chatty, Connect, Model, Preset, Ready, type Entry, type Provider } from "./Steps";
-import { endpointLater, forgetStep, keepHere, keptHere, keptStep, keepStep, nextChain, setHereAfter } from "./resume";
+import { forgetStep, keepHere, keptHere, keptStep, keepStep, nextChain, setHereAfter, unsetEndpoint } from "./resume";
 import { modelWords, passwordRefusal, plainError, sameAddress, suggestModel, type Plain, type Trying } from "./Trial";
 
 const STEPS = 5;
 const CHECKED = "checked:";
 /** Until the owner picks one, nothing is: Start empty brings no spaces and suggests no plugins. */
 const EMPTY = "custom";
+/** The key of the day's ceiling on models that bill you, and what it is until the owner changes it (`core/settings/store.py`). */
+const CEILING_KEY = "caps.metered_budget_usd_per_day";
+const CEILING_DEFAULT = 5;
+/** The slug a provider's address card is filed under: `provider-endpoint:<slug>`. */
+const slugOf = (card: Approval): string => String(card.trace_id ?? "").replace(/^provider-endpoint:/, "");
 
 export default function Welcome() {
   const go = useNavigate();
@@ -47,9 +55,16 @@ export default function Welcome() {
   const checked = useResource<Entry[]>(() => api<Entry[]>("/plugins/checked"), []);
   const presets = useResource<SpacePreset[]>(() => api<SpacePreset[]>("/spaces/presets"), []);
   const account = useResource<{ username?: string }>(() => api("/account"), []);
+  /* THE CARDS THAT WAIT FOR AN ADDRESS, read as Models reads them: a new endpoint's address is approved on its card, and the card is drawn in this step. */
+  const approvalsRev = useRevision("approvals");
+  const pending = useResource<Approval[]>(() => api<Approval[]>("/approvals"), [approvalsRev]);
   const [provider, setProvider] = useState("");
   const [key, setKey] = useState("");
   const [url, setUrl] = useState("");
+  /* An endpoint you run costs nothing per call: ticked for the subscription bridge (a plan already paid for), as Models' sheet starts it. */
+  const [free, setFree] = useState(false);
+  /* The provider whose new address this step put on a card: once it is approved and the provider answers, its models are listed without another press. */
+  const waitedOn = useRef<string | null>(null);
   const [asked, setAsked] = useState<string | null>(null);
   const [typed, setTyped] = useState<string[] | null>(null);
   const [got, setGot] = useState<Started>({ started: [], spaces: [], failed: [] });
@@ -69,9 +84,9 @@ export default function Welcome() {
   const [model, setModel] = useState("");
   const [trying, setTrying] = useState<Trying>({ at: "idle" });
   const row = settings.data?.settings.find((s) => s.key === "assistant.proactivity");
-  /* AN ENDPOINT YOU RUN IS NOT A FIRST CHOICE on a new install (its address waits on a card, and whether it is free is asked on Models), so those rows come after the ones
-     these steps can finish, and the plain custom endpoint, the last resort, is last. */
-  const rank = (p: Provider) => (p.slug === "custom" ? 2 : endpointLater(p) ? 1 : 0);
+  /* AN ENDPOINT YOU RUN IS NOT A FIRST CHOICE on a new install (its address waits on a card, which takes longer than a key), so those rows come after the ones that answer,
+     and the plain custom endpoint, the last resort, is last. */
+  const rank = (p: Provider) => (p.slug === "custom" ? 2 : unsetEndpoint(p) ? 1 : 0);
   const rows = [...(providers.data?.providers ?? [])].sort((a, b) => rank(a) - rank(b));
   const entries = (checked.data ?? []).filter((e) => !e.installed);
   /* The use case in force: the one picked here, else the one kept from an earlier run, else Start empty. The plugins it suggests are the ones the checked list holds and the owner
@@ -121,6 +136,14 @@ export default function Welcome() {
       })
       .catch((e: unknown) => { setIds([]); setListing(plainError(e, p)); });
   };
+  /* THE ADDRESS WAS APPROVED ON ITS CARD: the provider turns ready, and its models are asked for, as if Connect had been pressed. */
+  useEffect(() => {
+    if (!chosen || waitedOn.current !== chosen.slug || chosen.state !== "ready") return;
+    waitedOn.current = null;
+    setNote(null);
+    void listModels(chosen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosen?.slug, chosen?.state]);
   const pickProvider = (slug: string) => {
     setProvider(slug);
     setKey("");
@@ -131,6 +154,9 @@ export default function Welcome() {
     setListing(null);
     setModel("");
     setTrying({ at: "idle" });
+    setUrl("");
+    waitedOn.current = null;
+    setFree(slug === "bridge");
     const p = rows.find((r) => r.slug === slug);
     if (p?.state === "ready") void listModels(p);
   };
@@ -138,7 +164,7 @@ export default function Welcome() {
   const enrol = () => {
     if (!chosen) return Promise.resolve();
     const body: Record<string, unknown> = {};
-    if (chosen.group === "custom" && url.trim() && !sameAddress(url, chosen.base_url)) body.base_url = url.trim();
+    if (chosen.group === "custom" && url.trim() && !sameAddress(url, chosen.base_url)) { body.base_url = url.trim(); body.free = free; }
     if (key.trim()) body.key = key.trim();
     if (!Object.keys(body).length) {
       if (chosen.state === "ready") return listModels(chosen);
@@ -154,8 +180,10 @@ export default function Welcome() {
         if (r.approval || (body.base_url && chosen.state !== "ready")) {
           setListing(null);
           setIds(null);
+          waitedOn.current = chosen.slug;
+          pending.reload();
           const said = (r.note ?? "the new address waits for your OK in Approvals").replace(/^./, (c) => c.toUpperCase());
-          setNote(`${said}. You can skip for now and choose its model in Models once it is approved.`);
+          setNote(`${said}. Its card is below: approve it there, and its models are listed here.`);
           return;
         }
         await listModels(chosen);
@@ -184,7 +212,9 @@ export default function Welcome() {
   };
   /* What the model step's button does now, and says. */
   const answered = trying.at === "answered";
-  const later = Boolean(chosen && endpointLater(chosen));
+  /* THE PICKED PROVIDER'S ADDRESS WAITS ON ITS CARD, drawn in the step: nothing more to press until it is approved, and the step can go on without it. */
+  const cards = (Array.isArray(pending.data) ? pending.data : []).filter((card) => isHostCard(card) && chosen && slugOf(card) === chosen.slug);
+  const later = Boolean(chosen && chosen.state !== "ready" && cards.length);
   const modelAct: { label: string; run: () => Promise<unknown> } =
     !chosen || answered || later ? { label: (!chosen || later) && !chain.length ? "Skip for now" : "Continue", run: () => Promise.resolve(setStep(3)) }
     : key.trim() || chosen.state !== "ready" || (chosen.group === "custom" && url.trim() && !sameAddress(url, chosen.base_url)) ? { label: "Connect", run: enrol }
@@ -208,6 +238,7 @@ export default function Welcome() {
       .finally(() => setBusy(false));
   };
 
+  const ceiling = Number(settings.data?.settings.find((s) => s.key === CEILING_KEY)?.value ?? CEILING_DEFAULT);
   const label = step === STEPS - 1 ? "Open Today" : step === 2 ? modelAct.label : step === 3 ? (picks.length ? `Set up ${picks.length} connector${picks.length === 1 ? "" : "s"}` : toStart.length ? "Continue" : "Continue with nothing") : "Continue";
   return (
     <div className="grid min-h-full place-items-center px-4 py-8">
@@ -221,11 +252,12 @@ export default function Welcome() {
         {step === 1 ? <Chatty row={row} save={save} /> : null}
         {step === 2 ? (
           <Model rows={rows} picked={provider} pick={pickProvider} failed={failed} key_={key} setKey={setKey} url={url} setUrl={setUrl} chain={chain}
+            free={free} setFree={setFree} cards={cards} onDecided={() => { pending.reload(); providers.reload(); }} ceiling={Number.isFinite(ceiling) ? ceiling : CEILING_DEFAULT}
             ids={ids} listing={listing} model={model} setModel={(id) => { setModel(id); setTrying({ at: "idle" }); }} trying={trying}
             skip={chosen && !answered && !later ? () => { setSaid(null); setNote(null); setStep(3); } : undefined} />
         ) : null}
         {step === 3 ? (
-          <Connect entries={listed} picks={picks} preset={preset && preset.id !== EMPTY ? preset.name : ""} none={() => setTyped([])}
+          <Connect entries={listed} picks={picks} preset={preset && preset.id !== EMPTY && own.length ? preset.name : ""} none={() => setTyped([])}
             toggle={(name) => setTyped((now) => { const was = now ?? suggested; return was.includes(name) ? was.filter((n) => n !== name) : [...was, name]; })} />
         ) : null}
         {step === 4 ? <Ready name={account.data?.username ?? ""} got={got} connected={connected} leave={leave} model={chain[0] ? modelWords(chain[0], rows) : ""} busy={busy}

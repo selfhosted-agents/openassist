@@ -1501,6 +1501,29 @@ def test_the_sentence_names_what_the_owner_can_do_and_never_a_status_or_a_provid
     assert not re.search(r"\b(40\d|50\d)\b|custom|ollama", got)
 
 
+def _proxy_down_502() -> ModelUnavailable:
+    return ModelUnavailable("the call did not complete: the provider answered 502", status=502, by_hostd=True, before_send=True, proxy_down=True,
+                            human="a did not answer: the vault's proxy is not answering, so no connection opened and nothing was sent")
+
+
+def test_a_chain_whose_vault_proxy_is_down_blames_the_proxy_and_not_the_model(db):
+    """The model was running; the vault's proxy was the part that failed. The line, and the account behind Why, say so."""
+    with pytest.raises(ModelUnavailable) as caught:
+        ask(chain(db, (A, Member("a", _proxy_down_502())), (B, Member("b", _proxy_down_502()))))
+    said = caught.value
+    assert said.proxy_down is True
+    assert said.human.startswith("The vault's proxy is not answering, so no connection could be made and nothing was sent.")
+    assert "./install.sh doctor" in said.human and "Check that it is running" not in said.human
+    assert "the vault's proxy did not answer" in str(said), "the account behind Why says it too"
+    assert "unreachable" in str(said), "and still names what happened to each member"
+
+
+def test_an_unreachable_model_with_the_proxy_up_still_says_to_check_that_it_is_running(db):
+    with pytest.raises(ModelUnavailable) as caught:
+        ask(chain(db, (A, Member("a", _hostd_502()))))
+    assert caught.value.proxy_down is False and "proxy" not in caught.value.human and "proxy" not in str(caught.value)
+
+
 def test_a_chain_none_of_whose_members_can_be_reached_says_so_and_not_that_every_model_is_busy(db):
     """Every member unreachable reads as not reached, not as busy."""
     with pytest.raises(ModelUnavailable) as caught:

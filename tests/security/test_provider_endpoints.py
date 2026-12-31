@@ -285,7 +285,7 @@ def test_an_unpriced_model_is_admitted_on_a_free_grant_and_refused_on_a_paid_one
         _row, endpoint = call()
         assert endpoint == FREE_URL
     else:
-        with pytest.raises(admission_mod.NotAdmitted, match="pricebook"):
+        with pytest.raises(admission_mod.NotAdmitted, match="has no price for"):
             call()
 
 
@@ -334,7 +334,7 @@ def test_a_regrant_from_an_ordinary_card_takes_the_exemption_away(store):
 
     hoststore.grant("custom", FREE_URL, approval_id=2, by="test")
     assert hoststore.free_for("custom") is False
-    with pytest.raises(admission_mod.NotAdmitted, match="pricebook"):
+    with pytest.raises(admission_mod.NotAdmitted, match="has no price for"):
         admission_mod.assert_provider_admitted(
             "custom", model="a-model-no-book-prices", budget_remaining_usd=5.0, enrolled=True)
 

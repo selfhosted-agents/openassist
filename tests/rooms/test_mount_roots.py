@@ -412,6 +412,7 @@ def test_on_docker_desktop_a_folder_is_given_only_strictly_inside_the_owners_hom
         start(broker)
     assert caught.value.code == "mount_outside_home"
     assert "inside your home folder" in str(caught.value) and "/Users/me" in str(caught.value), "the sentence says what is allowed"
+    assert str(caught.value).endswith("Choose a folder inside your home folder."), "the sentence ends with what to do, not with the fact that this one is not"
     assert fake_docker.created == [] and journal.live() == []
 
 

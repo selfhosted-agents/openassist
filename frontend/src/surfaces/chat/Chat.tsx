@@ -529,7 +529,7 @@ function ChatSurface() {
   const pick = (
     <ModelPick model={model} onModel={pickModel} models={catalog.data ? catalog.data.data ?? [] : null}
       modelsError={catalog.error} onRetry={catalog.reload}
-      chain={chain.data} chainError={chain.error} compact />
+      chain={chain.data} chainError={chain.error} autoMode={mode === "auto"} compact />
   );
   /* WHERE THE RUN STANDS, said above the box wherever the thread is scrolled: a card or plan waiting on the owner first, then a run going, then how the last one here ended. */
   const cardWaits = live?.state === "paused" && (live.why === "needs_spec" || (live.why === "needs_approval" && (stuck || sheetOpen !== 0)));

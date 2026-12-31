@@ -22,6 +22,7 @@ from core.inference.model import (MAX_RETRY_AFTER_S, SLOW, ChatResult, ModelUnav
                              TURN_MAX_RETRY_AFTER_S, prefill_allowance_s, provider_error_line)
 from core.security import metered as metered_mod
 from core.types import PASSED_OVER_STATUS, SENT_STATUS, Event, new_id, now_ms
+from core.inference import proxy_refusal
 from core.inference import refusal as refusal_mod
 from core.inference import router as router_mod
 from core.inference import resolve as resolve_mod
@@ -315,14 +316,14 @@ TOO_LONG = "This conversation is too long for the models in the chain. Send /com
 TOO_LONG_ELSEWHERE = " This conversation is too long for the other models in the chain: send /compact to shorten it, then ask again."
 
 
-def exhausted_say(tried: list[tuple[Member, str, int | None]], *, now: int) -> tuple[str, str]:
+def exhausted_say(tried: list[tuple[Member, str, int | None]], *, now: int, proxy_down: bool = False) -> tuple[str, str]:
     """`(sentence, detail)` for a turn nobody answered. The sentence never names a status, model or seconds,
     so a stored one cannot go stale; only a refused key names its provider, since the owner must go change
-    it."""
+    it. `proxy_down` is hostd's word that the vault's proxy did not take the connection: the models are not what failed, and the line and its detail say so."""
     small = [r.startswith(TOO_SMALL) for _m, r, _u in tried]
     if any(small) and not all(small):
         # THE MEMBERS THAT WERE ASKED SAY WHAT HAPPENED, and the ones passed over for their size say what to do: a model that was never sent the request is not "busy".
-        asked, detail = exhausted_say([t for t, was_small in zip(tried, small, strict=True) if not was_small], now=now)[0], exhausted_line(tried, now=now)
+        asked, detail = exhausted_say([t for t, was_small in zip(tried, small, strict=True) if not was_small], now=now, proxy_down=proxy_down)[0], exhausted_line(tried, now=now)
         return asked + TOO_LONG_ELSEWHERE, detail
     many = len(tried) > 1
     which = "Every model" if many else "This model"
@@ -341,6 +342,8 @@ def exhausted_say(tried: list[tuple[Member, str, int | None]], *, now: int) -> t
         sentence = f"{' and '.join(names)} refused this machine. Settings → Models says why."
     elif waits:
         sentence = f"{which} is busy right now."
+    elif proxy_down and all(r.startswith(("unreachable", attempt_mod.ENDPOINT_DOWN)) for r in reasons):
+        sentence = proxy_refusal.down_says()
     elif all(r.startswith(("unreachable", attempt_mod.ENDPOINT_DOWN)) for r in reasons):
         sentence = f"{'No model could be' if many else 'This model could not be'} reached. Check that it is running."
     elif reasons and all(r == refusal_mod.NO_ACCESS for r in reasons):
@@ -352,7 +355,7 @@ def exhausted_say(tried: list[tuple[Member, str, int | None]], *, now: int) -> t
         sentence = f"{which} took too long to answer. Try again."
     else:
         sentence = "No model could answer just now." if many else "This model could not answer just now."
-    return sentence, exhausted_line(tried, now=now)
+    return sentence, exhausted_line(tried, now=now) + (" — the vault's proxy did not answer, so no connection opened and nothing was sent" if proxy_down else "")
 
 
 def _after_the_wait(member: Member, waited_s: float, exc: ModelUnavailable) -> str:
@@ -519,6 +522,7 @@ class ChainClient:
         keyless = refusal_mod.refused(cooling, now)
         tried: list[tuple[Member, str, int | None]] = []
         unreached: dict | None = None        # the last proxy refusal, kept for the owner's screen when no member answered
+        proxy_down = False                   # hostd could not reach the vault's own proxy for a member: said once, over the models, at the end
         # The shared pool: wall clock around each `client.chat()`, not the rate-limit wait. Only a fallback
         # spends it.
         pool_left = runtime_mod.chain_pool_s() if self.fallback else float("inf")
@@ -623,6 +627,7 @@ class ChainClient:
             reason, falls, dead = classify(exc.status, exc.account, by_hostd=exc.by_hostd, guard_down=exc.guard_down)
             until = None
             unreached = getattr(exc, "unreached", None) or unreached
+            proxy_down = proxy_down or bool(getattr(exc, "proxy_down", False))
             if reason == SIGN_IN_EXPIRED:
                 exc.human = sign_in_expired_say(member)
                 mark_failed(self.conn, member, reason=reason, dead=False, retry_after_s=0.0, line=exc.human)
@@ -659,8 +664,8 @@ class ChainClient:
                        attempts=attempts, sent=not exc.before_send,
                        latency_ms=asked_ms + int(round(float(
                            (waited or {}).get("waited_s") or 0) * 1000)))
-        sentence, detail = exhausted_say(tried, now=self._clock())
-        raise ModelUnavailable(detail, human=sentence, unreached=unreached)
+        sentence, detail = exhausted_say(tried, now=self._clock(), proxy_down=proxy_down)
+        raise ModelUnavailable(detail, human=sentence, unreached=unreached, proxy_down=proxy_down)
 
     def _reading_s(self, client, member: Member, messages: list[dict], kw: dict) -> float:
         """What a model on this machine is given to read the request before its first word (`model.prefill_allowance_s`), for the loop's own answer only: a side call's wait

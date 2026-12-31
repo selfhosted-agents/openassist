@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../kernel/lib/api";
 import type { Approval, HistoryPage } from "../../kernel/lib/approvaltypes";
 import { cardHeadline } from "../../kernel/lib/cardframe";
+import { isInstallCard } from "../../kernel/shell/cardWords";
 import { clip } from "../../kernel/lib/format";
 import { pluginName, shortTool, type Named } from "../../kernel/lib/pluginName";
 import { clock } from "../../kernel/ui/clock";
@@ -44,7 +45,8 @@ function Row({ row, plugins }: { row: Approval; plugins: Named[] }) {
   const tool = named && !title.startsWith(named) ? named : null;
   /* THE CALL ITSELF: a title in the rule's words says why it asked, not what was asked. Its first row as the card's box drew it (the
      gateway's rendering, redacted there), unless the title already says it. */
-  const call = clip(callOf(row), CALL_CHARS);
+  /* AN INSTALL IS TITLED IN WORDS ("Install Filesystem") AND HAS NO CALL TO SHOW: its record is the job's JSON, which no one reads. */
+  const call = isInstallCard(row) ? "" : clip(callOf(row), CALL_CHARS);
   const callShown = call && !title.includes(call.slice(0, CALL_CHARS / 4)) ? call : null;
   return (
     <li data-testid="history-row" data-approval={row.id} className="flex items-center gap-3 border-t border-line px-4 py-3 first:border-t-0">
