@@ -2,8 +2,8 @@
 
 > A spec, for people changing the code. Start at [how it works](../how-it-works.md).
 
-A design, agreed before code (#78). It builds the first two picks of the feel study: a digest of what memory did
-overnight, and a mark that says what is happening now.
+Agreed before code (#78): the feel study's first two picks, a digest of what memory did overnight and a mark that says
+what is happening now.
 
 **Owns:** the digest read and its two acts, the mark's state machine and "now" line, the three-layer tap
 **Does not own:** memory writes (5 · Memory), the cards and the gate (3 · Gateway), the tray's rows (6 · Interface)
@@ -11,14 +11,13 @@ overnight, and a mark that says what is happening now.
 
 ## The problem
 
-OpenAssist's memory and safety are stronger than Muse's: exact Forget, undo, labelled outside text, local data. It
-feels worse. Two gaps:
+OpenAssist's memory and safety beat Muse's (exact Forget, undo, labelled outside text, local data), yet it feels
+worse:
 
-1. **Memory works at night and says so nowhere you look.** The curator promotes, supersedes and holds lines at 03:00.
-   Today shows "4 memory changes"; the lines are three taps deep under Memory › Changes, with no way to say "that one
-   is wrong".
-2. **You cannot glance at what it is doing.** The mark has four states, the tray pill hides at rest and shows counts,
-   and the chat's live line reads "Using tools · 2 so far · read_file".
+1. **Memory works at night and says so nowhere you look.** Today shows "4 memory changes"; the lines are three taps
+   deep under Memory › Changes, with no way to say "that one is wrong".
+2. **You cannot glance at what it is doing.** The mark has four states, the tray pill hides at rest, and the chat
+   reads "Using tools · 2 so far · read_file".
 
 **Not goals:** memory that keeps itself (#103: expiry, auto-replace, rollover), the morning brief (#106), push, a
 character or a name.
@@ -43,25 +42,26 @@ The choices this spec makes beyond those are marked **(here)**.
 ### What a line is
 
 The night is `slept.night` (`core/views/reads/slept.py`): the owner's local 22:00 to 07:00, the most recent one that
-has begun. A line is one claim that memory changed in that window, and nothing else.
+has begun. A line is one claim memory changed in that window.
 
 | Kind | Reads | Built from |
 |---|---|---|
-| Learned | "Learned: Theo starts at the library on Monday." | a `promoted` or `person-file` decision of the clock's `curate` run (`memory_decisions`, `core/db/schema/090_memory_decisions.sql`); a claim an `assistant` or `system` trace added (`added` of a `GET /memory/changes` row) |
-| Updated | "Updated: dentist is Thursday 14:00 (was Tuesday 10:00)." | a `struck` decision whose strike reason (in its write's diff) starts `superseded by`, paired with a `promoted` claim of the same run that `claimtext.related()` matches; a `consolidated` merge, `was` naming how many lines it merged |
-| Let go | "Let go: “quotes due Friday”." | a `struck` decision left unpaired; a claim an `assistant` or `system` trace removed |
+| Learned | "Learned: Theo starts at the library on Monday." | a `promoted` or `person-file` decision of the clock's `curate` run (`memory_decisions`); a claim an `assistant` or `system` trace added (`added` of a `GET /memory/changes` row) |
+| Updated | "Updated: dentist is Thursday 14:00 (was Tuesday 10:00)." | a `struck` decision whose reason names its superseding day claim (`superseded by <day note>, claim <id>`), paired with the run's one `promoted` claim built on that id (`built on <id>` in its source); a merge: the `consolidated` decisions of one write, `was` its inputs |
+| Let go | "Let go: “quotes due Friday”." | a `struck` decision left unpaired; a `consolidated` strike alone in its write; a claim an `assistant` or `system` trace removed |
 | Didn't finish | "Last night's memory pass stopped: *its sentence*." | the clock's `curate` run in the window whose status is not `ok` (`run_sentence`); no buttons, nothing to undo |
 
-**Left out:** the owner's own writes (`by: you`), a run started by hand (`BY_HAND_SOURCE`: Tidy now was previewed and
-confirmed), a strike that follows the owner's own forget (`struck in <day note>`) or drops a repeated pin
+**Pairing is recorded (here).** Curate's supersede and promote lists are separate and its strike names only the day
+note, so shared words cannot pair them. The supersede reason gains the day claim's id; no id, or not exactly one
+promotion built on it, gives a Let go beside a Learned. A `person-file` copy is its own Learned line.
+
+**Left out:** the owner's own writes (`by: you`), a run started by hand (`BY_HAND_SOURCE`: previewed and confirmed), a strike that follows the owner's own forget (`struck in <day note>`) or drops a repeated pin
 (`REPEAT_PIN`), a trace already reverted, `dropped-*` and `echo` decisions (nothing landed), source files.
 
-**Held lines** (`pending-head`) are not lines **(here)**: they ask for a yes, which neither button gives. They are one
-footer phrase, "2 changes wait for your yes", linking Memory › Suggestions, shown only when the card is. #103 removes
-most holds.
+**Held lines** (`pending-head`) are not lines **(here)**: they ask for a yes, which neither button gives. A footer says
+"2 changes wait for your yes", linking Memory › Suggestions.
 
-**Agreement footer (here):** "Last 7 days: 9 learned, 1 marked wrong", from `memory.agreement(days=7)`
-(`core/memory/app/agreement.py`): `promoted` and `struck.wrong`. Drawn only when `promoted` > 0.
+**Agreement footer (here):** "Last 7 days: 9 learned, 1 marked wrong", from `memory.agreement(days=7)`: `promoted` and `struck.wrong`. Drawn only when `promoted` > 0.
 
 ### Ranking and the cap
 
@@ -72,7 +72,7 @@ most holds.
 
 ### The quiet-night rule
 
-No line, no card: not an empty card and not "nothing happened". The quiet line keeps its "N memory changes" fact only
+No line, no card. The quiet line keeps its "N memory changes" fact only
 on a quiet night **(here)**; with a card it drops it. A failed read is Today's rule: `Failed` in the card's place,
 never silence.
 
@@ -81,14 +81,13 @@ this browser (`localStorage`, keyed by the night's `from_ms`) **(here)**.
 
 ### Undo and "That's wrong"
 
-Both act on one claim, not on a file: a curator run writes several claims to `MEMORY.md` as separate writes, so the
-per-write revert refuses all but the newest. Each act is one owner write under one `trace_id`, which
+Both act on one claim: the per-write revert refuses all but a run's newest write. Each act writes as the owner under one `trace_id`, which
 `POST /memory/changes/{trace_id}/revert` undoes whole, as every claim verb is (`core/api/v1/claims.py`).
 
 | Kind | Undo | That's wrong |
 |---|---|---|
-| Learned | strike the copy the night made, and what was built on it (`ForgetClaim`), reason `forgotten by the owner: undone`. The day note keeps the remark; curate never promotes it again (its `forgotten` rule) | the same strike, reason `forgotten by the owner: wrong`, plus the origin line in the day note its source names, matched as curate matches (`containment` ≥ `ECHO_AT`). The answer carries `remains`, as Forget's does |
-| Updated | put the old line back (re-append it with its own source) and strike the new copy, reason `…: undone` | as Undo, with the new copy and its origin struck `…: wrong` |
+| Learned | strike the copy the night made, and what was built on it (`ForgetClaim`), reason `forgotten by the owner: undone`. The day note keeps the remark; curate never promotes it again (its `forgotten` rule) | the same strike, reason `…: wrong`, plus its origin line in the day note, matched as curate matches (`containment` ≥ `ECHO_AT`); the answer carries `remains` |
+| Updated | put back every old line (each input of a merge) with its own source and strike the new copy, reason `…: undone`, in one `folder.write` | as Undo, struck `…: wrong`, with the new copy's day origin (a merge has none) |
 | Let go | put the line back | put the line back; the write's actor is `owner:digest:wrong` |
 
 **The reasons.** Both start `forgotten by the owner`, so `fate.of` reads them `GONE` (never history) and
@@ -105,19 +104,17 @@ later run edited, moved or struck it, the act writes nothing and answers 409 `ch
 restore into a full `MEMORY.md` answers 409 `no_room`, as the claim verbs do.
 
 **After an act** the line shows what happened ("Undone", "Marked wrong", "Back in memory") and, for this page's life,
-"Undo that" (the trace revert). After a reload the line shows its state alone; the act is in Memory › Changes with
-its own Undo.
+"Undo that" (the trace revert). After a reload it shows its state alone; Memory › Changes keeps the act's Undo.
 
-A line's state on read, from the claim's line as it stands now: `live` (both buttons), `undone`, `wrong` (from the
-strike's reason), `restored` (let go, live again), `changed` (anything else). A changed line still counts towards the 5.
+A line's state on read compares the claim now with how the night left it: `open` (unchanged, so a Let go is still
+struck; both buttons), `undone`, `wrong` (from the strike's reason), `restored` (let go, live again), `changed`
+(anything else). A changed line still counts towards the 5.
 
-### Retention and when it is built
+### Retention
 
-Built **on read** by `core.views.reads.digest`, behind `GET /today/digest`: no job and no table. It reads one night of
-`runs`, `memory_decisions` and `memory_writes`, and the claims index for each line's state. Those rows keep 90 days
-(`DECISION_RETENTION_DAYS`, `write_audit.RETENTION_DAYS`); the card needs one night. The agreement figure is cached in
-process by (night, `memory` revision). The acts are ordinary audited memory writes. Older nights live in Memory ›
-Changes, as now.
+Built **on read** by `core.views.reads.digest`: no job, no table. It reads one night of `runs`, `memory_decisions` and
+`memory_writes`, and the claims index for each line's state; those rows keep 90 days (`DECISION_RETENTION_DAYS`,
+`write_audit.RETENTION_DAYS`). The agreement figure is cached by (night, `memory` revision).
 
 ### On the page
 
@@ -136,13 +133,15 @@ Every string is in `words.ts` (the census test).
 | heard | `accepted` of a turn this tab sent | pane pops once, 240 ms | pane lower right, drawn a size larger | after 600 ms, to the turn's next state |
 | thinking | `routed`, `delta`, a `model_call` or `thinking` span, `waiting`, `compacting`, `queued`, `steer_taken`; a working tray row with no frames here (another tab, a task) | the pane walks, as today | pane upper left (today's still) | a tool frame, `done` |
 | working | `tool_started`, `tool_progress`, `finishing` | the pane steps one quarter per tool call, still between | pane upper right | `tool_settled` or the tool `span`: back to thinking |
-| waiting | `done{needs_approval\|needs_spec}`; the needs-you count above 0 (`useNeedsYou`) | amber, one nudge on arrival, then still | amber pane lower right | the count reaches 0 |
+| waiting | `done{needs_approval\|needs_spec}`; a pending card in the needs-you provider's `/approvals` read (`needsyou.tsx`), not one held for Undo | amber, one nudge on arrival, then still | amber pane lower right | no pending card |
 | done | `done{ok*}` of a turn this tab watched; a tray row moving to Done | one blink of the pane in brand blue **(here: green means only "stayed on your machine")** | frame drawn in brand | 1.2 s, to rest |
-| noted | a `memory_write` tool span with `status: ok`; the `memory` revision moving when the newest `GET /memory/changes` row is not the owner's (`by` is not `you`) | an outline square in the upper-left pane, fading | the outline square, held | 1.6 s, to the state below it |
-| stopped | `done{cancelled}`, `routed{allowed: false}`, `done` failed or `error` (the stop hue means refused, failed or expired) | the red square with a bar | same | 4 s, to rest |
-| offline | `shownLink(...).state === "down"`, after its `QUIET_MS` grace (`frontend/src/kernel/lib/stream.tsx`) | dashed frame, grey pane | same | the link is `live` again |
+| noted | a `memory_write` tool span with `status: ok`; the `memory` revision moving when the newest `GET /memory/changes` row is not the owner's | an outline square in the upper-left pane, fading | the outline square, held | 1.6 s, to the state below it |
+| stopped | `done{cancelled}`, `routed{allowed: false}`, `done` failed or `error` | the red square with a bar | same | 4 s, to rest |
+| offline | `shownLink(...).state === "down"`, after its `QUIET_MS` grace (`frontend/src/kernel/lib/stream.tsx`) | dashed frame, grey pane | same | the shown link is not `down` (`live`, or `degraded` after a 429) |
 
-`degraded` is not offline: the fallback may be delivering everything.
+`degraded` is not offline: the fallback may be delivering everything. Held plans, paused denials and connectors
+waiting on a token or folder count in Needs you but have no card, so they leave the mark alone **(here)**; layer 2
+lists them.
 
 **Priority** when several hold: offline, waiting, stopped, working, thinking, heard, noted, done, rest. Several runs:
 the highest state wins, and the line names the run that set it, with "+1 more".
@@ -151,12 +150,12 @@ the highest state wins, and the line names the run that set it, with "+1 more".
 never wait out a dwell. Under reduced motion the dwells hold; only the movement goes.
 
 **No state outlives its source.** Thinking and working end when this tab has no turn in flight (`turnsInFlight`) and
-the tray's reads list nothing working: the same `ENDED_SETTLE_MS` re-reads `Tray.tsx` does. Built-in upkeep jobs (the
-built-in names in `config/schedule.json`) keep their tray row and do not move the mark **(here)**; `GET /schedule` marks
+the tray's reads list nothing working: the same `ENDED_SETTLE_MS` re-reads `Tray.tsx` does. Built-in upkeep jobs keep their tray
+row and leave the mark alone **(here)**; `GET /schedule` marks
 them `builtin: true`.
 
-The reducer is `kernel/lib/markstate.ts` (new): pure, a frame or event plus the clock in, a state out, beside
-`applyFrame` (`frontend/src/kernel/lib/chatframes.ts`), which stays the one place frames become a turn.
+`kernel/lib/markstate.ts` (new) is a pure reducer: a frame or event and the clock in, a state out. `applyFrame`
+(`chatframes.ts`) stays the one place frames become a turn.
 
 ### The "now" line
 
@@ -164,7 +163,7 @@ The reducer is `kernel/lib/markstate.ts` (new): pure, a frame or event plus the 
 |---|---|---|
 | heard | "Got it" | `accepted` |
 | thinking | the server's `says`, else the rate-limit wait, else "Tidying the earlier messages", else "Writing the answer", else "Thinking"; for a run with no frames here, "Working on: *title*" | `busyWith`, `waitingFor`, `compacting`, an answer `delta`; the tray row |
-| working | "*verb* · step 3" | `doing` on `tool_started`, `span.step` |
+| working | "*verb* · 2 so far" (the count from the second call) | `doing` on `tool_started`; the calls ended, `callsOf`, as the chat counts |
 | waiting | "Waiting for you: *card title*" | `askTitle` (`frontend/src/kernel/lib/askTitle.ts`) of the oldest pending card |
 | done | "Done: *first line of the ask*" | the turn's prompt |
 | noted | "Noted: “*claim*”" | `savedWords` (`frontend/src/surfaces/chat/MemorySaved.tsx`) |
@@ -173,10 +172,10 @@ The reducer is `kernel/lib/markstate.ts` (new): pure, a frame or event plus the 
 | rest | nothing | |
 
 One line, cut with an ellipsis. Tool names, card titles and claims are untrusted and drawn through `Shown`.
-`kernel/lib/nowline.ts` (new) is one pure function over the turn store, the tray rows, the needs-you read and the link.
+`kernel/lib/nowline.ts` (new) is one pure function over the turn store, the tray rows, the pending cards and the link.
 
 **The mark decides nothing.** Waiting links to the card (in its chat, or Approvals); no Allow or Deny is drawn in the
-mark, the pill or the panel. The card is answered whole, as #123 has it.
+mark, the pill or the panel (#123).
 
 ### Verbs
 
@@ -192,9 +191,8 @@ checked list gets row 3. `block.parse_entry` checks `verbs` as it checks `notes`
 characters of letters, digits, spaces, hyphens and apostrophes, a capital first, the first word ending "-ing", and no
 reading word (Reading, Searching, Looking, Checking, Listing, Finding) for a `write` or `send` tool.
 
-**Resolved on the server.** `tool_started` and every tool `span` gain an optional `doing` (rows 1 and 3), live
-(`core/agent/loop/frames.py`) and on the stored trace, read from the checked list at the time of the read and never
-stored. An added field leaves `TURN_CONTRACT` as it is. The browser adds rows 2 and 4. The chat's live line uses the
+**Resolved on the server.** `tool_started` and every tool `span` gain an optional `doing` (rows 1 and 3), live and on
+the stored trace, read from the checked list and never stored; `TURN_CONTRACT` is unchanged. The browser adds rows 2 and 4. The chat's live line uses the
 same words: "Reading a web page · 2 so far".
 
 ### The three-layer tap
@@ -202,30 +200,28 @@ same words: "Reading a web page · 2 so far".
 | Layer | Where | Shows |
 |---|---|---|
 | 1 · Now | the pill in the rail's foot; the phone's top bar | the mark and the now line; always drawn, rest included **(here: replaces "quiet at rest" in `Tray.tsx`)** |
-| 2 · This turn | the panel the tap opens (`TrayDialog.tsx`, titled "Now") | the now line whole, and what it waits for with "Open the card"; then this turn's steps as plain sentences, each with the gate's word (Allowed, Asked you, Refused, Failed), from `callsOf` (`frontend/src/surfaces/chat/Steps.tsx`); then the existing Needs you, Working, Done groups and the counts the pill used to carry |
-| 3 · The full log | a step's tap | the run's trace page (`/chat/run/<trace_id>`, `RunOpened.tsx`, the page Activity opens a run on) at that step (`?span=<span_id>`, new); the sentinel's exact record |
+| 2 · This turn | the panel the tap opens (`TrayDialog.tsx`, titled "Now") | the now line whole, and what it waits for with "Open the card"; then this turn's steps as plain sentences, each with the gate's word (Allowed, Asked you, Refused, Failed), from `callsOf`; then the existing Needs you, Working, Done groups and the counts the pill used to carry |
+| 3 · The full log | a step's tap | the run's trace page (`/chat/run/<trace_id>`, `RunOpened.tsx`) at that step (`?span=<span_id>`, new); the sentinel's exact record |
 
 "This turn" is the run that set the mark's state; with none, this tab's last finished turn for 10 minutes; then
 none, and layer 2 opens on the groups. Steps of a run with no live frames here are read from `GET /runs/{id}/trace`.
 
 ### Accessibility
 
-- **Reduced motion:** the still poses above, from `prefers-reduced-motion` or the motion setting, as `index.css` does
-  for thinking today. Every state differs by pose and colour, never by motion alone.
+- **Reduced motion:** the still poses above, from `prefers-reduced-motion` or the motion setting (`index.css`). Every state differs by pose and colour, never by motion alone.
 - **Names:** the mark's accessible name is "OpenAssist: *state*, *now line*"; at rest "OpenAssist: nothing running".
 - **One polite live region**, visually hidden, beside the mark. It speaks only on entering waiting, done, stopped,
   offline, and on coming back online; never a thought, a tool beat or a note. At most one message per 10 s, except
   waiting and offline. On the Chat page of the turn it is watching, only waiting and offline: the thread has its own.
 - **Contrast:** the now line is `--fg-dim` or stronger, 4.5:1 on the bar and the rail; the amber and grey panes 3:1
-  against the frame's surface, in both themes. Checked in `theme-tokens.test.ts`.
+  against the frame's surface, in both themes.
 - **Touch:** the phone's button stays a 44 px box.
 
 ### On the phone
 
 The top bar's button (`#tray-bar-mount`, `PhoneBars.tsx`) holds the 16 px mark and the now line, up to half the bar's
-width. A tap opens layer 2 as the sheet above the tab bar, as the panel opens today. The tabs are Today, Chat,
-Activity, Memory and More (`TAB_SLOTS` in `frontend/src/contract/index.ts`). The layout is the breakpoint alone; the
-one-code-path test holds. Offline on the phone is the same dashed mark: the page cannot reach the box.
+width. A tap opens layer 2 as the sheet above the tab bar (tabs in `TAB_SLOTS`). The layout is the breakpoint
+alone; the one-code-path test holds. Offline is the same dashed mark.
 
 ## API and data
 
@@ -235,21 +231,22 @@ one-code-path test holds. Offline on the phone is the same dashed mark: the page
 {"night": {"from_ms": 1798581600000, "to_ms": 1798614000000},
  "lines": [{"id": "dg_3f9a1c0e7b2d4a61", "kind": "updated", "text": "Mara's dentist is Thursday 14:00",
             "was": "Mara's dentist is Tuesday 10:00", "where": "MEMORY.md", "by": "curator",
-            "run": "<trace_id>", "claim_id": "<16 hex>", "state": "live"}],
+            "run": "<trace_id>", "claim_id": "<16 hex>", "state": "open"}],
  "more": 0, "held": 2, "agreement": {"days": 7, "learned": 9, "wrong": 1}}
 ```
 
-`kind` is `learned`, `updated`, `let_go` or `stopped`; `state` is `live`, `undone`, `wrong`, `restored` or
-`changed`; `claim_id` is null for a `stopped` line. `id` is a hash of run, kind and normalised claim, stable across
-reads. `agreement` is null below one promotion. No lines is a quiet night.
+`kind` is `learned`, `updated`, `let_go` or `stopped`; `state` is `open`, `undone`, `wrong`, `restored` or
+`changed`; `claim_id` (it names the note) is null for a `stopped` line. `id` hashes run, kind
+and `claim_id`, stable across reads: a promotion and its `person-file` copy differ. No lines is a quiet night.
 
 `POST /today/digest/act` `{"line": "<id>", "act": "undo" | "wrong"}`, guarded as every write is. It answers
 `{"line": <the line as it now stands>, "trace_id": "<id>" | null}`; with `act: wrong`, `remains` too. 404 for a line
 the night does not have, 409 `changed`.
 
 Also: `doing` on `tool_started` and tool `span` frames; `builtin` on schedule occurrences; `verbs` on the checked-list
-entry and its schema (owned by [Connectors](plugins.md)); a `why` argument on `forget_claim`; a restore verb in `core/memory/app/claim_actions.py`; `restored` in
-agreement. **No new table**: everything is a read of rows that exist, plus ordinary audited writes.
+entry and its schema (owned by [Connectors](plugins.md)); a `why` argument on `forget_claim`; a restore verb in
+`claim_actions.py`; `restored` in agreement; the day claim's id in curate's supersede reason; the provider's cards.
+**No new table.**
 
 ## Adopt before build
 
@@ -257,8 +254,8 @@ agreement. **No new table**: everything is a read of rows that exist, plus ordin
 |---|---|---|
 | The night | `slept.night`, `NIGHT_FROM`, `NIGHT_TO` | a second window |
 | Lines | `memory_changes`, `decisions_of`, `reverted_of`, `change_by` (`core/views/reads/memory.py`) | a digest table or job |
-| Pairing | `claimtext.related`, `containment`, `ECHO_AT` (`core/memory/app/curate.py`) | a new matcher |
-| Undo, wrong | `ForgetClaim`, `claimedit.strike`, `revert_trace`; `remains` | a file revert per line |
+| Pairing | `built on` (`claimedit.derived_source`), `claimid` | a text matcher |
+| Undo, wrong | `ForgetClaim`, `claimedit.strike`, `revert_trace`, `remains`; `containment`, `ECHO_AT` | a file revert per line |
 | Reasons | `fate.of`, `agreement._reason`, `changes._owner_sentence` (`core/memory/domain/`) | new reason parsers |
 | Quality | `agreement.compute` | a judge |
 | Mark | `Mark.tsx`, the `oa-mark` styles, `ThinkingMark` | a second icon |
@@ -275,12 +272,15 @@ Backend (pytest):
 - [ ] `test_digest.py` in `tests/reads/`: a night of curate decisions gives each kind's line; owner writes, a by-hand
   run, a reverted trace and dropped decisions give none; a run at 21:59 is out and one at 22:00 in, in two zones; 9
   changes give 5 lines with one of each kind present and `more: 4`; a failed run gives a `stopped` line; a quiet night
-  gives `lines: []`; `held` counts live holds only.
-- [ ] `test_digest_act.py` in `tests/api/`: each kind's Undo and wrong write what the table says; wrong strikes the day
-  origin and agreement counts `wrong` 1 (control: Undo counts `unstated`); a second press writes nothing (writes
-  counted); a claim edited since answers 409 and writes nothing; a
-  restore into a full `MEMORY.md` answers 409 `no_room`; reverting the act's trace restores the night's state;
-  an unguarded call is refused.
+  gives `lines: []`; `held` counts live holds only. A strike pairs only with the promotion built on its day claim
+  (control: a second promotion sharing its words stays Learned); a strike with no id is a Let go; a three-line merge is
+  one Updated; a promotion and its `person-file` copy get distinct ids; an untouched Let go reads `open`.
+- [ ] Curate's supersede reason names the day claim's id, and `fate.of` still reads it superseded (`tests/memory/`).
+- [ ] `test_digest_act.py` in `tests/api/`: each kind's Undo and wrong write what the table says; a merge's Undo puts
+  back every input with its source in one write; acting on a promotion leaves its `person-file` copy; wrong strikes
+  the day origin and agreement counts `wrong` 1 (control: Undo counts `unstated`); a second press writes nothing; a
+  claim edited since answers 409; a restore into a full `MEMORY.md` answers 409 `no_room`; reverting the act's trace
+  restores the night's state; an unguarded call is refused.
 - [ ] `fate.of` reads both new reasons `GONE`; the Changes sentence is "You removed a fact".
 - [ ] `block.parse_entry`: a verb for an unnamed tool, a reading verb on a send tool, and a 41-character verb are
   refused; a good one passes (`tests/plugins/`).
@@ -290,9 +290,11 @@ Backend (pytest):
 Frontend (vitest):
 
 - [ ] `markstate`: the table's frame sequences give its states; a 50 ms tool call shows working for 600 ms; done,
-  noted and stopped return at 1.2, 1.6 and 4 s; waiting beats working, offline beats all; degraded is not offline; no
-  run in flight and no working row gives rest; a built-in job and the owner's own memory write move nothing.
-- [ ] `nowline`: each state's words; the verb order 1 to 4; a tool name with markup is drawn as text.
+  noted and stopped return at 1.2, 1.6 and 4 s; waiting beats working, offline beats all; degraded is not offline, and
+  down to degraded leaves it; no run in flight and no working row gives rest; a built-in job, the owner's own memory
+  write, a held plan or a connector waiting on a token move nothing.
+- [ ] `nowline`: each state's words; the first call shows its verb alone, the third "· 2 so far"; the verb order 1 to
+  4; a tool name with markup is drawn as text.
 - [ ] `mark.test.tsx`: nine states, nine names and nine distinct still poses with no animation under reduced motion.
 - [ ] `tray.test.tsx`: the pill draws at rest with no count; the tap shows the steps with the gate's words; a step
   links to `/chat/run/<trace>?span=`; a waiting state has a link to the card and no Allow or Deny control.
@@ -308,7 +310,5 @@ real turn; offline by stopping the server.
 
 ## Out of scope
 
-Memory that keeps itself (#103) · the Memory page as "What I know about you" · upkeep folded out of Tasks ·
-connectors' example asks · the first-day questions · push to the phone (phone phase 2) · an Upcoming list in layer 2 ·
-a character, name or face for the mark · verbs for connectors off the checked list · a digest for days other than the
-last night.
+The Memory page as "What I know about you" · upkeep folded out of Tasks · connectors' example asks · the first-day
+questions · push to the phone (phone phase 2) · an Upcoming list in layer 2 · a digest for any night but the last.
