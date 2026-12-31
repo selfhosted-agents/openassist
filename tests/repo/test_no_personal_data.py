@@ -191,6 +191,18 @@ def test_a_trailer_still_meets_the_private_list():
     script = _script(name="quintessa vale", host=None)
     assert script.message_hits("[fix] x\n\nSigned-off-by: Quintessa Vale <qv@example.org>\n")
     assert script.message_hits("[fix] x\n\nSigned-off-by: Bob Ray <bob@example.org>\n") == []
+    assert script.message_hits("[fix] x\n\nSigned-off-by: Valerie Quint <vq@example.org>\n") == []
+
+
+def test_a_trailer_meets_the_private_hosts():
+    script = _script(host="tallowmere")
+    assert script.message_hits("[fix] x\n\nCo-authored-by: bot <bot@tallowmere.example>\n")
+
+
+def test_an_empty_trailer_does_not_swallow_the_lines_after_it():
+    script = _script(host=None)
+    assert script.message_hits(f"[fix] x\n\nContact {MAILBOX}\n")
+    assert script.message_hits(f"[fix] x\n\nSigned-off-by:\n\nContact {MAILBOX}\n")
 
 
 def test_a_message_is_swept_like_shipped_code_and_never_repeats_the_value():
