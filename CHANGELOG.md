@@ -55,6 +55,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   blames the browser. The mark no longer waits again on a card you just decided, and a task refused for a model off this machine
   says to pick one for it in Tasks.
 - An answer no longer reads as success when its tools did not run. A turn whose calls were all refused or failed says "None of the steps ran: 5 refused, 1 failed" above the answer, and a request to open a page that opened none says "No page was opened in this turn". A Refused row gives its reason in plain words, a tool refused three times for the same reason is not offered again in that turn, and every refused call is listed under Activity › Refused.
+- A turn and an API request read each settings file once, not dozens of times (one scripted turn opened 247 files, now 15), and a model that echoes thousands of chat-template tokens into a tool argument no longer stalls the turn.
 
 ## [0.2.1] - 2026-12-31
 
