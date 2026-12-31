@@ -306,17 +306,21 @@ def _fold(conn: sqlite3.Connection | None, path: str | None = None, *,
 def _import_untouched(rows: list) -> None:
     """Refuse, before undoing anything, an import's undo that a later write would stop part-way.
 
-    Each note the import wrote must still read as its newest write left it; one that does not (a Keep appended a line,
-    say) is named, and the later change is the one to undo first. `PENDING-HEAD.md` is exempt: other writers hold and
+    Each note the import wrote must still read as its newest write left it; every one that does not (a Keep appended a
+    line, say) is named, and the later change is the one to undo first. `PENDING-HEAD.md` is exempt: other writers hold and
     judge lines there all the time, and `_unhold` takes the import's own lines back one by one."""
     seen: set[str] = set()
+    changed: list[str] = []
     for _audit_id, path, actor, sha_after in rows:                  # newest first: the first row of a path is its last write
         if not str(actor).startswith("owner:import") or path in seen or path == folder_mod.PENDING_FILE:
             continue
         seen.add(path)
         if sw.read_for_write(path)[0] != sha_after:
-            raise RevertError(f"nothing was undone: {path} has changed since the import wrote it (a kept line or another "
-                              f"write came after). Undo that later change first, then undo the import.")
+            changed.append(path)
+    if changed:
+        raise RevertError(f"nothing was undone: {', '.join(sorted(changed))} {'has' if len(changed) == 1 else 'have'} changed since "
+                          f"the import wrote {'it' if len(changed) == 1 else 'them'} (a kept line or another write came after). "
+                          f"Undo that later change first, then undo the import.")
 
 
 def revert_trace(conn: sqlite3.Connection, trace_id: str, *, actor: str | None = None
