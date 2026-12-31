@@ -52,8 +52,11 @@ def hold(conn, *, kind: str, claim: str, day: str, source_path: str, trace_id: s
 
     `kind` names what waited: `promote` (or `promote (tainted-derived)`), `supersede`, `strike`,
     `review-due`, `area <slug>`, `import <note>`, or `person <stem> (<posture>)`. `by` is a held supersede's replacement.
-    Returns whether a new line landed (`False` on a lost race or an existing line).
+    Returns whether a new line landed (`False` on a lost race or an existing line). `ValueError` for a
+    `source_path` holding an em dash or a label mark: `held` reads the path and label back out of the source.
     """
+    if any(mark in source_path for mark in "—[]"):
+        raise ValueError(f"{source_path!r} cannot name a held line's source: it holds an em dash or a label mark")
     source = lineage.stamp(f"curation, from {source_path}", label)
     try:
         written = folder.append_line(
@@ -191,6 +194,8 @@ def decide(conn, decisions: Sequence[dict], *, trace_id: str,
         if d["decision"] == "keep" and not mine.kind.startswith(("promote", PERSON_KIND, IMPORT_KIND)):
             raise ValueError(f"line {mine.line} is a {mine.kind}: judge it with "
                              f"`openassist memory curate {mine.day}`")
+        if d["decision"] == "keep" and mine.kind.startswith(IMPORT_KIND) and mine.kind[len(IMPORT_KIND):] != mine.source_path:
+            raise ValueError(f"line {mine.line} names one note in its kind and another as its source")
         seen.add(d["line"])
     keeps = [live[d["line"]] for d in decisions if d["decision"] == "keep" and _to_head(live[d["line"]])]
     if keeps and memcap.would_exceed_cap_all([(k.claim, k.source_path, k.day, k.lineage) for k in keeps]):
@@ -207,7 +212,7 @@ def decide(conn, decisions: Sequence[dict], *, trace_id: str,
                 path, heading = mine.source_path, f"# {mine.kind.split()[1]}"
             elif mine.kind.startswith(IMPORT_KIND):     # an imported line goes back where the folder had it
                 path, heading = mine.source_path, folder.heading_of(mine.source_path)
-                source = lineage.stamp(f"export {mine.source_path}", mine.lineage)
+                source = lineage.stamp(f"export {mine.source_path}", lineage.weakest([mine.lineage, lineage.IMPORTED]))
             written = folder.append_line(conn, path, mine.claim, f"{source}, {mine.day}",
                                          heading=heading, actor=actor, trace_id=trace_id)
             answer.update(audit_id=written.audit_id, path=path)

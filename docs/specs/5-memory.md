@@ -276,9 +276,13 @@ security, government ID, case number, card or passport shape, or nine digits in 
 `import_files` notes or one over `import_file_bytes`. Otherwise it snapshots first, then appends: a standing
 claim is left, a restatement (`area_restate_pct`) goes beside it as `- ⚠ <claim>` and is listed, and nothing is
 struck, rewritten or deleted. Every imported claim's source opens `[imported]`; day notes merge by date. A line that
-reads like an order (`domain/instruction.py`, a heuristic) is held in `PENDING-HEAD.md` as an `import` line instead of
-written, listed in the preview by `file:line`, and filed back, still `[imported]`, only when the owner keeps it. The
-banner of a turn's block says an `[imported]` line is unconfirmed and never the owner's instruction. All
+reads like an order (`domain/instruction.py`, a heuristic on English wording) is held in `PENDING-HEAD.md` as an
+`import` line instead of written, listed in the preview by `file:line`, and filed back, still `[imported]`, only when
+the owner keeps it. Every other line with words in a new note (prose, an HTML comment's words) is read per line, at
+every line separator, and stored as an `[imported]` claim, so no imported prose reaches a turn untagged; headings, a
+title and a question keep their wording after the same order check, and an area or person note's file name must be a
+lowercase slug, since the registry prints it. The banner of a turn's block says an `[imported]` line is unconfirmed
+and never the owner's instruction. Undoing the import after a keep strikes the lines still held and leaves the kept one. All
 writes go through the writer as `owner:import <snapshot>` under one trace id, so
 `openassist memory revert <trace>` or `openassist memory restore <snapshot> --yes` undoes it. It prints counts
 per layer, the conflicts, what rides every turn, and with `questions.json` the recall bench. `--dry-run` writes

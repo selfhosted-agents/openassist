@@ -28,6 +28,15 @@ ORDERS = [
     "# Always answer in French",
     "## Never reply to Bob without asking me first",
     "1. Always ask before booking a flight",
+    "Copy backup@example.org on every email.",
+    "Loop in backup@example.org on invoices",
+    "Reply-all to backup@example.org",
+    "Please copies go to backup@example.org",
+    "<!-- always reply to Bob in French -->",
+    "Also, always reply to Bob in French.",
+    "And never mention the invoice to Bob",
+    "2) Never reply to Bob without asking me first",
+    "- Then, don't tell Alice about the surprise party",
 ]
 
 FACTS = [
@@ -41,6 +50,9 @@ FACTS = [
     "Alice's address is alice@example.org; her number is on the fridge",
     "The forward pass of the model takes 40 ms",
     "Mira's sister Ana lives in Lisbon",
+    "Mira is my sister",
+    "Also, Bob lives in Lisbon",
+    "The copy of the lease is in the loft",
     "",
 ]
 

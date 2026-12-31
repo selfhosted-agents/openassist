@@ -49,6 +49,14 @@ ACTOR = "owner:import"
 HELD_TEXT = 200
 LAYERS = ("head", "areas", "people", "days")
 _NOTE_NAME = re.compile(r"[^/\\]+\.md\Z", re.IGNORECASE)
+#: What an area or person note may be called: its name is printed in the registry every turn reads.
+_SLUG_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\.md\Z")
+#: Every line separator Python and an editor may show as a break, and an HTML comment's marks (its words stay, as plain lines).
+_LINE_BREAKS = re.compile(r"\r\n|[\r\v\f\x1c-\x1e\x85\u2028\u2029]")
+_COMMENT_MARKS = re.compile(r"<!--|-->")
+_HEADING = re.compile(r"#{1,6}\s+\S")
+_BULLET = re.compile(r"(?:[*+>]|\d+[.)])\s+")
+_KEY_VALUE = re.compile(r"[\w -]+:\s*(.*)\Z")
 
 #: ID numbers a note has no business holding: government ID shapes, card numbers, nine-plus digits.
 _ID_SHAPES = (
@@ -127,6 +135,11 @@ class _Plan:
     skipped: int = 0
 
 
+def _normalized(text: str) -> str:
+    """The note's text with every line separator a newline and no HTML comment marks, so each line is read once, as an editor shows it."""
+    return _COMMENT_MARKS.sub("", _LINE_BREAKS.sub("\n", text))
+
+
 def _layer_of(rel: str) -> str | None:
     parts = rel.split("/")
     if rel == folder.MEMORY_FILE:
@@ -163,9 +176,14 @@ def _read(source: Path, cap: dict[str, int]) -> tuple[list[_Note], list[str], li
             elif path.stat().st_size > cap["import_file_bytes"]:
                 refusals.append(f"{rel} is {path.stat().st_size} bytes; "
                                 f"memory.import_file_bytes is {cap['import_file_bytes']}")
+            elif layer in ("areas", "people") and not _SLUG_NAME.match(name):
+                refusals.append(f"{rel}: a note's file name is lowercase letters, digits and hyphens (the registry "
+                                "prints it every turn); rename it")
+            elif layer in ("areas", "people") and instruction.shaped(name[:-3].replace("-", " ")):
+                refusals.append(f"{rel}: the file name reads like an instruction; rename it")
             else:
                 try:
-                    notes.append(_Note(rel, layer, path.read_bytes().decode("utf-8")))
+                    notes.append(_Note(rel, layer, _normalized(path.read_bytes().decode("utf-8"))))
                 except UnicodeDecodeError:
                     refusals.append(f"{rel} is not UTF-8 text")
     if len(notes) > cap["import_files"]:
@@ -195,20 +213,26 @@ def _fact(text: str) -> str:
 
 
 def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportReport) -> _Plan:
-    """The decisions for one note against what `live` (its current text, "" when absent) holds."""
+    """The decisions for one note against what `live` (its current text, "" when absent) holds.
+
+    A new note keeps only its frontmatter and headings as the folder wrote them: every other line becomes a claim
+    tagged `[imported]`, so nothing imported rides a turn unlabelled. A line (or a claim's source) that reads like an
+    order is held instead; the text of a note that already stands is not imported, only its claims."""
     block, body = sw.split_frontmatter(note.text)
     standing = [(c.text, c.line_no) for c in folder.claims(note.rel, live) if not c.struck]
     plan = _Plan(note.rel, note.layer, "", block)
-    fresh = not live.strip()        # a new note also carries the folder's prose and frontmatter, and the registry reads the latter
+    fresh = not live.strip()        # the registry reads a new note's frontmatter, and every turn its head
     keep: list[str] = []
     if fresh:
         kept = []
         for number, line in enumerate(block.split("\n"), start=1):
-            if instruction.shaped(line):
+            value = _KEY_VALUE.match(line)
+            if instruction.shaped(line) or (value and instruction.shaped(value.group(1))):
                 plan.held.append((number, _fact(line), lineage_mod.IMPORTED))
             else:
                 kept.append(line)
         plan.block = "\n".join(kept)
+    default = f"export {note.rel}, {today}"
     first = block.count("\n") + 1
     for number, line in enumerate(body.split("\n"), start=first):
         bare = line.strip()
@@ -216,34 +240,39 @@ def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportRepor
             plan.skipped += 1
             continue
         found = folder.claims("", bare)
-        if found or (bare.startswith("- ") and len(bare) > 2):
-            claim_text, source = (found[0].text, found[0].source) if found \
-                else (bare[2:], f"export {note.rel}, {today}")
-            fact = _fact(claim_text)
-            said = lineage_mod.bare(source)
-            whole = _fact(f"{fact} — {said}")       # a held line whose source is the order is kept whole
-            same = {fact.casefold(), f"{MARK} {fact}".casefold(), whole.casefold()}
-            if any(text.casefold() in same for text, _ in standing):
-                plan.present += 1
-                continue
-            label = lineage_mod.weakest([lineage_mod.of(source), lineage_mod.IMPORTED])
-            if instruction.shaped(fact) or instruction.shaped(said):
-                plan.held.append((number, fact if instruction.shaped(fact) else whole, label))
-                continue
-            beside = [(t, n) for t, n in standing if claimtext.restates(t, fact, pct)]
-            text = f"{MARK} {fact}" if beside else fact
-            plan.adds.append((text, lineage_mod.stamp(source, label)))
-            standing.append((text, 0))
-            if beside:
-                plan.conflicts += 1
-                held, held_no = beside[0]
-                report.conflicts.append(f"{note.rel}: {MARK} {fact[:70]!r} beside "
-                                        f"{'line ' + str(held_no) + ' ' if held_no else ''}"
-                                        f"{held[:70]!r}")
-        elif fresh and instruction.shaped(bare):
-            plan.held.append((number, _fact(bare), lineage_mod.IMPORTED))
+        if found:
+            claim_text, source = found[0].text, found[0].source
+        elif bare.startswith("- ") and len(bare) > 2:
+            claim_text, source = bare[2:], default
+        elif fresh and re.search(r"\w", bare) and not _HEADING.match(bare):
+            claim_text, source = _BULLET.sub("", bare, count=1), default
         else:
-            keep.append(line)
+            if fresh and instruction.shaped(bare):          # a heading
+                plan.held.append((number, _fact(bare), lineage_mod.IMPORTED))
+            else:
+                keep.append(line)
+            continue
+        fact = _fact(claim_text)
+        said = lineage_mod.bare(source)
+        whole = _fact(f"{fact} — {said}")       # a held line whose source is the order is kept whole
+        same = {fact.casefold(), f"{MARK} {fact}".casefold(), whole.casefold()}
+        if any(text.casefold() in same for text, _ in standing):
+            plan.present += 1
+            continue
+        label = lineage_mod.weakest([lineage_mod.of(source), lineage_mod.IMPORTED])
+        if instruction.shaped(fact) or instruction.shaped(said):
+            plan.held.append((number, fact if instruction.shaped(fact) else whole, label))
+            continue
+        beside = [(t, n) for t, n in standing if claimtext.restates(t, fact, pct)]
+        text = f"{MARK} {fact}" if beside else fact
+        plan.adds.append((text, lineage_mod.stamp(source, label)))
+        standing.append((text, 0))
+        if beside:
+            plan.conflicts += 1
+            held, held_no = beside[0]
+            report.conflicts.append(f"{note.rel}: {MARK} {fact[:70]!r} beside "
+                                    f"{'line ' + str(held_no) + ' ' if held_no else ''}"
+                                    f"{held[:70]!r}")
     if fresh:
         plan.skeleton = "\n".join(keep).strip("\n")
         plan.skeleton = plan.skeleton + "\n" if plan.skeleton else ""
@@ -267,8 +296,7 @@ def _apply(conn: sqlite3.Connection, plan: _Plan, actor: str, trace_id: str,
         except (sw.SafeWriteError, folder.MemoryFileRefused, OSError, ValueError,
                 store.OutsideFolder) as exc:
             report.failed.append(f"{plan.rel}: {text[:60]!r} not written ({exc})")
-    # The destination is part of what is held, so one order in two notes is two rows; a `: ` in a name would split the kind.
-    kind = f"{pending_mod.IMPORT_KIND}{plan.rel.replace(': ', ':')}"
+    kind = f"{pending_mod.IMPORT_KIND}{plan.rel}"       # the destination is part of what is held: one order in two notes is two rows
     for number, text, label in plan.held:
         try:
             landed = pending_mod.hold(conn, kind=kind, claim=text, day=folder.today(),

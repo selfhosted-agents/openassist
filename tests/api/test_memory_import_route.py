@@ -50,7 +50,7 @@ def test_the_plan_writes_nothing_not_even_a_snapshot(api, tmp_path):
     body = planned.json()
     assert body["applied"] is False and body["snapshot"] == ""
     assert {k: v["added"] for k, v in body["layers"].items()} == {
-        "head": 9, "areas": 7, "people": 2, "days": 4}
+        "head": 9, "areas": 10, "people": 2, "days": 4}
     assert _on_disk(tmp_path) == []
     assert not (tmp_path / "snaps").exists() or not list((tmp_path / "snaps").iterdir())
     assert api.get("/api/v1/memory-writes").json() == []

@@ -190,6 +190,8 @@ def revert(conn: sqlite3.Connection | None, audit_id: str, *, trace_id: str,
     current_sha, block, body = sw.read_for_write(relative)
     # A delete records `GONE` as "after", but disk then reads as `NEW_FILE`: one state, two names.
     expected_after = sw.NEW_FILE if op == "delete" else record.get("sha256_after")
+    if current_sha != expected_after and relative == folder_mod.PENDING_FILE and op != "delete":
+        return _unhold(conn, record, audit_id, trace_id=trace_id, actor=actor)
     if current_sha != expected_after:
         raise RevertError(
             f"{relative} has changed since that write "
@@ -243,6 +245,41 @@ def revert(conn: sqlite3.Connection | None, audit_id: str, *, trace_id: str,
     _fold(conn, relative)
     return Reverted(audit_id=audit_id, path=relative,
                     restored_sha256=got, new_audit_id=receipt.audit_id)
+
+
+def _added_claims(diff: str) -> list[str]:
+    """The claim lines a retained diff added, as written (`- <claim> — <source>`)."""
+    out: list[str] = []
+    in_hunk = False
+    for line in _audit._lines(diff):
+        if _HUNK.match(line):
+            in_hunk = True
+        elif in_hunk and line.startswith("+") and line[1:].strip().startswith("- "):
+            out.append(line[1:].strip())
+    return out
+
+
+def _unhold(conn: sqlite3.Connection | None, record: dict, audit_id: str, *, trace_id: str,
+            actor: str) -> Reverted:
+    """Undo a write to `PENDING-HEAD.md` after the file moved on, one line at a time.
+
+    The held lines are other writers' too (a nightly run, a chat, the owner's Keep), so the file as a whole cannot be put
+    back. Each line this write added and that still stands is struck, as a Discard strikes it; a line already kept,
+    dropped or struck is left as it is."""
+    relative = record["path"]
+    wanted = _added_claims(_diff_for(record))
+    last = ""
+    for claim in folder_mod.claims(relative):
+        if claim.struck or f"- {claim.text} — {claim.source}" not in wanted:
+            continue
+        try:
+            last = folder_mod.supersede(conn, relative, claim.line_no, "undone with the write that held it",
+                                        actor=actor or "owner:revert", trace_id=trace_id, expect=claim.text,
+                                        reverts_audit_id=audit_id).audit_id or last
+        except sw.SafeWriteError as exc:
+            raise RevertError(f"{relative}: {exc}. Nothing more was struck.") from None
+    return Reverted(audit_id=audit_id, path=relative, restored_sha256=sw.read_for_write(relative)[0],
+                    new_audit_id=last)
 
 
 def _fold(conn: sqlite3.Connection | None, path: str | None = None, *,

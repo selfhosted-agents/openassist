@@ -302,11 +302,12 @@ def append_line(conn: sqlite3.Connection | None, path: str, text: str, source: s
 
 def supersede(conn: sqlite3.Connection | None, path: str, line_no: int, why: str = "", *,
               actor: str, trace_id: str, day: str | None = None,
-              expect: str | None = None) -> Written:
+              expect: str | None = None, reverts_audit_id: str | None = None) -> Written:
     """Strike one claim (`- ~~<text> — <source>~~ superseded <day>`); never delete it.
 
     Line and sha come from one read; not retried, since a line number means nothing against new text.
-    When the file moved, the one live claim still holding `expect` is struck; none or several, refused."""
+    When the file moved, the one live claim still holding `expect` is struck; none or several, refused.
+    `reverts_audit_id` records the strike as the undo of that write (`revert`)."""
     path = _canonical(path)
     _may_write(path, actor)
     expected, block, body = sw.read_for_write(path)
@@ -328,7 +329,7 @@ def supersede(conn: sqlite3.Connection | None, path: str, line_no: int, why: str
     struck = f"- ~~{current[2:]}~~ superseded {day or today()}{reason}"
     lines[line_no - 1] = struck
     receipt = _replace(conn, path, "\n".join(lines), actor=actor, trace_id=trace_id,
-                       expected_sha256=expected)
+                       expected_sha256=expected, reverts_audit_id=reverts_audit_id)
     return Written(path, line_no, struck, receipt.audit_id)
 
 
@@ -477,7 +478,7 @@ def find_claims(words: str, *, paths: list[str] | None = None) -> list[Claim]:
 
 
 def _replace(conn, path: str, after: str, *, actor: str, trace_id: str,
-             expected_sha256: str) -> sw.WriteReceipt:
+             expected_sha256: str, reverts_audit_id: str | None = None) -> sw.WriteReceipt:
     """Write `after` as the whole file, or refuse (`sw.Diverged`) if the file is not the one `after` was read from.
 
     The sha is required: one taken after composing would let a write in between be lost."""
@@ -485,7 +486,8 @@ def _replace(conn, path: str, after: str, *, actor: str, trace_id: str,
     if block and after.startswith(block):
         after = after[len(block):]
     receipt = sw.safe_write(path, expected_sha256=expected_sha256, body=after,
-                            block=block or None, trace_id=trace_id, actor=actor)
+                            block=block or None, trace_id=trace_id, actor=actor,
+                            reverts_audit_id=reverts_audit_id)
     _settle(conn, path)
     return receipt
 
