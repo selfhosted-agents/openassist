@@ -8,15 +8,52 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- The install page has a Windows section, community-tested: `wsl --install`, Docker Engine (or Docker Desktop's WSL
+  integration) in Ubuntu, the one-liner in the Ubuntu terminal, the `.wslconfig` setting that keeps an idle distro
+  running, and where Ollama must run for the containers to reach it. `install.sh` under WSL prints a note
+  about both once, at install. CI runs it under Git Bash on a hosted Windows runner (`install-windows.yml`).
+## [0.2.1] - 2026-12-31
+
 ### Fixed
 - Chat works again after a restart. A restarted smokescreen could not write to its `/tmp` (`proxylist: open /tmp/acl.yaml:
   permission denied`), so no model could be reached until it was recreated. Every `/tmp` now keeps its mode across a restart,
   connector containers' too, and the journey restarts smokescreen to prove it. If you hit this on 0.2.0, update, or run
   `docker compose up -d --force-recreate --no-deps smokescreen` in the install folder.
+- Words and screens say what happened. An unpriced model, a failing bridge and a downed proxy each say so in chat, and a call that never left writes no
+  "sent" line. Approvals lists the connectors waiting on you, and Setup finishes an endpoint you run (address, free tick, its approval card) and shows the daily ceiling.
+- Setup no longer pre-ticks Google for Personal, and the last step is short lines. A space is no longer listed as a connector. Install and doctor
+  name your stack's project and print the `OLLAMA_HOST` override to paste. A captured install is quiet.
+- `install.sh` run in Git Bash, MSYS2 or Cygwin on Windows now stops before it checks or changes anything and points to
+  WSL2, instead of telling the owner to install Docker Engine.
+- The search shortcut shows Ctrl K, and the tray's Ctrl J, on Windows and Linux; ⌘ stays on macOS, iPadOS and iOS.
 
 ### Changed
 - Plugins are now called Connectors, and History is now Activity, everywhere you read them. What was called a connector
   (the sign-in to an account such as Google) is now an Account. Paths, API routes and config folders are unchanged.
+- Tools that send to people (email, messages, comments) always ask now; an Allow you set on one returns to Ask. A draft
+  is a write, not a send, so you can still set it to Allow.
+
+### Fixed
+- The chat says only what ran. A connector given a read-write folder offers its model `write_file` at once, so "Create todo.txt
+  in my Projects folder" can reach its approval card even with Browser, Documents and Filesystem installed. A quiet line says
+  so under an answer that claims a write after only reads, or a web search when none ran. "Also remember ..." and
+  "<fact>. Please remember that." are kept at once, and "Nothing was saved to memory in this turn." shows without a reload.
+  A file name with no folder in front is told to the model, not shown to you as "Choose folders".
+
+### Fixed
+- A new install no longer keeps time in UTC. The installer writes this machine's time zone to `.env` as `OPENASSIST_TZ` (it
+  never fails the install when the zone cannot be read), the console and the agent receive it, and the first-run steps save
+  this browser's zone when none is chosen and say so in one line. A task made in chat shows its zone.
+- The Memory search warning in Health and `openassist doctor` clears once a pass works, instead of staying for ever. A pass
+  that cannot start (right after a start or a restore) is retried once before anyone is told, its message no longer carries
+  raw JSON, and the warning's fix opens Settings › Models with Memory search unfolded.
+- `create_standing_task` files "Daily Summary" as `daily_summary`, as New task does, and refuses only a name with no letter or
+  digit. A refusal made before the safety check counts under Activity › Refused and in its "N refused" total.
+- Memory › Changes names facts kept after a chat went quiet "after your chat", not "the overnight tidy-up", and the extractor
+  writes facts to you ("You are allergic to penicillin"). Facts kept earlier stay as they were written.
+- A task made from a sentence is no longer named half-way through a clause ("give me a two line summary of what"), and a
+  chat's preview keeps the underscores in a task's name.
 
 ## [0.2.0] - 2026-12-30
 
@@ -118,7 +155,8 @@ The first public cut. What it holds, from [`README.md`](README.md) and [`STATUS.
 - Each release scans its images before pushing them: a fixable HIGH or CRITICAL CVE stops the release unless
   `deploy/trivyignore.yaml` accepts it, with a reason and an expiry date.
 
-[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/selfhosted-agents/openassist/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/selfhosted-agents/openassist/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/selfhosted-agents/openassist/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/selfhosted-agents/openassist/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/selfhosted-agents/openassist/compare/v0.1.0...v0.1.1

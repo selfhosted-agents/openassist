@@ -18,7 +18,7 @@ by the maintainer), **tests** (automated tests only) or **no** (not working yet)
 | Approval card, with the password for standing permissions | live | Not re-walked since the modes became Manual, Accept edits, Plan and Auto |
 | First-run wizard, with a model on this machine | live | The bridge and custom-endpoint rows are finished on Models, not in the wizard |
 | First install on a clean Linux VM | live | From source |
-| Install from a release on macOS (Apple silicon, Docker Desktop) | live | Not tried on Windows |
+| Install from a release on macOS (Apple silicon, Docker Desktop) | live | Windows through WSL2 is community-tested, not walked by the maintainer ([steps](docs/get-started/install.md#on-windows-community-tested)) |
 | Phone layout | live | |
 | Backup | live | A restore has not been tried live |
 | "What did I do last week" | tests | Failed live; the fix is not re-walked |

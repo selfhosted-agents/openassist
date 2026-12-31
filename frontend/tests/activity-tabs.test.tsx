@@ -648,6 +648,7 @@ describe("calls", () => {
         const got = lines.filter((l) => !decision || (l as { decision: string }).decision === decision);
         return Promise.resolve({ lines: got, total: got.length, truncated });
       }
+      if (path.startsWith("/events")) return Promise.resolve({ events: [], total: 0 });   // the console's own refusals: none
       return Promise.reject(new Error(`unexpected call: ${path}`));
     });
   }
@@ -993,6 +994,7 @@ describe("changes", () => {
       if (path.startsWith("/runs")) return Promise.resolve({ items: [], total: 0 });
       if (path.startsWith("/plugins")) return Promise.resolve([{ name: "github", title: "GitHub", state: "installed" }, { name: "proxmox", title: "Proxmox", state: "installed" }]);
       if (path.startsWith("/audit")) return Promise.resolve({ lines: CALLS, total: CALLS.length, truncated });
+      if (path.startsWith("/events")) return Promise.resolve({ events: [], total: 0 });   // the console's own refusals: none
       return Promise.reject(new Error(`unexpected call: ${path}`));
     });
   }
@@ -1313,6 +1315,7 @@ describe("connector filter", () => {
       /* An answer that throws is a rejected read, as the API's own failure is. */
       if (path.startsWith("/plugins")) return Promise.resolve().then(() => (over.plugins ? over.plugins(path) : PLUGINS));
       if (path.startsWith("/audit")) return Promise.resolve().then(() => (over.audit ? over.audit(path) : audit(path)));
+      if (path.startsWith("/events")) return Promise.resolve({ events: [], total: 0 });   // the console's own refusals: none
       return Promise.reject(new Error(`unexpected call: ${path}`));
     });
   }

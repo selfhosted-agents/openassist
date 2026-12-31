@@ -202,6 +202,14 @@ def _unreached(exc) -> dict | None:
         return None
 
 
+def _proxy_down(exc) -> bool:
+    """True when hostd says the vault's proxy itself did not take the connection (`proxy_refusal.DOWN_HEADER`): the call never left, and the model's own server is not what failed."""
+    try:
+        return _by_hostd(exc) and exc.response.status_code == 502 and exc.response.headers.get(proxy_refusal.DOWN_HEADER) == "1"
+    except AttributeError:
+        return False
+
+
 def _described(exc, deadline: Deadline, presented: dict) -> tuple[int | None, float | None, str, bool]:
     """`(status, asked, said, slow)`. `presented` is the credential this call sent, struck from what is quoted."""
     if isinstance(exc, Slow) or (isinstance(exc, _TIMEOUTS) and deadline.expired()):
@@ -245,7 +253,7 @@ def call(run, *, timeout_s: float, first_token_s: float | None, on_delta, wait_b
     `cuttable` is the run whose stop cuts it (`core/inference/cut`), returning `stopped`.
 
     Returns the answer dict; raises `HostdRefused` with `detail` (`http_status`, `retry_after_s`, `attempts`,
-    `spoke`, `partial`, `slow`, `by_hostd`, `guard_down`, `not_sent`: every try unsent). A stream that spoke is never
+    `spoke`, `partial`, `slow`, `by_hostd`, `guard_down`, `not_sent`: every try unsent, `proxy_down`: the vault's proxy did not take the connection, and every try was unsent). A stream that spoke is never
     retried."""
     bearer = hostd_client.bearer()
     deadline = Deadline(first_token_s, timeout_s)
@@ -292,7 +300,9 @@ def call(run, *, timeout_s: float, first_token_s: float | None, on_delta, wait_b
                         "message": said, "http_status": status, "retry_after_s": asked, "attempts": attempts,
                         "spoke": spoke, "partial": "".join(streamed)[:PARTIAL_KEPT_CHARS], "slow": slow,
                         **({"idle_s": deadline.idle_s} if slow and deadline.went_quiet() else {}), "by_hostd": _by_hostd(exc),
-                        "guard_down": _guard_down(exc), "not_sent": all_unsent, "unreached": _unreached(exc)}) from None
+                        "guard_down": _guard_down(exc), "not_sent": all_unsent, "unreached": _unreached(exc),
+                        # "NOTHING WAS SENT" IS A FACT ABOUT EVERY TRY, not the last: a provider's 429 that was waited out and then a proxy that did not answer sent a request.
+                        "proxy_down": all_unsent and _proxy_down(exc)}) from None
                 budget -= asked
                 if not at_once:
                     sleep(asked)

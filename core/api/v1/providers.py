@@ -109,6 +109,11 @@ def _note_listing(request: Request, slug: str, refused: str | None) -> None:
             refusal_mod.mark(conn, slug, [""], line=refused)
 
 
+def _stop(said: str) -> str:
+    """The full stop after a quote of what an endpoint said, unless those words already end in a stop: one, never two."""
+    return "" if said.endswith((".", "!", "?", "\u2026")) else "."
+
+
 def _name(slug: str) -> str:
     """The catalog's name as a person says it, cut at its dash or bracket (`frontend/src/kernel/lib/words.providerWord`)."""
     try:
@@ -370,10 +375,12 @@ def providers_models(slug: str, request: Request) -> dict:
         if exc.status >= 500 and not by_hostd:
             said = "" if _MARKUP_BODY.search(str(exc)) else model_mod.provider_said(str(exc))
             raise HTTPException(502, f"{slug} answered {exc.status} when asked what it serves: the endpoint is failing, not your request."
-                                     + (f" It said: \u201c{said}\u201d." if said else "")) from None
+                                     + (f" It said: \u201c{said}\u201d{_stop(said)}" if said else "")) from None
         # hostd's own "could not be reached" (a daemon that is stopped) is a sentence too: the wire's line carries hostd's JSON body, which the screen drew as it came.
         if exc.status == 502 and by_hostd and (where := proxy_refusal.configured(exc.detail.get("unreached"), admission_mod.configured_urls())):
             raise HTTPException(503, proxy_refusal.says(**where)) from None
+        if exc.status == 502 and by_hostd and exc.detail.get("proxy_down"):
+            raise HTTPException(503, proxy_refusal.down_says()) from None
         if exc.status == 502 and by_hostd:
             if slug == LOCAL_PROVIDER_SLUG:
                 # THE DOCTOR'S FIX, IN ITS WORDS (`ollama_reach`): on Linux the cause is Ollama on loopback, which "check that it is running" never finds.

@@ -259,7 +259,7 @@ def test_where_a_tool_starts_is_the_effects_the_install_carried_and_they_are_wor
 
 def test_a_spec_that_seals_no_directions_makes_no_card(world):
     done = world.run()
-    bare = seal(type(done.spec).from_dict({k: v for k, v in done.spec.to_dict().items() if k not in ("directions", "card_requires")}))
+    bare = seal(type(done.spec).from_dict({k: v for k, v in done.spec.to_dict().items() if k not in ("directions", "card_requires", "ask_only")}))
     with pytest.raises(ValueError, match="directions"):
         installcard.build(done.entry, done.origin, bare, done.tools, done.effects, done.assessment)
 

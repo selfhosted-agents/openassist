@@ -11,11 +11,16 @@ from typing import Any
 
 from core.inference.router import route_words
 from core.tools.catalog import DID
+from core.types import plugin_title
+from core.util import stayed
 
 __all__ = ["Presented", "Chapter", "compose_run", "did_lines", "did_by_trace"]
 
 #: What the memory door writes in a digest row's namespace when the question was searched and nothing matched (`core.memory.door.NO_MATCH_ROW`; a test holds the two together).
 _NO_MATCH_ROW = "no-match"
+#: A run that ended without an answer: it says "sent ..." only when a call that left is on record (`stayed.LEFT`). A turn the vault refused before the
+#: request was built, or whose connection never opened, sent nothing, whatever its context held.
+_NO_ANSWER = ("error", "refused", "failed")
 
 
 @dataclass
@@ -61,6 +66,16 @@ def did_lines(conn, trace_id: str) -> list[str]:
     return did_by_trace(conn, [trace_id]).get(trace_id, [])
 
 
+def _used(tool: str) -> str:
+    """`used Filesystem: read text file` for `mcp__filesystem__read_text_file`: the connector by the title its page gives it and the tool in words, never the wire name.
+    A tool of no connector is named as it is."""
+    plugin, sep, rest = tool.removeprefix("mcp__").partition("__")        # a connector's name has no underscore, so the first `__` ends it
+    if not (tool.startswith("mcp__") and sep and rest and plugin):
+        return f"used {tool}"
+    words = " ".join(rest.replace("_", " ").replace("-", " ").split())
+    return f"used {plugin_title(plugin)}: {words}" if words else f"used {plugin_title(plugin)}"
+
+
 def did_by_trace(conn, traces: list[str]) -> dict[str, list[str]]:
     """What each run did, in words, from its own ledger rows, never from the model's account of itself; a run
     that did nothing is absent.
@@ -76,18 +91,19 @@ def did_by_trace(conn, traces: list[str]) -> dict[str, list[str]]:
             f"SELECT trace_id, tool, skill, COUNT(*) AS n, SUM(status = 'error') AS failed FROM events "
             f"WHERE trace_id IN ({marks}) AND tool IS NOT NULL AND tool != '' AND allowed = 1 "
             f"GROUP BY trace_id, tool, skill ORDER BY MIN(id)", traces).fetchall():
-        line = f"used the {row['skill']} skill" if row["skill"] else DID.get(row["tool"], f"used {row['tool']}")
+        line = f"used the {row['skill']} skill" if row["skill"] else DID.get(row["tool"]) or _used(row["tool"])
         line = f"{line} ×{row['n']}" if row["n"] > 1 else line
         out.setdefault(row["trace_id"], []).append(f"{line}, {row['failed']} failed" if row["failed"] else line)
     handed_a_hit: set[str] = set()
+    left = _left(conn, traces)
     for memory in conn.execute(
-            f"SELECT trace_id, memory_used, model, route FROM runs WHERE trace_id IN ({marks}) AND memory_used IS NOT NULL",
+            f"SELECT trace_id, memory_used, model, route, status FROM runs WHERE trace_id IN ({marks}) AND memory_used IS NOT NULL",
             traces).fetchall():
         try:
             notes = json.loads(memory["memory_used"])
         except (TypeError, ValueError):
             notes = []
-        if notes:
+        if notes and (memory["status"] not in _NO_ANSWER or memory["trace_id"] in left):
             out.setdefault(memory["trace_id"], []).insert(0, _memory_did_line(notes, _did_model(memory)))
         if isinstance(notes, list) and any(isinstance(i, dict) and i.get("reason") == "hit" for i in notes):
             handed_a_hit.add(memory["trace_id"])
@@ -99,6 +115,16 @@ def did_by_trace(conn, traces: list[str]) -> dict[str, list[str]]:
         else:
             lines.insert(1 if lines and lines[0].startswith("sent ") else 0, f"{DID['memory_search']}, nothing matched")
     return out
+
+
+def _left(conn, traces: list[str]) -> set[str]:
+    """The runs among `traces` with a call on record that left: a model call, or a chain member sent the prompt that failed (`stayed.LEFT`). The row that closes a run
+    on an error is not one when it says the prompt never left."""
+    marks = ",".join("?" * len(traces))
+    try:
+        return {row[0] for row in conn.execute(f"SELECT DISTINCT e.trace_id FROM events e WHERE e.trace_id IN ({marks}) AND {stayed.LEFT}", traces)}
+    except sqlite3.Error:
+        return set(traces)                              # an unreadable ledger says nothing new: the line stands as it was
 
 
 def _searched_for_nothing(conn, traces: list[str]) -> set[str]:

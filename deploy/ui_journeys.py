@@ -26,20 +26,26 @@ stack is built either way, so the saving is the browser's time, not the build's)
 **THE BROWSER IS IN THE CHECKOUT.** `PLAYWRIGHT_BROWSERS_PATH=0` for the install and the run (the Makefile and
 CONTRIBUTING.md); nothing is written outside the repo and the system temp directory.
 
-The last line it prints is `ui-journeys: <passed>/<total> journeys passed`,
-then `FAILED <viewport> <journey>` texts and the screenshots directory when any failed.
+The last line it prints is `ui-journeys: <passed>/<total> journeys passed`, then how many planned journeys never ran and why
+Playwright stopped, when it did not finish, the `FAILED <viewport> <journey>` texts and the screenshots directory when any failed.
+The counts are Playwright's own report when it wrote one; a run that was cut off (the time limit) writes none, so they are then
+read from the list reporter's lines as they went by, and "none ran" is said only when no journey finished.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
+import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -75,11 +81,64 @@ def summarise(report: dict) -> tuple[int, int, list[str]]:
     return passed, total, failed
 
 
-def last_line(passed: int, total: int, failed: list[str], out: Path) -> str:
+#: A test the list reporter has finished, as it prints it: `  ✓    1 [desktop] › e2e/answer-bar.spec.ts:6:1 › TH1 the answer bar opens ... (2.9s)`.
+#: ✓ passed, ✘ failed, - skipped (which counts as a failure, as in `summarise`). A test inside `describe` blocks has their titles between the file and
+#: its own (`… › overview.spec.ts:53:7 › 1440 light › OV2 three chats ...`): the journey is the first word of the LAST title, so every title before it is
+#: skipped. The titles are split in Python, not by a repeated group, which could backtrack without end on a long line.
+_FINISHED = re.compile(r"^\s*(?P<mark>[✓✘-])\s+\d+\s+\[(?P<project>[^\]]+)\]\s+›\s+\S+\s+›(?P<titles>.*)")
+
+
+def _journey(titles: str) -> str:
+    """The first word of the last ` › ` title: `" 1440 light › OV2 three chats (2s)"` gives `OV2`."""
+    words = titles.rsplit("›", 1)[-1].split()
+    return words[0] if words else "?"
+_PLANNED = re.compile(r"^Running (?P<n>\d+) tests? using")
+_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
+
+
+class Tally:
+    """What Playwright's own progress lines say, kept as they go by: the counts of a run that never wrote its report."""
+
+    def __init__(self) -> None:
+        self.planned, self.passed, self.failed = 0, 0, []
+
+    def feed(self, line: str) -> None:
+        line = _COLOUR.sub("", line)
+        if (planned := _PLANNED.match(line)):
+            self.planned = int(planned.group("n"))
+        elif (done := _FINISHED.match(line)):
+            if done.group("mark") == "✓":
+                self.passed += 1
+            else:
+                self.failed.append(f"{done.group('project')} {_journey(done.group('titles'))}")
+
+    @property
+    def total(self) -> int:
+        return self.passed + len(self.failed)
+
+
+def last_line(passed: int, total: int, failed: list[str], out: Path, planned: int = 0, stopped: str = "") -> str:
+    """`total` journeys finished, `planned` of them were meant to (0 when not known), `stopped` says why Playwright did not finish."""
     line = f"ui-journeys: {passed}/{total} journeys passed"
-    if total == 0 or failed:
-        line += f"; FAILED {', '.join(failed) or 'none ran'}; screenshots {out}"
+    unrun = max(planned - total, 0)
+    if unrun:
+        line += f"; {unrun} of {planned} never ran"
+    if stopped:
+        line += f"; {stopped}"
+    if failed or total == 0:
+        line += f"; FAILED {', '.join(failed) or 'none ran'}"
+    if failed or total == 0 or unrun:
+        line += f"; screenshots {out}"
     return line
+
+
+def count(report_file: Path, tally: Tally) -> tuple[int, int, list[str], int]:
+    """`(passed, total, failed, planned)`: Playwright's report when it wrote a readable one, else what its progress lines said."""
+    try:
+        passed, total, failed = summarise(json.loads(report_file.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return tally.passed, tally.total, tally.failed, tally.planned
+    return passed, total, failed, total
 
 
 # ------------------------------------------------------------------------------------------ the stack --
@@ -194,20 +253,41 @@ def tear_down(J) -> None:
     subprocess.run(teardown, cwd=REPO, check=False, timeout=TEARDOWN_SECS, capture_output=True, text=True, env=env)
 
 
-def run_playwright(cookie: str, port: int, extra: dict[str, str] | None = None) -> int:
-    """Playwright against the stack's loopback port, the browser from the checkout."""
+def run_playwright(cookie: str, port: int, extra: dict[str, str] | None = None) -> tuple[int, Tally, str]:
+    """Playwright against the stack's loopback port, the browser from the checkout. Its output is passed on line by line and tallied;
+    past the time limit, and on any interruption (SIGTERM, Ctrl-C), its whole process group is killed (`npx` is only its parent). Answers its
+    exit code, the tally and why it stopped early ("" when it did not)."""
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
     env = {**os.environ, "PLAYWRIGHT_BROWSERS_PATH": "0", "UI_JOURNEYS_URL": f"http://127.0.0.1:{port}",
            "UI_JOURNEYS_COOKIE": cookie, "UI_JOURNEYS_OUT": str(OUT),
            # The account's own password, typed by a journey when a card or a page asks for it (rt-31, `e2e/helpers.ts`).
            "UI_JOURNEYS_PASSWORD": PASSWORD, **(extra or {})}
+    tally = Tally()
+    proc = subprocess.Popen(["npx", "--no-install", "playwright", "test"], cwd=REPO / "frontend", env=env, text=True, encoding="utf-8", errors="replace",
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+
+    def pump() -> None:
+        for line in proc.stdout:
+            print(line, end="", flush=True)
+            tally.feed(line)
+
+    reader = threading.Thread(target=pump, daemon=True)
+    reader.start()
+    stopped = ""
     try:
-        return subprocess.run(["npx", "--no-install", "playwright", "test"], cwd=REPO / "frontend", env=env,
-                              check=False, timeout=RUN_TIMEOUT_SECS).returncode
+        code = proc.wait(timeout=RUN_TIMEOUT_SECS)
     except subprocess.TimeoutExpired:
-        print(f"ui-journeys: Playwright did not finish within {RUN_TIMEOUT_SECS}s", flush=True)
-        return 1
+        code, stopped = 1, f"Playwright did not finish within {RUN_TIMEOUT_SECS}s"
+    finally:
+        # EVERY way out of the wait, not only the limit: SIGTERM (`J.exit_on_sigterm` raises SystemExit) and Ctrl-C (KeyboardInterrupt) leave here with
+        # Playwright and its browsers running in a group of their own, which would outlive the stack the caller then tears down.
+        if proc.poll() is None:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+        reader.join(timeout=10)
+    return code, tally, stopped
 
 
 def run() -> int:
@@ -227,7 +307,7 @@ def run() -> int:
         preflight.assert_the_project_is_not_the_real_one()
         bearer = web_env.get("OPENASSIST_API_TOKEN", "")
         watched: Path | None = None
-        failure, code = "", 1
+        failure, code, tally, stopped = "", 1, Tally(), ""
         try:
             print("ui-journeys: bringing the stack up (this builds on a cold cache)\n", flush=True)
             J.compose("up", "--remove-orphans", "--wait", "--build", timeout=UP_SECS, capture=False)
@@ -240,7 +320,7 @@ def run() -> int:
             if not cookie or J.FAILURES:
                 failure = f"setup did not hold: {J.FAILURES}"
             else:
-                code = run_playwright(cookie, J.PORT, playwright_env(seeded))
+                code, tally, stopped = run_playwright(cookie, J.PORT, playwright_env(seeded))
         except Exception as exc:  # noqa: BLE001  (any failure of the setup is a red line, and the teardown below still runs)
             failure = f"did not run: {type(exc).__name__}: {str(exc)[:300]}"
         finally:
@@ -250,12 +330,9 @@ def run() -> int:
                 shutil.rmtree(watched, ignore_errors=True)
     if failure:
         return fail_closed(failure)
-    try:
-        passed, total, failed = summarise(json.loads((OUT / "report.json").read_text(encoding="utf-8")))
-    except (OSError, ValueError):
-        passed, total, failed = 0, 0, []
-    print(last_line(passed, total, failed, OUT), flush=True)
-    return 0 if code == 0 and total > 0 and not failed else 1
+    passed, total, failed, planned = count(OUT / "report.json", tally)
+    print(last_line(passed, total, failed, OUT, planned, stopped), flush=True)
+    return 0 if code == 0 and total > 0 and not failed and planned <= total else 1
 
 
 def fail_closed(why: str) -> int:

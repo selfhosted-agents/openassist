@@ -207,7 +207,9 @@ class Attached:
         self._summaries = {**_blurbs(self._listed), **self._summaries}
         self._shelf = discovery.Shelf([self._shelved(wire) for wire in (*(wire for wire, _ in mine if wire in held), *away)], self._summaries, self._homes)
         self._search = {"type": "function", "source": SPEC_SOURCE, "function": discovery.search_function(self._shelf.listing(discovery.budget_of(window)))}
-        pins, carried = discovery.pinned(trail, self._shelf.tools, folders=set(self._grants) - set(self._homes))
+        folded = set(self._grants) - set(self._homes)
+        pins, carried = discovery.pinned(trail, self._shelf.tools, folders=folded,
+                                         writable={plugin for plugin in folded if any(not grant.read_only for grant in self._grants[plugin])})
         shelved = {tool.wire for tool in self._shelf.tools}
         carried = [wire for wire in dict.fromkeys(w for found in carried for w in (found, *self._with.get(found, ()))) if wire in shelved and wire not in pins]
         # the tools not held back (the space's, or all of the run's own when they fit) lead the list, and are not what a run found
@@ -217,7 +219,7 @@ class Attached:
     def _shelved(self, wire: str) -> discovery.Tool:
         session, tool = self._by_tool[wire]
         spec = self._spec(wire)["function"]
-        return discovery.Tool(wire, session.plugin, tool, str(spec["description"]), _params(spec["parameters"]), wire in self._reads)
+        return discovery.Tool(wire, session.plugin, tool, str(spec["description"]), _params(spec["parameters"]), wire in self._reads, wire in self._writes)
 
     def _load(self, wire: str) -> str:
         """Append `wire` to a deferred run's list: `loaded`, `already` there, or `full` when `discovery.FOUND_CAP` tools are loaded in this run already (nothing leaves the list
@@ -302,6 +304,13 @@ class Attached:
         """The folders of `name`'s plugin as its room sees them, `/mnt/notes`: none for a plugin the owner gave no folder, and for a tool this run does not hold."""
         held = self._by_tool.get(name)
         return tuple(grant.path for grant in self._grants.get(held[0].plugin, ())) if held else ()
+
+    def spelled_bare(self, name: str, arguments: Any) -> bool:
+        """Whether a call of `name` names a path with no folder in front, the others (if any) inside the folders its plugin was given (`folders.only_bare`): a refusal of it is
+        the model's spelling. False for a plugin the owner gave no folders."""
+        held = self._by_tool.get(name)
+        given = self._grants.get(held[0].plugin, ()) if held else ()
+        return bool(given) and folders.only_bare(arguments, given)
 
     def refusal_of(self, name: str, arguments: Mapping[str, Any]) -> tuple[str, str] | None:
         """`(rule, sentence)` for a call that names an argument its tool does not take, or cannot work on the folders this run holds,

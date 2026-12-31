@@ -137,7 +137,7 @@ def test_the_tap_writes_the_space_and_loads_connects_and_installs_nothing_else(a
     card_id = card_of(api)
     reply = tap(api, card_id)
     assert reply.status_code == 200 and reply.json()["status"] == "installed" and reply.json()["connect"] == []
-    assert reply.json()["output"] == "The space homelab is installed. It runs no code and installed no connector."
+    assert reply.json()["output"] == "It runs no code and installed no connector.", "the card's page says the space is made: this says what that does not, once, with no slug"
     (row,) = listed(api)
     assert (row["name"], row["title"], row["source"], row["memory"]) == ("homelab", "Homelab", "checked:homelab", {"area": "homelab", "sealed": False})
     assert policystore.files().names() == (), "no connector was written"

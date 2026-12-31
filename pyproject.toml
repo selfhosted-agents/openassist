@@ -152,6 +152,9 @@ addopts = "-q"
 # every dir: 4.1 GiB at its peak, in memory where the temp dir is a tmpfs.
 tmp_path_retention_policy = "failed"
 cache_dir = ".cache/pytest"
+# A test still running after five minutes dumps every thread's stack (it kills nothing), so a check that hangs names the test it hangs in:
+# master's full check stopped at 99% for 34 minutes with no word of which.
+faulthandler_timeout = 300
 markers = [
     "anonymous: asks the API as a caller holding no credential. The suite authenticates every TestClient request by default (see conftest), which is right for the thousands of tests that are about arithmetic and error shapes and exactly wrong for the ones whose subject IS the refusal — those would go green proving that an authenticated caller may write. `pytest -m anonymous` is the authorization surface the suite actually checks.",
     "slow: needs a real socket, a subprocess, or wall-clock sleeps. These stay in the default suite (like `anonymous`, this marker is documentation and selection, not exclusion — `make check` runs everything); `pytest -m slow` runs just them, `pytest -m 'not slow'` skips them.",

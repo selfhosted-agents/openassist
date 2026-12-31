@@ -1730,7 +1730,7 @@
     },
     "/api/v1/events": {
       "get": {
-        "description": "The ledger's rows, sliceable.",
+        "description": "The ledger's rows, sliceable: by tool, namespace, kind, trace, status, model, or one connector's tools (`plugin`). A denied tool call carries `says`, the words it was refused with.",
         "operationId": "list_events_api_v1_events_get",
         "parameters": [
           {
@@ -1855,6 +1855,22 @@
                 }
               ],
               "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plugin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plugin"
             }
           }
         ],
@@ -2182,7 +2198,7 @@
     },
     "/api/v1/health/checks": {
       "get": {
-        "description": "One row per thing the owner relies on: `{id, name, state, sentence, fix?}`, each from its own live source.\nA source that cannot be asked is an `unknown` row, never an `ok` one. `openassist doctor` prints these.",
+        "description": "One row per thing the owner relies on: `{id, name, state, sentence, fix?, to?}`, each from its own live source.\nA source that cannot be asked is an `unknown` row, never an `ok` one. `openassist doctor` prints these.",
         "operationId": "health_checks_api_v1_health_checks_get",
         "responses": {
           "200": {

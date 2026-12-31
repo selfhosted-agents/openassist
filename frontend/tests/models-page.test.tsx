@@ -358,6 +358,31 @@ describe("the providers", () => {
   });
 });
 
+describe("the subscription bridge", () => {
+  const BRIDGE = { slug: "bridge", name: "Subscription bridge (an endpoint you run)", group: "custom", base_url: null,
+                   needs_key: true, has_key: false, endpoint_source: null, on_machine: false, state: "needs-endpoint" };
+
+  it("starts with Free ticked: a plan you already pay for costs nothing per call, so the first call is not refused as unpriced", async () => {
+    serve(world({ providers: [BRIDGE] }));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Set up Subscription bridge" }));
+    expect((await screen.findByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(true);
+    fireEvent.change(screen.getByLabelText("base URL"), { target: { value: "http://bridge.home.arpa:8765/v1" } });
+    fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-synthetic-0002" } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(calls("POST")).toHaveLength(1));
+    expect(calls("POST")[0]).toEqual(["/providers/bridge/enrol",
+      { method: "POST", body: { base_url: "http://bridge.home.arpa:8765/v1", free: true, key: "sk-synthetic-0002" } }]);
+  });
+
+  it("leaves Free unticked on the other custom endpoints, which may be metered", async () => {
+    serve(world());
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Set up FreeLLMAPI" }));
+    expect((await screen.findByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(false);
+  });
+});
+
 describe("a provider that answers every try with an error", () => {
   it("is not Connected: the pill says Not answering with the status, and the listing's own failure is said beside it", async () => {
     const w = world({ providers: [{ ...CUSTOM, trouble: { reason: "failing (502)", said: "bad gateway" } }] });

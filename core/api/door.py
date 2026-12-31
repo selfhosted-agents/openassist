@@ -463,6 +463,13 @@ def create_app(db: Path | str | None = None, *,
         except Exception as exc:                                                    # noqa: BLE001
             print(f"plugins: rewriting unchecked read-only labels as writes failed: {type(exc).__name__}: {exc}", flush=True)
 
+    def _sends_always_ask(db) -> None:
+        """Installed connectors keep every tool that sends to people at Ask for good, an Allow on one turned back to Ask (`v1.sends_always_ask`), ahead of any request."""
+        try:
+            apiv1.sends_always_ask(db, lambda line: print(line, flush=True))
+        except Exception as exc:                                                    # noqa: BLE001
+            print(f"plugins: holding the tools that send to people at Ask failed: {type(exc).__name__}: {exc}", flush=True)
+
     def _check_provider_catalog() -> None:
         """A provider catalog the closed reader refuses admits no provider, and every picker that reads it would go quietly empty. So the
         door does not start on one: the refusal names the file and the key (`admission.catalog`)."""
@@ -482,6 +489,7 @@ def create_app(db: Path | str | None = None, *,
         _check_provider_catalog()
         await asyncio.to_thread(_clear_staged_sources)
         await asyncio.to_thread(_unvouched_reads)
+        await asyncio.to_thread(_sends_always_ask, _app.state.openassist_db)
         await asyncio.to_thread(_adopt_legacy_skills, _app.state.openassist_db)
         await asyncio.to_thread(_adopt_legacy_drafts, _app.state.openassist_db)
         # A skill added before the grant store gets the record its pin implies, so its switch works (`core/skills/backfill.py`).

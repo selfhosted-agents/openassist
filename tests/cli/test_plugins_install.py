@@ -28,7 +28,7 @@ class Console:
         if path == "/approvals/7":
             return {"pending": True, "preview_verified": True, "content_sha256": "c" * 64, "preview": {"plugin": CARD}}
         if path == "/approvals/7/decide":
-            return {"status": "installed", "output": "gadgets is installed."} if body and body["decision"] == "approve" else {}
+            return {"status": "installed", "output": "Each tool is set as its card showed."} if body and body["decision"] == "approve" else {}
         raise AssertionError(path)
 
 
@@ -59,7 +59,9 @@ def test_a_package_source_goes_through_the_card_and_the_owners_typed_yes(console
     assert run(SOURCE) == cli.OK
     assert console.calls[0] == ("POST", "/plugins/install", {"source": SOURCE})
     assert console.calls[-1] == ("POST", "/approvals/7/decide", {"decision": "approve", "content_sha256": "c" * 64})
-    assert "Install the space" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Install the space" in out
+    assert "is installed. Each tool is set as its card showed." in out, "the console's line carries no subject now: the terminal names what was installed"
 
 
 @pytest.mark.parametrize("source", [SOURCE, "registry:io.example/gadgets"])

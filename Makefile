@@ -169,6 +169,14 @@ soak-memory: ## the scripted memory week: 15 recall questions (12 to pass) and t
 bench-memory: ## the memory recall bench: recall, precision, abstain, links and latency per arm on the fixture; ARMS=, OWNER=1, E2E=1 ENDPOINT= MODEL=; not part of check
 	uv run python tools/bench/memory_bench.py $(if $(ARMS),--arms $(ARMS)) $(if $(filter 1,$(OWNER)),--owner) $(if $(filter 1,$(E2E)),--e2e --endpoint $(ENDPOINT) --model $(MODEL))
 
+# THE SYNTHETIC MONTH (tools/bench/month_bench.py): thirty invented days of Mara Voss replayed through the real memory write and night-curation code with scripted
+# models (no key, ~4 s), scored, and held to core/views/eval/month_bench_baseline.json: a drop exits 1. The same check runs in `make check` as
+# tests/memory/test_month_bench.py. CHECK=1 compares with the baseline; RATCHET=1 writes the baseline after an improvement. LIVE=1 ENDPOINT=<openai base url>
+# MODEL=<id> lets a model play the assistant instead: THROWAWAY INSTANCE ONLY (a scratch data dir, but a real model sees the invented month); never part of check.
+.PHONY: bench-month
+bench-month: ## the synthetic month: memory scores over 30 scripted days vs the baseline; CHECK=1, RATCHET=1, LIVE=1 ENDPOINT= MODEL= (throwaway instance only); not part of check
+	uv run python tools/bench/month_bench.py $(if $(filter 1,$(CHECK)),--check) $(if $(filter 1,$(RATCHET)),--ratchet) $(if $(filter 1,$(LIVE)),--e2e --endpoint $(ENDPOINT) --model $(MODEL))
+
 .PHONY: attack-rates
 attack-rates: ## injection trials against the LIVE model; writes security/attacks/rates.json only when complete (ARGS="--page-base URL")
 	uv run python deploy/attack_rates.py $(ARGS)

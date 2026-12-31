@@ -112,8 +112,8 @@ class _Calls:
             raise AssertionError("pushed")
         return ""
 
-    def merge(self, without=None, author=None):
-        view = {"isCrossRepository": False, "title": "t", "body": "b", "author": {"login": author} if author else None}
+    def merge(self, without=None, author=None, fork=False):
+        view = {"isCrossRepository": fork, "title": "t", "body": "b", "author": {"login": author} if author else None}
         premerge.merge("7", view, HEAD, "m" * 40, {}, without)
 
     def posted(self):
@@ -139,9 +139,19 @@ def test_a_head_without_the_current_master_is_refused_before_anything_else_and_o
     monkeypatch.setattr(premerge, "_co_authors", lambda pr, name: [claude])
     calls.merge()                                                  # master has not moved: GitHub squashes that head
     merged = [c for c in calls.ran if c[:3] == ("gh", "pr", "merge")]
-    assert merged == [("gh", "pr", "merge", "7", "--squash", "--admin", "--match-head-commit", HEAD,
+    assert merged == [("gh", "pr", "merge", "7", "--squash", "--match-head-commit", HEAD,
                        "--subject", "t (#7)", "--body", f"b\n\n{claude}\n")]
     assert not any(c[:2] == ("git", "push") for c in calls.ran), "GitHub lands it; nothing is pushed from here"
+
+
+def test_only_a_forks_pr_merges_with_admin(monkeypatch):
+    """A branch PR meets GitHub's own gate; a fork's fails the required pr-text by design, so only it is bypassed."""
+    for fork, flags in ((False, ()), (True, ("--admin",))):
+        calls = _Calls(monkeypatch, _pull([(COPILOT, HEAD)]))
+        monkeypatch.setattr(premerge, "_co_authors", lambda pr, name: [])
+        calls.merge(fork=fork)
+        merged = [c for c in calls.ran if c[:3] == ("gh", "pr", "merge")]
+        assert merged and merged[0][5:5 + len(flags)] == flags and ("--admin" in merged[0]) == fork
 
 
 def test_holds_reads_ancestry_from_git(tmp_path, monkeypatch):

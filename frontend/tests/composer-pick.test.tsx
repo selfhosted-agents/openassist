@@ -178,6 +178,26 @@ describe("the model pick", () => {
     expect((await opened(pill)).menu.getByRole("link", { name: "Manage models…" }).getAttribute("href")).toBe("/models");
   });
 
+  it("never reads Auto of the model beside the Auto mode: the mode's own word is Auto, so the pill names the model or says Your models", () => {
+    const unheard: ChainHealth = { answers_now: "custom/gemini-3.6-flash", chain: [
+      { model: "custom/gemini-3.6-flash", available: true, answers_now: true, last_ok_ms: null }] };
+    const failed: ChainHealth = { answers_now: null, chain: [
+      { model: "custom/gemini-3.6-flash", available: true, answers_now: false, last_failed: true }] };
+    const says = (extra: Partial<React.ComponentProps<typeof ModelPick>>) => {
+      const { pill, view } = draw("openassist-auto", () => {}, { autoMode: true, ...extra });
+      const text = pill.textContent;
+      view.unmount();
+      return text;
+    };
+    expect(says({})).toBe("gemini-3.6-flash");
+    expect(says({ chain: unheard })).toBe("Your models");
+    expect(says({ chain: null, chainError: "the console is down" })).toBe("Your models · nobody answers now");
+    expect(says({ chain: failed })).toBe("Your models · last try failed");
+    for (const chain of [CHAIN, unheard, failed, null]) expect(says({ chain })).not.toMatch(/\bAuto\b/);
+    // Another mode leaves the pill as it was, and a model the owner chose is named whatever the mode.
+    expect(draw("openassist-auto", () => {}, { autoMode: false }).pill.textContent).toBe("Auto · gemini-3.6-flash");
+  });
+
   it("keeps a stale pick visible and checked, never silently Auto, and says it is not listed", async () => {
     const { pill } = draw("custom/deepseek-v3-0324");
     expect(pill.textContent).toBe("deepseek-v3-0324");

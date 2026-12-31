@@ -68,7 +68,7 @@ A durable fact is something that will still be true and worth knowing in six mon
 Return JSON of exactly this shape and nothing else:
 {"claims": [{"claim": "...", "quote": "...", "message": "M3"}]}
 
-- "claim" is one short sentence in the third person, about the owner.
+- "claim" is one short sentence in the second person, about the owner, as if told to them: "You are allergic to penicillin." or "Your sister is called Elena."
 - "message" is which numbered message the fact came from.
 - "quote" MUST be copied WORD FOR WORD from THAT message — not paraphrased, not corrected, not stitched from two messages. A quote that is not in that exact message causes the claim to be discarded.
 - At most {max_claims} claims. Fewer is better. If nothing durable was said, return {"claims": []}.
