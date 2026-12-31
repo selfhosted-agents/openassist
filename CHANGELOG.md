@@ -22,6 +22,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ### Changed
 - Today now shows Needs you above While you slept, so the card for the night's memory sits between them.
+- The model catalog no longer has a bridge row. An endpoint saved under it keeps its address, key, free tick and approval,
+  and now shows as a Custom OpenAI-compatible endpoint, which sends no images. The FAQ and First run list the supported
+  providers, which are tested, and where to get access.
 
 ## [0.2.1] - 2026-12-31
 
@@ -30,7 +33,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   permission denied`), so no model could be reached until it was recreated. Every `/tmp` now keeps its mode across a restart,
   connector containers' too, and the journey restarts smokescreen to prove it. If you hit this on 0.2.0, update, or run
   `docker compose up -d --force-recreate --no-deps smokescreen` in the install folder.
-- Words and screens say what happened. An unpriced model, a failing bridge and a downed proxy each say so in chat, and a call that never left writes no
+- Words and screens say what happened. An unpriced model, a failing endpoint and a downed proxy each say so in chat, and a call that never left writes no
   "sent" line. Approvals lists the connectors waiting on you, and Setup finishes an endpoint you run (address, free tick, its approval card) and shows the daily ceiling.
 - Setup no longer pre-ticks Google for Personal, and the last step is short lines. A space is no longer listed as a connector. Install and doctor
   name your stack's project and print the `OLLAMA_HOST` override to paste. A captured install is quiet.

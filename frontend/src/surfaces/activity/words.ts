@@ -297,7 +297,7 @@ export const USAGE = {
   byAgent: "Who spent it, this week", noAgents: "Nothing has spent this week.", cached: (pct: number): string => `${pct}% cached`, thought: (n: number): string => `${n.toLocaleString("en-US")} thinking`, byPlugin: "By connector, this week", noPlugins: "No connector has been called this week.",
   pluginNote: "Tool results are fed back to the model, so a chatty connector costs tokens even when its calls are free. The token figure is an estimate.",
   noModels: "No model call was priced this week.", noTasks: "No task has run this week.",
-  note: "Priced per call from the price book. A model on this machine says local. An endpoint you declared free, a router or a bridge over your own subscription records no price: it says not priced and adds nothing to the totals.",
+  note: "Priced per call from the price book. A model on this machine says local. An endpoint you declared free, such as a router, records no price: it says not priced and adds nothing to the totals.",
   stale: (age: number | null): string => `The price book is ${age === null ? "of unknown age" : `${Math.round(age)} days old`}, so these prices may be out of date.`,
   reads: { today: "today's cost", week: "this week's cost", cap: "the daily cap", days: "the last 14 days" },
 } as const;

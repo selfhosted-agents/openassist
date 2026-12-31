@@ -3,12 +3,12 @@
 
 Eleven fixed scenarios (a greeting, a follow-up, a tool read, a tool write that asks, a second new chat with the same
 plugins, a long history; and the tool-discovery five: a greeting with six plugins, a finance question, a question
-across two plugins, a tool asked for by its exact name, a capability no plugin has) on up to three lanes (a local model, a router model, an
-owner-run bridge). Per scenario: time to the first answer word (the first SSE text delta), total time, input and cached tokens and the number of
+across two plugins, a tool asked for by its exact name, a capability no plugin has) on up to three lanes (a local model, a router model, a
+cloud model on a custom endpoint). Per scenario: time to the first answer word (the first SSE text delta), total time, input and cached tokens and the number of
 model calls, the last three read from the run's own trace, so the figures are the ledger's and not the bench's. The discovery five also record
 the `tool_search` calls, the share that loaded nothing, whether the answer says it cannot, and whether the right plugin tools were called.
 
-    python3 tools/bench/turn_bench.py --label baseline --out DIR [--lanes local,router,bridge] [--scenarios hi,followup]
+    python3 tools/bench/turn_bench.py --label baseline --out DIR [--lanes local,router,cloud] [--scenarios hi,followup]
     python3 tools/bench/turn_bench.py --table DIR/a.json DIR/b.json      # side by side, one markdown table per lane
     python3 tools/bench/turn_bench.py --label before --out DIR --lanes local,router --scenarios hi6,finance,cross_plugin,exact_tool,unknown_capability
 
@@ -36,7 +36,7 @@ BASE = os.environ.get("OA_BENCH_URL", "http://127.0.0.1:8090")
 #: lane -> the model id the turn is sent with. `--model lane=id` overrides one.
 LANES = {"local": "ollama-local/qwen2.5:7b-instruct",
          "router": "freellmapi/gemini-3.5-flash",
-         "bridge": "custom/claude/haiku"}
+         "cloud": "custom/claude/haiku"}
 
 #: A folder the filesystem plugin has mounted on the dev stack, and one it may write to (a write asks).
 READ_PROMPT = "List the files in /mnt/bench-notes and tell me how many there are."

@@ -185,7 +185,7 @@ def provider_error_line(model: str, provider: str, *, status: int | str | None,
         return f"{name} did not answer: the guard (sentinel) is down, so the vault could not check this turn"
     if proxy_down:
         return f"{name} did not answer: the vault's proxy is not answering, so no connection opened and nothing was sent"
-    who = "the bridge" if provider in RUNS_HERE else "the router" if _is_router(provider) else provider or "the provider"
+    who = "the router" if _is_router(provider) else provider or "the provider"
     wait = f", retry after {round(retry_after_s)} s" if retry_after_s else ""
     code = (lambda n: "") if on_machine else (lambda n: f" ({n})")
     if status == 429:
@@ -379,11 +379,6 @@ def _refused(provider: str, model: str, fields: list[str]) -> None:
         _LOG.warning("%s/%s refused the thinking setting (%s); it is sent none while this process runs", provider, model, ", ".join(fields))
 
 
-#: Providers whose own error line is quoted though what they forward goes to a cloud: the bridge is a program the owner runs on this machine, so its failure is its own
-#: first line (`provider_said` still redacts and caps it). A cloud provider's body is never quoted, since the agent's line is read by the model.
-RUNS_HERE = frozenset({"bridge"})
-
-
 class ProviderClient:
     """One provider (`provider` is the slug), one turn at a time, through hostd, which holds the key.
     `tests/test_zero_egress.py` counts hostd as egress: that port is the one address that can spend."""
@@ -410,8 +405,9 @@ class ProviderClient:
 
     @property
     def quotes_endpoint(self) -> bool:
-        """Whether a failure line quotes the endpoint's own message: it runs on this machine (`on_machine`), or it is a program the owner runs (`RUNS_HERE`)."""
-        return self.on_machine or self.provider in RUNS_HERE
+        """Whether a failure line quotes the endpoint's own message: only when it runs on this machine (`on_machine`). A cloud provider's body is never
+        quoted, since the agent's line is read by the model (`provider_said` redacts and caps what is)."""
+        return self.on_machine
 
     def chat(
         self,

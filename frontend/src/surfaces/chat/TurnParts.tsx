@@ -271,7 +271,7 @@ export function WorkingLine({ turn, running = true, first = false }: {
   /* WHERE IT RAN is what its calls recorded (the receipt's rule), or the route's pin to this machine; nothing is said before a call has said it. */
   const here = turn.local === true ? true : ranHere((turn.steps ?? []) as Parameters<typeof ranHere>[0]);
   /* A MODEL ON THIS MACHINE, for what the line says of the wait: where it ran, else the provider the route asks first when the server's own record of that endpoint puts it here
-     (`/providers`' `on_machine`; a bridge or a router on this machine forwards, so it is not). A cloud model behind the owner's own endpoint was told it was "a model on this
+     (`/providers`' `on_machine`; a router or gateway on this machine forwards, so it is not). A cloud model behind the owner's own endpoint was told it was "a model on this
      computer". */
   const asked = useEndpoint(here === undefined ? turn.asks : undefined);
   const onMachine = here === true || (here === undefined && asked?.on_machine === true);
@@ -283,7 +283,7 @@ export function WorkingLine({ turn, running = true, first = false }: {
   const routed = Boolean(turn.model || turn.caps);
   const lane = here === undefined ? null : here ? "on this machine" : "out to the cloud";
   /* PAST A FEW SECONDS WITH NO WORD, A MODEL OFF THIS MACHINE IS NOT STILL READING, or not that anyone here can tell: a cloud model reads a prompt in a moment, and a provider that sends
-     its whole answer in one piece at the end (a bridge that buffers while tools are offered) is writing unseen. The line
+     its whole answer in one piece at the end (an endpoint that buffers while tools are offered) is writing unseen. The line
      says it is waiting for the model, which claims neither. A model on this machine is reading, and on the chat's first turn the line says it can be slow to start. */
   const unanswered = waiting && routed && !said && !turn.waitingFor && !turn.busyWith;
   const waitingOnModel = unanswered && !onMachine && (clockFor ?? 0) >= WAITING_AFTER_S;

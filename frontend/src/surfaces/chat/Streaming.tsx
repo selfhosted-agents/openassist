@@ -11,7 +11,7 @@ import { Markdown } from "../../kernel/ui/Markdown";
 /** The text without a fence marker that is not a fence yet. */
 export const settle = (text: string): string => text.replace(/(^|\n)`{1,2}$/, "$1");
 
-/** A reasoning, transcript or bridge wrapper tag (`</StructuredOutput>`), or a chat template's token: what `core/runs/markup.py` takes out of the settled answer. */
+/** A reasoning, transcript or wrapper tag (`</StructuredOutput>`), or a chat template's token: what `core/runs/markup.py` takes out of the settled answer. */
 const TAG = /<\/?(?:[\w.-]+:)?(?:reasoning_scratchpad|structured_?output|reasoning|thinking|thought|reason|think)(?=[\s/>])[^<>\n]*>|<\/m\d*\s*>|<m\d*\s+role\s*=\s*["']?[a-z_]+["']?\s*>|<\|[a-z][\w.-]*\|>/gi;
 /** A line that writes a call or its result out as text, the way a flattened transcript shows them to the model. */
 const STEP_LINE = /^\s*(?:(?:tool_call|function_call|tool_result|tool_response|function_result)\s*:\s*[{[]|\[TOOL_CALLS\])/i;

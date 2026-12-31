@@ -28,7 +28,7 @@ from dataclasses import dataclass
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "bench"))
 import turn_bench  # noqa: E402 -- the dev stack's door, the turn timer and the lanes' model ids
 
-LANES = {"cloud": turn_bench.LANES["bridge"], "local": turn_bench.LANES["local"]}
+LANES = {"cloud": turn_bench.LANES["cloud"], "local": turn_bench.LANES["local"]}
 #: Prompt tokens a Claude chat grows by before a pass is due (the design's "one per 70k"), and a 32k model's (one per 7k).
 GROWTH_PER_PASS = {"cloud": 70_000, "local": 7_000}
 QUIET_MS = 5 * 60_000

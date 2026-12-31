@@ -147,7 +147,7 @@ def test_think_none_and_true_send_nothing(stack, slug, model, control, think):
 
 
 def test_the_custom_row_sends_none_for_a_reader_call_and_low_for_chat(stack):
-    """`custom`, `bridge` and `freellmapi` speak the OpenAI-compatible `reasoning_effort`: the reader's job says none, the chat role's auto low."""
+    """`custom` and `freellmapi` speak the OpenAI-compatible `reasoning_effort`: the reader's job says none, the chat role's auto low."""
     stack.provider.sent.clear()
     metered.metered_chat(client_for("custom"), TURNS, purpose="reader", model="whatever", max_tokens=64)
     assert stack.provider.body["reasoning_effort"] == "none"
@@ -233,7 +233,6 @@ NONE = {"reasoning_effort": "none"}
     ("anthropic", "claude-mythos-preview", LOW_EFFORT),
     ("anthropic", "anthropic.claude-opus-5-5", LOW_EFFORT),
     ("custom", "whatever", NONE),
-    ("bridge", "whatever", NONE),
     ("freellmapi", "whatever", NONE),
 ])
 def test_the_shipped_rules_say_what_each_model_is_sent(slug, model, sends):
@@ -248,7 +247,6 @@ def test_the_shipped_rules_say_what_each_model_is_sent(slug, model, sends):
     ("openai", "gpt-5.1", {"reasoning_effort": "medium"}),
     ("openai", "gpt-4o", None),
     ("custom", "whatever", {"reasoning_effort": "medium"}),
-    ("bridge", "whatever", {"reasoning_effort": "medium"}),
     ("freellmapi", "whatever", {"reasoning_effort": "medium"}),
     ("anthropic", "claude-opus-5-5", {"output_config": {"effort": "medium"}}),
     ("anthropic", "claude-sonnet-5-5", {"output_config": {"effort": "medium"}}),

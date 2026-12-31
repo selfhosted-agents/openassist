@@ -821,24 +821,22 @@ describe("the model", () => {
     expect(screen.queryByTestId("spend-ceiling")).toBeNull();
   });
 
-  it("starts the subscription bridge with Free ticked, as Models does, and the others unticked", async () => {
+  it("starts Free ticked where the address was approved as free, as Models does, and unticked on the rest", async () => {
     const was = mocks.api.getMockImplementation()!;
-    mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/providers" ? Promise.resolve({ providers: [
-      { slug: "bridge", name: "Subscription bridge (an endpoint you run)", group: "custom", needs_key: true, state: "needs-endpoint" }, ...PROVIDERS] }) : was(path, init)));
+    const freeAt = { base_url: "https://freellm.example:3001/v1", free: true };
+    mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/providers" ? Promise.resolve({ providers:
+      PROVIDERS.map((p) => (p.slug === "freellmapi" ? { ...p, base_url: freeAt.base_url, granted: freeAt } : p)) }) : was(path, init)));
     await toModel();
-    fireEvent.click(screen.getByRole("radio", { name: /Subscription bridge/ }));
-    expect((screen.getByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("radio", { name: /FreeLLMAPI/ }));
+    expect((screen.getByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
     expect((screen.getByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(false);
   });
 
   it("offers the endpoints you run after the rows these steps can finish", async () => {
-    const was = mocks.api.getMockImplementation()!;
-    mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/providers" ? Promise.resolve({ providers: [
-      { slug: "bridge", name: "Subscription bridge (an endpoint you run)", group: "custom", needs_key: true, state: "needs-endpoint" }, ...PROVIDERS] }) : was(path, init)));
     await toModel();
     const names = within(screen.getByRole("radiogroup", { name: "Model provider" })).getAllByRole("radio").map((r) => r.querySelector("b")!.textContent);
-    expect(names).toEqual(["Ollama", "Anthropic", "Subscription bridge", "FreeLLMAPI", "Custom endpoint"]);
+    expect(names).toEqual(["Ollama", "Anthropic", "FreeLLMAPI", "Custom endpoint"]);
   });
 
   it("changing your mind replaces the model these steps set; it does not leave it behind as a fallback", async () => {

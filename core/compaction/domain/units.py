@@ -54,7 +54,7 @@ class Measured:
 
 
 def plausible(prompt: int, estimate: int) -> int:
-    """`prompt`, the provider's count of a request the loop estimated at `estimate`, read as no more than this request can be: twice the estimate and a bridge's harness prompt
+    """`prompt`, the provider's count of a request the loop estimated at `estimate`, read as no more than this request can be: twice the estimate and a gateway's harness prompt
     (`numbers.MEASURED_MAX_RATIO`, `MEASURED_SLACK`). A larger count is not one request's."""
     return min(prompt, MEASURED_MAX_RATIO * estimate + MEASURED_SLACK) if estimate > 0 else prompt
 

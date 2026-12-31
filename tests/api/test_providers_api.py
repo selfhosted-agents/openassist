@@ -192,7 +192,7 @@ def test_the_card_for_a_host_a_provider_already_points_at_does_not_call_it_unuse
 
 
 def test_the_card_compares_the_port_too_so_a_second_program_on_a_known_host_is_not_called_known(client, credentials_process, no_network, monkeypatch):
-    """The bridge and FreeLLMAPI both answer on host.docker.internal, on their own ports: a card for a new port on a host another provider uses is a new address."""
+    """A second local server and FreeLLMAPI both answer on host.docker.internal, on their own ports: a card for a new port on a host another provider uses is a new address."""
     _hostd_serving(monkeypatch, ["stub-large"])
 
     def why(slug, url):
@@ -203,10 +203,10 @@ def test_the_card_compares_the_port_too_so_a_second_program_on_a_known_host_is_n
     first, said = why("freellmapi", "http://host.docker.internal:3001/v1")
     assert said == "Questions would go to a host you haven't used"
     client.post(f"/api/v1/approvals/{first}/decide", json={"content_sha256": shown(client, first), "decision": "approve"}, headers=_auth())
-    same, said = why("bridge", "http://host.docker.internal:3001/v1")
+    same, said = why("custom", "http://host.docker.internal:3001/v1")
     assert said == "Another provider already points at this host", "control: the same host and port is known"
     client.post(f"/api/v1/approvals/{same}/decide", json={"decision": "deny"}, headers=_auth())
-    _, said = why("bridge", "http://host.docker.internal:8765/v1")
+    _, said = why("custom", "http://host.docker.internal:8765/v1")
     assert said == "Questions would go to a host you haven't used", "a second port on the same host is a new address"
     assert not no_network, f"this test dialled {no_network!r}"
 
@@ -238,7 +238,7 @@ def test_the_card_for_a_host_the_catalog_ships_for_another_provider_does_not_cal
     client.post(f"/api/v1/approvals/{moved}/decide", json={"content_sha256": shown(client, moved), "decision": "approve"}, headers=_auth())
     _, said = why("freellmapi", "https://api.openai.com/v1")
     assert said == "Questions would go to a host you haven't used", "OpenAI's approved address is other.example now, so api.openai.com is nobody's"
-    _, said = why("bridge", "https://other.example/v1")
+    _, said = why("anthropic", "https://other.example/v1")
     assert said == "Another provider already points at this host"
     assert not no_network, f"this test dialled {no_network!r}"
 
@@ -628,6 +628,22 @@ def test_forgetting_something_never_enrolled_is_not_an_error(client):
     resp = client.delete("/api/v1/providers/openai", headers=_auth())
     assert resp.status_code == 200
     assert resp.json()["note"] == "nothing was held for this provider"
+
+
+def test_an_endpoint_saved_under_a_slug_the_catalog_retired_lists_as_a_custom_endpoint_and_forgets_like_one(client, monkeypatch):
+    """The row `bridge` is no longer shipped. An install that saved an address under it sees it, with its key and its approval, as a Custom endpoint."""
+    assert "bridge" not in [r["slug"] for r in client.get("/api/v1/providers", headers=_auth()).json()["providers"]], "control: an install that saved none sees no such row"
+    hoststore.grant("bridge", "https://box.example:8443/v1", approval_id=7, by="test", free=True)
+    monkeypatch.setattr(hostd_mod, "providers_held", lambda **_kw: {"bridge": {"enrolled": True}})
+
+    row = _row(client, "bridge")
+    assert (row["name"], row["group"], row["wire"], row["base_url"], row["endpoint_source"], row["has_key"], row["state"]) == (
+        "Custom OpenAI-compatible endpoint (saved earlier)", "custom", "openai-compat", "https://box.example:8443/v1", "approved", True, "ready")
+    assert _row(client, "custom")["state"] == "needs-endpoint", "Custom itself is untouched"
+
+    gone = client.delete("/api/v1/providers/bridge", headers=_auth()).json()
+    assert gone["endpoint_forgotten"] is True
+    assert "bridge" not in [r["slug"] for r in client.get("/api/v1/providers", headers=_auth()).json()["providers"]]
 
 
 def test_every_row_carries_what_the_screen_groups_and_shapes_by(client):
