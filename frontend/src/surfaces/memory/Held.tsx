@@ -40,14 +40,10 @@ export function whyHeld(h: Pick<Held, "kind" | "lineage" | "posture">): string {
 /** Whether a Keep from here is something the product does: a promotion, a replacement, a write to a person or an imported line. */
 const judgeable = (h: Held) => h.kind === "supersede" || h.kind.startsWith("promote") || h.kind.startsWith("person ") || h.kind.startsWith("import ");
 
-/** How much of a fact a supersede's question quotes before it breaks off at a word: the old one by its start, the new one by its end, where the two differ. */
-const QUOTED = 40;
-const head = (text: string) => (text.length > QUOTED ? `${text.slice(0, QUOTED + 1).replace(/\s+\S*$/, "") || text.slice(0, QUOTED)} …` : text);
-const tail = (text: string) => (text.length > QUOTED ? `… ${text.slice(-(QUOTED + 1)).replace(/^\S*\s+/, "") || text.slice(-QUOTED)}` : text);
-
-/** What a row asks: a supersede reads "Replace “Mira's dentist is Dr. Hale …” with “… Dr. Park”?", anything else is the claim itself. */
+/** What a row asks: a supersede reads "Replace “Mira's dentist is Dr. Hale” with “Mira's dentist is now Dr. Park”?" with both facts whole, since a clipped one can
+ *  hide the very word that changed; anything else is the claim itself. Keep's accessible name carries the same question. */
 export const askOf = (h: Pick<Held, "kind" | "claim" | "by">): string =>
-  h.kind === "supersede" && h.by ? `Replace “${head(h.claim)}” with “${tail(h.by)}”?` : h.claim;
+  h.kind === "supersede" && h.by ? `Replace “${h.claim}” with “${h.by}”?` : h.claim;
 
 export default function HeldTab() {
   const { version, changed, say } = useMemory();

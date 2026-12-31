@@ -278,8 +278,9 @@ def _agreement(conn: sqlite3.Connection, memory: memory_types.MemoryService, zon
         nights = _nights(zone, begin)
         earlier = [line for b, e in nights[1:] for line, _ in _night(conn, memory, *parts, b, e)[0]]
         learned = sum(1 for line in [*ranked, *earlier] if line.kind in ("learned", "updated"))
-        wrong = conn.execute("SELECT COUNT(DISTINCT trace_id) FROM memory_writes WHERE actor = ? AND committed_ms >= ? AND audit_id NOT IN "
-                             "(SELECT reverts_audit_id FROM memory_writes WHERE reverts_audit_id IS NOT NULL)", (_WRONG_ACTOR, nights[-1][0])).fetchone()[0]
+        marks = conn.execute("SELECT audit_id, trace_id FROM memory_writes WHERE actor = ? AND committed_ms >= ?", (_WRONG_ACTOR, nights[-1][0])).fetchall()
+        taken_back = memory_reads.reverted_of(conn, [audit_id for audit_id, _ in marks])      # a committed undo, unless that was undone in turn
+        wrong = len({trace_id for audit_id, trace_id in marks if not taken_back[audit_id]})
         _AGREED[key] = {"days": AGREEMENT_DAYS, "learned": learned, "wrong": wrong} if learned else None
     return _AGREED[key]
 
@@ -299,8 +300,9 @@ def _night(conn: sqlite3.Connection, memory: memory_types.MemoryService, writes:
 
 
 def _asks_a_yes(held: memory_types.HeldClaim) -> bool:
-    """Whether Memory › Suggestions draws a Keep for it: a line built from outside is only ever discarded (`fromOutside` in `frontend/src/surfaces/memory/context.ts`)."""
-    return held.lineage != memory_types.LINEAGE_DERIVED or held.kind.startswith("person ")
+    """Whether Memory › Suggestions draws a Keep that works for it: a kind `pending.decide` keeps (`KEEPABLE_KINDS`), and not a line built from outside, which is only
+    ever discarded (`fromOutside` in `frontend/src/surfaces/memory/context.ts`)."""
+    return held.kind.startswith(memory_types.KEEPABLE_KINDS) and (held.lineage != memory_types.LINEAGE_DERIVED or held.kind.startswith("person "))
 
 
 def of_night(conn: sqlite3.Connection, zone: ZoneInfo, now: int, *, footer: bool = True) -> Night:

@@ -373,3 +373,30 @@ def test_the_footers_wrong_count_is_every_marked_wrong_act_on_any_line_and_an_un
     assert api.get(DIGEST, params={"tz": "UTC"}).json()["agreement"]["wrong"] == 2
     assert api.post(f"/api/v1/memory/changes/{wrote['trace_id']}/revert").status_code == 200
     assert api.get(DIGEST, params={"tz": "UTC"}).json()["agreement"]["wrong"] == 1
+
+
+def _wrong_marks(api) -> int:
+    return api.get(DIGEST, params={"tz": "UTC"}).json()["agreement"]["wrong"]
+
+
+def test_a_mark_wrong_stays_counted_when_the_undo_of_it_never_committed(api):
+    a_night(api)
+    wrote = act(api, lines(api)["learned:MEMORY.md"], "wrong").json()
+    assert api.post(f"/api/v1/memory/changes/{wrote['trace_id']}/revert").status_code == 200
+    assert _wrong_marks(api) == 0
+    api.conn.execute("UPDATE memory_writes SET committed_ms = NULL WHERE reverts_audit_id IS NOT NULL")
+    api.conn.commit()
+    digest._AGREED.clear()
+    assert _wrong_marks(api) == 1, "an undo that never committed took nothing back"
+
+
+def test_a_mark_wrong_counts_again_when_the_undo_of_it_was_itself_undone(api):
+    a_night(api)
+    wrote = act(api, lines(api)["learned:MEMORY.md"], "wrong").json()
+    assert api.post(f"/api/v1/memory/changes/{wrote['trace_id']}/revert").status_code == 200 and _wrong_marks(api) == 0
+    api.conn.executescript(
+        "CREATE TEMP TABLE redo AS SELECT * FROM memory_writes WHERE reverts_audit_id IS NOT NULL;"
+        "UPDATE redo SET reverts_audit_id = audit_id, audit_id = 'redo-' || audit_id;"      # a committed write that took each undo back
+        "INSERT INTO memory_writes SELECT * FROM redo;")
+    digest._AGREED.clear()
+    assert _wrong_marks(api) == 1, "the undo was undone, so the mark stands"

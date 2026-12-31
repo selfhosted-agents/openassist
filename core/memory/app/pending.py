@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from core.memory.adapters import folder
-from core.memory.domain import claimedit, claimid, claimtext, fate, lineage, memcap
+from core.memory.domain import claimedit, claimid, claimtext, fate, lineage, memcap, shapes
 from core.memory.adapters import safe_write as sw
 
 __all__ = ["CURATION_POSTURE", "IMPORT_KIND", "PENDING_HELD", "PERSON_KIND", "UNATTENDED_ACTOR", "Held", "decide", "held", "hold",
@@ -58,32 +58,28 @@ def hold(conn, *, kind: str, claim: str, day: str, source_path: str, trace_id: s
     if any(mark in source_path for mark in "—[]"):
         raise ValueError(f"{source_path!r} cannot name a held line's source: it holds an em dash or a label mark")
     source = lineage.stamp(f"curation, from {source_path}", label)
-    if kind == "supersede":
-        _replace_waiting(conn, claim, by, actor=actor, trace_id=trace_id)
     try:
         written = folder.append_line(
             conn, folder.PENDING_FILE, _line(kind, claim, by), f"{source}, {day}",
             heading="# Pending head changes\n\nAn unattended curate held these rather than "
                    f"writing MEMORY.md. Run `openassist memory curate {day}` to judge them "
                    "for real.",
-            actor=actor, trace_id=trace_id)
+            actor=actor, trace_id=trace_id, strikes=_waiting_for(claim, by) if kind == "supersede" else None)
     except sw.Diverged:
         return False
     return bool(written.audit_id)
 
 
-def _replace_waiting(conn, claim: str, by: str, *, actor: str, trace_id: str) -> None:
-    """A second hold of the same claim takes the place of the line waiting for it, so one claim is one yes: the waiting line goes unless it is this very one."""
+def _waiting_for(claim: str, by: str) -> Callable[[folder.Claim], str]:
+    """A second hold of the same claim takes the place of the line waiting for it, so one claim is one yes: `append_line`
+    strikes the waiting line in the same write as the new one, unless it is this very one."""
     line = " ".join(_line("supersede", claim, by).split()).replace("—", "-").casefold()
     said = " ".join(claim.split()).replace("—", "-").casefold()
-    for c in folder.claims(folder.PENDING_FILE):
+
+    def why(c: folder.Claim) -> str:
         kind, text = _split(c.text)
-        if c.struck or kind != "supersede" or text.casefold() != said or c.text.casefold() == line:
-            continue
-        try:
-            folder.supersede(conn, folder.PENDING_FILE, c.line_no, "replaced by a newer hold", actor=actor, trace_id=trace_id, expect=c.text)
-        except sw.Diverged:
-            continue
+        return "replaced by a newer hold" if kind == "supersede" and text.casefold() == said and c.text.casefold() != line else ""
+    return why
 
 
 def would_strike(*, day: str, judged: Callable[[str, str], bool]) -> list[str]:
@@ -217,7 +213,7 @@ def decide(conn, decisions: Sequence[dict], *, trace_id: str,
             raise NotHeld(f"line {d.get('line')} of {folder.PENDING_FILE} is not held")
         if d.get("decision") not in DECISIONS:
             raise ValueError(f"decision must be one of {', '.join(DECISIONS)}")
-        if d["decision"] == "keep" and not mine.kind.startswith(("promote", "supersede", PERSON_KIND, IMPORT_KIND)):
+        if d["decision"] == "keep" and not mine.kind.startswith(shapes.KEEPABLE_KINDS):
             raise ValueError(f"line {mine.line} is a {mine.kind}: judge it with "
                              f"`openassist memory curate {mine.day}`")
         if d["decision"] == "keep" and mine.kind.startswith(IMPORT_KIND) and mine.kind[len(IMPORT_KIND):] != mine.source_path:

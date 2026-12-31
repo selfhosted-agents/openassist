@@ -395,3 +395,17 @@ def test_a_held_line_built_from_outside_has_no_yes_and_is_not_counted(mem):
     curate_night(mem, {"promote": [promote(1, "Alice's flight lands on Friday", "Alice's flight lands on Friday")], "supersede": []}, attended=False)
     assert [h.lineage for h in memory_service(mem).held_claims()] == ["tainted-derived"]
     assert night(mem).held == 0
+
+
+def test_a_held_private_area_filing_has_no_keep_and_is_not_counted(mem):
+    """`pending.decide` keeps a promotion, a replacement, a person's line and an import: an `area <slug>` hold is judged by upkeep, so the footer must not ask for its yes."""
+    day_note("The mortgage is fixed", "The visa runs to 2028")
+    record_run(mem, "r1")
+    report = curate_mod.Curated(day=DAY)
+    curate_mod._hold_pending(mem, report, kind="area money", claim="The mortgage is fixed", day=DAY, source_path=folder.daily_path(DAY), trace_id="r1")
+    curate_mod._hold_pending(mem, report, kind="promote", claim="The visa runs to 2028", day=DAY, source_path=folder.daily_path(DAY), trace_id="r1")
+    builtin._write_decisions(mem, "r1", report.decisions)
+    clock_ran(mem, "r1")
+    held = {h.kind: h for h in memory_service(mem).held_claims()}
+    assert held["area money"].lineage != "tainted-derived", "an own-labelled hold, so the outside rule does not hide it"
+    assert night(mem).held == 1, "only the promotion has a Keep that works"

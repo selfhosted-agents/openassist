@@ -287,3 +287,46 @@ def test_a_second_run_holding_the_very_same_replacement_adds_nothing(mem):
     _hold_a_supersede(mem)
     _hold_a_supersede(mem, trace="c2")
     assert len(folder.claims(folder.PENDING_FILE)) == 1 and len(pending_mod.held()) == 1
+
+
+def test_a_replacing_hold_strikes_the_old_question_and_adds_the_new_one_in_one_write(mem, monkeypatch):
+    _hold_a_supersede(mem)
+    writes = []
+    real = folder._replace
+    monkeypatch.setattr(folder, "_replace", lambda *a, **k: writes.append(a[1]) or real(*a, **k))
+    other = "Mira's dentist is now Dr. Okafor"
+    landed = pending_mod.hold(mem, kind="supersede", claim=OLD, by=other, day=DAY, source_path=folder.daily_path(DAY), trace_id="c2")
+    assert landed is True and writes == [folder.PENDING_FILE]
+    assert [(c.struck, _split_by(c.text)) for c in folder.claims(folder.PENDING_FILE)] == [(True, NEW), (False, other)]
+
+
+def _split_by(text):
+    return text.rsplit("(replaced by: ", 1)[1].removesuffix(")")
+
+
+def test_a_replacing_hold_that_cannot_land_leaves_the_old_question_waiting(mem, monkeypatch):
+    """The strike and the new line are one write: a refused write used to leave the claim struck with no question in its place."""
+    _hold_a_supersede(mem)
+
+    other, real = "Mira's dentist is now Dr. Okafor", folder._replace
+
+    def refuse_the_new_question(*a, **k):
+        if other in a[2]:
+            raise sw.Diverged("lost the race", expected="a", found="b")
+        return real(*a, **k)
+
+    monkeypatch.setattr(folder, "_replace", refuse_the_new_question)
+    landed = pending_mod.hold(mem, kind="supersede", claim=OLD, by=other, day=DAY,
+                              source_path=folder.daily_path(DAY), trace_id="c2")
+    assert landed is False
+    (held,) = pending_mod.held()
+    assert (held.claim, held.by) == (OLD, NEW) and [c.struck for c in folder.claims(folder.PENDING_FILE)] == [False]
+
+
+def test_keep_is_for_the_kinds_decide_keeps_and_the_digest_counts_by_the_same_list(mem):
+    assert pending_mod.shapes.KEEPABLE_KINDS == ("promote", "supersede", pending_mod.PERSON_KIND, pending_mod.IMPORT_KIND)
+    folder.append_line(mem, folder.PENDING_FILE, "area money: The mortgage is fixed", f"curation, from {folder.daily_path(DAY)}, {DAY}",
+                       heading="# Pending head changes", actor="curation", trace_id="t1")
+    (held,) = pending_mod.held()
+    with pytest.raises(ValueError, match="judge it with"):
+        pending_mod.decide(mem, [{"line": held.line, "text": held.claim, "decision": "keep"}], trace_id="d1")

@@ -19,7 +19,7 @@ from core.memory.domain.shapes import (
     CurationSummary, HeldClaim, HeldDecided, Snapshot, RestorePlan, Restored, ImportReport,
     PrivateSpan, Embedded, NEW_FILE, NO_MODEL_EXTRACT, NO_MODEL_CURATE, MEMORY_FULL,
     RECIPE_REFUSED, CONNECTOR_ORIGIN, SOURCES_DIR, OUTSIDE_ROLE, MEMORY_FILE, PENDING_FILE,
-    PERSONA_FILE, DAILY_DIR, IMMUTABLE_KEYS, LINEAGE_OWN, LINEAGE_DERIVED,
+    PERSONA_FILE, DAILY_DIR, IMMUTABLE_KEYS, LINEAGE_OWN, LINEAGE_DERIVED, KEEPABLE_KINDS,
 )
 from core.memory.domain.cut import cut_on_line
 from core.memory.domain.asks import told as asks_told
@@ -39,7 +39,7 @@ __all__ = [
     "Snapshot", "RestorePlan", "Restored", "ImportReport", "PrivateSpan", "Embedded", "NEW_FILE",
     "NO_MODEL_EXTRACT", "NO_MODEL_CURATE", "MEMORY_FULL", "RECIPE_REFUSED",
     "CONNECTOR_ORIGIN", "SOURCES_DIR", "OUTSIDE_ROLE", "MEMORY_FILE", "PENDING_FILE",
-    "PERSONA_FILE", "DAILY_DIR", "IMMUTABLE_KEYS", "LINEAGE_OWN", "LINEAGE_DERIVED", "Asker",
+    "PERSONA_FILE", "DAILY_DIR", "IMMUTABLE_KEYS", "LINEAGE_OWN", "LINEAGE_DERIVED", "KEEPABLE_KINDS", "Asker",
     "MemoryService",
 ]
 
