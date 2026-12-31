@@ -275,7 +275,10 @@ else, a link included, is listed and left out. It refuses the whole folder, nami
 security, government ID, case number, card or passport shape, or nine digits in a row), or it holds more than
 `import_files` notes or one over `import_file_bytes`. Otherwise it snapshots first, then appends: a standing
 claim is left, a restatement (`area_restate_pct`) goes beside it as `- ⚠ <claim>` and is listed, and nothing is
-struck, rewritten or deleted. Every imported claim's source opens `[imported]`; day notes merge by date. All
+struck, rewritten or deleted. Every imported claim's source opens `[imported]`; day notes merge by date. A line that
+reads like an order (`domain/instruction.py`, a heuristic) is held in `PENDING-HEAD.md` as an `import` line instead of
+written, listed in the preview by `file:line`, and filed back, still `[imported]`, only when the owner keeps it. The
+banner of a turn's block says an `[imported]` line is unconfirmed and never the owner's instruction. All
 writes go through the writer as `owner:import <snapshot>` under one trace id, so
 `openassist memory revert <trace>` or `openassist memory restore <snapshot> --yes` undoes it. It prints counts
 per layer, the conflicts, what rides every turn, and with `questions.json` the recall bench. `--dry-run` writes

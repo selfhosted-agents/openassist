@@ -30,7 +30,7 @@ from core.memory.adapters import writes as writes_mod
 __all__ = ["MEMORY_FILE", "INDEX_FILE", "PERSONA_FILE", "PENDING_FILE", "DAILY_DIR", "PEOPLE_DIR",
            "MEMORY_WRITERS", "APPEND_ATTEMPTS", "Claim", "Written", "SensitiveClaim",
            "MemoryFileRefused", "today", "is_day", "is_real_day", "daily_path", "person_path",
-           "file_stem", "person_file", "canonical", "tag", "read", "tree", "claims", "write",
+           "file_stem", "person_file", "heading_of", "canonical", "tag", "read", "tree", "claims", "write",
            "append_claim", "append_line", "supersede",
            "find_claims", "is_struck", "delete", "move", "plain_note_refusal", "verb_path",
            "MoveIncomplete"]
@@ -175,6 +175,11 @@ def _entry(base, path) -> dict:
 
 def is_struck(line: str) -> bool:
     return bool(_STRUCK.match(line.strip()))
+
+
+def heading_of(rel: str) -> str:
+    """The heading a note opens with when a claim is the first thing written to it: `MEMORY.md`'s own, else its file stem."""
+    return MEMORY_HEADING if rel == MEMORY_FILE else f"# {rel.rsplit('/', 1)[-1][:-3]}"
 
 
 def claims(path: str, text: str | None = None) -> list[Claim]:

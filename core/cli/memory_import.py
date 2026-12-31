@@ -73,7 +73,7 @@ def unpack(stream, dest: Path, *, max_files: int, max_bytes: int) -> None:
 
 
 def render(report: memory_types.ImportReport, source: str) -> list[str]:
-    """The report as lines: what was done, per layer, the conflicts, what rides every turn, the bench."""
+    """The report as lines: what was done, per layer, the conflicts, the held lines, what rides every turn, the bench."""
     verb = "imported" if report.applied else "would import (dry run, nothing written)"
     lines = [f"{verb} {source}"]
     if report.snapshot:
@@ -82,12 +82,17 @@ def render(report: memory_types.ImportReport, source: str) -> list[str]:
                      f"{report.trace_id}` undoes the writes")
     for layer, row in report.layers.items():
         lines.append(f"  {layer:<7} {row['files']} file(s): {row['added']} added, "
+                     f"{row['held']} held, "
                      f"{row['present']} already there, {row['conflicts']} conflict(s), "
                      f"{row['skipped']} struck line(s) left out")
     for line in report.conflicts:
         lines.append(f"  conflict {line}")
     if report.conflicts_more:
         lines.append(f"  ... and {report.conflicts_more} more conflict(s), each marked in its note")
+    if report.held:
+        lines.append(f"  held {len(report.held)} line(s) that read like instructions: not imported, "
+                     "they wait under Suggestions until you Keep each one")
+        lines += [f"    held {line}" for line in report.held]
     lines += [f"  left out {line}" for line in report.skipped]
     if report.head_note:
         lines.append(f"  {report.head_note}")

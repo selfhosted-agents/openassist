@@ -5,6 +5,6 @@ is a named line in the layers contract in `pyproject.toml`. Strictly typed and l
 """
 
 __all__ = [
-    "asks", "caps", "changes", "claimedit", "claimid", "claimtext", "claimview", "cut", "fate", "fts", "lineage", "memcap",
+    "asks", "caps", "changes", "claimedit", "claimid", "claimtext", "claimview", "cut", "fate", "fts", "instruction", "lineage", "memcap",
     "oneoff", "origins", "ownerfacts", "personfile", "recall_score", "secondperson", "shapes", "when",
 ]

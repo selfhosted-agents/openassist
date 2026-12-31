@@ -276,6 +276,7 @@ class ImportReport:
     conflicts_more: int = 0
     skipped: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
+    held: list[str] = field(default_factory=list)
     head_bytes: int = 0
     head_cap: int = 0
     registry_lines: int = 0
