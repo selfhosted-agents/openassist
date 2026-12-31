@@ -64,7 +64,7 @@
       }
     },
     "verbs": {
-      "description": "By tool, what the mark and the chat say while it runs, in the owner's words (\"Searching your mail\"): 3 to 40 letters, digits, spaces, hyphens and apostrophes, a capital first. The reader also refuses a first word that does not end in -ing, and a tool the block seals to write or send said to read (Reading, Searching, Looking, Checking, Listing, Finding). Not checked.",
+      "description": "By tool, what the mark and the chat say while it runs, in the owner's words (\"Searching your mail\"): 3 to 40 letters, digits, spaces, hyphens and apostrophes, a capital first. The reader also refuses a first word that does not end in -ing, and a tool the block does not seal to read (none counts as a write) said to read (Reading, Searching, Looking, Checking, Listing, Finding). Not checked.",
       "type": "object",
       "propertyNames": {
         "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"

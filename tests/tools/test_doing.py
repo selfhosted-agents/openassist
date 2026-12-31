@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from core.agent.loop import frames
+from core.plugins.adapters import checked, policystore
 from core.types import Event
 from core.tools import doing
 from tests.plugins import widgets
@@ -36,8 +37,36 @@ def test_a_built_in_has_no_verb_and_a_removed_connectors_old_span_still_says_usi
 def test_an_edit_to_the_list_is_read_at_the_next_call(world):  # noqa: F811
     listed(world)
     assert doing.doing("mcp__widgets__create_issue") == VERB
-    world.list_plugins({**widgets.entry_dict(), "verbs": {"create_issue": "Opening an issue"}})
-    assert doing.doing("mcp__widgets__create_issue") == "Opening an issue"
+    world.list_plugins({**widgets.entry_dict(), "verbs": {"create_issue": "Raising an issue"}})
+    assert doing.doing("mcp__widgets__create_issue") == "Raising an issue"
+
+
+def test_the_words_are_read_once_until_a_file_changes(world, monkeypatch):  # noqa: F811
+    listed(world)
+    reads = []
+    for module, name in ((policystore.PolicyStore, "spec"), (checked, "load")):
+        original = getattr(module, name)
+        monkeypatch.setattr(module, name, lambda *a, _name=name, _original=original, **k: (reads.append(_name), _original(*a, **k))[1])
+    assert [doing.doing("mcp__widgets__create_issue") for _ in range(5)] == [VERB] * 5
+    assert sorted(set(reads)) == ["load", "spec"] and len(reads) == 2
+    world.list_plugins({**widgets.entry_dict(), "verbs": {"create_issue": "Raising an issue"}})
+    assert doing.doing("mcp__widgets__create_issue") == "Raising an issue" and len(reads) == 4
+
+
+def test_words_that_cannot_be_read_never_break_a_turn_and_say_using_its_title(world, monkeypatch):  # noqa: F811
+    listed(world)
+    assert doing.doing("mcp__widgets__create_issue") == VERB
+
+    def broken(*_args, **_kwargs):
+        raise FileNotFoundError("a file went between the listing and the read")
+
+    monkeypatch.setattr(checked, "path", broken)
+    assert doing.doing("mcp__widgets__create_issue") == "Using Widgets"
+    monkeypatch.undo()
+    monkeypatch.setattr(policystore.PolicyStore, "spec", broken)
+    doing._said.cache_clear()
+    assert doing.doing("mcp__widgets__create_issue") == "Using Widgets"
+    assert doing.doing("web_fetch") is None
 
 
 def test_the_started_frame_the_live_span_and_the_stored_step_carry_the_same_words(world):  # noqa: F811

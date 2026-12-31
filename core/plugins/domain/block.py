@@ -49,7 +49,7 @@ BLURB = r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,160}"
 NOTE = r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,320}"
 #: A tool's verb for the mark and the chat's live line, as the owner reads it ("Searching your mail"): 3 to 40 letters, digits, spaces, hyphens and apostrophes, a capital first. The reader also needs its first word to end "ing".
 VERB = r"[A-Z][A-Za-z0-9' -]{2,39}"
-#: The words that say a tool reads: the verb of a tool that writes or sends never uses one, so the mark never says a send is a look.
+#: The words that say a tool reads: only the verb of a tool the block seals to read uses one (a tool with no direction counts as a write), so the mark never says a change is a look.
 READING = ("Reading", "Searching", "Looking", "Checking", "Listing", "Finding")
 #: An example ask the installed plugin's card shows: one plain line of 1 to 100 characters, and one or two of them.
 EXAMPLE = r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,100}"
@@ -272,7 +272,7 @@ def _notes(raw: object, tools: set[str]) -> tuple[tuple[str, str], ...]:
 
 
 def _verbs(raw: object, directions: Mapping[str, Direction | None]) -> tuple[tuple[str, str], ...]:
-    """The entry's verbs by tool; a verb for a tool the block does not name is refused, and so is one that says a tool reads when the block seals it to write or send."""
+    """The entry's verbs by tool; a verb for a tool the block does not name is refused, and so is one that says a tool reads when the block does not seal it to read (no direction counts as a write)."""
     if not isinstance(raw, dict):
         raise ValueError("entry.verbs: not an object")
     if stray := sorted(set(raw) - set(directions)):
@@ -281,8 +281,8 @@ def _verbs(raw: object, directions: Mapping[str, Direction | None]) -> tuple[tup
     if unfinished := [tool for tool, line in found if not line.split(" ")[0].endswith("ing")]:
         raise ValueError(f"entry.verbs.{unfinished[0]}: its first word does not end in -ing")
     reading = {word.casefold() for word in READING}
-    if lying := [tool for tool, line in found if directions[tool] in PACKAGE_DIRECTIONS and reading & {word.casefold() for word in line.split()}]:
-        raise ValueError(f"entry.verbs.{lying[0]}: a tool that changes something is never said to read")
+    if lying := [tool for tool, line in found if directions[tool] is not Direction.READ and reading & {word.casefold() for word in line.split()}]:
+        raise ValueError(f"entry.verbs.{lying[0]}: only a tool sealed to read is said to read")
     return found
 
 

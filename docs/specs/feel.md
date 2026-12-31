@@ -189,7 +189,7 @@ mark, the pill or the panel (#123).
 **Checked list only (here).** The mark is the product's own chrome, so its words are reviewed text: a connector off the
 checked list gets row 3. `block.parse_entry` checks `verbs` as it checks `notes`: a tool the block names, 3 to 40
 characters of letters, digits, spaces, hyphens and apostrophes, a capital first, the first word ending "-ing", and no
-reading word (Reading, Searching, Looking, Checking, Listing, Finding) for a `write` or `send` tool.
+reading word (Reading, Searching, Looking, Checking, Listing, Finding) for a tool not sealed to `read` (no direction counts as a write).
 
 **Resolved on the server.** `tool_started` and every tool `span` gain an optional `doing` (rows 1 and 3), live and on
 the stored trace, read from the checked list and never stored; `TURN_CONTRACT` is unchanged. The browser adds rows 2 and 4. The chat's live line uses the
