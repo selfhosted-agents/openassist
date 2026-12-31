@@ -39,6 +39,7 @@ from core.agent.dispatch import DispatchMixin
 from core.agent.events import EventsMixin
 from core.agent.resume import ResumeMixin
 from core.agent import parallel as loopreads
+from core.agent import repeats as repeats_mod
 from core.agent import budget as budget_mod
 from core.compaction.domain import numbers as compaction_numbers
 from core.compaction.domain import units as compaction_units
@@ -157,6 +158,8 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
         self.pending_approval: dict | None = None
         # Call signatures the critic challenged this run: one objection each; a repeat goes to the owner's card.
         self._challenged: dict[str, str] = {}
+        # The refusals this turn has met, by tool and rule, and the tools it no longer offers (`core.agent.repeats`).
+        self._refusals = repeats_mod.Refusals()
         self._ran: list[tuple[str, dict, str]] = []
         self._written: list[markup.Cleaned] = []
         # Set on a resume: the approved call, run before the model is asked anything.
@@ -655,13 +658,15 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
             # decides before anything runs. On a pause or denial the loop below carries on with the decisions
             # taken, so `authorize` runs once per call.
             decided: dict[str, object] = {}
-            ready = self._gate_the_group(result.tool_calls, task, ctx, workdir, into=decided)
+            # A TOOL THE REPEAT CAP WITHDREW is in no group: the loop below refuses it without asking the gate (`repeats`), so no read runs for it here.
+            together = [call for call in result.tool_calls if not self._refusals.withdrawn(call.name)]
+            ready = self._gate_the_group(together, task, ctx, workdir, into=decided)
             done = (self._run_together(ready, task, ctx, workdir, caps, decided)
                     if ready else {})
             # A turn of web reads runs side by side, each decided as performed; emitted in the model's order.
             if not ready:
                 loopreads.fetch_together(
-                    result.tool_calls, task, ctx, workdir, conn=self.conn, into=decided, done=done,
+                    together, task, ctx, workdir, conn=self.conn, into=decided, done=done,
                     wall=self._wall_left(caps), conversation=self._conversation_of(ctx.trace_id),
                     offered=self.offered, unattended=self.unattended, influenced_by=self.influenced_by)
 

@@ -23,6 +23,8 @@ export type AuditLine = {
   plain?: string | null;
   /** The namespace the call ran in, and the hash of the line before it in the gateway's chain. */
   ns?: string | null; prev?: string | null;
+  /** A line the console wrote from its own ledger (`GET /events?refused=1`), not the gateway: a call the chat calls "Refused" that the gateway has no refusal of (`Log.refusedBeforeTheGate`). */
+  fromEvents?: true;
 };
 export type Audit = { lines?: AuditLine[]; total?: number; truncated?: boolean; note?: string };
 export type Run = {
@@ -113,12 +115,56 @@ function askedBy(card: Approval | undefined, spend: AuditLine | undefined): { ta
   return { tag: { words: as?.words ?? "decided", tone: as?.tone === "stop" ? "stop" : "neutral" }, ran: Boolean(as && !as.closed && as.tone !== "stop") || Boolean(spend) };
 }
 
-export function deriveCalls({ lines, cards, runs, show }: {
+/** Records found by the call they name, its trace and its span. A provider's call ids repeat across traces ("toolu_01…", a scripted "c1"), so a card or a paid allow of another trace never settles this
+ *  one's call. A record with no trace (an older audit line) names its span for any trace, and a call with no trace meets any record of that span. */
+type Index<T> = { get(trace: string | null | undefined, span: string | null | undefined): T | undefined };
+function indexed<T>(entries: Iterable<readonly [string | null | undefined, string | null | undefined, T]>): Index<T> {
+  const exact = new Map<string, T>();
+  const anyTrace = new Map<string, T>();
+  for (const [trace, span, value] of entries) {
+    if (!span) continue;
+    exact.set(`${trace ?? ""}\u0000${span}`, value);
+    if (!anyTrace.has(span)) anyTrace.set(span, value);
+  }
+  return { get: (trace, span) => (!span ? undefined : exact.get(`${trace ?? ""}\u0000${span}`) ?? (trace ? exact.get(`\u0000${span}`) : anyTrace.get(span))) };
+}
+
+/** The ids a gateway line may name a call by. */
+const idsOf = (line: AuditLine): string[] => [line.span_id, line.tool_use_id].filter((id): id is string => Boolean(id));
+const namesOf = (lines: readonly AuditLine[]): Index<true> => indexed(lines.flatMap((line) => idsOf(line).map((id) => [line.trace_id, id, true as const] as const)));
+const names = (index: Index<true>, line: AuditLine): boolean => idsOf(line).some((id) => index.get(line.trace_id, id));
+
+/** THE CONSOLE'S OWN REFUSALS (`fromEvents`) AND THE GATEWAY'S LINES FOR THE SAME CALL. A call the gateway refused, or whose card the owner answered, is shown once, by the gateway's line. A call the gateway
+ *  wrote only a `need_approval` line for, which no card answers, is one the loop refused instead of asking (nobody to ask, the memory door) or the reviewer sent back: the console's line is the one that says
+ *  so, and it takes the gateway's "asked" row's place. A refusal the console recorded AFTER the owner let the call go (on a resume the loop refuses what a tap had allowed: `core/agent/resume.py`) is the
+ *  later word and the one that stands: it takes the place of the card's row and the paid allow, and an owner's own "no" is never overwritten. */
+function withTheConsolesRefusals(lines: AuditLine[], cards: Approval[]): AuditLine[] {
+  const own = lines.filter((line) => line.fromEvents);
+  if (!own.length) return lines;
+  const cardOf = indexed(cards.map((card) => [card.trace_id, card.span_id, card] as const));
+  const gateway = lines.filter((line) => !line.fromEvents);
+  const paid = indexed(gateway.filter((l) => l.decision === "allow" && l.approval_id).map((l) => [l.trace_id, spanOf(l), l] as const));
+  const loose = (line: AuditLine) => line.decision === "need_approval" && !cardOf.get(line.trace_id, spanOf(line)) && !paid.get(line.trace_id, spanOf(line));
+  const after = namesOf(own.filter((line) => {
+    const card = cardOf.get(line.trace_id, line.span_id);
+    const spend = paid.get(line.trace_id, line.span_id);
+    const letGo = Math.max(Number(card?.decided_at ?? 0), Number(spend?.ts_ms ?? 0));
+    return letGo > 0 && askedBy(card, spend).ran === true && Number(line.ts_ms ?? 0) > letGo;
+  }));
+  const kept = gateway.filter((line) => !((line.decision === "need_approval" || (line.decision === "allow" && line.approval_id)) && names(after, line)));
+  const settled = namesOf(kept.filter((line) => !loose(line)));
+  const added = own.filter((line) => !names(settled, line));
+  const replaced = namesOf(added);
+  return [...kept.filter((line) => !(loose(line) && names(replaced, line))), ...added];
+}
+
+export function deriveCalls({ lines: given, cards, runs, show }: {
   lines: AuditLine[]; cards: Approval[]; runs: Run[]; show: Show;
 }): Call[] {
-  const held = new Set(lines.filter((l) => l.decision === "need_approval").map(spanOf));
-  const spent = new Map(lines.filter((l) => l.decision === "allow" && l.approval_id).map((l) => [spanOf(l), l]));
-  const cardOf = new Map(cards.filter((c) => c.span_id).map((c) => [c.span_id, c]));
+  const lines = withTheConsolesRefusals(given, cards);
+  const held = indexed(lines.filter((l) => l.decision === "need_approval").map((l) => [l.trace_id, spanOf(l), true as const] as const));
+  const spent = indexed(lines.filter((l) => l.decision === "allow" && l.approval_id).map((l) => [l.trace_id, spanOf(l), l] as const));
+  const cardOf = indexed(cards.map((c) => [c.trace_id, c.span_id, c] as const));
   const turnOf = new Map(runs.map((r) => [r.trace_id, r.job ? taskTitle(r.job) : firstLine(r.raw_prompt || r.task, 48)]));
   const jobOf = new Map(runs.filter((r) => r.job).map((r) => [r.trace_id, r.job]));
   const calls: Call[] = [];
@@ -127,17 +173,17 @@ export function deriveCalls({ lines, cards, runs, show }: {
     const wire = line.tool || line.host?.trim() || "a call";
     const [, plugin = null, tool = wire] = /^mcp__([a-z0-9-]+)__(.+)$/.exec(wire) ?? [];
     const span = spanOf(line);
-    const card = span ? cardOf.get(span) : undefined;
+    const card = cardOf.get(line.trace_id, span);
     let kind: Call["kind"];
     let tag: Tag;
     let ran: boolean | null = false;
     let note = "";
     if (line.decision === "need_approval") {
       kind = "asked";
-      ({ tag, ran } = askedBy(card, span ? spent.get(span) : undefined));
+      ({ tag, ran } = askedBy(card, spent.get(line.trace_id, span)));
       note = firstLine(card?.preview?.action ? cardHeadline(card.preview.action, card.preview.tool || line.tool) : line.input_digest, 72);
     } else if (line.decision === "allow") {
-      if (span && held.has(span)) return;
+      if (held.get(line.trace_id, span)) return;
       kind = line.approval_id ? "asked" : "allowed";
       tag = line.approval_id ? spendTag(line) : { words: "allowed", tone: "neutral" };
       ran = true;

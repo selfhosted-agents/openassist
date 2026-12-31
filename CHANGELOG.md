@@ -42,10 +42,15 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   and the setup test line says whether the tool test passed before "Chat is ready."
 
 ### Fixed
+- The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC
+  follow; a time you set stays), Tasks says "your time zone", the footer counts what the card counts, a close hides only
+  the lines it saw, area filings appear as Learned or Updated with Undo, and a held replacement asks "Replace … with …?"
+  with a Keep. Run now on the curate task updates Memory › Changes; Today's card shows only the nightly run.
 - A restore names the step that failed and prints its phases. A slow service no longer ends it as "the extraction failed" before the
   search index is rebuilt: the index is rebuilt whenever the files came back, and if it cannot be, the exact command is printed. An
   update that finds nothing newer no longer replaces the rollback target, and a rollback restores the images the update started from
   (kept by ID beside the install), so a second install on the same Docker engine cannot take them.
+- An answer no longer reads as success when its tools did not run. A turn whose calls were all refused or failed says "None of the steps ran: 5 refused, 1 failed" above the answer, and a request to open a page that opened none says "No page was opened in this turn". A Refused row gives its reason in plain words, a tool refused three times for the same reason is not offered again in that turn, and every refused call is listed under Activity › Refused.
 
 ## [0.2.1] - 2026-12-31
 

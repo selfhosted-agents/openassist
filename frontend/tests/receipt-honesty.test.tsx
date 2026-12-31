@@ -7,6 +7,7 @@
  * 4  a call that left through a router on this machine names who answered behind it, never Docker's alias for the Mac.
  * 5  the strip's "Used N tools" is the receipt's count of calls.
  * 6  a "[n]" with no source behind it is not drawn once the sources have been read.
+ * 7  a message that asks for a page, in a turn where no web_fetch, web_search or page-loading Browser call succeeded, says "No page was opened in this turn." (#138).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,6 +22,7 @@ vi.mock("../src/kernel/lib/api", async (real) => ({ ...(await real<object>()), a
 import type { SpanFrame, TraceStep } from "../src/contract/wire";
 import { leftWords, vendorOf } from "../src/surfaces/chat/Endpoint";
 import { claimsChange, claimsSearch, claimsWrite, isReadCall, NO_SEARCH_RAN, NO_TOOL_CALLED, NO_TOOL_RAN, NoToolRan, noToolLine, ONLY_READS_RAN, printsCommand, showsNoToolRan } from "../src/surfaces/chat/NoToolRan";
+import { asksForAPage, NO_PAGE_OPENED, NoneRan, noPageLine } from "../src/surfaces/chat/NoneRan";
 import { Receipt } from "../src/surfaces/chat/Receipt";
 import { Timeline } from "../src/surfaces/chat/Timeline";
 import { priceWord, receiptOf } from "../src/surfaces/chat/receiptFacts";
@@ -437,5 +439,69 @@ describe("a citation mark with no source behind it", () => {
     mocks.api.mockImplementation(() => new Promise(() => {}));
     const { container } = render(<MemoryRouter><CitedAnswer source="The write was denied [1]." traceId="t1" /></MemoryRouter>);
     expect(container.textContent).toBe("The write was denied [1].");
+  });
+});
+
+/* ------------------------------------------------------------------------------------------------------ 7 */
+
+describe("a message that asks for a page, in a turn that opened none", () => {
+  const ASKED = "Open https://example.org/pricing and tell me the heading.";
+
+  it("says no page was opened when the turn made no call at all, whatever heading the answer invented", () => {
+    expect(noPageLine(ASKED, [model()])).toBe(NO_PAGE_OPENED);
+    render(<NoneRan message={ASKED} rows={[model()]} />);
+    expect(screen.getByTestId("no-page").textContent).toBe("No page was opened in this turn.");
+    expect(screen.getByTestId("no-page").className).not.toMatch(/text-stop|text-signal|bg-/);
+  });
+
+  it.each([
+    "Open https://example.org/pricing", "fetch http://example.org/a", "Browse to www.example.org for me", "what is on example.org?", "open the page about pricing", "Can you BROWSE the docs",
+    "fetch the latest release notes",
+  ])("asks for a page: %s", (said) => {
+    expect(asksForAPage(said)).toBe(true);
+    expect(noPageLine(said, [model()])).toBe(NO_PAGE_OPENED);
+  });
+
+  it.each(["What is twelve times thirteen?", "Summarise notes.md", "Read todo.txt in /mnt/projects", "Is the door ajar?", "", undefined])(
+    "asks for no page: %s", (said) => {
+      expect(asksForAPage(said)).toBe(false);
+      expect(noPageLine(said, [model()])).toBeNull();
+    });
+
+  it("is quiet once a page was fetched, a search ran or a page-loading Browser call succeeded", () => {
+    for (const call of [tool("c1", "web_fetch"), tool("c2", "web_search"), tool("c3", "mcp__browser__browser_navigate"), tool("c4", "mcp__browser__browser_snapshot")]) {
+      expect(noPageLine(ASKED, [model(), call]), String(call.tool)).toBeNull();
+    }
+  });
+
+  it("still says it when the only page-loading calls were refused, failed or are waiting on a card, or when only housekeeping and other tools ran", () => {
+    for (const call of [tool("c1", "web_fetch", { allowed: 0, status: "denied" }), tool("c2", "mcp__browser__browser_navigate", { status: "error" }),
+      tool("c3", "web_fetch", { allowed: 0, status: "needs_approval" }), tool("c4", "mcp__browser__browser_navigate", { allowed: 0, status: "parked" }),
+      tool("c5", "mcp__browser__browser_close"), tool("c6", "mcp__browser__browser_tabs"), tool("c7", "memory_search"), tool("c8", "mcp__filesystem__read_text_file")]) {
+      expect(noPageLine(ASKED, [model(), call]), String(call.tool)).toBe(NO_PAGE_OPENED);
+    }
+  });
+
+  it("does not count a Browser call that loads or reads no page: a failed navigate beside a successful hover opened nothing", () => {
+    const failedNavigate = tool("c1", "mcp__browser__browser_navigate", { status: "error" });
+    for (const other of ["browser_hover", "browser_drag", "browser_select_option", "browser_handle_dialog", "browser_wait_for", "browser_console_messages"]) {
+      expect(noPageLine(ASKED, [model(), failedNavigate, tool("c2", `mcp__browser__${other}`)]), other).toBe(NO_PAGE_OPENED);
+    }
+    for (const reads of ["browser_navigate", "browser_navigate_back", "browser_snapshot", "browser_take_screenshot", "browser_find", "browser_click"]) {
+      expect(noPageLine(ASKED, [model(), failedNavigate, tool("c2", `mcp__browser__${reads}`)]), reads).toBeNull();
+    }
+  });
+
+  it("gives way to the line about steps that did not run: one line at most", () => {
+    render(<NoneRan message={ASKED} rows={[model(), tool("c1", "mcp__browser__browser_navigate", { allowed: 0, status: "denied" })]} />);
+    expect(screen.queryByTestId("no-page")).toBeNull();
+    expect(screen.getByTestId("none-ran").textContent).toBe("None of the steps ran: 1 refused. This answer did not come from them.");
+  });
+
+  it("is not drawn at all for a turn that opened its page, or a message that asked for none", () => {
+    const { container, rerender } = render(<NoneRan message={ASKED} rows={[model(), tool("c1", "web_fetch")]} />);
+    expect(container.textContent).toBe("");
+    rerender(<NoneRan message="Hello there" rows={[model()]} />);
+    expect(container.textContent).toBe("");
   });
 });

@@ -18,8 +18,8 @@ export type MemoryCtx = {
 
 export const useMemory = () => useOutletContext<MemoryCtx>();
 
-/** `GET /memory/pending`: the live held lines. `lineage` is the label a keep would write. */
-export type Held = { line: number; kind: string; claim: string; source_path: string; day: string; lineage: string; posture: string };
+/** `GET /memory/pending`: the live held lines. `lineage` is the label a keep would write; `by` is a held supersede's newer claim (its `claim` is the line it would replace). */
+export type Held = { line: number; kind: string; claim: string; source_path: string; day: string; lineage: string; posture: string; by?: string };
 export type HeldRead = { path: string; count: number; held: Held[] };
 
 /** An upkeep guess built from something read outside: never kept on its own, so it is not one to check, and Suggestions' count leaves it out. A chat's held

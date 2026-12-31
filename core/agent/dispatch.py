@@ -16,6 +16,7 @@ from core.compaction.domain import inline as inline_mod
 from core.compaction.domain import numbers as compaction_numbers
 from core.agent import gate as loopgate
 from core.agent import reads as reads_mod
+from core.agent import repeats as repeats_mod
 from core.agent import sameturn
 from core.agent import toolbox as tools_mod
 from core.agent.messages import NOT_RUN_STEERED
@@ -176,6 +177,13 @@ class DispatchMixin:
                 self._turn_ended = True
                 return
 
+            # A TOOL REFUSED `repeats.CAP` TIMES FOR THE SAME REASON IN THIS TURN is not offered again: a call to it anyway is refused here, the gate not asked, and the model is told to say what it could not do.
+            if not ran and self._refusals.withdrawn(call.name):
+                told = repeats_mod.still_withdrawn(call.name)
+                yield self._tool_event(call, task, ctx, turn_span, call_began, allowed=0, status="denied", says=told)
+                self._append(_tool_message(call, told))
+                continue
+
             # A held-back plugin tool is loaded; when its arguments do not fit the schema loaded, nothing runs. Its row is no
             # decided call (`allowed` NULL); the sentinel decides the repeat.
             refused_early = loopgate.not_offered(call.name, self.offered) or loopgate.narrowed(ctx.trace_id, call.name, self.offered)
@@ -215,11 +223,12 @@ class DispatchMixin:
                     and (self.heavy or decision.rule not in mode_mod.OWN_RULES)):
                 # Belt to the gateway's brace: an older gateway ignores `unattended`, and version skew is
                 # normal after a release. A mode's own card (`OWN_RULES`) is excluded, except for a Heavy helper, which never asks.
-                told = (f"Refused [{HELPER_NEVER_ASKS}]: this would ask [{decision.rule}]: {decision.reason} Not available in Heavy, whose "
+                told = self._counted(call, decision.rule, (
+                        f"Refused [{HELPER_NEVER_ASKS}]: this would ask [{decision.rule}]: {decision.reason} Not available in Heavy, whose "
                         f"helpers never ask. Say in your report what you could not do; the main chat can do it." if self.heavy else
                         f"Refused [{decision.rule}]: {decision.reason} Nobody is awake to "
                         f"be asked, so this did not happen. Carry on without it and say "
-                        f"at the end what you could not do.")
+                        f"at the end what you could not do."))
                 yield self._tool_event(call, task, ctx, turn_span, call_began,
                                        allowed=0, status="denied", says=told)
                 self._append(_tool_message(call, told))
@@ -229,6 +238,7 @@ class DispatchMixin:
                     call.name, call.arguments, self.conn, ctx.trace_id, call.id,
                     getattr(decision, "posture", None))):
                 # A memory edit the door would refuse is never shown as a card.
+                told = self._counted(call, "memory-door", told)
                 yield self._tool_event(call, task, ctx, turn_span, call_began,
                                        allowed=0, status="denied", says=told)
                 self._append(_tool_message(call, told))
@@ -259,6 +269,8 @@ class DispatchMixin:
                                 f"{verdict.reason} Revise your approach — or, if the "
                                 f"call is right as written, issue it again unchanged "
                                 f"and it will go to the user for approval.")
+                        # A model that changes one argument each time is never "again unchanged": the challenges of one tool count together.
+                        told = self._counted(call, "reviewer", told)
                         yield self._tool_event(call, task, ctx, turn_span, call_began,
                                                allowed=0, status="challenged", says=told)
                         self._append(_tool_message(call, told))
@@ -300,7 +312,7 @@ class DispatchMixin:
                 continue
 
             if not decision.allowed:
-                told = f"Denied by policy [{decision.rule}]: {decision.reason}"
+                told = self._counted(call, decision.rule, f"Denied by policy [{decision.rule}]: {decision.reason}")
                 # A WRITE TO A READ-ONLY FOLDER keeps its reason (`gate._OnFolders.failure`): the console draws the owner's "Allow changes" notice from it.
                 yield self._tool_event(call, task, ctx, turn_span, call_began,
                                        allowed=0, status="denied", says=told, reason=getattr(decision, "failure", None))
@@ -397,6 +409,10 @@ class DispatchMixin:
                 for event in over:
                     yield event
                 return
+
+    def _counted(self, call, rule: str, told: str) -> str:
+        """`told`, a refusal's words, and when this is the refusal that reaches the cap (`repeats.CAP` for one tool and rule in a turn) what the model must do now: the tool is no longer offered."""
+        return told + repeats_mod.said_at_cap(call.name) if self._refusals.note(call.name, rule) else told
 
     def _shown_as_ran(self, call, task, ctx, turn_span, began, result):
         """The event and tool message for a call the group already ran, told to the sentinel before the model sees it."""

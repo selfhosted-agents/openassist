@@ -101,6 +101,10 @@ export function whenWords(job: Job): string {
   return `Every day${at}`;
 }
 
+/** A system row's schedule with its zone, "Every day at 03:00 · your time zone": the list says the zone the task's own page names, so the two agree. An interval has none. */
+export const whenInZone = (job: Job): string =>
+  job.every === "interval" || !job.at ? whenWords(job) : `${whenWords(job)} · ${!job.tz || job.tz === "owner" ? "your time zone" : job.tz}`;
+
 /** Where a task's output shows up, in words; a task that lists nowhere is in History only, where every run is kept. */
 /** Where a task's words show. TODAY DRAWS ONLY THE NIGHT'S RUNS ("While you slept", 22:00 to 07:00, `core/reads/slept.py`), so a run in the day or one started by hand is on the
  *  task's own page and not on Today: the words say so ("Shows up in: Today", and Today showed nothing of a Run now 13 minutes later). */
