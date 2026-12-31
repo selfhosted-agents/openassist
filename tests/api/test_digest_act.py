@@ -13,8 +13,8 @@ from core.memory.app import curate as curate_mod
 from core.memory.app.claim_actions import ForgetClaim
 from core.memory.factory import service as memory_service
 from core.views.reads import digest
-from tests.doubles import fresh_db, set_cap, write_note
-from tests.night import DAY, NOW, curate_night, day_note, head, promote, record_run, clock_ran
+from tests.doubles import fresh_db, scripted_asker, set_cap, write_note
+from tests.night import DAY, NOW, Model, chat_wrote, clock_ran, curate_night, day_note, head, promote, record_run
 
 DIGEST, ACT = "/api/v1/today/digest", "/api/v1/today/digest/act"
 TOKEN = "the-owners-bearer-not-a-real-secret"
@@ -82,7 +82,8 @@ def test_the_read_answers_the_nights_lines_in_the_house_shape(api):
     got = api.get(DIGEST, params={"tz": "UTC"}).json()
     assert [line["kind"] for line in got["lines"]] == ["updated", "let_go", "learned", "learned"]
     assert got["more"] == 0 and got["held"] == 0 and got["night"]["to_ms"] - got["night"]["from_ms"] == 9 * 3_600_000
-    assert got["agreement"] == {"days": 7, "learned": 2, "wrong": 0}
+    assert got["agreement"] == {"days": 7, "learned": 3, "wrong": 0}, "the footer counts what the card shows: Updated and both Learned lines, the person's copy too"
+    assert got["night"]["newest"] in {line["id"] for line in got["lines"]}
     assert set(got["lines"][0]) == {"id", "kind", "text", "was", "where", "by", "run", "claim_id", "state"}
 
 
@@ -315,3 +316,87 @@ def test_an_unguarded_call_is_refused(api):
     assert api.post(ACT, json={"line": line["id"], "act": "undo"}, headers=nobody).status_code == 401
     assert api.get(DIGEST, headers=nobody).status_code == 401
     assert live("MEMORY.md", THEO)
+
+
+MORTGAGE, MORTGAGE_NOW, MONEY = "The mortgage is 410000 at Crestline", "The mortgage is 395000 at Crestline", "memory/areas/money.md"
+
+
+def filed_in_money(api, *, restating: bool = False) -> dict:
+    """A night whose facts went to the money area note, never the head; with `restating`, the first of them was there a week before and this one restates it."""
+    if restating:
+        write_note(folder.daily_path("2026-12-01"), f"# 2026-12-01\n- {MORTGAGE} — you, chat, 2026-12-01")
+        curate_mod.curate(api.conn, trace_id="r0", day="2026-12-01", attended=True,
+                          asker=scripted_asker(Model({"promote": [promote(1, MORTGAGE, MORTGAGE, area="money")], "supersede": []})))
+    day_note(MORTGAGE_NOW if restating else MORTGAGE)
+    claim = MORTGAGE_NOW if restating else MORTGAGE
+    curate_night(api.conn, {"promote": [promote(1, claim, claim, area="money")], "supersede": []})
+    index_mod.reindex(api.conn)
+    return lines(api)
+
+
+def test_an_area_filing_is_undone_in_the_area_note_and_the_head_is_left_alone(api):
+    line = filed_in_money(api)[f"learned:{MONEY}"]
+    body = act(api, line, "undo").json()
+    assert body["line"]["state"] == "undone" and struck(MONEY, MORTGAGE) and not live(MONEY, MORTGAGE)
+    assert live(folder.daily_path(DAY), MORTGAGE), "the day note keeps the remark"
+    assert act(api, line, "undo").json()["trace_id"] is None, "a second press writes nothing"
+
+
+def test_an_area_filing_marked_wrong_strikes_its_day_origin_as_well(api):
+    body = act(api, filed_in_money(api)[f"learned:{MONEY}"], "wrong").json()
+    assert body["line"]["state"] == "wrong" and struck(MONEY, MORTGAGE) and struck(folder.daily_path(DAY), MORTGAGE)
+
+
+def test_an_area_line_that_restated_one_undoes_to_the_old_line_in_one_write(api):
+    line = filed_in_money(api, restating=True)[f"updated:{MONEY}"]
+    assert line["was"] == MORTGAGE
+    body = act(api, line, "undo").json()
+    assert body["line"]["state"] == "undone"
+    assert [c.text for c in note_lines(MONEY) if not c.struck] == [MORTGAGE]
+    assert struck(MONEY, MORTGAGE_NOW) and len(writes_of(api, body["trace_id"])) == 1
+
+
+def test_an_area_line_that_restated_one_marked_wrong_puts_the_old_back_and_strikes_the_new_ones_day_origin(api):
+    act(api, filed_in_money(api, restating=True)[f"updated:{MONEY}"], "wrong")
+    assert live(MONEY, MORTGAGE) and not live(MONEY, MORTGAGE_NOW) and struck(folder.daily_path(DAY), MORTGAGE_NOW)
+
+
+def test_the_footers_wrong_count_is_every_marked_wrong_act_on_any_line_and_an_undo_that_takes_it_back(api):
+    a_night(api)
+    chat_wrote(api.conn, "t-chat", "assistant", "Mara likes tea")
+    index_mod.reindex(api.conn)
+    assert api.get(DIGEST, params={"tz": "UTC"}).json()["agreement"] == {"days": 7, "learned": 4, "wrong": 0}
+    chat_line = lines(api)[f"learned:{folder.daily_path(DAY)}"]
+    wrote = act(api, chat_line, "wrong").json()
+    assert wrote["line"]["state"] == "wrong"
+    assert act(api, lines(api)["let_go:MEMORY.md"], "wrong").status_code == 200
+    assert api.get(DIGEST, params={"tz": "UTC"}).json()["agreement"]["wrong"] == 2
+    assert api.post(f"/api/v1/memory/changes/{wrote['trace_id']}/revert").status_code == 200
+    assert api.get(DIGEST, params={"tz": "UTC"}).json()["agreement"]["wrong"] == 1
+
+
+def _wrong_marks(api) -> int:
+    return api.get(DIGEST, params={"tz": "UTC"}).json()["agreement"]["wrong"]
+
+
+def test_a_mark_wrong_stays_counted_when_the_undo_of_it_never_committed(api):
+    a_night(api)
+    wrote = act(api, lines(api)["learned:MEMORY.md"], "wrong").json()
+    assert api.post(f"/api/v1/memory/changes/{wrote['trace_id']}/revert").status_code == 200
+    assert _wrong_marks(api) == 0
+    api.conn.execute("UPDATE memory_writes SET committed_ms = NULL WHERE reverts_audit_id IS NOT NULL")
+    api.conn.commit()
+    digest._AGREED.clear()
+    assert _wrong_marks(api) == 1, "an undo that never committed took nothing back"
+
+
+def test_a_mark_wrong_counts_again_when_the_undo_of_it_was_itself_undone(api):
+    a_night(api)
+    wrote = act(api, lines(api)["learned:MEMORY.md"], "wrong").json()
+    assert api.post(f"/api/v1/memory/changes/{wrote['trace_id']}/revert").status_code == 200 and _wrong_marks(api) == 0
+    api.conn.executescript(
+        "CREATE TEMP TABLE redo AS SELECT * FROM memory_writes WHERE reverts_audit_id IS NOT NULL;"
+        "UPDATE redo SET reverts_audit_id = audit_id, audit_id = 'redo-' || audit_id;"      # a committed write that took each undo back
+        "INSERT INTO memory_writes SELECT * FROM redo;")
+    digest._AGREED.clear()
+    assert _wrong_marks(api) == 1, "the undo was undone, so the mark stands"

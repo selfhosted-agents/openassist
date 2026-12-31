@@ -38,6 +38,10 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   providers, which are tested, and where to get access.
 
 ### Fixed
+- The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC
+  follow; a time you set stays), Tasks says "your time zone", the footer counts what the card counts, a close hides only
+  the lines it saw, area filings appear as Learned or Updated with Undo, and a held replacement asks "Replace … with …?"
+  with a Keep. Run now on the curate task updates Memory › Changes; Today's card shows only the nightly run.
 - A restore names the step that failed and prints its phases. A slow service no longer ends it as "the extraction failed" before the
   search index is rebuilt: the index is rebuilt whenever the files came back, and if it cannot be, the exact command is printed. An
   update that finds nothing newer no longer replaces the rollback target, and a rollback restores the images the update started from

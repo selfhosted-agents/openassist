@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from core.memory.adapters import folder
-from core.memory.domain import claimedit, claimtext, lineage, memcap
+from core.memory.domain import claimedit, claimid, claimtext, fate, lineage, memcap, shapes
 from core.memory.adapters import safe_write as sw
 
 __all__ = ["CURATION_POSTURE", "IMPORT_KIND", "PENDING_HELD", "PERSON_KIND", "UNATTENDED_ACTOR", "Held", "decide", "held", "hold",
@@ -64,10 +64,22 @@ def hold(conn, *, kind: str, claim: str, day: str, source_path: str, trace_id: s
             heading="# Pending head changes\n\nAn unattended curate held these rather than "
                    f"writing MEMORY.md. Run `openassist memory curate {day}` to judge them "
                    "for real.",
-            actor=actor, trace_id=trace_id)
+            actor=actor, trace_id=trace_id, strikes=_waiting_for(claim, by) if kind == "supersede" else None)
     except sw.Diverged:
         return False
     return bool(written.audit_id)
+
+
+def _waiting_for(claim: str, by: str) -> Callable[[folder.Claim], str]:
+    """A second hold of the same claim takes the place of the line waiting for it, so one claim is one yes: `append_line`
+    strikes the waiting line in the same write as the new one, unless it is this very one."""
+    line = " ".join(_line("supersede", claim, by).split()).replace("—", "-").casefold()
+    said = " ".join(claim.split()).replace("—", "-").casefold()
+
+    def why(c: folder.Claim) -> str:
+        kind, text = _split(c.text)
+        return "replaced by a newer hold" if kind == "supersede" and text.casefold() == said and c.text.casefold() != line else ""
+    return why
 
 
 def would_strike(*, day: str, judged: Callable[[str, str], bool]) -> list[str]:
@@ -103,6 +115,13 @@ def _split(text: str) -> tuple[str, str]:
     return kind, rest.rsplit(" (replaced by: ", 1)[0] if kind == "supersede" else rest
 
 
+def _replacement(text: str) -> str:
+    """The newer claim a held supersede names (`hold`'s `(replaced by: by)`), else ""."""
+    kind, _, rest = text.partition(": ")
+    found = rest.rsplit(" (replaced by: ", 1)
+    return found[1].removesuffix(")") if kind == "supersede" and len(found) == 2 else ""
+
+
 def strike_one(conn, kind: str, claim: str, day: str, trace_id: str) -> int:
     """`strike_held` for the one held line of exactly this `kind` and `claim`."""
     claim = " ".join(claim.split()).replace("—", "-")  # as `folder.append_line` stored it
@@ -123,6 +142,7 @@ class Held:
     lineage: str       # the weakest label of the day claims it came from; never `own` by default
     raw: str = ""      # the line's text, what a strike must still find there
     posture: str = ""  # the session's posture word on a turn's own write to a person, else ""
+    by: str = ""       # a held supersede's replacement: the newer claim, whose label the line carries
 
 
 def held() -> list[Held]:
@@ -133,9 +153,10 @@ def held() -> list[Held]:
         if c.struck or not found:
             continue
         kind, claim = _split(c.text)
+        by = _replacement(c.text)
         out.append(Held(c.line_no, kind, claim, found["path"], found["day"],
-                        _origin_label(kind, claim, found["path"], c.lineage), c.text,
-                        _posture(kind)))
+                        _origin_label(kind, claim, found["path"], c.lineage, by), c.text,
+                        _posture(kind), by))
     return out
 
 
@@ -146,15 +167,16 @@ def _posture(kind: str) -> str:
     return ""
 
 
-def _origin_label(kind: str, claim: str, path: str, stamped: str) -> str:
+def _origin_label(kind: str, claim: str, path: str, stamped: str, by: str = "") -> str:
     """The claim's original label, the weakest of the day-note lines that say it (`DERIVED` when none).
 
+    A held supersede is the NEWER claim's (`by`): that is the line a keep acts on, and the old one is not in the day note.
     A keep never launders a label upward; a held person write or import keeps the label it was stamped."""
     if kind.startswith((PERSON_KIND, IMPORT_KIND)):
         return stamped or lineage.DERIVED
     try:
         origin = [c.lineage for c in folder.claims(path)
-                  if not c.struck and claimtext.faithful(claim, c.text)]
+                  if not c.struck and claimtext.faithful(by or claim, c.text)]
     except ValueError:      # a path outside the folder: no origin to read
         origin = []
     if "tainted-derived" in kind or not origin:
@@ -191,7 +213,7 @@ def decide(conn, decisions: Sequence[dict], *, trace_id: str,
             raise NotHeld(f"line {d.get('line')} of {folder.PENDING_FILE} is not held")
         if d.get("decision") not in DECISIONS:
             raise ValueError(f"decision must be one of {', '.join(DECISIONS)}")
-        if d["decision"] == "keep" and not mine.kind.startswith(("promote", PERSON_KIND, IMPORT_KIND)):
+        if d["decision"] == "keep" and not mine.kind.startswith(shapes.KEEPABLE_KINDS):
             raise ValueError(f"line {mine.line} is a {mine.kind}: judge it with "
                              f"`openassist memory curate {mine.day}`")
         if d["decision"] == "keep" and mine.kind.startswith(IMPORT_KIND) and mine.kind[len(IMPORT_KIND):] != mine.source_path:
@@ -213,9 +235,12 @@ def decide(conn, decisions: Sequence[dict], *, trace_id: str,
             elif mine.kind.startswith(IMPORT_KIND):     # an imported line goes back where the folder had it
                 path, heading = mine.source_path, folder.heading_of(mine.source_path)
                 source = lineage.stamp(f"export {mine.source_path}", lineage.weakest([mine.lineage, lineage.IMPORTED]))
-            written = folder.append_line(conn, path, mine.claim, f"{source}, {mine.day}",
-                                         heading=heading, actor=actor, trace_id=trace_id)
-            answer.update(audit_id=written.audit_id, path=path)
+            if mine.kind == "supersede":                # the held replacement: the old line is struck, as an attended run strikes it
+                answer.update(audit_id=_strike_replaced(conn, mine, actor=actor, trace_id=trace_id), path=folder.MEMORY_FILE)
+            else:
+                written = folder.append_line(conn, path, mine.claim, f"{source}, {mine.day}",
+                                             heading=heading, actor=actor, trace_id=trace_id)
+                answer.update(audit_id=written.audit_id, path=path)
         if choice != "hold":
             struck = folder.supersede(conn, folder.PENDING_FILE, mine.line,
                                       "kept by the owner" if choice == "keep"
@@ -226,6 +251,22 @@ def decide(conn, decisions: Sequence[dict], *, trace_id: str,
                 _strike_copies(conn, mine, actor=actor, trace_id=trace_id)
         out.append(answer)
     return out
+
+
+def _strike_replaced(conn, mine: Held, *, actor: str, trace_id: str) -> str:
+    """Keep of a held supersede: strike the `MEMORY.md` line it would replace (`curate._strike`'s write), the reason naming the day claim that replaces it.
+
+    The audit id of that strike; "" when no live line says the claim any more, which leaves nothing to replace."""
+    said = claimid.normalise(mine.claim).casefold()
+    old = next((c for c in folder.claims(folder.MEMORY_FILE) if not c.struck and claimid.normalise(c.text).casefold() == said), None)
+    if old is None:
+        return ""
+    day = folder.claims(mine.source_path)
+    ids = claimid.claim_ids(mine.source_path, [c.text for c in day])        # a struck line counts as a copy, as curate numbers them
+    newer = claimid.normalise(mine.by).casefold()
+    named = next((i for i, c in zip(ids, day, strict=True) if not c.struck and claimid.normalise(c.text).casefold() == newer), "")
+    why = fate.superseded_reason(mine.source_path, named) if named else f"superseded by {mine.source_path}"
+    return folder.supersede(conn, folder.MEMORY_FILE, old.line_no, why, actor=actor, trace_id=trace_id, expect=old.text).audit_id
 
 
 def _strike_copies(conn, mine: Held, *, actor: str, trace_id: str) -> int:

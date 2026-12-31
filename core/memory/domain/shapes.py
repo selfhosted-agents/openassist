@@ -15,7 +15,7 @@ __all__ = [
     "RestorePlan", "Restored", "ImportReport", "PrivateSpan", "Embedded", "NEW_FILE", "NO_MODEL_EXTRACT",
     "NO_MODEL_CURATE", "MEMORY_FULL", "RECIPE_REFUSED",
     "CONNECTOR_ORIGIN", "SOURCES_DIR", "OUTSIDE_ROLE", "MEMORY_FILE", "PENDING_FILE",
-    "PERSONA_FILE", "DAILY_DIR", "IMMUTABLE_KEYS", "LINEAGE_OWN", "LINEAGE_DERIVED",
+    "PERSONA_FILE", "DAILY_DIR", "IMMUTABLE_KEYS", "LINEAGE_OWN", "LINEAGE_DERIVED", "KEEPABLE_KINDS",
 ]
 
 
@@ -244,6 +244,7 @@ class HeldClaim:
     day: str
     lineage: str
     posture: str = ""
+    by: str = ""
 
 
 @dataclass(frozen=True)
@@ -320,4 +321,7 @@ IMMUTABLE_KEYS: frozenset[str] = frozenset({"created"})
 
 #: `core.memory.domain.lineage.OWN` / `.DERIVED` — the label a claim carries for what its run read.
 LINEAGE_OWN = "own"
+#: The kinds of held line a Keep does something for (`core.memory.app.pending.decide`): a promotion, a replacement, a write to a person and an
+#: imported line. A `strike`, a `review-due` and an `area <slug>` are only ever discarded, left, or judged by the next upkeep run.
+KEEPABLE_KINDS = ("promote", "supersede", "person ", "import ")
 LINEAGE_DERIVED = "tainted-derived"

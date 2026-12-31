@@ -148,6 +148,15 @@ describe("the list", () => {
     expect(screen.getByRole("link", { name: "Curate" }).getAttribute("href")).toBe("/tasks/curate");
   });
 
+  it("names the zone on a system row, as its own page does: your time zone for a job on the owner's, the zone's name for any other", async () => {
+    serve({ jobs: [{ ...SHIPPED, at: "03:00", tz: "owner" }, { ...SHIPPED, name: "analyst", at: "05:50", tz: "UTC" }, { ...SHIPPED, name: "ticker", every: "interval", on: "30", at: undefined, tz: "UTC", when: "every 30 minutes" }] });
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: /System jobs · 3/ }));
+    const list = within(screen.getByRole("region", { name: "System jobs" })).getAllByRole("listitem");
+    expect(list.map((item) => item.textContent)).toEqual([
+      expect.stringContaining("Every day at 03:00 · your time zone"), expect.stringContaining("Every day at 05:50 · UTC"), expect.stringMatching(/Every 30 minutes$/)]);
+  });
+
   it("says why the schedule could not be read, with a Retry", async () => {
     mocks.api.mockRejectedValue(new Error("the console is down"));
     await open();

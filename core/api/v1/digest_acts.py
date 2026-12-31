@@ -42,7 +42,7 @@ def _changed() -> HTTPException:
 
 
 def _line(conn, zone: ZoneInfo, now: int, line_id: str) -> digest_mod.Line:
-    found = digest_mod.of_night(conn, zone, now).find(line_id)
+    found = digest_mod.of_night(conn, zone, now, footer=False).find(line_id)
     if found is None:
         raise HTTPException(404, {"error": "no_such_line", "detail": "the night has no such line"})
     return found
