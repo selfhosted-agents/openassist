@@ -17,6 +17,9 @@
 # source, or pulls the release's; writes the host's address for the vault's proxy into .env; brings the stack up and waits for it.
 # Every step keeps what a previous run made: the bearers, the vault and its key are never replaced.
 #
+# Windows: run it inside WSL2 (an Ubuntu terminal), never in PowerShell or Git Bash, which it refuses before it changes anything.
+# The steps are the install page's "On Windows" section.
+#
 # Runs under the bash macOS ships (3.2), so no associative arrays and no `mapfile`. A second stack on one machine is
 # COMPOSE_PROJECT_NAME=<name> OPENASSIST_PORT=<a free port> ./install.sh, and every later command names the project the same way.
 set -euo pipefail
@@ -40,12 +43,35 @@ RELEASE_VERSION=""
 # tests/deploy/test_install_release.py points it at a directory of files.
 RELEASE_BASE="${OPENASSIST_RELEASE_BASE:-https://github.com/selfhosted-agents/openassist/releases}"
 
+# The install page's Windows section: where a Git Bash run and a run under WSL are pointed to. tests/deploy/test_install_script.py holds that its heading exists.
+WINDOWS_DOCS="https://selfhosted-agents.github.io/openassist/get-started/install/#on-windows-community-tested"
+
 say()  { printf '  %-5s %s\n' "$1" "$2"; }
 # Both to stderr: `find_checkout` runs inside `$(...)`, and a message on stdout would be swallowed there.
 die()  { { say FAIL "$1"; [ -z "${2:-}" ] || printf '        fix: %s\n' "$2"; } >&2; exit 1; }
 warn() { { say WARN "$1"; [ -z "${2:-}" ] || printf '        fix: %s\n' "$2"; } >&2; }
 is_mac() { [ "$(uname -s)" = Darwin ]; }
 as_gib() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1073741824 }'; }
+
+# Git Bash, MSYS2 and Cygwin have a bash and no Linux Docker engine, so every check below would tell the owner to install one that cannot run here.
+# Stops before anything is read or changed, and points to WSL2, where OpenAssist does run.
+refuse_git_bash() {
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      die "this is Git Bash on Windows, and OpenAssist runs inside WSL2, not here" \
+        "in PowerShell as administrator: wsl --install, then restart; run this again in the Ubuntu terminal. Steps: $WINDOWS_DOCS" ;;
+  esac
+}
+
+# Whether this Linux is WSL: its kernel's version line names Microsoft (WSL 1 and 2 both do). `$1` is that file, for tests/deploy/test_install_script.py.
+is_wsl() { grep -qi microsoft "${1:-/proc/version}" 2>/dev/null; }
+
+# Once, at install: the two things that go wrong under WSL2 that no check here sees.
+note_wsl() {
+  is_wsl "${1:-}" || return 0
+  say NOTE "this is WSL: it stops an idle distro, and OpenAssist with it; and the containers may not reach an Ollama on Windows"
+  printf '        the .wslconfig settings for both: %s\n' "$WINDOWS_DOCS"
+}
 
 # THE ONE READER OF A `.env` VALUE (the port, the project, the home, the host address...), reading a value as compose does: the last assignment of the
 # name wins (an `export ` before it is allowed), a quoted value is what lies between its quotes, and an unquoted one ends at a ` #` comment, trailing
@@ -905,6 +931,7 @@ update() {
 }
 
 main() {
+  refuse_git_bash
   if [ "${1:-}" = update ]; then
     shift
     update "$@"
@@ -930,6 +957,7 @@ main() {
 
   echo "OpenAssist install"
   echo "  checking this machine"
+  note_wsl
   check_docker
   check_memory
   check_disk

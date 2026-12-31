@@ -127,6 +127,7 @@ FS_ESCAPE_ALLOWLIST: dict[Path, list[str]] = {
     FRONTEND / "tests" / "private-promise.test.ts": ["core", "core"],
     FRONTEND / "tests" / "approval-card.test.tsx": ["gateway"],
     FRONTEND / "tests" / "act-promise.test.ts": ["gateway"],
+    FRONTEND / "tests" / "receipt-honesty.test.tsx": ["config"],
 }
 FS_ESCAPE_NEEDLE = {
     FRONTEND / "vite.config.ts": "outDir:",
@@ -135,6 +136,7 @@ FS_ESCAPE_NEEDLE = {
     FRONTEND / "tests" / "private-promise.test.ts": "rulewords.py",
     FRONTEND / "tests" / "approval-card.test.tsx": "card-characters.json",
     FRONTEND / "tests" / "act-promise.test.ts": "act-promise.json",
+    FRONTEND / "tests" / "receipt-honesty.test.tsx": "checked/browser.json",
 }
 
 #: The types the wire may declare, read off `contract/wire.ts` so the list cannot drift.

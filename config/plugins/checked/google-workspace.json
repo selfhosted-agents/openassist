@@ -96,7 +96,7 @@
             ]
           },
           "draft_gmail_message": {
-            "direction": "send",
+            "direction": "write",
             "card_requires": [
               "to",
               "subject",

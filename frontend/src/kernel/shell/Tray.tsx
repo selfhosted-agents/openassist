@@ -26,6 +26,7 @@ import {
 import { DockPill } from "../ui/DockPill";
 import { Kbd } from "../ui/Kbd";
 import { Mark } from "../ui/Mark";
+import { chordLabel } from "./chordLabel";
 import { useHotkey } from "./hotkeys";
 
 const TrayDialog = lazy(() => import("./TrayDialog"));
@@ -170,12 +171,12 @@ export default function Tray() {
   /* THE PILL, ONCE. It renders either portalled into the rail's foot or, with no mount,
      in the old fixed corner — one element, two homes. */
   const pill = (
-    <DockPill expanded={open} onClick={toggle} title="What is running (⌘J)">
+    <DockPill expanded={open} onClick={toggle} title={`What is running (${chordLabel("J")})`}>
       <Mark size={18} state={running ? "thinking" : held ? "waiting" : "idle"} />
       <span><b className="num">{running}</b> running{held
         ? <> · <b className="num">{held}</b> needs you</> : null}</span>
       {amber ? <i data-testid="tray-dot" className="inline-block h-[0.4375rem] w-[0.4375rem] flex-none rounded-full bg-signal" /> : null}
-      <Kbd>⌘J</Kbd>
+      <Kbd>{chordLabel("J")}</Kbd>
     </DockPill>
   );
   const countId = useId();

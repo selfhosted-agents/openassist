@@ -322,11 +322,15 @@ class DispatchMixin:
                 number = self._claim(worked=not failed)
                 # A sign-in or folder failure is said by the platform (`core.runs.notices`), with one fixed sentence for the model.
                 said = None if not failed or isinstance(output, NotRecorded) else notices_mod.classify(call.name, str(output), lambda: attached.roots_of(call.name))
+                # A NAME WITH NO FOLDER IN FRONT (`todo.txt`), refused as outside the folders, is the model's spelling and no folder the owner left out: no notice, and the
+                # model is told to call again under a folder it was given. An absolute path outside every folder is still the owner's to fix.
+                bare = said == notices_mod.FOLDER_NOT_ALLOWED and attached.spelled_bare(call.name, call.arguments)
+                said = None if bare else said
                 # A FOLDER GIVEN, NAMED OTHERWISE (`~/Downloads` for `/mnt/downloads`): no notice, and the model is told the path in the room.
-                moved = "" if said or not failed or isinstance(output, NotRecorded) else notices_mod.granted_at(call.name, str(output), lambda: attached.roots_of(call.name))
+                moved = "" if said or bare or not failed or isinstance(output, NotRecorded) else notices_mod.granted_at(call.name, str(output), lambda: attached.roots_of(call.name))
                 yield self._tool_event(call, task, ctx, turn_span, call_began,
                                        allowed=1, says=output, status="error" if failed else "ok",
-                                       reason=said or (notices_mod.FOLDER_ELSEWHERE if moved else None)
+                                       reason=said or (notices_mod.FOLDER_ELSEWHERE if moved or bare else None)
                                        or (("unrecorded" if isinstance(output, NotRecorded) else "exception") if failed else None),
                                        hosts=attached.hosts_of(call.name), source=number, ran_ms=ran_ms)
                 # The trace keeps the plugin's words; the model gets them as data, or the platform's sentence.
@@ -334,6 +338,7 @@ class DispatchMixin:
                     told = notices_mod.for_the_model(notices_mod.notice_of(call.name, said))
                 else:
                     way_on = (notices_mod.elsewhere_hint(moved) if moved else
+                              notices_mod.bare_hint(attached.roots_of(call.name)) if bare else
                               notices_mod.hint_for(call.name, str(output)) if failed and not isinstance(output, NotRecorded) else "")
                     told = self._inlined(ctx, call.name, call.id, tools_mod.plugin_data(call.name, str(output))) + (f"\n{way_on}" if way_on else "")
                     page, shown = (None, "") if failed else self._page_after(call, task, ctx, turn_span, workdir, authorize, attached,

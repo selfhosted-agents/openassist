@@ -10,7 +10,7 @@ import { Shown } from "../../kernel/ui/Shown";
 import { Field } from "../../kernel/ui/Field";
 import { Fold, Pill, Seg } from "../../kernel/ui/kit";
 import { Bars } from "../../kernel/ui/Tier";
-import { DIRECTION_WORDS, grewSince, HID, HIGH_TIER, INFERRED, LEG_WORDS, LEG_TITLES, POSTURE, runLine, SAYS_OF_ITSELF, skillLine, secretLabel, sourceLine, titleOf, TOKEN_NOTE, toolTitle, UNCHECKED, UNCHECKED_WHY, unchecked, POSITIONS, POSITIONS_LEGEND } from "./words";
+import { DIRECTION_WORDS, grewSince, HID, HIGH_TIER, INFERRED, LEG_WORDS, LEG_TITLES, POSTURE, runLine, SAYS_OF_ITSELF, skillLine, secretLabel, sourceLine, titleOf, TOKEN_NOTE, toolTitle, UNCHECKED, UNCHECKED_WHY, unchecked, askOnlyLine, POSITIONS, POSITIONS_ASK_OR_OFF, POSITIONS_LEGEND } from "./words";
 import { LanRows } from "./Lan";
 import { SpaceBody, spaceItems } from "./Space";
 import type { Posture } from "./types";
@@ -90,12 +90,13 @@ function Tool({ tool, switches }: { tool: CardTool; switches?: Switches }) {
           <span className="font-mono [overflow-wrap:anywhere]"><Shown text={tool.name} /></span>
           <span><Shown text={tool.source} /></span>
           {tool.hid ? <span>{HID}</span> : null}
+          {tool.ask_only ? <span data-testid="asks-always">{askOnlyLine(tool)}</span> : null}
           {legs.map((leg) => <span key={leg} title={LEG_TITLES[leg]}>{LEG_WORDS[leg] ?? leg}</span>)}
         </p>
       </div>
       {switches ? (
         <Seg radio small label={`${tool.name}: what happens when it is called`} value={switches.at(tool)}
-          options={POSITIONS.map(({ key, label, hint }) => ({ key, label, hint }))} onChange={(to) => switches.set(tool, to)} />
+          options={(tool.ask_only ? POSITIONS_ASK_OR_OFF : POSITIONS).map(({ key, label, hint }) => ({ key, label, hint }))} onChange={(to) => switches.set(tool, to)} />
       ) : null}
     </li>
   );

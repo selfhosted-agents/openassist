@@ -36,10 +36,14 @@ esac
     script.chmod(0o755)
 
 
-def _install(tmp_path: Path, *args: str, cwd: Path | None = None, **env: str) -> subprocess.CompletedProcess:
-    """Run a copy of install.sh that sits outside any checkout, so only the cwd or OPENASSIST_DIR can name one."""
+def _install(tmp_path: Path, *args: str, cwd: Path | None = None, proc_version: Path | None = None, **env: str) -> subprocess.CompletedProcess:
+    """Run a copy of install.sh that sits outside any checkout, so only the cwd or OPENASSIST_DIR can name one.
+    `proc_version` is a stand-in for the kernel's `/proc/version`, which the copy reads instead."""
     copy = tmp_path / "install.sh"
-    shutil.copy(REPO / "install.sh", copy)
+    if proc_version is None:
+        shutil.copy(REPO / "install.sh", copy)
+    else:
+        copy.write_text((REPO / "install.sh").read_text(encoding="utf-8").replace("/proc/version", str(proc_version)), encoding="utf-8")
     path = f"{tmp_path / 'bin'}:/usr/bin:/bin:/usr/sbin:/sbin"
     return subprocess.run(["bash", str(copy), *args], cwd=cwd or tmp_path, capture_output=True, text=True, check=False,
                           env={"PATH": path, "HOME": str(tmp_path), **env})
@@ -635,3 +639,97 @@ def test_the_doctor_names_the_project_env_names(tmp_path, monkeypatch):
     monkeypatch.delenv("COMPOSE_PROJECT_NAME")
     (tmp_path / ".env").unlink()
     assert doctor._project(doctor.Probe(repo=tmp_path)) == "openassist"
+
+
+#: What `uname -s` says in Git Bash, MSYS2 and Cygwin on Windows 10.
+_WINDOWS_SHELLS = ["MINGW64_NT-10.0-19045", "MINGW32_NT-10.0-19045", "MSYS_NT-10.0-19045", "CYGWIN_NT-10.0-19045"]
+#: A kernel's `/proc/version`: WSL2's, WSL1's (a capital M), a Linux distribution's, and a Raspberry Pi's.
+_WSL2_KERNEL = "Linux version 5.15.153.1-microsoft-standard-WSL2 (root@1c602f52c2e4) (gcc (GCC) 11.2.0) #1 SMP Fri Mar 29 23:14:13 UTC 2024"
+_WSL1_KERNEL = "Linux version 4.4.0-19041-Microsoft (builder@example.com) (gcc version 5.4.0 (GCC) ) #1237-Microsoft Sat Sep 11 14:32:00 PST 2021"
+_PLAIN_KERNEL = "Linux version 6.8.0-45-generic (buildd@lcy02-amd64-051) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.2.0-23ubuntu4) 13.2.0) #45-Ubuntu SMP"
+
+
+def _fake_windows_shell(tmp_path: Path, uname: str) -> Path:
+    """A `uname` that says Git Bash, and a `docker` that records that it ran: nothing may ask Docker, or write anything, in Git Bash."""
+    ran = tmp_path / "docker-ran"
+    _shims(tmp_path / "bin", {"uname": f"echo {uname}", "docker": f'echo "$*" >> "{ran}"; exit 99'})
+    return ran
+
+
+@pytest.mark.parametrize("uname", _WINDOWS_SHELLS)
+def test_git_bash_stops_before_anything_and_points_to_wsl2_not_to_docker_engine(tmp_path, uname):
+    ran = _fake_windows_shell(tmp_path, uname)
+    done = _install(tmp_path)
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "Git Bash on Windows" in done.stderr and "WSL2" in done.stderr and "wsl --install" in done.stderr
+    assert "get-started/install/#on-windows-community-tested" in done.stderr
+    assert "Docker Engine" not in done.stdout + done.stderr, "the Linux advice for a machine that cannot run it"
+    assert done.stdout == "" and not ran.exists(), "it stops before it checks Docker or prints a step"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["bin", "install.sh"], "and before it writes anything"
+
+
+@pytest.mark.parametrize("args", [("doctor",), ("update",), ("logs",), ("--help",)])
+def test_git_bash_stops_every_command_not_only_the_install(tmp_path, args):
+    ran = _fake_windows_shell(tmp_path, "MINGW64_NT-10.0-19045")
+    done = _install(tmp_path, *args)
+    assert done.returncode == 1 and "runs inside WSL2" in done.stderr and not ran.exists(), done.stdout + done.stderr
+
+
+def test_linux_and_a_mac_are_not_taken_for_git_bash(tmp_path):
+    for uname in ("Linux", "Darwin"):
+        _shims(tmp_path / "bin", {"uname": f"echo {uname}"})
+        _fake_docker(tmp_path / "bin", info_rc=1, info_err="Cannot connect to the Docker daemon")
+        done = _install(tmp_path)
+        assert done.returncode == 1 and "Docker is not running" in done.stderr and "WSL2" not in done.stderr, (uname, done.stderr)
+
+
+def test_the_docs_link_the_installer_prints_is_a_heading_of_the_install_page():
+    """The installer's link ends at the install page's Windows section: a renamed heading would send the reader to the top of the page."""
+    text = (REPO / "install.sh").read_text(encoding="utf-8")
+    url = next(line.split('"')[1] for line in text.splitlines() if line.startswith("WINDOWS_DOCS="))
+    page, anchor = url.removeprefix("https://selfhosted-agents.github.io/openassist/").split("#")
+    assert page == "get-started/install/"
+    assert "## On Windows (community-tested)" in (REPO / "docs" / "get-started" / "install.md").read_text(encoding="utf-8")
+    assert anchor == "on-windows-community-tested"
+
+
+def _note_wsl(tmp_path: Path, kernel: str | None) -> subprocess.CompletedProcess:
+    """`note_wsl` alone: install.sh sourced, reading a stand-in `/proc/version` (`None`: none at all, as on a Mac)."""
+    version = tmp_path / "proc-version"
+    if kernel is not None:
+        version.write_text(kernel + "\n", encoding="utf-8")
+    return subprocess.run(["bash", "-c", 'source "$1"; note_wsl "$2"', "oa-test", str(REPO / "install.sh"), str(version)],
+                          capture_output=True, text=True, check=False, env={"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(tmp_path)})
+
+
+@pytest.mark.parametrize("kernel", [_WSL2_KERNEL, _WSL1_KERNEL, _WSL2_KERNEL.replace("microsoft", "MICROSOFT")])
+def test_under_wsl_the_install_says_the_idle_shutdown_and_the_ollama_on_windows_once_with_the_link(tmp_path, kernel):
+    done = _note_wsl(tmp_path, kernel)
+    assert done.returncode == 0 and done.stderr == "", done.stderr
+    assert done.stdout.count("NOTE") == 1 and "stops an idle distro, and OpenAssist with it" in done.stdout
+    assert "the containers may not reach an Ollama on Windows" in done.stdout
+    assert done.stdout.count("get-started/install/#on-windows-community-tested") == 1
+
+
+@pytest.mark.parametrize("kernel", [_PLAIN_KERNEL, None])
+def test_off_wsl_there_is_no_note(tmp_path, kernel):
+    done = _note_wsl(tmp_path, kernel)
+    assert done.returncode == 0 and done.stdout == "" and done.stderr == ""
+
+
+def test_the_wsl_note_comes_with_the_install_and_with_no_other_command(tmp_path):
+    """Run whole against a stand-in `/proc/version`: the install prints it once (before Docker is asked), `doctor`, `update` and `logs` print none."""
+    version = tmp_path / "proc-version"
+    version.write_text(_WSL2_KERNEL + "\n", encoding="utf-8")
+    _fake_docker(tmp_path / "bin")
+    installed = _install(tmp_path, proc_version=version)
+    assert installed.returncode == 1, "no checkout to install from: the run ends after its checks"
+    assert installed.stdout.count("this is WSL") == 1 and installed.stdout.index("this is WSL") < installed.stdout.index("Docker engine")
+    for command in ("doctor", "update", "logs"):
+        other = _install(tmp_path, command, proc_version=version)
+        assert "this is WSL" not in other.stdout + other.stderr, command
+    off = tmp_path / "plain"
+    off.mkdir()
+    (off / "proc-version").write_text(_PLAIN_KERNEL + "\n", encoding="utf-8")
+    assert "this is WSL" not in _install(tmp_path, proc_version=off / "proc-version").stdout
+

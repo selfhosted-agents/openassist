@@ -20,7 +20,7 @@ from core.plugins.adapters.hostd import HostdConnect, HostdVault
 from core.plugins.adapters.rooms import ConsoleRooms
 from core.plugins.adapters.sentinel import Reloader
 from core.plugins.adapters.skills import PluginSkills
-from core.plugins.app import accept, unvouched
+from core.plugins.app import accept, sendsask, unvouched
 from core.plugins.app.install import InstallError
 from core.plugins.app.installs import Installs
 from core.plugins.domain.settings import Posture
@@ -28,7 +28,7 @@ from core.security import approvals as approvals_store
 from core.security import rails
 from core.views import reads
 
-__all__ = ["accept_the_install", "accept_the_update", "collaborators", "decline_the_install", "unvouched_reads", "update_collaborators"]
+__all__ = ["accept_the_install", "accept_the_update", "collaborators", "decline_the_install", "sends_always_ask", "unvouched_reads", "update_collaborators"]
 
 _UNREADABLE = "Approved, and the card could not be read unambiguously. Nothing was installed."
 
@@ -116,3 +116,10 @@ def unvouched_reads(say: Callable[[str], None]) -> None:
     off until it does."""
     if unvouched.migrate(policystore.files(), say):
         say(f"plugins: the sentinel's reload after the rewrite: {Reloader().reload()}")
+
+
+def sends_always_ask(db: Any, say: Callable[[str], None]) -> None:
+    """The console's start, after `unvouched_reads`: installed connectors keep a tool that sends to people at Ask for good
+    (`core.plugins.app.sendsask`), any Allow on one turned back to Ask with a line of the connector's activity; then the sentinel reads the rewritten files."""
+    if sendsask.migrate(policystore.files(), PluginChanges(lambda: migrations.connect(db)), say):
+        say(f"plugins: the sentinel's reload after the send tools were held at Ask: {Reloader().reload()}")

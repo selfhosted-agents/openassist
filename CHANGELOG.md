@@ -8,6 +8,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- The install page has a Windows section, community-tested: `wsl --install`, Docker Engine (or Docker Desktop's WSL
+  integration) in Ubuntu, the one-liner in the Ubuntu terminal, the `.wslconfig` setting that keeps an idle distro
+  running, and where Ollama must run for the containers to reach it. `install.sh` under WSL prints a note
+  about both once, at install. CI runs it under Git Bash on a hosted Windows runner (`install-windows.yml`).
 ## [0.2.1] - 2026-12-31
 
 ### Fixed
@@ -15,10 +20,22 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   permission denied`), so no model could be reached until it was recreated. Every `/tmp` now keeps its mode across a restart,
   connector containers' too, and the journey restarts smokescreen to prove it. If you hit this on 0.2.0, update, or run
   `docker compose up -d --force-recreate --no-deps smokescreen` in the install folder.
+- `install.sh` run in Git Bash, MSYS2 or Cygwin on Windows now stops before it checks or changes anything and points to
+  WSL2, instead of telling the owner to install Docker Engine.
+- The search shortcut shows Ctrl K, and the tray's Ctrl J, on Windows and Linux; ⌘ stays on macOS, iPadOS and iOS.
 
 ### Changed
 - Plugins are now called Connectors, and History is now Activity, everywhere you read them. What was called a connector
   (the sign-in to an account such as Google) is now an Account. Paths, API routes and config folders are unchanged.
+- Tools that send to people (email, messages, comments) always ask now; an Allow you set on one returns to Ask. A draft
+  is a write, not a send, so you can still set it to Allow.
+
+### Fixed
+- The chat says only what ran. A connector given a read-write folder offers its model `write_file` at once, so "Create todo.txt
+  in my Projects folder" can reach its approval card even with Browser, Documents and Filesystem installed. A quiet line says
+  so under an answer that claims a write after only reads, or a web search when none ran. "Also remember ..." and
+  "<fact>. Please remember that." are kept at once, and "Nothing was saved to memory in this turn." shows without a reload.
+  A file name with no folder in front is told to the model, not shown to you as "Choose folders".
 
 ## [0.2.0] - 2026-12-30
 

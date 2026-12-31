@@ -509,6 +509,11 @@ async def decide_approval(request: Request, approval_id: int,
         if scope in ("run", "mark", approvals_store.ALWAYS) and row is not None and row["rule"] == approvals_store.PRIVATE_DATA_RULE:
             if previews.is_gap((approvals_store.card_view(c, approval_id) or {}).get("preview")):
                 raise HTTPException(400, {"error": "bad_scope", "detail": "this card is for text the chat can no longer check, so it takes Allow once or Deny; Start clean clears it"})
+        # A SEND TO PEOPLE IS ALLOW ONCE OR DENY: its connector holds the tool at Ask for good (`approval_kind.held_at_ask`), so no scope reaches past this call. The card
+        # lists none; this is the route refusing one for a client that sends it, and `decide` refuses it too.
+        if (scope in ("run", "mark", "chat", "chat-prefix", approvals_store.ALWAYS) and row is not None and decision == "approved"
+                and approval_kind.held_at_ask(row["tool"], unknown=scope != approvals_store.ALWAYS)):
+            raise HTTPException(400, {"error": "bad_scope", "detail": "this connector tool sends to people, so it always asks: Allow once or Deny, and the next one asks again"})
         # PRIVATE DATA NEVER GETS "ALWAYS": a standing yes for a tool is a standing yes for whatever it is asked to carry, and this card exists because it
         # carries what the owner keeps. The card lists no such verb; this is the route refusing it for a client that sends one.
         if scope == approvals_store.ALWAYS and row is not None and row["rule"] == approvals_store.PRIVATE_DATA_RULE:

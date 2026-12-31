@@ -128,7 +128,7 @@ def build(entry: CheckedEntry, origin: Origin, spec: WorkloadSpec, tools: Sequen
     hiding = {str(t["name"]) for t in tools if invisible.hid(t)}
     rows = [{"name": name, "description": descriptions[name], "direction": directions[name].value,
              "default_posture": starts[name].default.value, "source": starts[name].source,
-             "legs": legs(spec, directions[name]), **({"hid": True} if name in hiding else {})}
+             "legs": legs(spec, directions[name]), **({"hid": True} if name in hiding else {}), **({"ask_only": True} if starts[name].ask_only else {})}
             for name in spec.tools]
     card = {
         "name": spec.identity.name, "version": checked_at(entry), "source": origin.text, "publisher": "checked" if origin.checked else "other",

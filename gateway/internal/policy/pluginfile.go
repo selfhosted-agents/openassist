@@ -185,8 +185,10 @@ type storedSpec struct {
 	} `json:"lan"`
 	Directions   map[string]string   `json:"directions"`
 	CardRequires map[string][]string `json:"card_requires"`
-	// AskOnly is the tools the list holds at Ask for good (the checked entry's `ask_only`): no setting, card or "always" may put one at Allow. The console
-	// refuses to write such a posture (core/plugins/app/postures.py), and this process refuses to read one (parseSettings), because the decision is the sentinel's.
+	// AskOnly is the tools held at Ask for good (the checked entry's `ask_only`, and every tool that sends to people, which the console writes into it): no setting, card
+	// or "always" may put one at Allow. The console refuses to write such a posture (core/plugins/app/postures.py), and this process refuses to read one (parseSettings),
+	// because the decision is the sentinel's. A tool the spec gives the direction `send` is held the same, whether or not this list says so: a spec written before the
+	// rule is read as the rule would write it, so an Allow beside one turns the connector off with its reason until the console's start-up step has rewritten the files.
 	AskOnly []string `json:"ask_only"`
 	// OffOnly is the tools the list holds Off for good (the checked entry's `off_only`: a browser's page-reading tools): settings that put one anywhere
 	// but off are not the console's (core/plugins/app/postures.py refuses to write them), and this process turns the plugin off rather than read them.
@@ -338,6 +340,14 @@ func readPluginFiles(dir, name string, allowlist []string) (files pluginFiles, e
 			return pluginFiles{}, fmt.Errorf("spec.json holds %q off for good, and tools.json does not advertise it or its spec also holds it at ask", tool)
 		}
 		offOnly[tool] = true
+	}
+	// A SEND TO PEOPLE IS HELD AT ASK FOR GOOD, as the console writes it into `ask_only`: read from the sealed direction and the name here as well
+	// (sendwords.go), so a spec that predates the rule is refused an Allow rather than read as one. A tool the list holds Off for good stays Off,
+	// which is the stricter of the two.
+	for tool, how := range spec.Directions {
+		if sendsToPeople(tool, how) && !offOnly[tool] {
+			askOnly[tool] = true
+		}
 	}
 	stage = offHost
 	var own []string

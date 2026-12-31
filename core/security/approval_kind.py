@@ -9,10 +9,11 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from core.plugins.adapters import policystore
+from core.plugins.domain.effects import sends
 from core.rooms.domain.ticket import plugin_of
 from core.security.audit import plugin_install_from
 
-__all__ = ["CONVERSATIONS", "KINDS", "ONCE_ONLY_RULES", "PLUGIN_TOOL", "PRIVATE_DATA", "describe", "judged_kind", "kept_room", "kind_of", "scopes_of", "sealed_read", "wanted_by"]
+__all__ = ["CONVERSATIONS", "KINDS", "ONCE_ONLY_RULES", "PLUGIN_TOOL", "PRIVATE_DATA", "describe", "judged_kind", "kept_room", "held_at_ask", "kind_of", "scopes_of", "sealed_read", "wanted_by"]
 
 PLUGIN_TOOL = "plugin_tool"
 PRIVATE_DATA = "private_data"
@@ -52,14 +53,15 @@ def judged_kind(rule: str | None, tool: str | None) -> str:
     return kind_of(rule, tool)
 
 
-def scopes_of(kind: str, *, has_run: bool, gap: bool = False, space_read: bool = False) -> list[str]:
+def scopes_of(kind: str, *, has_run: bool, gap: bool = False, space_read: bool = False, held: bool = False) -> list[str]:
     """The `scope`s a card takes on the decide route, in the order a page lists them: this call; the rest of its run, for a held call
     that has a run; and, for a plugin tool's call alone, that tool from now on. A private-data card takes `mark` where another takes
     `run`: this call and the one mark it named, for the chat or the run. NEVER `always`: it is a card of its own kind whatever tool it names,
     so a plugin tool's private-data pause cannot set that tool to Allow. A card for a chat that can no longer check what it read (`gap`) takes
-    this call alone: Allow once and Deny, and no tap on it widens (docs/specs/read-leak.md, "Gaps"). A read of another space's plugin (`space_read`) takes
+    this call alone: Allow once and Deny, and no tap on it widens (docs/specs/read-leak.md, "Gaps"). So does a tool its plugin holds at Ask for good
+    (`held`, `held_at_ask`: a send to people): each call asks, and no tap makes the next one not. A read of another space's plugin (`space_read`) takes
     `once` and `chat`. The page draws these and works out none."""
-    if gap:
+    if gap or held:
         return ["once"]
     if space_read:
         # Another space's plugin, read (`core.agent.spacehold`): one yes may cover its reads in this chat until Start clean, never a change or a send.
@@ -81,6 +83,27 @@ def sealed_read(tool: str | None) -> bool:
         return False
     how = dict(held.spec.directions or ()).get((tool or "")[len(prefix):]) if held is not None else None
     return how is not None and how.value == "read"
+
+
+def held_at_ask(tool: str | None, *, unknown: bool = True) -> bool:
+    """Whether the plugin tool `tool` is one its plugin's accepted spec holds at Ask for good (`ask_only`: every tool that sends to people, and the
+    ones the checked list holds): its card is Allow once and Deny, and no scope on it reaches past this call. The console's own store, which no room
+    writes; False for any other tool. A send is held by what it is, `ask_only` or not, and a store that cannot be read, or holds no whole install of
+    the plugin, holds it (`unknown`, True as a card asks it): the card then offers this call alone, the narrow side. "Always" asks with `unknown`
+    False, since it is a position write, which answers a plugin it cannot read with its own 404 or 409 and refuses an Allow on a send itself."""
+    plugin = plugin_of(tool or "")
+    prefix = f"mcp__{plugin}__"
+    if not plugin or not (tool or "").startswith(prefix):
+        return False
+    name = (tool or "")[len(prefix):]
+    try:
+        held = policystore.files().read(plugin)
+        if held is None:                                                  # missing, torn or mismatched files: nothing vouches for a wider scope
+            return unknown
+        how = dict(held.spec.directions or ()).get(name)
+        return name in (held.spec.ask_only or ()) or (how is not None and sends(name, how))
+    except Exception:                                                     # noqa: BLE001 -- an unreadable store fails closed
+        return unknown
 
 
 def kept_room(tool: str | None) -> str | None:
