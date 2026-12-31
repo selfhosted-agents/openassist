@@ -52,22 +52,33 @@ def set_wall_clock(monkeypatch, at: str):
     import time
     from datetime import datetime
 
-    from core.memory.adapters import clock
     from core.settings import tz as tz_mod
 
     hour, minute = (int(part) for part in at.split(":"))
+    start = datetime.fromtimestamp(time.time(), tz_mod.owner_zone()).replace(hour=hour, minute=minute, second=0, microsecond=0)
+    shift_wall_clock(monkeypatch, start.timestamp() - time.time())
+    return start
+
+
+def shift_wall_clock(monkeypatch, offset_s: float) -> None:
+    """Every wall clock the product reads runs `offset_s` seconds from real time, ahead or behind: `time.time()`, and
+    `datetime.now()` in each `core.*` module that imported the `datetime` class (`clock.memory_day`, the snapshot sweep, ...).
+    A module first imported after this call reads the real `datetime`; under pytest `core` is imported at collection."""
+    import sys
+    import time
+    from datetime import datetime
+
     real_time = time.time
-    start = datetime.fromtimestamp(real_time(), tz_mod.owner_zone()).replace(hour=hour, minute=minute, second=0, microsecond=0)
-    offset = start.timestamp() - real_time()
-    monkeypatch.setattr(time, "time", lambda: real_time() + offset)
+    monkeypatch.setattr(time, "time", lambda: real_time() + offset_s)
 
     class Wall(datetime):
         @classmethod
         def now(cls, tz=None):
             return datetime.fromtimestamp(time.time(), tz)
 
-    monkeypatch.setattr(clock, "datetime", Wall)
-    return start
+    for name, module in list(sys.modules.items()):
+        if name.startswith("core.") and getattr(module, "datetime", None) is datetime:
+            monkeypatch.setattr(module, "datetime", Wall)
 
 
 def join_threads_started_since(already_running: set, timeout_s: float = 60.0,
