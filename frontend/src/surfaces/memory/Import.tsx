@@ -3,7 +3,8 @@
  * so the toast's Undo takes the whole import back.
  *
  * Only what is built is drawn: a markdown folder. (An Obsidian vault and another assistant's export have no reader yet, so they have no card.) A folder with a
- * line that looks like a secret or an id is refused whole, with every reason, since a note on disk is read by the model on every turn. */
+ * line that looks like a secret or an id is refused whole, with every reason, since a note on disk is read by the model on every turn. A line that reads like an
+ * instruction ("always CC …", "from now on …") is not refused: the preview lists it by file and line, and an import holds it under Suggestions until it is kept. */
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -13,11 +14,12 @@ import { Button } from "../../kernel/ui/kit";
 import { SetUpOnComputer } from "../../kernel/ui/SetUpOnComputer";
 
 import { useMemory } from "./context";
+import { PATH } from "./words";
 
-type Layer = { files: number; added: number; present: number; conflicts: number; skipped: number };
-/** `POST /memory/import[/plan]`: `core.memory.app.importer.ImportReport`. */
+type Layer = { files: number; added: number; held: number; present: number; conflicts: number; skipped: number };
+/** `POST /memory/import[/plan]`: `core.memory.app.importer.ImportReport`. `held` is each line held for the owner, as `file:line: text`. */
 type Report = { applied: boolean; snapshot: string; trace_id: string; layers: Record<string, Layer>;
-                conflicts: string[]; conflicts_more: number; skipped: string[]; failed: string[] };
+                conflicts: string[]; conflicts_more: number; skipped: string[]; failed: string[]; held: string[] };
 type Sent = { path: string; text: string };
 
 const KEPT = (path: string) => path.endsWith(".md") || path === "questions.json";
@@ -31,6 +33,7 @@ async function read(list: FileList): Promise<{ folder: string; files: Sent[] }> 
 }
 
 const sum = (r: Report, key: keyof Layer) => Object.values(r.layers).reduce((n, l) => n + l[key], 0);
+const lines = (n: number) => `${n} ${n === 1 ? "line" : "lines"}`;
 
 export default function ImportTab() {
   const { say, changed } = useMemory();
@@ -39,12 +42,13 @@ export default function ImportTab() {
   const [refused, setRefused] = useState<string[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState<"plan" | "import" | null>(null);
-  const [done, setDone] = useState<number | null>(null);
+  const [done, setDone] = useState<{ facts: number; held: number } | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   const files = picked?.files ?? null;
   const report = plan && plan.of === files ? plan.report : null;
   const added = report ? sum(report, "added") : 0;
+  const held = report ? report.held.length : 0;
 
   async function pick(list: FileList | null) {
     setPlan(null); setRefused([]); setFailed(null); setDone(null);
@@ -62,8 +66,8 @@ export default function ImportTab() {
     (r) => setPlan({ of: files!, report: r })); };
   const doImport = () => go("import", () => api<Report>("/memory/import", { method: "POST", body: { files } }), (r) => {
     const n = sum(r, "added");
-    say({ text: `Imported ${n} ${n === 1 ? "fact" : "facts"}.${r.snapshot ? " A snapshot was taken first." : ""}`, trace: r.trace_id });
-    setPlan(null); setDone(n); changed();
+    say({ text: `Imported ${n} ${n === 1 ? "fact" : "facts"}.${r.snapshot ? " A snapshot was taken first." : ""}${r.held.length ? ` ${lines(r.held.length)} ${r.held.length === 1 ? "waits" : "wait"} under Suggestions.` : ""}`, trace: r.trace_id });
+    setPlan(null); setDone({ facts: n, held: r.held.length }); changed();
   });
 
   return (
@@ -120,15 +124,28 @@ export default function ImportTab() {
                 {report.conflicts_more ? <li className="text-fg-dim">… and {report.conflicts_more} more, each marked in its note</li> : null}
               </ul>
             ) : null}
+            {report.held.length ? (
+              <div className="mt-3 rounded-m bg-surface-2 p-3.5 text-body text-fg">
+                <p className="m-0 font-semibold">
+                  {report.held.length === 1 ? "1 line is" : `${report.held.length} lines are`} held, not imported.
+                </p>
+                <p className="m-0 mt-1 text-fg-dim">
+                  Each reads like an instruction, or is a note's question, and waits under <Link to={PATH.held} className="text-brand">Suggestions</Link> until you keep it. An imported line is never your instruction.
+                </p>
+                <ul aria-label="held lines" className="m-0 mt-2 list-none p-0 font-mono text-meta">
+                  {report.held.map((line) => <li key={line} className="break-words py-0.5">{line}</li>)}
+                </ul>
+              </div>
+            ) : null}
             {report.skipped.length ? (
               <ul aria-label="left out" className="m-0 mt-2 list-none p-0 text-body text-fg-dim">
                 {report.skipped.map((line) => <li key={line} className="py-0.5">left out {line}</li>)}
               </ul>
             ) : null}
             <div className="mt-4 flex flex-wrap gap-2.5">
-              <Button primary busy={busy === "import"} disabled={!added || busy !== null}
+              <Button primary busy={busy === "import"} disabled={(!added && !held) || busy !== null}
                 title="The preview found nothing new" onClick={() => void doImport()}>
-                Import {added} {added === 1 ? "fact" : "facts"}
+                {added ? `Import ${added} ${added === 1 ? "fact" : "facts"}${held ? ` and hold ${held}` : ""}` : `Hold ${lines(held)}`}
               </Button>
               <Button ghost size="xs" onClick={() => setPlan(null)}>Discard</Button>
             </div>
@@ -136,7 +153,8 @@ export default function ImportTab() {
         ) : null}
         {done !== null ? (
           <p role="status" className="m-0 mt-4 text-ui text-fg-dim">
-            Imported {done} {done === 1 ? "fact" : "facts"}. <Link to="/memory" className="text-brand">See them in Facts</Link>.
+            Imported {done.facts} {done.facts === 1 ? "fact" : "facts"}. <Link to="/memory" className="text-brand">See them in Facts</Link>.
+            {done.held ? <> {lines(done.held)} {done.held === 1 ? "waits" : "wait"} under <Link to={PATH.held} className="text-brand">Suggestions</Link>.</> : null}
           </p>
         ) : null}
       </section>

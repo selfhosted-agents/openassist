@@ -27,6 +27,7 @@ export function whyHeld(h: Pick<Held, "kind" | "lineage" | "posture">): string {
     return h.posture && h.posture !== "clean"
       ? `A chat that had read outside content tried to write this about ${who}.` : `A chat tried to write this about ${who}; it waited for you.`;
   }
+  if (h.kind.startsWith("import ")) return "It came in with an import and waited for you: it read like an instruction, or it is a note's question.";
   if (h.kind.startsWith("area ")) return `Filing it under the ${h.kind.split(" ")[1]} area waited for you.`;
   if (h.kind === "supersede") return "Upkeep thinks a newer fact replaces this one, and left the call to you.";
   if (h.kind === "strike") return "You struck its source, and upkeep wants to strike this copy too.";
@@ -36,8 +37,8 @@ export function whyHeld(h: Pick<Held, "kind" | "lineage" | "posture">): string {
     ? "Built from something read outside, so it waited for you." : "Upkeep ran with nobody watching, so this waited for you.";
 }
 
-/** Whether a Keep from here is something the product does: a promotion or a write to a person. */
-const judgeable = (h: Held) => h.kind.startsWith("promote") || h.kind.startsWith("person ");
+/** Whether a Keep from here is something the product does: a promotion, a write to a person or an imported line. */
+const judgeable = (h: Held) => h.kind.startsWith("promote") || h.kind.startsWith("person ") || h.kind.startsWith("import ");
 
 export default function HeldTab() {
   const { version, changed, say } = useMemory();

@@ -190,6 +190,9 @@ def revert(conn: sqlite3.Connection | None, audit_id: str, *, trace_id: str,
     current_sha, block, body = sw.read_for_write(relative)
     # A delete records `GONE` as "after", but disk then reads as `NEW_FILE`: one state, two names.
     expected_after = sw.NEW_FILE if op == "delete" else record.get("sha256_after")
+    if (current_sha != expected_after and relative == folder_mod.PENDING_FILE and op != "delete"
+            and _added_claims(_diff_for(record))):
+        return _unhold(conn, record, audit_id, trace_id=trace_id, actor=actor)
     if current_sha != expected_after:
         raise RevertError(
             f"{relative} has changed since that write "
@@ -245,6 +248,42 @@ def revert(conn: sqlite3.Connection | None, audit_id: str, *, trace_id: str,
                     restored_sha256=got, new_audit_id=receipt.audit_id)
 
 
+def _added_claims(diff: str) -> list[str]:
+    """The live claim lines a retained diff added, as written (`- <claim> — <source>`); a struck line is no claim added."""
+    out: list[str] = []
+    in_hunk = False
+    for line in _audit._lines(diff):
+        if _HUNK.match(line):
+            in_hunk = True
+        elif in_hunk and line.startswith("+") and line[1:].strip().startswith("- ") \
+                and not folder_mod.is_struck(line[1:].strip()):
+            out.append(line[1:].strip())
+    return out
+
+
+def _unhold(conn: sqlite3.Connection | None, record: dict, audit_id: str, *, trace_id: str,
+            actor: str) -> Reverted:
+    """Undo a write to `PENDING-HEAD.md` after the file moved on, one line at a time.
+
+    The held lines are other writers' too (a nightly run, a chat, the owner's Keep), so the file as a whole cannot be put
+    back. Each line this write added and that still stands is struck, as a Discard strikes it; a line already kept,
+    dropped or struck is left as it is."""
+    relative = record["path"]
+    wanted = _added_claims(_diff_for(record))
+    last = ""
+    for claim in folder_mod.claims(relative):
+        if claim.struck or f"- {claim.text} — {claim.source}" not in wanted:
+            continue
+        try:
+            last = folder_mod.supersede(conn, relative, claim.line_no, "undone with the write that held it",
+                                        actor=actor or "owner:revert", trace_id=trace_id, expect=claim.text,
+                                        reverts_audit_id=audit_id).audit_id or last
+        except sw.SafeWriteError as exc:
+            raise RevertError(f"{relative}: {exc}. Nothing more was struck.") from None
+    return Reverted(audit_id=audit_id, path=relative, restored_sha256=sw.read_for_write(relative)[0],
+                    new_audit_id=last)
+
+
 def _fold(conn: sqlite3.Connection | None, path: str | None = None, *,
           removed: bool = False) -> None:
     """Reconcile `memory_writes` and re-index (or drop) the restored note; a failure never undoes the revert."""
@@ -264,6 +303,22 @@ def _fold(conn: sqlite3.Connection | None, path: str | None = None, *,
               f"({type(exc).__name__}: {exc})")
 
 
+def _import_untouched(rows: list) -> None:
+    """Refuse, before undoing anything, an import's undo that a later write would stop part-way.
+
+    Each note the import wrote must still read as its newest write left it; one that does not (a Keep appended a line,
+    say) is named, and the later change is the one to undo first. `PENDING-HEAD.md` is exempt: other writers hold and
+    judge lines there all the time, and `_unhold` takes the import's own lines back one by one."""
+    seen: set[str] = set()
+    for _audit_id, path, actor, sha_after in rows:                  # newest first: the first row of a path is its last write
+        if not str(actor).startswith("owner:import") or path in seen or path == folder_mod.PENDING_FILE:
+            continue
+        seen.add(path)
+        if sw.read_for_write(path)[0] != sha_after:
+            raise RevertError(f"nothing was undone: {path} has changed since the import wrote it (a kept line or another "
+                              f"write came after). Undo that later change first, then undo the import.")
+
+
 def revert_trace(conn: sqlite3.Connection, trace_id: str, *, actor: str | None = None
                  ) -> list[Reverted]:
     """Undo every write one trace committed, newest first, so each divergence check sees its own record's file.
@@ -272,12 +327,13 @@ def revert_trace(conn: sqlite3.Connection, trace_id: str, *, actor: str | None =
     acts in the trace are skipped, or the pass would re-apply what they took back.
     """
     rows = conn.execute(
-        "SELECT audit_id FROM memory_writes WHERE trace_id = ? AND committed_ms IS NOT NULL "
+        "SELECT audit_id, path, actor, sha256_after FROM memory_writes WHERE trace_id = ? AND committed_ms IS NOT NULL "
         "AND reverts_audit_id IS NULL ORDER BY committed_ms DESC, intent_ms DESC",
         (trace_id,)).fetchall()
     if not rows:
         raise RevertError(f"no committed writes carry trace {trace_id!r} — "
                           f"`GET /api/v1/memory-writes` lists what exists")
+    _import_untouched(rows)
     undone: list[Reverted] = []
     for row in rows:
         try:

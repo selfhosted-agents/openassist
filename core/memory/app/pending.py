@@ -14,7 +14,7 @@ from core.memory.adapters import folder
 from core.memory.domain import claimedit, claimtext, lineage, memcap
 from core.memory.adapters import safe_write as sw
 
-__all__ = ["CURATION_POSTURE", "PENDING_HELD", "PERSON_KIND", "UNATTENDED_ACTOR", "Held", "decide", "held", "hold",
+__all__ = ["CURATION_POSTURE", "IMPORT_KIND", "PENDING_HELD", "PERSON_KIND", "UNATTENDED_ACTOR", "Held", "decide", "held", "hold",
            "standing", "strike_held", "strike_one", "would_strike"]
 
 #: The decision a held candidate is recorded with: held, not refused.
@@ -22,6 +22,10 @@ PENDING_HELD = "pending-head"
 
 #: A turn's write to a person's file, held for the owner; a keep files it in `source_path`.
 PERSON_KIND = "person "
+
+#: A line of an imported note that read like an order (`core.memory.domain.instruction`), held for the owner as
+#: `import <note>: <claim>`; a keep files it back in `source_path` under its weakest label. Until then it is in no note.
+IMPORT_KIND = "import "
 
 #: The posture word of a person write curation held (`person <stem> (curation)`), beside the door's session postures.
 CURATION_POSTURE = "curation"
@@ -43,13 +47,16 @@ def standing(*, kind: str, claim: str, by: str = "") -> bool:
 
 
 def hold(conn, *, kind: str, claim: str, day: str, source_path: str, trace_id: str,
-         by: str = "", label: str = "") -> bool:
+         by: str = "", label: str = "", actor: str = "curation") -> bool:
     """Append one head change, verbatim, to `folder.PENDING_FILE` through `append_line`.
 
     `kind` names what waited: `promote` (or `promote (tainted-derived)`), `supersede`, `strike`,
-    `review-due`, `area <slug>`, or `person <stem> (<posture>)`. `by` is a held supersede's replacement.
-    Returns whether a new line landed (`False` on a lost race or an existing line).
+    `review-due`, `area <slug>`, `import <note>`, or `person <stem> (<posture>)`. `by` is a held supersede's replacement.
+    Returns whether a new line landed (`False` on a lost race or an existing line). `ValueError` for a
+    `source_path` holding an em dash or a label mark: `held` reads the path and label back out of the source.
     """
+    if any(mark in source_path for mark in "—[]"):
+        raise ValueError(f"{source_path!r} cannot name a held line's source: it holds an em dash or a label mark")
     source = lineage.stamp(f"curation, from {source_path}", label)
     try:
         written = folder.append_line(
@@ -57,7 +64,7 @@ def hold(conn, *, kind: str, claim: str, day: str, source_path: str, trace_id: s
             heading="# Pending head changes\n\nAn unattended curate held these rather than "
                    f"writing MEMORY.md. Run `openassist memory curate {day}` to judge them "
                    "for real.",
-            actor="curation", trace_id=trace_id)
+            actor=actor, trace_id=trace_id)
     except sw.Diverged:
         return False
     return bool(written.audit_id)
@@ -142,8 +149,8 @@ def _posture(kind: str) -> str:
 def _origin_label(kind: str, claim: str, path: str, stamped: str) -> str:
     """The claim's original label, the weakest of the day-note lines that say it (`DERIVED` when none).
 
-    A keep never launders a label upward; a held person write keeps the label the door stamped."""
-    if kind.startswith(PERSON_KIND):
+    A keep never launders a label upward; a held person write or import keeps the label it was stamped."""
+    if kind.startswith((PERSON_KIND, IMPORT_KIND)):
         return stamped or lineage.DERIVED
     try:
         origin = [c.lineage for c in folder.claims(path)
@@ -153,6 +160,11 @@ def _origin_label(kind: str, claim: str, path: str, stamped: str) -> str:
     if "tainted-derived" in kind or not origin:
         return lineage.DERIVED
     return lineage.weakest(origin)
+
+
+def _to_head(mine: Held) -> bool:
+    """Does a keep of `mine` land in `MEMORY.md`, and so count against its cap?"""
+    return mine.kind.startswith("promote") or (mine.kind.startswith(IMPORT_KIND) and mine.source_path == folder.MEMORY_FILE)
 
 
 class NotHeld(ValueError):
@@ -179,12 +191,13 @@ def decide(conn, decisions: Sequence[dict], *, trace_id: str,
             raise NotHeld(f"line {d.get('line')} of {folder.PENDING_FILE} is not held")
         if d.get("decision") not in DECISIONS:
             raise ValueError(f"decision must be one of {', '.join(DECISIONS)}")
-        if d["decision"] == "keep" and not mine.kind.startswith(("promote", PERSON_KIND)):
+        if d["decision"] == "keep" and not mine.kind.startswith(("promote", PERSON_KIND, IMPORT_KIND)):
             raise ValueError(f"line {mine.line} is a {mine.kind}: judge it with "
                              f"`openassist memory curate {mine.day}`")
+        if d["decision"] == "keep" and mine.kind.startswith(IMPORT_KIND) and mine.kind[len(IMPORT_KIND):] != mine.source_path:
+            raise ValueError(f"line {mine.line} names one note in its kind and another as its source")
         seen.add(d["line"])
-    keeps = [live[d["line"]] for d in decisions if d["decision"] == "keep"
-             and live[d["line"]].kind.startswith("promote")]
+    keeps = [live[d["line"]] for d in decisions if d["decision"] == "keep" and _to_head(live[d["line"]])]
     if keeps and memcap.would_exceed_cap_all([(k.claim, k.source_path, k.day, k.lineage) for k in keeps]):
         raise NoRoom("MEMORY.md has no room for these keeps: drop or hold some, "
                          "or let `openassist memory curate` consolidate it")
@@ -197,6 +210,9 @@ def decide(conn, decisions: Sequence[dict], *, trace_id: str,
             path, heading = (folder.MEMORY_FILE, folder.MEMORY_HEADING)
             if mine.kind.startswith(PERSON_KIND):       # a turn's held write to a person's file
                 path, heading = mine.source_path, f"# {mine.kind.split()[1]}"
+            elif mine.kind.startswith(IMPORT_KIND):     # an imported line goes back where the folder had it
+                path, heading = mine.source_path, folder.heading_of(mine.source_path)
+                source = lineage.stamp(f"export {mine.source_path}", lineage.weakest([mine.lineage, lineage.IMPORTED]))
             written = folder.append_line(conn, path, mine.claim, f"{source}, {mine.day}",
                                          heading=heading, actor=actor, trace_id=trace_id)
             answer.update(audit_id=written.audit_id, path=path)

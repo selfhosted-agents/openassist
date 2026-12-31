@@ -22,6 +22,7 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import unicodedata
 from pathlib import Path, PurePosixPath
 
 from core.memory import ports as memory_errors
@@ -72,8 +73,14 @@ def unpack(stream, dest: Path, *, max_files: int, max_bytes: int) -> None:
                 shutil.copyfileobj(tar.extractfile(member), out)
 
 
+def _visible(line: str) -> str:
+    """`line` with every control and format character spelled as an escape: an imported line cannot clear, move or hide itself on a terminal."""
+    return "".join(ch.encode("unicode_escape").decode("ascii") if unicodedata.category(ch) in ("Cc", "Cf") else ch
+                   for ch in line)
+
+
 def render(report: memory_types.ImportReport, source: str) -> list[str]:
-    """The report as lines: what was done, per layer, the conflicts, what rides every turn, the bench."""
+    """The report as lines: what was done, per layer, the conflicts, the held lines, what rides every turn, the bench."""
     verb = "imported" if report.applied else "would import (dry run, nothing written)"
     lines = [f"{verb} {source}"]
     if report.snapshot:
@@ -82,12 +89,17 @@ def render(report: memory_types.ImportReport, source: str) -> list[str]:
                      f"{report.trace_id}` undoes the writes")
     for layer, row in report.layers.items():
         lines.append(f"  {layer:<7} {row['files']} file(s): {row['added']} added, "
+                     f"{row['held']} held, "
                      f"{row['present']} already there, {row['conflicts']} conflict(s), "
                      f"{row['skipped']} struck line(s) left out")
     for line in report.conflicts:
         lines.append(f"  conflict {line}")
     if report.conflicts_more:
         lines.append(f"  ... and {report.conflicts_more} more conflict(s), each marked in its note")
+    if report.held:
+        lines.append(f"  held {len(report.held)} line(s), each an order or a note's question: not imported, "
+                     "they wait under Suggestions until you Keep each one")
+        lines += [f"    held {line}" for line in report.held]
     lines += [f"  left out {line}" for line in report.skipped]
     if report.head_note:
         lines.append(f"  {report.head_note}")
@@ -104,7 +116,7 @@ def render(report: memory_types.ImportReport, source: str) -> list[str]:
     if report.bench_note:
         lines.append(f"  {report.bench_note}")
     lines += [f"  FAILED {line}" for line in report.failed]
-    return lines
+    return [_visible(line) for line in lines]
 
 
 def precheck(args: argparse.Namespace) -> int | None:
@@ -149,7 +161,7 @@ def run(args: argparse.Namespace, conn) -> int:
         except memory_errors.ImportRefused as exc:
             print(f"refused {label}; nothing was written:", file=sys.stderr)
             for why in exc.reasons:
-                print(f"  {why}", file=sys.stderr)
+                print(f"  {_visible(why)}", file=sys.stderr)
             return 1
         except memory_errors.MemoryServiceError as exc:
             print(f"refused {label}: {exc}; nothing was written", file=sys.stderr)
