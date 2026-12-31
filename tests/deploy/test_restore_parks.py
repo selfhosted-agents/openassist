@@ -18,6 +18,8 @@ PASSPHRASE = "a-test-passphrase"
 
 # Volumes are directories under $FAKE_ROOT/v; `run` executes its entrypoint on the host with /v mapped there and logs `run <entrypoint> while=<state>`.
 # Extraction uses Python's tarfile: a Mac's bsdtar has neither `--overwrite` nor `--anchored`.
+# `FAKE_TAR_FAILS`, `FAKE_UP_RC`, `FAKE_EXEC_RC` and `FAKE_PS` make the extraction, the start, the reindex and `ps` fail or answer, and `FAKE_FAIL_ENTRY`
+# (`python` or `sh`) the step after the extraction that runs it (test_restore_tells_the_truth.py).
 FAKE = r'''#!/usr/bin/env python3
 import os, subprocess, sys
 
@@ -49,6 +51,8 @@ def extract(cmd):
             into = rest.pop(0)
         elif flag not in ("--overwrite", "--anchored"):
             sys.exit(f"fake docker: tar flag {flag!r} is not one the fake knows")
+    if os.environ.get("FAKE_TAR_FAILS"):
+        sys.exit("tar: the volume is full")
     try:
         with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as archive:
             for member in archive:
@@ -69,6 +73,11 @@ if args[:1] == ["compose"]:
         open(state_file, "w").write("down")
     if rest[:1] == ["up"]:
         open(state_file, "w").write("up")
+        sys.exit(int(os.environ.get("FAKE_UP_RC", "0")))
+    if rest[:1] == ["ps"]:
+        print(os.environ.get("FAKE_PS", ""), end="")
+    if rest[:1] == ["exec"]:
+        sys.exit(int(os.environ.get("FAKE_EXEC_RC", "0")))
     sys.exit(0)
 if args[:1] == ["run"]:
     entry, mounts, i = None, [], 1
@@ -87,6 +96,8 @@ if args[:1] == ["run"]:
         os.makedirs(os.path.join(base, m.split(":")[1].removeprefix("/v/")), exist_ok=True)
     cmd = [a.replace("/v/", base + "/").replace("-C /v", "-C " + base) if a != "/v" else base for a in cmd]
     log(f"run {entry} while={state()}")
+    if entry == os.environ.get("FAKE_FAIL_ENTRY"):
+        sys.exit(1)
     if entry == "tar":
         extract(cmd)
     if entry == "python":                       # the image's interpreter: this checkout's, where `core` imports
@@ -111,7 +122,7 @@ def _seal(plain: bytes, path: Path, passphrase: str = PASSPHRASE) -> None:
     path.write_bytes(sealed)
 
 
-def _restore(tmp_path: Path, members: dict[str, bytes], *, passphrase: str = PASSPHRASE):
+def _restore(tmp_path: Path, members: dict[str, bytes], *, passphrase: str = PASSPHRASE, fake_env: dict[str, str] | None = None):
     """Run restore.sh over `tmp_path/v` and answer (completed process, log lines)."""
     bindir = tmp_path / "bin"
     bindir.mkdir(exist_ok=True)
@@ -122,7 +133,7 @@ def _restore(tmp_path: Path, members: dict[str, bytes], *, passphrase: str = PAS
     _seal(_archive(members), archive)
     env = {k: v for k, v in os.environ.items() if k not in ("DOCKER_CONTEXT", "DOCKER_HOST")}
     env |= {"OPENASSIST_PROJECT": "p", "FAKE_ROOT": str(tmp_path), "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}",
-            "FAKE_PYTHON": sys.executable}
+            "FAKE_PYTHON": sys.executable} | (fake_env or {})
     done = subprocess.run(["bash", str(REPO / "deploy" / "restore.sh"), str(archive)], env=env, input=passphrase + "\n", capture_output=True, text=True, timeout=60)
     return done, (tmp_path / "log").read_text().splitlines()
 

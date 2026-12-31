@@ -15,10 +15,12 @@ import sqlite3
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import HTTPException, Request
+from fastapi import Body, HTTPException, Request
 
-from core.api.v1._base import _conn, router
+from core.api.v1 import digest_acts
+from core.api.v1._base import _conn, _writable, guarded, router
 from core.views import reads
+from core.views.reads import digest as digest_mod
 from core.views.reads import slept as slept_mod
 from core.settings import tz as tz_mod
 from core.security.standing_grants import REVOKE_RULE, SPACE_MADE_RULE, START_CLEAN_RULE
@@ -96,3 +98,22 @@ def today_slept(request: Request, tz: str = tz_mod.OWNER, since: int | None = No
         if since is not None:
             return {"from_ms": begin, "to_ms": end, "since_ms": max(since, now - slept_mod.UNSEEN_FLOOR_MS), "runs": slept_mod.unseen(conn, zone, since, now)}
         return {"from_ms": begin, "to_ms": end, "runs": slept_mod.runs(conn, begin, end)}
+
+
+@router.get("/today/digest")
+def today_digest(request: Request, tz: str = tz_mod.OWNER) -> dict:
+    """What memory changed in the night (`slept.night`), as at most five lines the owner can undo, with `more`, how many changes wait for a yes (`held`) and the week's `agreement`; no lines is a quiet night
+    (`core/views/reads/digest.py`). It opens a connection that may write because the agreement folds the write log first."""
+    with contextlib.closing(_writable(request)) as conn:
+        return digest_mod.of_night(conn, _zone(tz), now_ms()).public()
+
+
+@guarded.post("/today/digest/act")
+def today_digest_act(request: Request, body: dict = Body(...)) -> dict:
+    """`{line, act}`, `act` being `undo` or `wrong`: `{line, trace_id}`, the line as it now stands and the trace that reverts the act (null when a second press wrote nothing), and for `wrong` `remains`. A line the night
+    does not have is a 404; a claim changed since, or a line another act settled the other way, is a 409 `changed`, a full `MEMORY.md` a 409 `no_room` (`core/api/v1/digest_acts.py`). The night is the owner's
+    own: the caller does not pick the zone it is read in."""
+    line, kind = body.get("line"), body.get("act")
+    if not isinstance(line, str) or not isinstance(kind, str) or kind not in digest_acts.WORDS:
+        raise HTTPException(400, {"error": "bad_value", "detail": "body: {\"line\": \"<id>\", \"act\": \"undo\" | \"wrong\"}"})
+    return digest_acts.act(request, _zone(tz_mod.OWNER), now_ms(), line, kind)

@@ -353,3 +353,39 @@ def test_an_entry_may_record_the_repository_it_is_made_in_and_its_newest_release
 def test_an_upstream_that_is_not_a_repository_and_a_date_is_refused(upstream):
     with pytest.raises(ValueError, match="upstream"):
         block.parse_entry({**ENTRY, "upstream": upstream})
+
+
+def test_an_entry_may_give_a_tool_a_verb_the_mark_and_the_chat_say_while_it_runs():
+    """`docs/specs/feel.md`: the words are reviewed text on the checked list, so a tool the block names, in the shape a person can read."""
+    entry = block.parse_entry({**ENTRY, "verbs": {"create_issue": "Filing an issue", "search_code": "Scanning the code"}})
+    assert entry.verbs == (("create_issue", "Filing an issue"), ("search_code", "Scanning the code"))
+    assert block.parse_entry(ENTRY).verbs == ()
+
+
+@pytest.mark.parametrize(("verbs", "field"), [
+    ({"delete_issue": "Removing an issue"}, "entry.verbs.delete_issue"),
+    ({"create_issue": "Searching the tracker"}, "entry.verbs.create_issue"),
+    ({"create_issue": "Filing a very long issue for the tracker 1"}, "entry.verbs.create_issue"),
+    ({"create_issue": "Fi"}, "entry.verbs.create_issue"),
+    ({"create_issue": "File an issue"}, "entry.verbs.create_issue"),
+    ({"create_issue": "filing an issue"}, "entry.verbs.create_issue"),
+    ({"create_issue": "Filing <b>an issue</b>"}, "entry.verbs.create_issue"),
+    ({"create_issue": "Filing an issue\nTwo"}, "entry.verbs.create_issue"),
+    ({"search_code": 4}, "entry.verbs.search_code"),
+    (["Filing an issue"], "entry.verbs"),
+])
+def test_a_verb_for_an_unnamed_tool_a_reading_word_on_a_send_tool_and_a_malformed_one_are_refused(verbs, field):
+    with pytest.raises(ValueError, match=field):
+        block.parse_entry({**ENTRY, "verbs": verbs})
+
+
+def test_a_reading_verb_is_for_a_tool_sealed_to_read_alone():
+    reads = {**ENTRY, "block": with_server(tools={"create_issue": {"direction": "send"}, "search_code": {"direction": "read"}})}
+    assert block.parse_entry({**reads, "verbs": {"search_code": "Searching the code"}}).verbs
+    for unsealed in ({"default": "ask"}, {"direction": "write"}):     # no direction counts as a write, as the gate treats it
+        entry = {**ENTRY, "block": with_server(tools={"create_issue": {"direction": "send"}, "search_code": unsealed})}
+        with pytest.raises(ValueError, match="entry.verbs.search_code"):
+            block.parse_entry({**entry, "verbs": {"search_code": "Checking the code"}})
+        assert block.parse_entry({**entry, "verbs": {"search_code": "Filing the code"}}).verbs
+    forty = "Filing " + "x" * 33
+    assert len(forty) == 40 and block.parse_entry({**ENTRY, "verbs": {"create_issue": forty}}).verbs

@@ -28,7 +28,7 @@ export type Job = {
   next_ms?: number | null;
   last_status?: string | null;
   last_reason?: string | null;
-  /** Why the last firing failed, as the console worked it out (`unreachable`, `refused`, `tools_fill_window`); absent for one that did not fail or whose cause it has no record of. */
+  /** Why the last firing failed, as the console worked it out (`unreachable`, `refused`, `tools_fill_window`, `not_on_this_machine`); absent for one that did not fail or whose cause it has no record of. */
   last_code?: string | null;
   /** The plugin whose tools filled the model's window, when that is why the last firing failed (`last_code` is `tools_fill_window`). */
   last_plugin?: string | null;
@@ -100,6 +100,10 @@ export function whenWords(job: Job): string {
   }
   return `Every day${at}`;
 }
+
+/** A system row's schedule with its zone, "Every day at 03:00 · your time zone": the list says the zone the task's own page names, so the two agree. An interval has none. */
+export const whenInZone = (job: Job): string =>
+  job.every === "interval" || !job.at ? whenWords(job) : `${whenWords(job)} · ${!job.tz || job.tz === "owner" ? "your time zone" : job.tz}`;
 
 /** Where a task's output shows up, in words; a task that lists nowhere is in History only, where every run is kept. */
 /** Where a task's words show. TODAY DRAWS ONLY THE NIGHT'S RUNS ("While you slept", 22:00 to 07:00, `core/reads/slept.py`), so a run in the day or one started by hand is on the

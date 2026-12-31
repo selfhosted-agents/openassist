@@ -19,10 +19,12 @@ import { capOf, changesLabel, ICON, ICON_NOTE, NOTE_LINES, PATH, QUIET, quietFac
 
 type Reads = {
   ran: Resource<RanRead>; ledger: Resource<Spent>; levers: Resource<Levers>; changes: Resource<MemoryChanges>;
+  /** Whether the digest card is drawn (null: its read has not answered). A night with a card has its changes in it, so the line leaves its own count out. */
+  carded: boolean | null;
 };
 
-export function Quiet({ ran, ledger, levers, changes }: Reads) {
-  const settled = [ran, ledger, levers, changes].every((read) => read.data !== null || read.error !== null);
+export function Quiet({ ran, ledger, levers, changes, carded }: Reads) {
+  const settled = [ran, ledger, levers, changes].every((read) => read.data !== null || read.error !== null) && carded !== null;
   if (!settled) return <Skeleton lines={NOTE_LINES} />;
   const spent = answered(ledger);
   const facts = quietFacts(answered(ran), spent ? spent.cost : null, capOf(answered(levers)));
@@ -38,13 +40,17 @@ export function Quiet({ ran, ledger, levers, changes }: Reads) {
           </span>
         ) : null}
         <Link to={PATH.activity} className={`text-brand no-underline hover:underline ${TAP}`}>{QUIET.activity}</Link>
-        <span aria-hidden>{QUIET.dot}</span>
-        <Link to={PATH.memoryChanges} className={`text-brand no-underline hover:underline ${TAP}`}>{changesLabel(answered(changes))}</Link>
+        {carded ? null : (
+          <>
+            <span aria-hidden>{QUIET.dot}</span>
+            <Link to={PATH.memoryChanges} className={`text-brand no-underline hover:underline ${TAP}`}>{changesLabel(answered(changes))}</Link>
+          </>
+        )}
       </p>
       {ran.error ? <Failed error={ran.error} retry={ran.reload} read={READS.ran} /> : null}
       {ledger.error ? <Failed error={ledger.error} retry={ledger.reload} read={READS.spend} /> : null}
       {levers.error ? <Failed error={levers.error} retry={levers.reload} read={READS.cap} /> : null}
-      {changes.error ? <Failed error={changes.error} retry={changes.reload} read={READS.changes} /> : null}
+      {changes.error && !carded ? <Failed error={changes.error} retry={changes.reload} read={READS.changes} /> : null}
     </>
   );
 }

@@ -179,10 +179,12 @@ def slot_on_offer(listed: Mapping[str, Listed], name: str, spec: WorkloadSpec) -
 class Pages:
     def __init__(self, *, store: PolicyStore, listed: Mapping[str, Listed], health: Health, vault: Vault, skills: Callable[[str], Sequence[str]],
                  denied: Collection[str], refusals: Refusals, runtimes: Runtimes, changes: Changes,
-                 admitted: Callable[[], Collection[str]] | None = None) -> None:
-        """`denied` are the class levers set to deny; `admitted` is the sentinel's allowlist, naming a blocking host."""
+                 admitted: Callable[[], Collection[str]] | None = None, spaces: Callable[[], Collection[str]] = lambda: ()) -> None:
+        """`denied` are the class levers set to deny; `admitted` is the sentinel's allowlist, naming a blocking host; `spaces` reads the names a space may be installed under (the checked list's and the drafts'): they
+        are installed through the same card but are no connector, so an install of one is never a row of this list."""
         self._store, self._listed, self._health, self._vault, self._skills, self._denied = store, listed, health, vault, skills, denied
         self._refusals, self._runtimes, self._changes, self._admitted = refusals, runtimes, changes, admitted
+        self._spaces = spaces
 
     # ------------------------------------------------------------------------------------------------------------------ rows --
 
@@ -190,7 +192,8 @@ class Pages:
         said = self._health.plugins()
         names = self._store.names()
         found = [self._row(name, self._store.read(name), said, activity.get(name, Activity())) for name in names]
-        return found + [row for install in installs if (row := self._flight(install)) and row["name"] not in names]
+        asked = frozenset(self._spaces()) if installs else frozenset()
+        return found + [row for install in installs if (row := self._flight(install, asked)) and row["name"] not in names]
 
     def one(self, name: str, activity: Mapping[str, Activity]) -> dict[str, Any] | None:
         """One plugin's page, or `None`; an off plugin has no tools; `last_refusal` when the broker kept why."""
@@ -268,10 +271,10 @@ class Pages:
         rows = spec.secrets or ()
         return bool(_missing(rows, self._vault.granted(rows))) if any(row.kind is SecretKind.OAUTH for row in rows) else False
 
-    def _flight(self, install: Install) -> dict[str, Any] | None:
-        """The row of an install with no plugin yet, from the checked entry; a registry install has only its name."""
+    def _flight(self, install: Install, spaces: Collection[str] = ()) -> dict[str, Any] | None:
+        """The row of an install with no plugin yet, from the checked entry; a registry install has only its name. A space's install is none: it is no connector."""
         name = flight_name(install.source)
-        if name is None:
+        if name is None or name in spaces:
             return None
         row: dict[str, Any] = {"name": name, "title": title_of(name), "kind": "mcp_server", "source": install.source,
                                "state": NEEDS_ACCEPT if install.state == NEEDS_ACCEPT else INSTALLING, "job": install.id, "step": install.step}

@@ -265,6 +265,16 @@ def test_a_dry_run_takes_its_notes_from_unreleased(tmp_path):
     assert (out / "openassist-0.3.0-rc.1.tar.gz").is_file()
 
 
+def test_a_rehearsal_builds_even_when_unreleased_is_empty_and_a_release_does_not(tmp_path):
+    """`[Unreleased]` is empty right after a release is prepared: the weekly's upgrade test and a release rehearsal still build."""
+    root = _make_repo(tmp_path)
+    (root / "CHANGELOG.md").write_text("## [Unreleased]\n\n## [0.2.0] - 2026-02-03\n- x\n", encoding="utf-8")
+    rb.build_release(root, "0.0.0-rc.1", rb.REGISTRY, DIGESTS, tmp_path / "rehearsal", unreleased=True)
+    assert "holds no notes" in (tmp_path / "rehearsal" / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+    with pytest.raises(rb.ReleaseError, match="empty"):
+        rb.build_release(root, "0.0.0-rc.1", rb.REGISTRY, DIGESTS, tmp_path / "release")
+
+
 def test_a_version_with_no_changelog_section_builds_nothing(tmp_path):
     root = _make_repo(tmp_path)
     with pytest.raises(rb.ReleaseError, match="no `## \\[0.3.0\\]` section"):

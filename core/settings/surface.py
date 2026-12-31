@@ -318,7 +318,7 @@ TABLE: dict[str, Control | Limit | Internal] = {
             "env:OPENASSIST_SCHEDULER", "env:OPENASSIST_GATEWAY_EXECUTE", "env:OPENASSIST_SINGLE_PROCESS",
             "env:OPENASSIST_HOPS_OFF", "env:OPENASSIST_SANDBOX_DRIVER"),
     "env:OPENASSIST_VERSION": Internal("the build's stamp"),
-    "env:OPENASSIST_PROJECT": Internal("the compose project name backups address"),
+    "env:OPENASSIST_PROJECT": Internal("the compose project name backups and the commands a page prints address"),
     "env:OPENASSIST_PREFIX": Internal("the telemetry attribute prefix"),
     "env:OPENASSIST_ROOMS_PROXY_IMAGE": Internal("the image a room's proxy runs"),
     "env:OPENASSIST_RUN_TRACE": Internal("a debug trace switch"),

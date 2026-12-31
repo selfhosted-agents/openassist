@@ -1730,7 +1730,7 @@
     },
     "/api/v1/events": {
       "get": {
-        "description": "The ledger's rows, sliceable.",
+        "description": "The ledger's rows, sliceable: by tool, namespace, kind, trace, status, model, or one connector's tools (`plugin`), or only the tool calls the chat calls \"Refused\" (`refused`). A refused tool call carries `says`, the words it was refused with.",
         "operationId": "list_events_api_v1_events_get",
         "parameters": [
           {
@@ -1855,6 +1855,32 @@
                 }
               ],
               "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plugin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plugin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refused",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Refused",
+              "type": "boolean"
             }
           }
         ],
@@ -2182,7 +2208,7 @@
     },
     "/api/v1/health/checks": {
       "get": {
-        "description": "One row per thing the owner relies on: `{id, name, state, sentence, fix?}`, each from its own live source.\nA source that cannot be asked is an `unknown` row, never an `ok` one. `openassist doctor` prints these.",
+        "description": "One row per thing the owner relies on: `{id, name, state, sentence, fix?, to?}`, each from its own live source.\nA source that cannot be asked is an `unknown` row, never an `ok` one. `openassist doctor` prints these.",
         "operationId": "health_checks_api_v1_health_checks_get",
         "responses": {
           "200": {
@@ -3639,7 +3665,7 @@
     },
     "/api/v1/memory/pending": {
       "get": {
-        "description": "The claims held in `PENDING-HEAD.md`, live ones only. `lineage` is the label a keep would\nwrite; `posture` is the word for what the session had read when a turn held its own write to a\nperson (`clean`, `memory`, `internet`, `memory+internet`, `unknown`), else empty.",
+        "description": "The claims held in `PENDING-HEAD.md`, live ones only. `lineage` is the label a keep would\nwrite; `posture` is the word for what the session had read when a turn held its own write to a\nperson (`clean`, `memory`, `internet`, `memory+internet`, `unknown`), else empty; `by` is the newer\nclaim of a held `supersede` (its `claim` is the line it would replace), else empty.",
         "operationId": "memory_pending_api_v1_memory_pending_get",
         "responses": {
           "200": {
@@ -9018,6 +9044,94 @@
           }
         },
         "summary": "Today Asks",
+        "x-stability": "experimental"
+      }
+    },
+    "/api/v1/today/digest": {
+      "get": {
+        "description": "What memory changed in the night (`slept.night`), as at most five lines the owner can undo, with `more`, how many changes wait for a yes (`held`) and the week's `agreement`; no lines is a quiet night\n(`core/views/reads/digest.py`). It opens a connection that may write because the agreement folds the write log first.",
+        "operationId": "today_digest_api_v1_today_digest_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "owner",
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Today Digest Api V1 Today Digest Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Today Digest",
+        "x-stability": "experimental"
+      }
+    },
+    "/api/v1/today/digest/act": {
+      "post": {
+        "description": "`{line, act}`, `act` being `undo` or `wrong`: `{line, trace_id}`, the line as it now stands and the trace that reverts the act (null when a second press wrote nothing), and for `wrong` `remains`. A line the night\ndoes not have is a 404; a claim changed since, or a line another act settled the other way, is a 409 `changed`, a full `MEMORY.md` a 409 `no_room` (`core/api/v1/digest_acts.py`). The night is the owner's\nown: the caller does not pick the zone it is read in.",
+        "operationId": "today_digest_act_api_v1_today_digest_act_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Today Digest Act Api V1 Today Digest Act Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Today Digest Act",
         "x-stability": "experimental"
       }
     },

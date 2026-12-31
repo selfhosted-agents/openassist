@@ -64,7 +64,7 @@ def _search(arguments: dict, ctx: registry.ToolContext) -> ToolResult:
 SEARCH_TOOL = registry.Tool(SEARCH, SEARCH_SPEC, _search, read_only=True, performed_by=registry.CATALOG)
 
 
-#: A wire name a bridge's prefix doubled (`mcp__shim__mcp__browser__x` written without `shim__`).
+#: A wire name a gateway's prefix doubled (`mcp__shim__mcp__browser__x` written without `shim__`).
 _DOUBLED = "mcp__mcp__"
 
 
@@ -377,7 +377,7 @@ class Attached:
         """The model's calls, each plugin tool's unwrapped, its numbers typed and a snapshot line made its ref (`core.tools.coerce`), a
         bare-name `search_files` made recursive (`folders.recursive_pattern`) and a top-level folder name made
         the room path (`folders.into_room`), BEFORE the sentinel decides, the card shows, the ticket binds and
-        the room runs it. `mcp__mcp__<plugin>__<tool>` (a bridge's own prefix, half dropped) is the tool it names when this run holds that one, another space's
+        the room runs it. `mcp__mcp__<plugin>__<tool>` (a gateway's own prefix, half dropped) is the tool it names when this run holds that one, another space's
         included: the renamed call meets every hold by its real name."""
         out = []
         for call in calls:

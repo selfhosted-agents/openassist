@@ -44,6 +44,9 @@ def mem(tmp_path, monkeypatch):
     ("merged by curation", fate.SUPERSEDED),
     ("superseded during consolidation", fate.SUPERSEDED),
     ("forgotten by the owner", fate.GONE),
+    ("forgotten by the owner: undone", fate.GONE),
+    ("forgotten by the owner: wrong", fate.GONE),
+    ("superseded by memory/2026-09-14.md, claim 3f9a1c0e7b2d4a61", fate.SUPERSEDED),
     ("the owner asked to forget it", fate.GONE),
     ("forgotten with the claim it was built on (superseded by memory/2026-01-01.md)", fate.GONE),
     ("struck in memory/2026-09-14.md", fate.GONE),
@@ -54,6 +57,13 @@ def mem(tmp_path, monkeypatch):
 ])
 def test_only_a_replacement_is_history_and_a_reason_not_known_is_not(why, fated):
     assert fate.of(why) == fated
+
+
+def test_the_digests_two_words_and_the_day_claim_a_strike_names_read_back_whole():
+    assert fate.owner_word(fate.forgot(fate.UNDONE)) == fate.UNDONE and fate.owner_word(fate.forgot(fate.WRONG)) == fate.WRONG
+    assert fate.owner_word("forgotten by the owner") == "" and fate.owner_word("forgotten by the owner: whatever") == ""
+    assert fate.superseded_by(fate.superseded_reason("memory/2026-09-14.md", "3f9a1c0e7b2d4a61")) == "3f9a1c0e7b2d4a61"
+    assert fate.superseded_by("superseded by memory/2026-09-14.md") == ""
 
 
 def test_the_index_keeps_each_strikes_day_and_fate(mem):

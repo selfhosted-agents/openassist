@@ -12,7 +12,7 @@ from collections.abc import Callable
 from core.memory.domain import claimid, lineage
 
 __all__ = ["PIN_MARK", "BUILT_MARK", "AREA_MARK", "CLOSING_HEADING", "OWNER_SOURCE", "fact", "claim_line",
-           "owner_source", "owned", "strike", "pin_source", "derived_source", "parent_of", "area_source", "area_of_source",
+           "owner_source", "owned", "strike", "restore", "pin_source", "derived_source", "parent_of", "area_source", "area_of_source",
            "pin_origin", "pinned", "appended"]
 
 #: A pin's source mark before the origin's id; label first and day last, so a pin ranks and taints as its origin.
@@ -74,6 +74,22 @@ def strike(text: str, line_no: int, day: str, why: str, *then: str) -> str:
     lines = text.split("\n")
     old = lines[line_no - 1].strip()
     lines[line_no - 1:line_no] = [f"- ~~{old[2:]}~~ superseded {day} ({why})", *then]
+    return "\n".join(lines)
+
+
+#: A line `strike` wrote, as `folder.claims` reads one: `- ~~<text> — <source>~~ superseded <day> (<why>)`.
+_STRUCK_LINE = re.compile(r"^- ~~(?P<inner>.+)~~ superseded \d{4}-\d{2}-\d{2}(?:\s*\(.*\))?$")
+
+
+def restore(text: str, line_no: int) -> str:
+    """`text` with the claim struck on line `line_no` standing again, its own words and source, as a new line right below the struck one, which stays as the history of its strike.
+
+    `ValueError` when that line is no struck claim."""
+    lines = text.split("\n")
+    found = _STRUCK_LINE.match(lines[line_no - 1].strip()) if 0 < line_no <= len(lines) else None
+    if found is None:
+        raise ValueError(f"line {line_no} is not a struck claim")
+    lines.insert(line_no, f"- {found['inner']}")
     return "\n".join(lines)
 
 

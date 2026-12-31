@@ -4,6 +4,9 @@
 #   ui           `make ui-journeys`, the built UI in Chromium at two viewports
 #   fuzz         each Go fuzz target for FUZZ_TIME, not only its seeds
 #   leaks        gitleaks over every commit and over the tree as it is
+#   upgrade      the previous release installed as a person installs it, given data, moved by its own `./install.sh update` to a release
+#                made of this commit's images, and the data found again (deploy/upgrade_proof.py)
+#   arm64        this commit's images built and started on a native arm64 runner, and `/api/v1/health` answered
 # A red run opens or updates the one `ci-nightly` issue titled "Weekly proof on master is red"; a green one closes it.
 # NO SECRET OF ANY KIND: every job mints what it needs or uses fixtures (docs/maintainers/README.md, "Where checks run").
 name: weekly
@@ -141,9 +144,164 @@ jobs:
       - name: no secret in the tree as it is
         run: '"$RUNNER_TEMP/bin/gitleaks" dir --no-banner --redact --exit-code 1 .'
 
+  # THE UPGRADE. What a person does: the previous release's own install.sh puts the release's images on the machine from GHCR; the proof writes an
+  # owner, a model, a note and a chat; the release's own `./install.sh update` moves the install to the next release; the proof finds all four
+  # and asks one more question. The next release is made here from this commit by the release's own bundler (deploy/release_bundle.py) and served
+  # from a directory (OPENASSIST_RELEASE_BASE, as tests/deploy/test_install_release.py does), and its images are this commit's, built here.
+  # THE ONE TRICK: a release's compose file pins images as `ghcr.io/selfhosted-agents/<image>@sha256:<digest>`, and the installed install.sh pulls
+  # exactly that. No secret can push there, so after the previous release has been pulled from the real ghcr.io, the name ghcr.io is pointed at a
+  # registry on this runner (hosts file, a certificate the engine trusts for that name alone), the commit's images are pushed to it, and the pull
+  # finds them by the digests the bundle names. The runner is thrown away after the job.
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    env:
+      # The release the install starts from, pinned so every week is the same upgrade; move it when a newer release should be the start.
+      FROM_VERSION: "0.2.0"
+      # What the bundle of this commit is called: the version tools/release.py and release.yml's rehearsals use, which no install has.
+      TO_VERSION: "0.0.0-rc.1"
+      COMPOSE_PROJECT_NAME: oa-upgrade
+      OPENASSIST_PORT: "18081"
+      UPGRADE_PORT: "18081"
+      # The model server the proof plays on this machine: one of the three ports the vault's proxy admits on the host. It listens only on the address
+      # the containers reach the host at (OPENASSIST_MACHINE_HOST_IP in the install's .env, 172.17.0.1 here), never on every interface.
+      UPGRADE_STUB_PORT: "3001"
+      # A plain manifest to push, not an index with attestations the stand-in registry never needs.
+      BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: where this job keeps what it makes
+        run: |
+          {
+            echo "OPENASSIST_DIR=$RUNNER_TEMP/release"
+            echo "OPENASSIST_HOME=$RUNNER_TEMP/home"
+            echo "SERVE=$RUNNER_TEMP/serve"
+          } >> "$GITHUB_ENV"
+      - name: the previous release, installed by its own install.sh from GHCR
+        run: |
+          set -euo pipefail
+          # Outside this checkout: install.sh takes the directory it stands in for the install when that holds a compose file, before OPENASSIST_DIR.
+          cd "$RUNNER_TEMP"
+          curl -fsSL "https://github.com/selfhosted-agents/openassist/releases/download/v${FROM_VERSION}/install.sh" | bash
+      - name: an owner, a model, a note and a chat
+        run: python3 deploy/upgrade_proof.py write --state "$RUNNER_TEMP/proof.json"
+      - name: this commit's three images, named as a release names them
+        run: |
+          set -euo pipefail
+          for pair in openassist:openassist openassist-gateway:gateway openassist-smokescreen:smokescreen; do
+            image="${pair%%:*}"; dockerfile="deploy/${pair##*:}.Dockerfile"
+            docker build --file "$dockerfile" --build-arg "VERSION=v$TO_VERSION" --tag "ghcr.io/selfhosted-agents/$image:upgrade" .
+          done
+      - name: a registry on this runner that answers as ghcr.io, and the images in it
+        run: |
+          set -euo pipefail
+          certs="$RUNNER_TEMP/standin"; mkdir -p "$certs" "$RUNNER_TEMP/digests"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=ghcr.io" -addext "subjectAltName=DNS:ghcr.io" \
+            -keyout "$certs/key.pem" -out "$certs/cert.pem"
+          chmod 644 "$certs/key.pem"   # the registry's container runs as another user, on this runner only
+          sudo mkdir -p /etc/docker/certs.d/ghcr.io && sudo cp "$certs/cert.pem" /etc/docker/certs.d/ghcr.io/ca.crt
+          docker run -d --name ghcr-standin --publish 127.0.0.1:443:5000 --volume "$certs:/certs:ro" \
+            -e REGISTRY_HTTP_TLS_CERTIFICATE=/certs/cert.pem -e REGISTRY_HTTP_TLS_KEY=/certs/key.pem \
+            registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586   # Docker Hub's `registry:3`, 2026-12-24
+          echo "127.0.0.1 ghcr.io" | sudo tee -a /etc/hosts > /dev/null
+          for image in openassist openassist-gateway openassist-smokescreen; do
+            for attempt in 1 2 3 4 5; do docker push "ghcr.io/selfhosted-agents/$image:upgrade" > "$RUNNER_TEMP/push-$image.log" && break; sleep 3; done
+            cat "$RUNNER_TEMP/push-$image.log"
+            digest="$(sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p' "$RUNNER_TEMP/push-$image.log" | tail -n 1)"
+            [ -n "$digest" ] || { echo "::error::$image was pushed with no digest"; exit 1; }
+            printf '%s\n' "$digest" > "$RUNNER_TEMP/digests/digest-$image.txt"
+          done
+      - name: the release those images make, served from a directory
+        run: |
+          set -euo pipefail
+          python3 deploy/release_bundle.py bundle --version "$TO_VERSION" --digests "$RUNNER_TEMP/digests" \
+            --out "$SERVE/download/v$TO_VERSION" --unreleased
+      - name: ./install.sh update, in the release's own directory
+        run: |
+          set -euo pipefail
+          cd "$OPENASSIST_DIR"
+          OPENASSIST_RELEASE_BASE="file://$SERVE" OPENASSIST_VERSION="$TO_VERSION" ./install.sh update --now
+      - name: every container now runs this commit's images, by digest
+        run: |
+          set -euo pipefail
+          cd "$OPENASSIST_DIR"
+          want="$(for image in openassist openassist-gateway openassist-smokescreen; do echo "ghcr.io/selfhosted-agents/$image@$(cat "$RUNNER_TEMP/digests/digest-$image.txt")"; done)"
+          # EVERY service of the stack must be running, not one: `ps -q` lists only the containers that are, so a service that stopped after the
+          # installer's health wait would drop out of the digest check below unseen. The two `volume-init-*` services run once and exit.
+          services="$(docker compose config --services)"
+          running="$(docker compose ps --status running --format '{{.Service}}')"
+          stopped=""
+          for service in $services; do
+            case "$service" in volume-init-*) continue ;; esac
+            printf '%s\n' "$running" | grep -qxF "$service" || stopped="$stopped $service"
+          done
+          if [ -n "$stopped" ]; then
+            docker compose ps -a || true
+            echo "::error::the update left these services not running:$stopped"; exit 1
+          fi
+          for id in $(docker compose ps --status running -q); do
+            have="$(docker inspect --format '{{.Name}} {{.Config.Image}}' "$id")"
+            echo "$have"
+            printf '%s\n' "$want" | grep -qxF "${have#* }" || { echo "::error::${have%% *} is not running an image of this commit"; exit 1; }
+          done
+      - name: what was written is still there
+        run: python3 deploy/upgrade_proof.py check --state "$RUNNER_TEMP/proof.json"
+      - name: the stack's own account of a failure
+        if: failure()
+        run: |
+          cd "$OPENASSIST_DIR" 2>/dev/null || exit 0
+          docker compose ps -a || true
+          docker compose logs --tail 60 || true
+          tail -n 40 "$OPENASSIST_HOME"/logs/*/last/* 2>/dev/null || true
+
+  # ARM64, STARTED. release.yml builds the arm64 images under QEMU and nothing starts them; this builds the same Dockerfiles natively on GitHub's
+  # arm64 runner, starts the stack from source as `./install.sh` does for a person (it waits for every service to be healthy), checks that no image
+  # is the wrong architecture, and asks the console's health route.
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      COMPOSE_PROJECT_NAME: oa-arm64
+      OPENASSIST_PORT: "18082"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: the images built natively, and the stack started from them
+        run: |
+          set -euo pipefail
+          [ "$(uname -m)" = aarch64 ] || { echo "::error::this runner is $(uname -m), not arm64"; exit 1; }
+          OPENASSIST_HOME="$RUNNER_TEMP/home" ./install.sh
+          for image in openassist openassist-gateway openassist-smokescreen; do
+            arch="$(docker image inspect --format '{{.Architecture}}' "$image:local")"
+            [ "$arch" = arm64 ] || { echo "::error::$image:local is $arch, not arm64"; exit 1; }
+          done
+      - name: /api/v1/health answers
+        run: |
+          set -uo pipefail
+          for attempt in $(seq 1 24); do
+            body="$(curl -fsS "http://127.0.0.1:$OPENASSIST_PORT/api/v1/health" || true)"
+            if printf '%s' "$body" | python3 -c 'import json, sys; h = json.load(sys.stdin); sys.exit(0 if h["status"] == "ok" and h["ready"] is True else 1)'; then
+              echo "$body"; exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::/api/v1/health did not say ok: $body"; exit 1
+      - name: the stack's own account of a failure
+        if: failure()
+        run: |
+          docker compose ps -a || true
+          docker compose logs --tail 60 || true
+
   # Its own job, so the one token that may write issues never runs beside the code under test.
   report:
-    needs: [journey, engine, ui, fuzz, leaks]
+    needs: [journey, engine, ui, fuzz, leaks, upgrade, arm64]
     if: always() && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 5

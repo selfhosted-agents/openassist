@@ -7,6 +7,7 @@ reaches them: it takes memory through the door alone (`tests/architecture/test_m
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
@@ -65,7 +66,9 @@ class ClaimVerbs(Protocol):
 
     def unpin_claim(self, claim_id: str, *, trace_id: str) -> Acted: ...
 
-    def forget_claim(self, claim_id: str, *, trace_id: str) -> Acted: ...
+    def forget_claim(self, claim_id: str, *, trace_id: str, why: str = "", origin: bool = False) -> Acted: ...
+
+    def restore_claim(self, claim_ids: Sequence[str], *, trace_id: str, why: str, replace: str = "", origin: bool = False) -> Acted: ...
 
     def move_claim(self, claim_id: str, *, area: str = "", person: str = "",
                    trace_id: str) -> Acted: ...

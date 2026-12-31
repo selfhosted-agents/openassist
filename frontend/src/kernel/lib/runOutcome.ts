@@ -55,6 +55,7 @@ export function plainReason(code: string | null | undefined, plugin?: string | n
     case "unreachable": return "The safety check could not be reached, so nothing ran. It tries again shortly.";
     case "refused": return "The safety check would not let it start, so nothing ran.";
     case "tools_fill_window": return `${plugin ? `${titleOf(plugin)}'s tools are` : "The tools offered are"} too much for this model to read at once, so nothing was sent.`;
+    case "not_on_this_machine": return "This task may only use a model on this machine. Pick one for it in Tasks, or let it use cloud models.";
     default: return null;
   }
 }

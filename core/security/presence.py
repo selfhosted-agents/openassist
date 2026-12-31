@@ -433,6 +433,7 @@ ROUTES: dict[str, Gated | Exempt] = {
     "POST /api/v1/memory-writes/{audit_id}/revert": _NOT_A_PERMISSION,
     "POST /api/v1/memory/changes/{trace_id}/revert": _NOT_A_PERMISSION,
     "PUT /api/v1/memory/areas/{slug}": _NOT_A_PERMISSION,
+    "POST /api/v1/today/digest/act": _NOT_A_PERMISSION,
     "POST /api/v1/memory/claims": _NOT_A_PERMISSION,
     "PATCH /api/v1/memory/claims/{claim_id}": _NOT_A_PERMISSION,
     "POST /api/v1/memory/claims/{claim_id}/forget": _NOT_A_PERMISSION,

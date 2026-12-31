@@ -22,7 +22,7 @@ from core.workload import egress
 from core.workload.spec import SECRETS_DIR
 from core.workload.lan import Lan, parse_list as parse_lan
 
-__all__ = ["BLOCK_VERSION", "CHECKED_TOOL_KEYS", "PACKAGE_DIRECTIONS", "RESERVED", "SERVER_KEYS", "SESSION_CHAT", "SEVERAL_SERVERS", "TOOL_DEFAULT", "TOOL_KEYS",
+__all__ = ["BLOCK_VERSION", "CHECKED_TOOL_KEYS", "PACKAGE_DIRECTIONS", "RESERVED", "SERVER_KEYS", "SESSION_CHAT", "SEVERAL_SERVERS", "TOOL_DEFAULT", "TOOL_KEYS", "VERB",
            "Block", "CheckedEntry", "Direction", "Listed", "Secret", "SecretKind", "Server", "Service", "ToolRule",
            "check_name", "install_launch", "parse", "parse_entry"]
 
@@ -47,6 +47,10 @@ CHECKED_TOOL_KEYS = ("direction", "default", "card_requires", "ask_only", "off_o
 BLURB = r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,160}"
 #: A tool's note for the model: one line, up to two sentences.
 NOTE = r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,320}"
+#: A tool's verb for the mark and the chat's live line, as the owner reads it ("Searching your mail"): 3 to 40 letters, digits, spaces, hyphens and apostrophes, a capital first. The reader also needs its first word to end "ing".
+VERB = r"[A-Z][A-Za-z0-9' -]{2,39}"
+#: The words that say a tool reads: only the verb of a tool the block seals to read uses one (a tool with no direction counts as a write), so the mark never says a change is a look.
+READING = ("Reading", "Searching", "Looking", "Checking", "Listing", "Finding")
 #: An example ask the installed plugin's card shows: one plain line of 1 to 100 characters, and one or two of them.
 EXAMPLE = r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,100}"
 MAX_EXAMPLES = 2
@@ -117,6 +121,8 @@ class CheckedEntry:
     then: tuple[tuple[str, str], ...] = ()
     #: One or two things to ask once it is installed, shown on its card. Fictional and generic; not checked, so rewording moves no pin.
     examples: tuple[str, ...] = ()
+    #: `(tool, verb)`: what the mark and the chat say while the tool runs (`core.tools.doing`). Reviewed text on the checked list alone; not checked, so rewording moves no pin.
+    verbs: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -216,7 +222,7 @@ def parse(raw: object, *, checked: bool = False) -> Block:
 
 
 def parse_entry(raw: object) -> CheckedEntry:
-    body = exact(raw, ("name", "tier", "block", "launch"), "entry", optional=("version", "digest", "upstream", "blurb", "notes", "load_with", "then", "examples"))
+    body = exact(raw, ("name", "tier", "block", "launch"), "entry", optional=("version", "digest", "upstream", "blurb", "notes", "verbs", "load_with", "then", "examples"))
     if ("version" in body) == ("digest" in body):
         raise ValueError("entry.version: exactly one of version and digest")
     block, launches = parse(body["block"], checked=True), parse_launch(body["launch"])
@@ -234,7 +240,8 @@ def parse_entry(raw: object) -> CheckedEntry:
         Upstream.from_dict(body["upstream"]) if "upstream" in body else None,
         text(body["blurb"], BLURB, "entry.blurb") if "blurb" in body else "",
         _notes(body.get("notes", {}), tools), _linked(body.get("load_with", {}), tools, "entry.load_with", many=True),
-        tuple((tool, follow) for tool, (follow,) in then), _examples(body["examples"]) if "examples" in body else ())
+        tuple((tool, follow) for tool, (follow,) in then), _examples(body["examples"]) if "examples" in body else (),
+        _verbs(body.get("verbs", {}), {rule.name: rule.direction for rule in rules}))
 
 
 def _examples(raw: object) -> tuple[str, ...]:
@@ -262,6 +269,21 @@ def _notes(raw: object, tools: set[str]) -> tuple[tuple[str, str], ...]:
     if stray := sorted(set(raw) - tools):
         raise ValueError(f"entry.notes.{stray[0]}: a tool the block does not name")
     return tuple((tool, text(line, NOTE, f"entry.notes.{tool}")) for tool, line in sorted(raw.items()))
+
+
+def _verbs(raw: object, directions: Mapping[str, Direction | None]) -> tuple[tuple[str, str], ...]:
+    """The entry's verbs by tool; a verb for a tool the block does not name is refused, and so is one that says a tool reads when the block does not seal it to read (no direction counts as a write)."""
+    if not isinstance(raw, dict):
+        raise ValueError("entry.verbs: not an object")
+    if stray := sorted(set(raw) - set(directions)):
+        raise ValueError(f"entry.verbs.{stray[0]}: a tool the block does not name")
+    found = tuple((tool, text(line, VERB, f"entry.verbs.{tool}")) for tool, line in sorted(raw.items()))
+    if unfinished := [tool for tool, line in found if not line.split(" ")[0].endswith("ing")]:
+        raise ValueError(f"entry.verbs.{unfinished[0]}: its first word does not end in -ing")
+    reading = {word.casefold() for word in READING}
+    if lying := [tool for tool, line in found if directions[tool] is not Direction.READ and reading & {word.casefold() for word in line.split()}]:
+        raise ValueError(f"entry.verbs.{lying[0]}: only a tool sealed to read is said to read")
+    return found
 
 
 def install_launch(server: Server, launch: Launch) -> Launch:

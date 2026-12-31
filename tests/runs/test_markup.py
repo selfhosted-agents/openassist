@@ -111,8 +111,8 @@ def test_a_tag_named_in_a_sentence_stays_and_only_a_block_that_opens_its_line_go
     assert markup.clean("The answer.</thinking>").text == "The answer."
 
 
-def test_an_answer_a_bridge_wrote_twice_keeps_its_final_write_and_the_earlier_one_as_notes():
-    """A bridge that runs its own loop joined an answer, an unasked tool call and the answer again into one reply."""
+def test_an_answer_an_endpoint_wrote_twice_keeps_its_final_write_and_the_earlier_one_as_notes():
+    """An endpoint that runs its own loop joined an answer, an unasked tool call and the answer again into one reply."""
     first = ("I couldn't create the file: /mnt/notes is read-only for the filesystem connector. To allow writes, change it under Connectors → "
              "filesystem → Access.\n\nNo other workaround gets around this.")
     final = ("I couldn't create the file: /mnt/notes is read-only for the filesystem connector, so the write was refused. Change it under "
@@ -130,7 +130,7 @@ def test_an_answer_a_bridge_wrote_twice_keeps_its_final_write_and_the_earlier_on
         assert markup.clean(kept) == markup.Cleaned(kept)
 
 
-#: the shapes a subscription bridge stored, its streamed answer and then the same answer written again into its structured tool.
+#: the shapes a wrapping endpoint stored, its streamed answer and then the same answer written again into its structured tool.
 SAID_AGAIN = Path(__file__).resolve().parents[1] / "fixtures" / "said-again"
 
 
@@ -155,13 +155,13 @@ def test_a_closing_summary_and_a_second_section_are_not_the_answer_said_again():
         assert markup.clean(kept) == markup.Cleaned(kept)
 
 
-#: a "hi" a subscription bridge stored. The model answered in words, the bridge's CLI told it "The previous response failed to produce a
-#: valid tool call. Please retry the tool call now.", and the bridge added the retry's write, with the model's note about it, after the streamed one.
+#: a "hi" a wrapping endpoint stored. The model answered in words, the endpoint's CLI told it "The previous response failed to produce a
+#: valid tool call. Please retry the tool call now.", and the endpoint added the retry's write, with the model's note about it, after the streamed one.
 HI_RETRIED = ("Hey! How's it going? What can I help you with today?\n\nHi! 👋 Ready to help. What can I do for you?\n\n"
               "(Note: There's no previous response to retry, so this is a fresh start.)")
 
 
-def test_the_models_answer_to_a_bridges_retry_goes_and_the_greeting_is_kept_once():
+def test_the_models_answer_to_an_endpoints_retry_goes_and_the_greeting_is_kept_once():
     cleaned = markup.clean(HI_RETRIED)
     assert cleaned.text == "Hey! How's it going? What can I help you with today?"
     assert cleaned.restated == ("Hi! 👋 Ready to help. What can I do for you?\n\n"
@@ -177,7 +177,7 @@ def test_a_note_about_a_retry_with_no_second_write_goes_alone():
         assert (cleaned.text, cleaned.restated) == (body, note)
 
 
-def test_an_answer_about_retries_is_not_a_note_to_a_bridge():
+def test_an_answer_about_retries_is_not_a_note_to_an_endpoint():
     for kept in ("If your previous response failed, retry it after a minute.\n\nThat is all.",
                  "Use exponential backoff.\n\n(Note: retry the previous request only when it is idempotent.)",
                  "Hey! What can I help you with today?\n\nHi! Ready to help. What can I do for you?",
@@ -197,7 +197,7 @@ def test_a_note_that_quotes_the_nudge_still_goes():
 
 
 #: an answer about HTTP 503 whose third paragraph is an aside about retrying, cut to its first paragraph by a rule that
-#: read any retry talk as a bridge's note.
+#: read any retry talk as an endpoint's note.
 ANSWER_503 = ("A 503 means the server is up but cannot take the request right now, usually because it is overloaded or in maintenance.\n\n"
               "Retry with exponential backoff: wait one second, then two, then four, and honour a Retry-After header when the server sends one.\n\n"
               "(Note: if you retry, the previous response body is discarded, so read any error details first.)\n\n"
@@ -209,19 +209,19 @@ def test_an_answer_about_retries_keeps_all_four_paragraphs_stored_and_on_screen(
     assert markup.for_display(ANSWER_503) == ANSWER_503, "a row stored before the fix is not cut when shown"
     screen = markup.Screen()
     assert all(screen("answer", part + "\n\n") for part in ANSWER_503.split("\n\n")), "every paragraph streams live"
-    coding = ("Name the tool in the schema.\n\nStructuredOutput is the tool a bridge answers through; give it a content field.\n\n"
+    coding = ("Name the tool in the schema.\n\nStructuredOutput is the tool an endpoint answers through; give it a content field.\n\n"
               "Then call it once.")
     assert markup.clean(coding) == markup.Cleaned(coding)
 
 
-def test_a_bridges_note_in_a_long_answer_goes_alone_when_no_later_write_says_the_first_again():
+def test_an_endpoints_note_in_a_long_answer_goes_alone_when_no_later_write_says_the_first_again():
     note = "(Note: there's no previous response to retry; answering fresh.)"
     paragraphs = ANSWER_503.split("\n\n")
     cleaned = markup.clean("\n\n".join([*paragraphs[:2], note, paragraphs[3]]))
     assert (cleaned.text, cleaned.restated) == ("\n\n".join([*paragraphs[:2], paragraphs[3]]), note)
 
 
-#: "Which one would you pick for me, in one sentence?" through a subscription bridge, one model call, stored as three paragraphs,
+#: "Which one would you pick for me, in one sentence?" through a wrapping endpoint, one model call, stored as three paragraphs,
 #: the last two the same write.
 PICKED = ("Start with SQLite unless you know your app will have heavy concurrent writes or complex queries, in which case PostgreSQL is worth "
           "the extra operational burden.")

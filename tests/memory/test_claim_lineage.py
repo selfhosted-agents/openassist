@@ -219,7 +219,7 @@ def test_extraction_labels_an_owner_message_own_and_an_assistant_message_tainted
     from tests.memory.test_curate import Scripted as Model
     extract_mod.extract(mem, day=DAY, trace_id="e", asker=scripted_asker(Model(answer)))
     by_text = {c.text: c.lineage for c in folder.claims(folder.daily_path(DAY))}
-    assert by_text == {"The owner's printer is a Brother HL-1234": lineage.OWN,
+    assert by_text == {"Your printer is a Brother HL-1234": lineage.OWN,
                        "The library closes at nine on Sundays": lineage.DERIVED}
 
 

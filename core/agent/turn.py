@@ -39,6 +39,7 @@ from core.agent.dispatch import DispatchMixin
 from core.agent.events import EventsMixin
 from core.agent.resume import ResumeMixin
 from core.agent import parallel as loopreads
+from core.agent import repeats as repeats_mod
 from core.agent import budget as budget_mod
 from core.compaction.domain import numbers as compaction_numbers
 from core.compaction.domain import units as compaction_units
@@ -157,6 +158,8 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
         self.pending_approval: dict | None = None
         # Call signatures the critic challenged this run: one objection each; a repeat goes to the owner's card.
         self._challenged: dict[str, str] = {}
+        # The refusals this turn has met, by tool and rule, and the tools it no longer offers (`core.agent.repeats`).
+        self._refusals = repeats_mod.Refusals()
         self._ran: list[tuple[str, dict, str]] = []
         self._written: list[markup.Cleaned] = []
         # Set on a resume: the approved call, run before the model is asked anything.
@@ -405,7 +408,7 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
                 # `_terminal` sets `last_status`.
                 self.last_output = does_not_fit
                 self._record_refusal(ctx.trace_id)
-                yield self._terminal(task, ctx, "refused", started, does_not_fit)
+                yield self._terminal(task, ctx, "refused", started, does_not_fit, sent=False)       # said before anything was sent
                 return
             # A MODEL THE DAEMON HAD NOT LOADED has a context nobody can read yet: its first answer is checked against it below.
             unconfirmed = self._daemon_unconfirmed()
@@ -493,8 +496,10 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
                     self._checkpoint(ctx.trace_id, refusal_facts.KIND, {"reason": refusal_facts.PROXY_REFUSED, **where})
                 elif exc.status in (401, 403) and not exc.by_hostd and not refusal_mod.about_the_host(exc.status, exc.account):
                     self._checkpoint(ctx.trace_id, refusal_facts.KIND, {"reason": refusal_facts.KEY_REFUSED})
+                # WHETHER THE PROMPT LEFT is the chain's word (a try waited out counts); a client with none says it by the call's own `before_send`.
+                left = getattr(self.client, "prompt_left", None)
                 yield self._terminal(task, ctx, "error", started, str(exc),
-                                     detail=str(exc))
+                                     detail=str(exc), sent=left() if callable(left) else not exc.before_send)
                 return
 
             # Consumed. The flag governs exactly the call above and nothing after it.
@@ -565,7 +570,7 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
             # answer opens with a notice of steps that did not run.
             written = markup.clean(result.text, given=self._sources.given if self._sources is not None else None, asked=self._asked)
             self._written.append(written)
-            # AN ANSWER A BRIDGE WROTE TWICE is kept once; the other writes are notes in the trace, never dropped (`markup._once`, `markup._again`).
+            # AN ANSWER AN ENDPOINT WROTE TWICE is kept once; the other writes are notes in the trace, never dropped (`markup._once`, `markup._again`).
             if written.restated:
                 yield Event(trace_id=ctx.trace_id, span_id=new_id(), parent_id=turn_span, kind="thinking", provider=self.provider, model=self.model,
                             tier=self.tier, ns=task.ns, allowed=None, latency_ms=None, status="ok", text=written.restated)
@@ -653,13 +658,15 @@ class AgentLoop(ContextOpsMixin, DispatchMixin, EventsMixin, ResumeMixin):
             # decides before anything runs. On a pause or denial the loop below carries on with the decisions
             # taken, so `authorize` runs once per call.
             decided: dict[str, object] = {}
-            ready = self._gate_the_group(result.tool_calls, task, ctx, workdir, into=decided)
+            # A TOOL THE REPEAT CAP WITHDREW is in no group: the loop below refuses it without asking the gate (`repeats`), so no read runs for it here.
+            together = [call for call in result.tool_calls if not self._refusals.withdrawn(call.name)]
+            ready = self._gate_the_group(together, task, ctx, workdir, into=decided)
             done = (self._run_together(ready, task, ctx, workdir, caps, decided)
                     if ready else {})
             # A turn of web reads runs side by side, each decided as performed; emitted in the model's order.
             if not ready:
                 loopreads.fetch_together(
-                    result.tool_calls, task, ctx, workdir, conn=self.conn, into=decided, done=done,
+                    together, task, ctx, workdir, conn=self.conn, into=decided, done=done,
                     wall=self._wall_left(caps), conversation=self._conversation_of(ctx.trace_id),
                     offered=self.offered, unattended=self.unattended, influenced_by=self.influenced_by)
 

@@ -65,6 +65,9 @@ export const LOG = {
   runsLead: "Every chat and task that ran, failures included, is under", runs: "Chats and runs", runsTo: "/activity/runs",
   /** What a window that cut rows off says: how much is shown, never an instruction about how much was read. */
   newest: (n: number, each: boolean): string => `Showing the latest ${n}${each ? " of each kind" : ""}`,
+  /** The calls the console refused before the gateway saw them could not be read: what is listed is the gateway's record alone, so a count of refusals from it is not a whole one. */
+  beforeGateUnread: (why: string): string => `The calls the console refused before they reached the gateway could not be read, so this list may be missing some: ${why}`,
+  unsure: { title: "Nothing found, but not everything could be read.", hint: "The gateway has no call to list here. The calls the console refused before the gateway saw them could not be checked." },
   newestChanges: (n: number): string => `Showing the latest ${n} of your changes`,
   newestCards: (read: number, total: number, refused: boolean): string =>
     `Showing the latest ${read} of ${total} decisions, so an older call you decided may read as asked${refused ? ", and one you denied may be missing here" : ""}.`,
@@ -294,7 +297,7 @@ export const USAGE = {
   byAgent: "Who spent it, this week", noAgents: "Nothing has spent this week.", cached: (pct: number): string => `${pct}% cached`, thought: (n: number): string => `${n.toLocaleString("en-US")} thinking`, byPlugin: "By connector, this week", noPlugins: "No connector has been called this week.",
   pluginNote: "Tool results are fed back to the model, so a chatty connector costs tokens even when its calls are free. The token figure is an estimate.",
   noModels: "No model call was priced this week.", noTasks: "No task has run this week.",
-  note: "Priced per call from the price book. A model on this machine says local. An endpoint you declared free, a router or a bridge over your own subscription records no price: it says not priced and adds nothing to the totals.",
+  note: "Priced per call from the price book. A model on this machine says local. An endpoint you declared free, such as a router, records no price: it says not priced and adds nothing to the totals.",
   stale: (age: number | null): string => `The price book is ${age === null ? "of unknown age" : `${Math.round(age)} days old`}, so these prices may be out of date.`,
   reads: { today: "today's cost", week: "this week's cost", cap: "the daily cap", days: "the last 14 days" },
 } as const;

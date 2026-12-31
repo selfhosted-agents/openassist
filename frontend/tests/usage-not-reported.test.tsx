@@ -1,4 +1,4 @@
-/* A call whose provider sent no usage (a bridge that ends a tool-call stream with nothing, or with zeros) is not a call that read nothing: its tokens are unknown. The server marks it
+/* A call whose provider sent no usage (a gateway that ends a tool-call stream with nothing, or with zeros) is not a call that read nothing: its tokens are unknown. The server marks it
  * (`timings.usage_reported: false`, `core/inference/model.py`) and every reading of tokens leaves it out: the receipt says "usage not reported", the cache-miss count does not count it
  * as a cold call, the trace row says so instead of "0 in / 0 out", and the share of the window comes from the last call that reported. */
 import { render, screen } from "@testing-library/react";

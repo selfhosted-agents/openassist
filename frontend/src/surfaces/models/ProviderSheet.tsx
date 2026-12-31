@@ -40,6 +40,7 @@ export function ProviderSheet({ row, word, listing, ids, chain, onChain, onClose
   const [url, setUrl] = useState(row.base_url ?? "");
   const moved = local && url.trim() !== "" && url.trim() !== (row.base_url ?? "").trim();
   const [key, setKey] = useState("");
+  /* THE TICK STARTS AS THE OWNER LAST APPROVED IT: an address granted as billing is not shown as free, and one never granted starts unticked. */
   const [free, setFree] = useState(Boolean(row.granted?.free));
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);

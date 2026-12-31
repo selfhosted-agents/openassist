@@ -24,7 +24,7 @@ describe("the logo", () => {
     const link = screen.getByRole("link", { name: "OpenAssist, Today" });
     const mark = link.querySelector("svg")!;
     expect(classes(mark)).toContain("oa-mark");
-    expect(mark.getAttribute("data-state")).toBe("idle");
+    expect(mark.getAttribute("data-state")).toBe("rest");
     expect(mark.querySelector(".oa-frame")!.getAttribute("rx")).toBe("3");
     expect(mark.querySelector(".oa-pane")!.getAttribute("width")).toBe("5.5");
     expect(link.querySelectorAll("path")).toHaveLength(0);

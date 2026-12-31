@@ -97,6 +97,8 @@ def decisions_of(conn, trace_id: str) -> list[dict]:
 
 #: The note the system keeps of the other notes (a registry line per note): written on every change and never a claim, so no row of Changes.
 _REGISTRY = "INDEX.md"
+#: The far end of a window with no end.
+_EVER = 2**62
 
 
 def _trace_writes(conn, traces: list[str]) -> dict[str, list]:
@@ -141,22 +143,26 @@ def _change(conn, memory: memory_types.MemoryService, writes: list, reverted_of:
     return {"by": by, "edit": edit, "persona": persona, "reverted": reverted, "revertible": revertible, "notes": tuple(newest)}
 
 
-def memory_changes(conn: sqlite3.Connection, memory: memory_types.MemoryService, *, job: str, limit: int) -> list[dict]:
-    """The feed, newest first: the runs of `job` that changed or held something, then every other trace's committed writes."""
+def memory_changes(conn: sqlite3.Connection, memory: memory_types.MemoryService, *, job: str, limit: int,
+                   between: tuple[int, int] = (0, _EVER)) -> list[dict]:
+    """The feed, newest first: the runs of `job` that changed or held something, then every other trace's committed writes.
+    `between` keeps a run that ended inside it and a trace with any write inside it, so a window is not crowded out by newer rows; each row still holds all of its writes."""
+    since, until = between
     # A RUN THAT FINISHED AND KEPT NOTHING IS NOT A CHANGE (one "Looked over memory and kept nothing new" row per chat turn, five in eight minutes, while
     # the summary below counts none of them). A run that did not finish still has its row, since the owner may need to act on it, and so has a run that
     # held something back (`held-for-space` writes no file and no audit id, only a decision row; a head change held for the owner is `pending-head`): "so the owner sees what waited".
     runs = conn.execute(
-        "SELECT trace_id, started_ts, ended_ts, status, output, source FROM runs WHERE job = ? "
+        "SELECT trace_id, started_ts, ended_ts, status, output, source, raw_prompt FROM runs WHERE job = ? "
         "AND (COALESCE(status, '') NOT LIKE 'ok%' OR EXISTS (SELECT 1 FROM memory_writes w WHERE w.trace_id = runs.trace_id "
         "AND w.committed_ms IS NOT NULL AND w.path NOT LIKE 'sources/%') "
         "OR EXISTS (SELECT 1 FROM memory_decisions d WHERE d.trace_id = runs.trace_id AND d.decision IN ('held-for-space', 'pending-head'))) "
-        "ORDER BY started_ts DESC LIMIT ?", (job, limit)).fetchall()
+        "AND COALESCE(ended_ts, started_ts) BETWEEN ? AND ? "
+        "ORDER BY started_ts DESC LIMIT ?", (job, since, until, limit)).fetchall()
     others = [r["trace_id"] for r in conn.execute(
-        "SELECT trace_id, MAX(committed_ms) AS at FROM memory_writes WHERE committed_ms IS NOT NULL "
+        "SELECT trace_id, MAX(committed_ms) AS at FROM memory_writes WHERE committed_ms BETWEEN ? AND ? "
         "AND reverts_audit_id IS NULL AND path NOT LIKE 'sources/%' AND path != ? AND trace_id NOT IN "
         "(SELECT trace_id FROM runs WHERE job = ?) GROUP BY trace_id ORDER BY at DESC LIMIT ?",
-        (_REGISTRY, job, limit))]
+        (since, until, _REGISTRY, job, limit))]
     traces = [r["trace_id"] for r in runs] + others
     writes = _trace_writes(conn, traces)
     undone = reverted_of(conn, [w["audit_id"] for ws in writes.values() for w in ws])
@@ -171,8 +177,8 @@ def memory_changes(conn: sqlite3.Connection, memory: memory_types.MemoryService,
                 memory_types.run_sentence(r["status"] or "", wrote=wrote, output=r["output"] or ""))
         out.append({"when": r["ended_ts"] or r["started_ts"], "what": said, "run": r["trace_id"],
                     "status": r["status"], "decisions": decisions_of(conn, r["trace_id"]),
-                    # A run the owner started by hand (`memory_types.BY_HAND_SOURCE`) is theirs; the rest is the clock's, called the overnight tidy-up.
-                    "by": "you" if r["source"] == memory_types.BY_HAND_SOURCE else "curator", "added": [t for t, _ in edit.added],
+                    # A run the owner started by hand (`memory_types.BY_HAND_SOURCE`) is theirs, one made after a chat went quiet is "after your chat", and the rest is the clock's overnight tidy-up.
+                    "by": memory_types.change_run_by(r["source"], r["raw_prompt"]), "added": [t for t, _ in edit.added],
                     "removed": [t for t, _ in edit.removed],
                     "revertible": done["revertible"], "reverted": done["reverted"]})
     for trace in others:

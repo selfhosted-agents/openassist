@@ -172,6 +172,39 @@ def test_the_install_settles_the_group_the_host_address_and_the_bridge_before_th
     assert 'OPENASSIST_OLLAMA_BIND_IP: "${OPENASSIST_OLLAMA_BIND_IP:-}"' in compose, "the console reads it from its environment"
 
 
+def _stdout_is(tmp_path: Path, call: str, *, terminal: bool) -> str:
+    """`call` run in install.sh sourced, with its stdout a terminal (a pty) or a pipe, and what it printed."""
+    argv = ["bash", "-c", f'source "$1"; {call}', "oa-test", str(REPO / "install.sh")]
+    env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(tmp_path)}
+    if not terminal:
+        return subprocess.run(argv, capture_output=True, text=True, check=True, env=env).stdout
+    import pty
+    try:
+        master, slave = pty.openpty()
+    except OSError:
+        pytest.skip("this machine hands out no pty")
+    try:
+        subprocess.run(argv, stdout=slave, check=True, env=env)
+        return os.read(master, 4096).decode()            # read with the slave still open: closing it first drops what was written
+    finally:
+        os.close(master)
+        os.close(slave)
+
+
+def test_compose_is_asked_for_no_progress_only_when_stdout_is_not_a_terminal(tmp_path):
+    """A pipe or a log file gets one line per layer; a person at a terminal keeps the live progress. Asked once at load, since inside `$(...)` fd 1 is never a terminal."""
+    show = 'echo "pull=[$(quiet_pull)] up=[$(quiet_up)]"'
+    assert _stdout_is(tmp_path, show, terminal=False).strip() == "pull=[--quiet] up=[COMPOSE_PROGRESS=quiet]"
+    assert _stdout_is(tmp_path, show, terminal=True).strip() == "pull=[] up=[]"
+
+
+def test_the_release_pull_and_the_start_carry_those_words_and_the_build_does_not():
+    text = (REPO / "install.sh").read_text(encoding="utf-8")
+    assert "docker compose pull console sentinel smokescreen $(quiet_pull)" in text
+    assert text.count("env $(quiet_up) docker compose up -d --remove-orphans --wait --wait-timeout 600") == 2, "the first start and the update's"
+    assert "quiet_pull" not in text[text.index("build_images() {"):text.index("quiet_pull() {")], "a build's output is what a failed build is read from"
+
+
 def _note_ollama(tmp_path: Path, *, curl: str | None, env_line: str = "", **env: str):
     """`note_ollama` alone: install.sh sourced, with a `curl` shim standing in for the host's Ollama. With `curl=None` the PATH holds only `grep` and `cut`."""
     fakes = tmp_path / "bin"
@@ -281,6 +314,73 @@ def test_no_address_but_the_bridges_is_kept_and_a_stale_one_goes(tmp_path, where
     host = "192.168.1.20" if "gateways" in where else "172.17.0.1"
     done, env = _settle_bridge(tmp_path, env=f"OPENASSIST_MACHINE_HOST_IP={host}\nOPENASSIST_OLLAMA_BIND_IP=172.17.0.1\nOTHER=1\n", **where)
     assert env == f"OPENASSIST_MACHINE_HOST_IP={host}\nOTHER=1\n", env
+
+
+def _settle_tz(tmp_path: Path, *, link: str | None = None, timezone_file: str | None = None, env_line: str = "", **env: str):
+    """`settle_tz` alone: install.sh sourced, with a stand-in `/etc/localtime` (a link to `link`) and `/etc/timezone` (holding `timezone_file`); `.env` after it, and what it said."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    repo = tmp_path / "repo"
+    repo.mkdir(exist_ok=True)
+    if env_line:
+        (repo / ".env").write_text(env_line + "\n", encoding="utf-8")
+    localtime, timezone = tmp_path / "localtime", tmp_path / "timezone"
+    if link is not None:
+        localtime.symlink_to(link)
+    if timezone_file is not None:
+        timezone.write_text(timezone_file, encoding="utf-8")
+    done = subprocess.run(["bash", "-c", 'source "$1"; settle_tz "$2" "$3" "$4"', "oa-test", str(REPO / "install.sh"), str(repo), str(localtime), str(timezone)],
+                          capture_output=True, text=True, check=False, env={"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(tmp_path), **env})
+    return done, (repo / ".env").read_text(encoding="utf-8") if (repo / ".env").exists() else ""
+
+
+@pytest.mark.parametrize("link, zone", [
+    ("/usr/share/zoneinfo/Europe/Berlin", "Europe/Berlin"),                          # Linux with systemd
+    ("/var/db/timezone/zoneinfo/America/Los_Angeles", "America/Los_Angeles"),        # macOS
+    ("../usr/share/zoneinfo/Asia/Tokyo", "Asia/Tokyo"),                              # a relative link
+    ("/usr/share/zoneinfo/posix/Europe/London", "Europe/London"),
+    ("/usr/share/zoneinfo/America/Argentina/Salta", "America/Argentina/Salta"),
+    ("/usr/share/zoneinfo/UTC", "UTC")])
+def test_the_install_writes_the_zone_this_machines_clock_links_to_so_a_new_task_runs_on_the_owners_hour(tmp_path, link, zone):
+    done, env = _settle_tz(tmp_path, link=link)
+    assert done.returncode == 0, done.stderr
+    assert env == f"OPENASSIST_TZ={zone}\n" and f"time zone for new tasks: {zone} (written to .env" in done.stdout
+
+
+def test_a_machine_with_only_a_timezone_file_gives_its_first_line(tmp_path):
+    done, env = _settle_tz(tmp_path, timezone_file="Europe/Berlin\nignored\n")
+    assert env == "OPENASSIST_TZ=Europe/Berlin\n" and done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize("what", [
+    {}, {"timezone_file": ""}, {"timezone_file": "not a zone\n"}, {"timezone_file": "$(touch pwned)/x\n"}, {"link": "/usr/share/zoneinfo/Bad;Zone/X"},
+    {"link": "/somewhere/else"}, {"timezone_file": "Local time zone must be set--see zic manual page\n"}])
+def test_a_zone_the_machine_does_not_say_is_one_line_and_never_fails_the_install_or_touches_env(tmp_path, what):
+    done, env = _settle_tz(tmp_path, env_line="OTHER=1", **what)
+    assert done.returncode == 0 and done.stderr == "", (done.stdout, done.stderr)
+    assert env == "OTHER=1\n" and "could not be read" in done.stdout and not (tmp_path / "pwned").exists()
+
+
+def test_a_zone_already_in_env_is_kept_and_a_second_run_writes_nothing(tmp_path):
+    done, env = _settle_tz(tmp_path / "kept", link="/usr/share/zoneinfo/Europe/Berlin", env_line="OPENASSIST_TZ=Asia/Tokyo")
+    assert env == "OPENASSIST_TZ=Asia/Tokyo\n" and "Asia/Tokyo (from .env)" in done.stdout
+    first, written = _settle_tz(tmp_path / "fresh", link="/usr/share/zoneinfo/Europe/Berlin")
+    again, second = _settle_tz(tmp_path / "fresh", env_line=written.strip())
+    assert first.returncode == again.returncode == 0 and second == written == "OPENASSIST_TZ=Europe/Berlin\n"
+
+
+def test_a_zone_the_owner_names_in_the_environment_replaces_the_one_in_env_and_a_bad_name_is_refused_in_a_warning(tmp_path):
+    done, env = _settle_tz(tmp_path / "named", env_line="OPENASSIST_TZ=Asia/Tokyo\nOTHER=1", OPENASSIST_TZ="Europe/London")
+    assert env == "OTHER=1\nOPENASSIST_TZ=Europe/London\n" and done.returncode == 0, done.stderr
+    bad, kept = _settle_tz(tmp_path / "bad", env_line="OTHER=1", OPENASSIST_TZ="Mars Olympus")
+    assert bad.returncode == 0 and kept == "OTHER=1\n" and "is not a time zone name" in bad.stderr
+
+
+def test_the_install_settles_the_zone_after_the_bearers_and_before_the_stack_starts_and_compose_hands_it_to_the_console_and_the_agent():
+    text = (REPO / "install.sh").read_text(encoding="utf-8")
+    main = text[text.index("main() {"):]
+    assert main.index("mint first") < main.index('settle_tz "$repo"') < main.index("docker compose up -d --remove-orphans --wait")
+    compose = (REPO / "docker-compose.yml").read_text(encoding="utf-8")
+    assert compose.count('OPENASSIST_TZ: "${OPENASSIST_TZ:-}"') == 2, "the console (tasks, the day) and the agent (its clock) both read it"
 
 
 def _mint(tmp_path: Path) -> subprocess.CompletedProcess:

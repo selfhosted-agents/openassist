@@ -140,7 +140,7 @@ export type SpanFrame = {
   /** When this span ENDED, in epoch ms (`events.ts`). */
   ts?: number;
   /** What the tool was asked to do, redacted and capped server-side; absent when nothing safe and short can be said. */
-  input_summary?: string;
+  input_summary?: string; /** What the call is doing, in words (`core/tools/doing.py`): a checked connector's own verb or "Using <title>"; absent on a built-in tool and an unlisted name, which the browser words itself (`BUILTINS`). */ doing?: string;
   /** Set on a reopened span written before migration 075; never on a live one. */
   summary_unkept?: boolean;
   /** The arguments (migration 086), parsed JSON, redacted and capped as `says` is; a `text`/`content` argument arrives as
@@ -154,7 +154,7 @@ export type SpanFrame = {
   /** The control plane's own work, told apart from the answer (migration 051); `says` is the owner's word for the job. */
   overhead?: boolean;
   purpose?: string;
-  says?: string;
+  says?: string; /** On a refused call (`allowed: 0`, never a wait): why it did not run, without the rule's id (`core/runs/toolrefused.why`), live and reopened alike. */ why?: string;
   /** Why a tool call failed (`status: "error"`): `exception`, `timeout`, `http_error`, `not_run`, `search_refused`, `malformed_call`
    *  or `runner_unavailable` (`looprecord.recorded`). */
   reason?: string; /** On a `web_fetch` whose page held instructions for an assistant (`fence.ignored`): the thread says so in one quiet line. */ ignored?: true;
@@ -296,7 +296,7 @@ export type SubagentFrame = {
 /** A TOOL CALL BEGAN (`frames.tool_started_frame`): the one live fact a stored span cannot say, since a span is written when its call ends. Memory only, in the replay
  *  ring and nowhere else; the call's own `span` frame (the same `span_id`) ends it. A helper's open line draws it with its `summary` (`tracesteps.callUnderWay`); the Overview reads it through `OverviewFlying`. */
 export type ToolStartedFrame = {
-  trace_id: string; span_id: string; tool: string; plugin: string | null; ts: number; /** The call's one redacted line, as its span's `input_summary` will say it. */ summary?: string;
+  trace_id: string; span_id: string; tool: string; plugin: string | null; ts: number; /** The call's one redacted line, as its span's `input_summary` will say it. */ summary?: string; /** What it is doing, in words: the same as its span's `doing`. */ doing?: string;
 };
 
 /** A RUNNING CALL'S LAST LINES (`frames.tool_progress_frame`): whole lines, cleaned and redacted as its stored output is, with what it has printed in all. Page only; the ring keeps the newest, its `span` ends it. */
@@ -729,7 +729,7 @@ export type TraceStep =
       /** The tool's output, capped server-side; `""` when it belongs to a later row or was never captured. */
       says: string;
       allowed: number | null; status: string; latency_ms: number; step: number;
-      input_summary?: string;
+      input_summary?: string; /** As `SpanFrame.doing`, live and stored the same. */ doing?: string;
       /** Why the call failed, as `SpanFrame.reason` carried live (migration 096). */
       reason?: string; /** The wall that held or refused it and why, in its own words (`steps_of`: the card's row, or the policy's refusal); absent on a call no wall stopped. */ rule?: string; why?: string; ignored?: true;
       /** The platform's notice for a credential or folder failure, as `SpanFrame.notice` carries it live. */
@@ -898,8 +898,8 @@ export type MemoryChange = {
   run: string;
   status: string;
   decisions: MemoryDecision[];
-  /** Who made it: the nightly upkeep, the owner (the page, "remember" in chat, or a tidy-up they ran by hand), the assistant in a turn, or the system. */
-  by: "curator" | "you" | "assistant" | "system";
+  /** Who made it: the nightly upkeep, the owner (the page, "remember" in chat, or a tidy-up they ran by hand), the extraction made after a chat went quiet (`idle`), the assistant in a turn, or the system. */
+  by: "curator" | "idle" | "you" | "assistant" | "system";
   /** The claims the retained diffs took out and put in, in words. */
   removed: string[];
   added: string[];

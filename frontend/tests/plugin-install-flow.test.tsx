@@ -124,6 +124,25 @@ describe("a connector that declares a folder slot", () => {
     expect(writes()).toEqual([`POST /approvals/${CARD_ID}/decide`]);
   });
 
+  it("says 'You pick a folder next' on its Folders row, where it said 'none' with nothing behind it", async () => {
+    serve(mocks.api, { plugin: slotted() });
+    open();
+    await screen.findByRole("heading", { name: "Folder Reader" });
+    const row = screen.getByRole("button", { name: /^Folders/ });
+    expect(row.textContent).toContain("you pick next");
+    expect(row.textContent).not.toMatch(/none/i);
+    expect(screen.getByText(/^You pick a folder next, on the page that opens after Install\. Until you do, it can see none\./)).toBeTruthy();
+    expect(within(row.parentElement!).queryByText("None.")).toBeNull();
+  });
+
+  it("keeps 'none' for a card with no folder slot and no folder", async () => {
+    serve(mocks.api, { plugin: card({ files: [] }) });
+    open();
+    await screen.findByRole("heading", { name: "Folder Reader" });
+    expect(screen.getByRole("button", { name: /^Folders/ }).textContent).toContain("none");
+    expect(screen.queryByText(/You pick a folder next/)).toBeNull();
+  });
+
   it("still asks for the folder of a single path declared beside the slot", async () => {
     serve(mocks.api, { plugin: card({ files: [{ path: "/mnt", mode: "rw", host_dir: null, many: true }, { path: "/data", mode: "ro", host_dir: null }] }) });
     open();
@@ -344,7 +363,7 @@ describe("the Google connect", () => {
   it("a flow that could not start says why in one sentence, once, and points at the connector's page, with no button to press", async () => {
     /* The wire as the console answers it for a machine with no Google client: the flow carries the owner's sentence, and the output no longer repeats it. */
     const says = "Google sign-in is not set up on this machine yet. Set it up in Settings, under Account and connected accounts, and then sign in.";
-    const output = "mail-bridge is installed, each tool at the position its card showed. The safety check has loaded it.";
+    const output = "Each tool is at the position its card showed. The safety check has loaded it.";
     serve(mocks.api, { plugin: hosted({ tier: "low" }), decide: () => Promise.resolve({ id: CARD_ID, status: "installed", resumed: false, output, connect: [{ name: "google-oauth", service: "google", scopes: GOOGLE_SCOPES, says }] }) });
     open();
     await screen.findByRole("heading", { name: "Mail Bridge" });

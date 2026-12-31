@@ -28,8 +28,8 @@ If it cannot go green, open a draft PR with the failing output and ask for no re
   `deploy/` needs a make target or a test that runs it (`tests/repo/test_every_script_has_a_caller.py`). A script
   for this one task, an investigation or a migration you ran once stays in your scratch space.
 - **Commits keep the existing register.** `[chore] <a sentence about the product>` (`[fix]`, `[feat]`, `[docs]`), a
-  body of at most a short paragraph. **The subject carries no ticket id:** the PR description carries `Closes #N`. A
-  last-line `Co-Authored-By: <model>` trailer with the provider's noreply mailbox is allowed; no other co-author trailer.
+  body of at most a short paragraph. **The subject carries no ticket id:** the PR description carries `Closes #N`. Co-author
+  and sign-off lines name their author as the author chooses; agents end with `Co-Authored-By: <model>` at the provider's noreply mailbox.
 - **Only the maintainer pushes to `master` or cuts tags; nobody force-pushes a branch under review.** Behind master:
   `git merge origin/master`, never a rebase; review fixes are new commits. A bad conflict or a wrong premise is said
   on the issue, not forced through. An open `ci-nightly` issue means master is red: fix it first.
@@ -69,8 +69,7 @@ milestone's spec in `docs/specs/` opens with its adopt-before-build table and is
 8. **Untrusted code runs only in the runner;**
    every tool call carries a sentinel ticket, and the sentinel decides fail-closed in its own process. The harness never shells out to an agent
    binary; tool execution stays in a room, behind approvals and the trace. Models come only through API keys or OpenAI-compatible
-   endpoints the owner runs, a bridge over the owner's own subscription included at the owner's risk under the provider's terms: this product
-   stores no subscription credential and runs no agent binary (`docs/decisions.md`, decision 12).
+   endpoints the owner runs: this product stores no subscription credential and runs no agent binary (`docs/decisions.md`, decision 12).
 9. Nothing outside this repository is written, and **nothing outside it is ever deleted**: move it to a quarantine
    folder instead.
 10. An instance's data is read-only to a coding session: `./data`, and the paths `uv run openassist env` prints.

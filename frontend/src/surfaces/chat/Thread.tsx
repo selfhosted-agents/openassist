@@ -47,11 +47,13 @@ import { Timeline } from "./Timeline";
 import { copyAnswer } from "./copyAnswer";
 import { questionAbove, rerunsOf, tipOf } from "./branches";
 import { Toast } from "../../kernel/ui/Toast";
+import { askedBefore, askedOfTurn, NoneRan } from "./NoneRan";
 import { NoToolRan } from "./NoToolRan";
 import { PageInstructions } from "./PageInstructions";
 import { CompactingNote } from "./CompactingNote";
 import { AnswerOrFailedCall, toolsCalled } from "./ToolCallAsAnswer";
-import { DidLine, Steps, callsOf } from "./Steps";
+import { callsOf } from "../../kernel/lib/calls";
+import { DidLine, Steps } from "./Steps";
 import { RunStatePill, type RunState } from "./Composer";
 import { OffNote } from "./OffNote";
 import { SystemNotices } from "./SystemNotice";
@@ -467,6 +469,7 @@ export function Thread({ messages, turns, stored, busy, onRetry, onPinnedChange,
                       })()} />
                   : message.status === "needs_approval" && message.trace_id && denied.has(message.trace_id) ? null
                   : <AnswerOrFailedCall text={message.status === "ok" && !message.kind ? message.content : null} rows={message.work} called={called} traceId={message.trace_id}>
+                      {message.status === "ok" && message.trace_id && !message.kind ? <NoneRan message={askedBefore(messages, message)} rows={around.get(message.id) ?? message.work} /> : null}
                       <SettledAnswer source={message.status === "needs_approval" ? plainWire(message.content) : message.content} traceId={message.trace_id} heavy={ranHeavy(message.work)} />
                       {message.status === "ok" && message.trace_id && !message.kind ? <NoToolRan answer={message.content} rows={message.work} traceId={message.trace_id} /> : null}
                     </AnswerOrFailedCall>}
@@ -526,6 +529,7 @@ export function Thread({ messages, turns, stored, busy, onRetry, onPinnedChange,
                 : undefined}>
             <Steps calls={callsOf(turn.steps?.slice(saidSpans(turn.said).rest))} waiting={turn.state === "paused"}
               live={(turn.state === "running" || turn.state === "reconnecting") && !turn.writing}
+              going={turn.toolUnder ? { tool: turn.toolUnder, doing: turn.doingUnder } : undefined}
               ms={turn.state === "done" ? turn.tookMs : null} />
             <Narration blocks={turn.earlier} answer={turn.output} />
             {turn.spec && onSend ? (
@@ -534,6 +538,7 @@ export function Thread({ messages, turns, stored, busy, onRetry, onPinnedChange,
             ) : null}
             {turn.state === "done"
               ? <AnswerOrFailedCall text={turn.stepsGap ? null : turn.output} rows={turn.steps} called={called} traceId={turn.traceId}>
+                  {turn.stepsGap ? null : <NoneRan message={askedOfTurn(turn)} rows={turn.steps?.slice(saidSpans(turn.said).rest)} />}
                   <SettledAnswer source={turn.output} traceId={turn.traceId} heavy={ranHeavy(turn.steps)} />{turn.stepsGap ? null : <NoToolRan answer={turn.output} rows={turn.steps} traceId={turn.traceId} />}
                 </AnswerOrFailedCall>
               : turn.state === "failed"

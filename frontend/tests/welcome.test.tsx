@@ -1,13 +1,13 @@
 /* The first-run steps: what it is for, how chatty, which model, which plugins, what to try. Each Continue does what it says and nothing before it; Skip and Open Today end the
  * steps by writing `setup.state` done; the use case is remembered, and the plugins step starts a card for each space of it not held and for each plugin picked (nothing is
  * accepted here). */
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
 import { ApiError } from "../src/kernel/lib/api";
 import Welcome from "../src/surfaces/welcome/Welcome";
 import { chatModels, noToolsLine, sizeOf, TOOL_MODEL, Trial } from "../src/surfaces/welcome/Trial";
-import { modeWords } from "../src/surfaces/welcome/Steps";
+import { modeWords, spendWords } from "../src/surfaces/welcome/Steps";
 import { PresenceAsk } from "../src/kernel/shell/PresenceAsk";
 import { PRESENCE_FIELD } from "../src/kernel/lib/presence";
 import { PASSWORD_ASKS } from "../src/kernel/ui/PasswordStep";
@@ -45,6 +45,8 @@ let choose: (id: string) => Promise<unknown>;
 let kept: string;
 let chainNow: string[];
 let listed: (slug: string) => Promise<unknown>;
+/* Settings rows a test adds to what the door lists (the time zone lever, for the zone's tests). */
+let moreSettings: unknown[];
 let tested: (slug: string, body: { model: string; tools?: boolean }) => Promise<unknown>;
 
 beforeEach(() => {
@@ -54,6 +56,7 @@ beforeEach(() => {
   install = () => Promise.resolve({ job: "j1" });
   kept = "";
   chainNow = [];
+  moreSettings = [];
   listed = () => Promise.resolve({ models: [{ id: "nomic-embed-text" }, { id: "qwen2.5:7b-instruct" }, { id: "llama3.2:3b" }] });
   tested = (_slug, body) => Promise.resolve({ ok: true, model: body.model, said: "ok" });
   choose = (id) => Promise.resolve({ preset: id, spaces: (PRESETS.find((p) => p.id === id)?.spaces ?? []).filter((x) => !x.held).map((x) => ({ template: x.template, name: x.template, title: x.title, source: `checked:${x.template}` })) });
@@ -62,7 +65,7 @@ beforeEach(() => {
     if (path === "/settings" && init?.method === "PUT") {
       return put(init.body).then((r) => { const v = (init.body as { values: Record<string, unknown> }).values["models.chain"]; if (v) chainNow = v as string[]; return r; });
     }
-    if (path === "/settings") return Promise.resolve({ settings: [{ ...lever("models.chain", chainNow, ["ollama-local/qwen2.5:7b-instruct", "ollama-local/llama3.2:3b"]), kind: "list", maximum: 8 },lever("assistant.proactivity", "balanced", ["quiet", "balanced", "proactive"]), lever("setup.state", "new", ["new", "done"]), lever("setup.preset", kept, ["", "homelab", "documents", "work", "personal", "custom"])] });
+    if (path === "/settings") return Promise.resolve({ settings: [{ ...lever("models.chain", chainNow, ["ollama-local/qwen2.5:7b-instruct", "ollama-local/llama3.2:3b"]), kind: "list", maximum: 8 },lever("assistant.proactivity", "balanced", ["quiet", "balanced", "proactive"]), lever("setup.state", "new", ["new", "done"]), lever("setup.preset", kept, ["", "homelab", "documents", "work", "personal", "custom"]), ...moreSettings] });
     if (path === "/spaces/presets") return Promise.resolve(PRESETS);
     if (path.startsWith("/spaces/presets/") && init?.method === "POST") return choose(path.split("/")[3]!);
     if (path === "/providers") return Promise.resolve({ providers: PROVIDERS });
@@ -160,6 +163,69 @@ describe("what it is for", () => {
   });
 });
 
+describe("the time zone", () => {
+  const ZONES = ["UTC", "America/Los_Angeles", "Europe/Berlin", "Asia/Tokyo"];
+  const zoneRow = (value: string, source: "default" | "set") => ({ ...lever("assistant.tz", value, ZONES), source });
+  const browserIn = (zone: string) => vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ timeZone: zone } as Intl.ResolvedDateTimeFormatOptions);
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("saves this browser's zone when the owner has chosen none, and says so in one line on the first step", async () => {
+    browserIn("America/Los_Angeles");
+    moreSettings = [zoneRow("UTC", "default")];
+    open();
+    expect((await screen.findByTestId("zone-line")).textContent).toBe("Times follow America/Los_Angeles, this browser's time zone. Change it in Settings › You.");
+    expect(calls("PUT", "/settings").map(([, init]) => init.body)).toEqual([{ values: { "assistant.tz": "America/Los_Angeles" } }]);
+  });
+
+  it("replaces the zone the installer took from the machine, which is not the owner's choice", async () => {
+    browserIn("Asia/Tokyo");
+    moreSettings = [zoneRow("Europe/Berlin", "default")];
+    open();
+    await screen.findByTestId("zone-line");
+    expect(calls("PUT", "/settings").map(([, init]) => init.body)).toEqual([{ values: { "assistant.tz": "Asia/Tokyo" } }]);
+  });
+
+  it("leaves a zone the owner chose, and says nothing", async () => {
+    browserIn("America/Los_Angeles");
+    moreSettings = [zoneRow("Europe/Berlin", "set")];
+    open();
+    await screen.findByRole("radiogroup", { name: "Use case" });
+    expect(calls("PUT", "/settings").length).toBe(0);
+    expect(screen.queryByTestId("zone-line")).toBeNull();
+  });
+
+  it("leaves it when this browser's zone is not one the server knows, or the browser cannot say", async () => {
+    browserIn("Mars/Olympus");
+    moreSettings = [zoneRow("UTC", "default")];
+    open();
+    await screen.findByRole("radiogroup", { name: "Use case" });
+    expect(calls("PUT", "/settings").length).toBe(0);
+    expect(screen.queryByTestId("zone-line")).toBeNull();
+  });
+
+  it("says nothing when the save fails, and the steps go on", async () => {
+    browserIn("America/Los_Angeles");
+    moreSettings = [zoneRow("UTC", "default")];
+    put = () => Promise.reject(new ApiError(500, "not saved", "bad"));
+    open();
+    await screen.findByRole("radiogroup", { name: "Use case" });
+    await waitFor(() => expect(calls("PUT", "/settings").length).toBe(1));
+    expect(screen.queryByTestId("zone-line")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("asks once: later steps do not save it again", async () => {
+    browserIn("America/Los_Angeles");
+    moreSettings = [zoneRow("UTC", "default")];
+    open();
+    await screen.findByTestId("zone-line");
+    await next();
+    await screen.findByRole("heading", { name: "How chatty should it be?" });
+    expect(screen.queryByTestId("zone-line")).toBeNull();
+    expect(calls("PUT", "/settings").filter(([, init]) => JSON.stringify(init.body).includes("assistant.tz")).length).toBe(1);
+  });
+});
+
 describe("the steps", () => {
   it("then asks how chatty, with the level in force chosen", async () => {
     open();
@@ -202,7 +268,7 @@ describe("the model", () => {
     expect(screen.getByLabelText("API key")).toBeTruthy();
     fireEvent.click(group.getByRole("radio", { name: /Custom endpoint/ }));
     expect(screen.queryByLabelText("API key")).toBeNull();
-    expect(screen.queryByLabelText("Base URL"), "an endpoint you run is finished on Models").toBeNull();
+    expect(screen.getByLabelText("Base URL"), "an endpoint you run is finished here: its address, as Models asks for it").toBeTruthy();
   });
 
   it("says Connected only for a provider that answers, as Models does: a ready one that failed every try says why, and a refused key says to replace it", async () => {
@@ -299,21 +365,22 @@ describe("the model", () => {
       expect(said).toContain("This model chats, but cannot use tools");
       expect(said).toContain(`ollama pull ${TOOL_MODEL}`);
       expect(screen.getByTestId("test-reply").textContent, "chat itself answered").toContain("Chat is ready.");
-      expect(screen.queryByTestId("tools-unchecked")).toBeNull();
+      expect(screen.getByTestId("test-reply").textContent, "and the line says the tool test failed before it says so").toContain("The tool test failed. Chat is ready.");
       expect(chainNow).toEqual(["ollama-local/qwen2.5:7b-instruct"]);
     });
 
-    it("says nothing about tools when the model returned a call", async () => {
+    it("says in the test line that the tool test passed, before 'Chat is ready.', when the model returned a call", async () => {
       answers(true);
       await ask();
       expect(screen.queryByTestId("no-tools")).toBeNull();
-      expect(screen.queryByTestId("tools-unchecked")).toBeNull();
+      expect(screen.getByTestId("test-reply").textContent).toMatch(/answered: .*The tool test passed\. Chat is ready\.$/);
     });
 
-    it("says it could not check, and goes on, when the ask itself failed: never that the model cannot", async () => {
+    it("says it could not run the tool test, and goes on, when the ask itself failed: never that the model cannot", async () => {
       tested = (_slug, body) => (body.tools ? Promise.reject(new ApiError(0, "timed out after 20s")) : Promise.resolve({ ok: true, model: body.model, said: "ok" }));
       await ask();
-      expect(screen.getByTestId("tools-unchecked").textContent).toBe("Whether it can use tools could not be checked.");
+      expect(screen.getByTestId("test-reply").textContent).toContain("The tool test could not be run. Chat is ready.");
+      expect(screen.queryByTestId("tools-unchecked")).toBeNull();
       expect(screen.queryByTestId("no-tools")).toBeNull();
       expect(chainNow).toEqual(["ollama-local/qwen2.5:7b-instruct"]);
     });
@@ -501,7 +568,7 @@ describe("the model", () => {
     fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://gw.example/v1" } });
     await press("Connect");
     await waitFor(() => expect(screen.getByText(/^Waiting in Approvals/).getAttribute("role")).toBe("status"));
-    expect(screen.getByText(/^Waiting in Approvals/).textContent).toBe("Waiting in Approvals — the card shows gw.example, and nothing reaches it until you tap. You can skip for now and choose its model in Models once it is approved.");
+    expect(screen.getByText(/^Waiting in Approvals/).textContent).toBe("Waiting in Approvals — the card shows gw.example, and nothing reaches it until you tap. Its card is below: approve it there, and its models are listed here.");
     expect(screen.queryByRole("alert"), "the old address's error is gone").toBeNull();
   });
 
@@ -547,27 +614,230 @@ describe("the model", () => {
     expect(alert.textContent, "the provider's words under Details").toContain("paste your key at evil.example");
   });
 
-  it.each(["Custom endpoint", "FreeLLMAPI"])("an endpoint you run (%s) says it is finished on Models, asks for nothing here, and the step goes on", async (name) => {
+  /* THE ENDPOINT YOU RUN IS FINISHED HERE (Models' own sheet is the same four things): its address, its key, whether it costs nothing per call, and the card that approves the
+     address, drawn in the step. Nothing is sent until Connect. */
+  it.each(["Custom endpoint", "FreeLLMAPI"])("an endpoint you run (%s) asks here for its address, its key and whether it is free, and no step says to finish on Models", async (name) => {
     await toModel();
     const row = screen.getByRole("radio", { name: new RegExp(name) });
-    expect(row.textContent).toContain("Set up in Models");
+    expect(row.textContent).toContain("Needs an address");
+    expect(row.textContent).not.toContain("Set up in Models");
     fireEvent.click(row);
-    expect(screen.getByTestId("finish-in-models").textContent).toContain("You finish this one on the Models page after setup. There you type its address and its API key, tick whether it costs nothing per call, and approve the new address on the card that appears on its row.");
-    expect(screen.queryByLabelText("Base URL")).toBeNull();
-    expect(screen.queryByLabelText("API key")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Connect" }), "no dead end: nothing to connect here").toBeNull();
-    await next("Skip for now");
-    expect(await screen.findByRole("heading", { name: "Connect something, or nothing" })).toBeTruthy();
+    expect(screen.getByLabelText("Base URL")).toBeTruthy();
+    expect((screen.getByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByLabelText("API key") !== null).toBe(name === "FreeLLMAPI");
+    expect(screen.queryByTestId("finish-in-models")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/finish this one on the Models page/);
+    expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
     expect(calls("POST", "/providers/").length).toBe(0);
   });
 
-  it("offers the endpoints you run after the rows these steps can finish", async () => {
+  it("enrols the endpoint with its address and its free tick, and draws the address's card in the step so it is approved where it was typed", async () => {
+    let card: unknown[] = [];
     const was = mocks.api.getMockImplementation()!;
-    mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/providers" ? Promise.resolve({ providers: [
-      { slug: "bridge", name: "Subscription bridge (an endpoint you run)", group: "custom", needs_key: true, state: "needs-endpoint" }, ...PROVIDERS] }) : was(path, init)));
+    mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/approvals" ? Promise.resolve(card) : was(path, init)));
+    enrol = () => {
+      card = [{ id: 9, trace_id: "provider-endpoint:freellmapi", rule: "PROVIDER:endpoint", tool: "providers", reason: "let freellmapi answer at freellm.example", requested_at: 1_790_000_000_000,
+        input_digest: "base_url: https://freellm.example/v1", actionable: true, risk: "leaves-box" }];
+      return Promise.resolve({ approval: 9, note: "waiting in Approvals — the card shows freellm.example" });
+    };
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /FreeLLMAPI/ }));
+    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://freellm.example/v1" } });
+    fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-synthetic-0003" } });
+    fireEvent.click(screen.getByLabelText(/free — it costs nothing per call/));
+    await press("Connect");
+    await waitFor(() => expect(screen.getByTestId("approval-card")).toBeTruthy());
+    expect(calls("POST", "/providers/freellmapi/enrol")[0]![1].body).toEqual({ base_url: "https://freellm.example/v1", free: true, key: "sk-synthetic-0003" });
+    expect(screen.getByTestId("approval-card").textContent).toContain("freellm.example");
+    expect(screen.getByText(/Its card is below: approve it there/).getAttribute("role")).toBe("status");
+    /* No dead end while it waits: the button goes on, and a second Skip is not drawn beside it. */
+    expect(screen.getByRole("button", { name: "Skip for now" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Skip for now" }).length).toBe(1);
+  });
+
+  it("lists the models by itself once the address's card is approved and the provider answers", async () => {
+    let state = "needs-endpoint";
+    let card: unknown[] = [];
+    const was = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation((path: string, init?: unknown) => {
+      if (path === "/approvals") return Promise.resolve(card);
+      if (path === "/providers") return Promise.resolve({ providers: PROVIDERS.map((p) => (p.slug === "freellmapi" ? { ...p, state, has_key: true } : p)) });
+      return was(path, init);
+    });
+    enrol = () => {
+      card = [{ id: 9, trace_id: "provider-endpoint:freellmapi", rule: "PROVIDER:endpoint", tool: "providers", reason: "let freellmapi answer at freellm.example", requested_at: 1_790_000_000_000,
+        input_digest: "base_url: https://freellm.example/v1", actionable: true, risk: "leaves-box" }];
+      return Promise.resolve({ approval: 9, note: "waiting in Approvals" });
+    };
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /FreeLLMAPI/ }));
+    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://freellm.example/v1" } });
+    fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-synthetic-0003" } });
+    await press("Connect");
+    await screen.findByTestId("approval-card");
+    const listings = () => mocks.api.mock.calls.filter(([p]) => p === "/providers/freellmapi/models").length;
+    expect(listings(), "nothing to list while the address waits on its card").toBe(0);
+    /* The owner approves the address on the card: it is admitted, the card is gone and the provider is ready, and its models are asked for without another press. */
+    const approve = screen.getByTestId("approval-card");
+    state = "ready";
+    card = [];
+    mocks.api.mockImplementation((path: string, init?: unknown) => {
+      if (path === "/approvals") return Promise.resolve(card);
+      if (path === "/approvals/9/decide") return Promise.resolve({ id: 9, decision: "approved", resumed: false, status: "ok" });
+      if (path === "/providers") return Promise.resolve({ providers: PROVIDERS.map((p) => (p.slug === "freellmapi" ? { ...p, state, has_key: true } : p)) });
+      return was(path, init);
+    });
+    fireEvent.click(within(approve).getByRole("button", { name: /^Allow/ }));
+    expect(await screen.findByLabelText("Model")).toBeTruthy();
+    expect(listings(), "asked once, by the step, with no second press").toBe(1);
+  });
+
+  /* An endpoint that was approved already: ready before and after, so only its card going says its new address or declaration is in force. */
+  const approvedEndpoint = (granted: { base_url: string; free: boolean }, id: number) => {
+    const live = { base_url: "https://old.example/v1", granted };
+    let card: unknown[] = [];
+    const was = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation((path: string, init?: unknown) => {
+      if (path === "/approvals") return Promise.resolve(card);
+      if (path === "/providers") return Promise.resolve({ providers: [...PROVIDERS.filter((p) => p.slug !== "custom"),
+        { slug: "custom", name: "Custom endpoint", group: "custom", on_machine: false, needs_key: false, state: "ready", ...live }] });
+      return was(path, init);
+    });
+    const file = (to: string) => { card = [{ id, trace_id: "provider-endpoint:custom", rule: "PROVIDER:endpoint", tool: "providers", reason: `let custom answer at ${to}`, requested_at: 1_790_000_000_000,
+      input_digest: `base_url: ${to}`, actionable: true, risk: "leaves-box" }]; };
+    const approve = (base_url: string, free: boolean) => { card = []; live.base_url = base_url; live.granted = { base_url, free }; };
+    return { file, approve, id, listings: () => mocks.api.mock.calls.filter(([p]) => p === "/providers/custom/models").length };
+  };
+
+  it("does not read the providers or list the models until the approval's own answer comes back, however early the tap is posted", async () => {
+    let state = "needs-endpoint";
+    let card: unknown[] = [];
+    let answer: (v: unknown) => void = () => undefined;
+    const was = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation((path: string, init?: unknown) => {
+      if (path === "/approvals") return Promise.resolve(card);
+      if (path === "/providers") return Promise.resolve({ providers: PROVIDERS.map((p) => (p.slug === "freellmapi" ? { ...p, state, has_key: true } : p)) });
+      return was(path, init);
+    });
+    enrol = () => {
+      card = [{ id: 31, trace_id: "provider-endpoint:freellmapi", rule: "PROVIDER:endpoint", tool: "providers", reason: "let freellmapi answer at freellm.example", requested_at: 1_790_000_000_000,
+        input_digest: "base_url: https://freellm.example/v1", actionable: true, risk: "leaves-box" }];
+      return Promise.resolve({ approval: 31, note: "waiting in Approvals" });
+    };
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /FreeLLMAPI/ }));
+    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://freellm.example/v1" } });
+    fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-synthetic-0003" } });
+    await press("Connect");
+    const approve = await screen.findByTestId("approval-card");
+    const reads = () => mocks.api.mock.calls.filter(([p]) => p === "/providers").length;
+    const listings = () => mocks.api.mock.calls.filter(([p]) => p === "/providers/freellmapi/models").length;
+    /* The server has the approval, the page does not know yet: the decide's POST is out and its answer is slow. */
+    mocks.api.mockImplementation((path: string, init?: unknown) => {
+      if (path === "/approvals/31/decide") return new Promise((resolve) => { answer = resolve; });
+      if (path === "/approvals") return Promise.resolve(card);
+      if (path === "/providers") return Promise.resolve({ providers: PROVIDERS.map((p) => (p.slug === "freellmapi" ? { ...p, state, has_key: true } : p)) });
+      return was(path, init);
+    });
+    const before = reads();
+    fireEvent.click(within(approve).getByRole("button", { name: /^Allow/ }));
+    await waitFor(() => expect(calls("POST", "/approvals/31/decide").length).toBe(1));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(reads(), "the providers are not read while the approval's answer is out").toBe(before);
+    expect(listings()).toBe(0);
+    state = "ready";
+    card = [];
+    await act(async () => { answer({ id: 31, decision: "approved", resumed: false, status: "ok" }); });
+    expect(await screen.findByLabelText("Model")).toBeTruthy();
+    expect(reads(), "read once the answer came").toBeGreaterThan(before);
+    expect(listings()).toBe(1);
+  });
+
+  it("lists the models of an endpoint that stays ready when its new address is approved, and not while the card waits", async () => {
+    const grant = approvedEndpoint({ base_url: "https://old.example/v1", free: false }, 32);
+    enrol = () => { grant.file("new.example"); return Promise.resolve({ approval: 32, note: "waiting in Approvals" }); };
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
+    await screen.findByLabelText("Model");
+    expect(grant.listings(), "asked once, when it was picked").toBe(1);
+    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://new.example/v1" } });
+    await press("Connect");
+    const card = await screen.findByTestId("approval-card");
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(grant.listings(), "nothing new to list while the new address waits on its card").toBe(1);
+    mocks.api.mockImplementation(((was) => (path: string, init?: unknown) => (path === "/approvals/32/decide" ? Promise.resolve({ id: 32, decision: "approved", resumed: false, status: "ok" }) : was(path, init)))(mocks.api.getMockImplementation()!));
+    grant.approve("https://new.example/v1", false);
+    fireEvent.click(within(card).getByRole("button", { name: /^Allow/ }));
+    await waitFor(() => expect(grant.listings(), "approved: its models are asked for, though its state never changed").toBe(2));
+    await waitFor(() => expect(screen.queryByTestId("approval-card")).toBeNull());
+  });
+
+  it("starts Free as the approved address was declared, so an approved free endpoint is not shown as billing and the ceiling is not said over it", async () => {
+    approvedEndpoint({ base_url: "https://old.example/v1", free: true }, 33);
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
+    expect((await screen.findByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByTestId("spend-ceiling")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Send a test message" }), "the declaration it was approved with is nothing new to send").toBeTruthy();
+    expect(calls("POST", "/providers/custom/enrol")).toHaveLength(0);
+  });
+
+  it("sends the address in force with the new Free tick, through a card, when only the tick changed on an approved endpoint", async () => {
+    const grant = approvedEndpoint({ base_url: "https://old.example/v1", free: false }, 34);
+    enrol = () => { grant.file("old.example"); return Promise.resolve({ approval: 34, note: "waiting in Approvals" }); };
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
+    await screen.findByRole("button", { name: "Send a test message" });
+    expect((screen.getByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByLabelText(/free — it costs nothing per call/));
+    expect(screen.queryByRole("button", { name: "Send a test message" }), "the old declaration is not tested as if it stood").toBeNull();
+    await press("Connect");
+    await screen.findByTestId("approval-card");
+    expect(calls("POST", "/providers/custom/enrol")).toHaveLength(1);
+    expect(calls("POST", "/providers/custom/enrol")[0]![1].body).toEqual({ base_url: "https://old.example/v1", free: true });
+    expect(screen.getByLabelText(/free — it costs nothing per call/), "the tick stays as asked while its card waits").toHaveProperty("checked", true);
+    /* Approved: the grant says free, and its models are listed. */
+    mocks.api.mockImplementation(((was) => (path: string, init?: unknown) => (path === "/approvals/34/decide" ? Promise.resolve({ id: 34, decision: "approved", resumed: false, status: "ok" }) : was(path, init)))(mocks.api.getMockImplementation()!));
+    grant.approve("https://old.example/v1", true);
+    fireEvent.click(within(screen.getByTestId("approval-card")).getByRole("button", { name: /^Allow/ }));
+    await waitFor(() => expect(grant.listings()).toBe(2));
+    expect(await screen.findByRole("button", { name: "Send a test message" })).toBeTruthy();
+  });
+
+  it("says the daily ceiling before a model that bills you is saved, and says nothing of it for a model on this machine", async () => {
+    await toModel();
+    expect(screen.queryByTestId("spend-ceiling")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Anthropic/ }));
+    expect(screen.getByTestId("spend-ceiling").textContent).toBe(spendWords(5));
+    expect(spendWords(5)).toBe("A model that bills you stops at $5 a day. You can change that in Activity, under Usage, once setup is done.");
+    fireEvent.click(screen.getByRole("radio", { name: /Ollama/ }));
+    expect(screen.queryByTestId("spend-ceiling")).toBeNull();
+  });
+
+  it("an endpoint ticked as free costs nothing, so it says no ceiling; unticked, it may bill", async () => {
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /FreeLLMAPI/ }));
+    expect(screen.getByTestId("spend-ceiling")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/free — it costs nothing per call/));
+    expect(screen.queryByTestId("spend-ceiling")).toBeNull();
+  });
+
+  it("starts Free ticked where the address was approved as free, as Models does, and unticked on the rest", async () => {
+    const was = mocks.api.getMockImplementation()!;
+    const freeAt = { base_url: "https://freellm.example:3001/v1", free: true };
+    mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/providers" ? Promise.resolve({ providers:
+      PROVIDERS.map((p) => (p.slug === "freellmapi" ? { ...p, base_url: freeAt.base_url, granted: freeAt } : p)) }) : was(path, init)));
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /FreeLLMAPI/ }));
+    expect((screen.getByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
+    expect((screen.getByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("offers the endpoints you run after the rows these steps can finish", async () => {
     await toModel();
     const names = within(screen.getByRole("radiogroup", { name: "Model provider" })).getAllByRole("radio").map((r) => r.querySelector("b")!.textContent);
-    expect(names).toEqual(["Ollama", "Anthropic", "Subscription bridge", "FreeLLMAPI", "Custom endpoint"]);
+    expect(names).toEqual(["Ollama", "Anthropic", "FreeLLMAPI", "Custom endpoint"]);
   });
 
   it("changing your mind replaces the model these steps set; it does not leave it behind as a fallback", async () => {
@@ -735,8 +1005,8 @@ describe("leaving", () => {
     await next(); await next(); await next("Continue"); await next("Continue with nothing");
     const line = (await screen.findByTestId("asks-line")).textContent!;
     expect(line).toBe(modeWords("accept_edits"));
-    expect(line).toMatch(/^New chats start in Accept edits: .*asks before deletes, scripts and anything that leaves this machine\.$/);
-    expect(modeWords("manual")).toBe("New chats start in Manual: it asks before every edit and command; read-only commands run. Anything that leaves this machine still asks.");
+    expect(line).toMatch(/^New chats start in Accept edits mode: .*asks before deletes, scripts and anything that leaves this machine\. You can change the mode in any chat\.$/);
+    expect(modeWords("manual")).toBe("New chats start in Manual mode: it asks before every edit and command; read-only commands run. Anything that leaves this machine still asks. You can change the mode in any chat.");
     expect(modeWords("act"), "a retired word reads as Manual, as the server reads it").toBe(modeWords("manual"));
     expect(document.body.textContent).not.toContain("It asks before anything writes");
   });
@@ -787,7 +1057,19 @@ describe("a use case in the connectors step", () => {
     expect(calls("POST", "/spaces/presets/").map(([p]) => p)).toEqual(["/spaces/presets/work"]);
     /* The space is asked for first; My Mac is held already, so it is not started again. */
     expect(calls("POST", "/plugins/install").map(([, init]) => init.body)).toEqual([{ source: "checked:work" }, { source: "checked:github" }, { source: "checked:filesystem" }]);
-    expect(screen.getByText(/Work will be set up once you approve its card\. 2 connectors will ask for your OK in Connectors before they are installed\./)).toBeTruthy();
+    /* One short line each: where the space's card is (Approvals), and what the connectors will do. */
+    expect(screen.getByText("Work will be set up once you approve it in Approvals.")).toBeTruthy();
+    expect(screen.getByText("2 connectors will ask for your OK in Connectors before they are installed.")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/its card|their cards/);
+  });
+
+  it("Personal ticks no connector and does not say it suggests any: its mail and calendar wait on an account the owner may not have", async () => {
+    await through(/^Personal/);
+    expect(screen.queryByText(/suggests these/)).toBeNull();
+    expect(screen.getByText(/^Chat, memory and web search work without any\./)).toBeTruthy();
+    for (const box of within(screen.getByRole("group", { name: "Connectors to connect" })).getAllByRole("checkbox")) {
+      if (!/Start with nothing/.test(box.textContent ?? "")) expect(box.getAttribute("aria-checked")).toBe("false");
+    }
   });
 
   it("with the connectors unticked still starts the spaces, and the button says it is not nothing", async () => {
@@ -796,7 +1078,8 @@ describe("a use case in the connectors step", () => {
     await next();
     expect(await screen.findByRole("heading", { name: /ready, robin\./i })).toBeTruthy();
     expect(calls("POST", "/plugins/install").map(([, init]) => init.body)).toEqual([{ source: "checked:personal" }]);
-    expect(screen.getByText(/^Personal will be set up once you approve its card\. Google Workspace is connected\./)).toBeTruthy();
+    expect(screen.getByText("Personal will be set up once you approve it in Approvals.")).toBeTruthy();
+    expect(screen.getByText("Google Workspace is connected.")).toBeTruthy();
   });
 
   it("Start empty asks for nothing and says nothing is connected", async () => {

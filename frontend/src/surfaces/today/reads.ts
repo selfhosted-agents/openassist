@@ -7,12 +7,12 @@ import { api, ApiError } from "../../kernel/lib/api";
 import { errorText } from "../../kernel/ui/feedback";
 import type { Listed } from "../../kernel/lib/modelchoice";
 import { useRevision } from "../../kernel/lib/stream";
-import { useResource } from "../../kernel/lib/useResource";
+import { useResource, type Resource } from "../../kernel/lib/useResource";
 import type { HeldPlan, ParkedRead, SpaceRow, SpaceSummary } from "../../contract/wire";
 import { readSummaries } from "../../kernel/lib/spaces";
-import type { AnalystRead, Approval, Brief, Chain, Levers, MemoryChanges, NightRead, Plugin, RanRead, Spent, SpaceLine, StripRead } from "./types";
+import type { AnalystRead, Approval, Brief, Chain, Digest, Levers, MemoryChanges, NightRead, Plugin, RanRead, Spent, SpaceLine, StripRead } from "./types";
 import { midnight, sinceMidnight } from "../../kernel/ui/clock";
-import { deliversToday, LEAVING, markSeen, READ, REV, RUN_GONE, seenSince, UNFINISHED } from "./words";
+import { closedKey, closedNight, closeNight, deliversToday, DIGEST_ROLLOVER, LEAVING, markSeen, READ, REV, RUN_GONE, seenSince, UNFINISHED } from "./words";
 
 type NightRun = NonNullable<Brief["run"]>;
 
@@ -83,12 +83,32 @@ function useSeenMark(night: NightRead | null | undefined): void {
   }, []);
 }
 
+/** The digest the card draws: the night's lines when it has any and this browser has not closed them (a line made after the close draws the card again). A read that failed or has not answered draws no lines, and the card says so itself. */
+export function useDigest(read: Resource<Digest>): { shown: Digest | null; close: () => void } {
+  const [closed, setClosed] = useState(closedNight);
+  const night = read.error || !Array.isArray(read.data?.lines) ? null : read.data;
+  const shown = night && night.lines.length > 0 && closedKey(night.night) !== closed ? night : null;
+  const close = () => { if (night) { closeNight(closedKey(night.night)); setClosed(closedKey(night.night)); } };
+  /* THE CARD ENDS WHEN THE NEXT NIGHT BEGINS, which no event says: a tab left open past it would hold last night's lines, whose buttons the server no longer knows. */
+  const from = night?.night.from_ms;
+  const { reload } = read;
+  useEffect(() => {
+    if (from === undefined) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const look = () => { reload(); timer = setTimeout(look, DIGEST_ROLLOVER.every); };
+    timer = setTimeout(look, Math.max(0, from + DIGEST_ROLLOVER.after - Date.now()));
+    return () => clearTimeout(timer);
+  }, [from, reload]);
+  return { shown, close };
+}
+
 export function useTodayReads() {
   /* The moment the unseen runs are read from (`seenSince`): read once, when the page opens. */
   const [since] = useState(() => seenSince(Date.now()));
   const approvalsRev = useRevision(REV.approvals);
   const eventsRev = useRevision(REV.events);
   const ledgerRev = useRevision(REV.ledger);
+  const memoryRev = useRevision(REV.memory);
   const runsRev = useRevision(REV.runs);
   const scheduleRev = useRevision(REV.schedule);
   const sessionsRev = useRevision(REV.sessions);
@@ -109,6 +129,8 @@ export function useTodayReads() {
     ledger: useResource<Spent>(() => api<Spent>(READ.ledger(sinceMidnight(Date.now()))), [ledgerRev]),
     /* The day's cap is a lever the Models page edits; it is read once, as that page reads it. */
     levers: useResource<Levers>(() => api<Levers>(READ.levers), []),
+    /* What memory changed in the night: a run that ends moves the runs revision, and an act on a line (or an undo of one) the memory one. */
+    digest: useResource<Digest>(() => api<Digest>(READ.digest), [memoryRev, runsRev]),
     changes: useResource<MemoryChanges>(() => api<MemoryChanges>(READ.changes(midnight(Date.now()))), [runsRev]),
     /* The analyst runs on the clock, so a finding arrives with the job's run: the two revisions its own card reads again on. */
     analyst: useResource<AnalystRead>(() => api<AnalystRead>(READ.analyst), [eventsRev, scheduleRev]),

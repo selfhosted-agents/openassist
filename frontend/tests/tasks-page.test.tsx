@@ -148,6 +148,15 @@ describe("the list", () => {
     expect(screen.getByRole("link", { name: "Curate" }).getAttribute("href")).toBe("/tasks/curate");
   });
 
+  it("names the zone on a system row, as its own page does: your time zone for a job on the owner's, the zone's name for any other", async () => {
+    serve({ jobs: [{ ...SHIPPED, at: "03:00", tz: "owner" }, { ...SHIPPED, name: "analyst", at: "05:50", tz: "UTC" }, { ...SHIPPED, name: "ticker", every: "interval", on: "30", at: undefined, tz: "UTC", when: "every 30 minutes" }] });
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: /System jobs · 3/ }));
+    const list = within(screen.getByRole("region", { name: "System jobs" })).getAllByRole("listitem");
+    expect(list.map((item) => item.textContent)).toEqual([
+      expect.stringContaining("Every day at 03:00 · your time zone"), expect.stringContaining("Every day at 05:50 · UTC"), expect.stringMatching(/Every 30 minutes$/)]);
+  });
+
   it("says why the schedule could not be read, with a Retry", async () => {
     mocks.api.mockRejectedValue(new Error("the console is down"));
     await open();
@@ -290,6 +299,15 @@ describe("a failed run on a row says what happened in plain words and offers the
     expect(by("unreachable").textContent).toContain("failed: The safety check could not be reached, so nothing ran. It tries again shortly.");
     expect(by("too_big").textContent).toContain("failed: GitHub's tools are too much for this model to read at once, so nothing was sent.");
     expect(by("too_big_unnamed").textContent).toContain("failed: The tools offered are too much for this model to read at once, so nothing was sent.");
+  });
+
+  it("says all of a task held to this machine's guidance on its row, not the first sentence, and offers Fix", async () => {
+    const guide = "This task may only use a model on this machine. Pick one for it in Tasks, or let it use cloud models.";
+    serve({ jobs: [job("held_here", { last_status: "refused", last_reason: guide, last_code: "not_on_this_machine" })] });
+    await open();
+    const row = rows()[0]!;
+    expect(row.textContent).toContain(`failed: ${guide}`);
+    expect(within(row).getByRole("link", { name: /^Fix / }).getAttribute("href")).toBe("/tasks/held_here");
   });
 
   it("says a refusal by the safety check as refused, and never as an outage that tries again", async () => {

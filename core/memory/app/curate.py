@@ -30,6 +30,7 @@ from core.memory.domain import caps as caps_mod
 from core.memory.domain import claimedit as claimedit_mod
 from core.memory.domain import claimid as claimid_mod
 from core.memory.domain import claimtext
+from core.memory.domain import fate as fate_mod
 from core.memory.adapters import clock
 from core.memory.adapters import folder
 from core.memory.domain import lineage as lineage_mod
@@ -75,7 +76,7 @@ MEMORY_FULL = "MEMORY.md is full — consolidate by hand"
 #: Recorded in place of a `dropped-sensitive` claim, so the record does not store the secret.
 SENSITIVE_PLACEHOLDER = "[dropped: shaped like a credential]"
 #: Why a pin a pin above it repeats word for word was struck (`_strike_repeated_pins`).
-REPEAT_PIN = "the same words are pinned above"
+REPEAT_PIN = fate_mod.REPEAT_PIN
 #: The kind a promotion carrying a private value (`candidates.private_value`) is held as: a `promote`, so the owner's Keep files it.
 PRIVATE_KIND = "promote (private value)"
 #: At most this many promotions per run; the rest each get a `dropped-beyond-cap` decision.
@@ -342,7 +343,7 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
                 _hold_pending(conn, report, kind="strike", claim=held.text, day=day,
                               source_path=source_path, trace_id=trace_id)
                 continue
-            _strike(conn, held, f"struck in {source_path}", trace_id, report)
+            _strike(conn, held, f"{fate_mod.STRUCK_IN}{source_path}", trace_id, report)
 
     # A held line the day still says is not forgotten: an owner's edit struck the old wording only.
     live_today = [c.text for c in day_claims]
@@ -427,7 +428,7 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
             _hold_pending(conn, report, kind="supersede", claim=held.text, day=day,
                           source_path=source_path, trace_id=trace_id, by=newer.text)
             continue
-        _strike(conn, held, f"superseded by {source_path}", trace_id, report)
+        _strike(conn, held, fate_mod.superseded_reason(source_path, day_ids[newer.line_no]), trace_id, report)
         if not report.preview:
             pending_mod.strike_one(conn, "supersede", held.text, day, trace_id)
 

@@ -49,8 +49,8 @@ def source_digest(raw: object, root: Path | None = None) -> str:
 
 
 def _checked(row: dict[str, Any]) -> dict[str, Any]:
-    """The entry without its blurb, notes and examples: what is hashed and what a staged source records is what was checked, and a sentence about it is not."""
-    return {key: value for key, value in row.items() if key not in ("blurb", "notes", "examples")}
+    """The entry without its blurb, notes, verbs and examples: what is hashed and what a staged source records is what was checked, and a sentence about it is not."""
+    return {key: value for key, value in row.items() if key not in ("blurb", "notes", "verbs", "examples")}
 
 
 def _listed(row: dict[str, Any], owner: lab_file.Lab, root: Path | None) -> Listed:

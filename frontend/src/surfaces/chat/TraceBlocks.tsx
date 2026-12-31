@@ -82,7 +82,7 @@ export function TraceBlocks({ steps }: { steps: TraceStep[] }) {
             </Line>
             <Line><span className="tnum">{num(total(own, (s) => s.tokens_out))} written · {own.length} model call{own.length === 1 ? "" : "s"}</span></Line>
             {/* "READ" IS THE PROVIDER'S COUNT OF EVERY CALL; the receipt's Context is the last request as OpenAssist measured it. Where the provider counted that call otherwise (a
-                bridge adds its own steps), both are said with what each counts. */}
+                gateway adds its own steps), both are said with what each counts. */}
             {facts.context?.billed !== undefined && facts.context.tokens !== undefined ? (
               <Line><span className="tnum" data-testid="trace-counts-differ">
                 {`The provider counted ${num(facts.context.billed)} for the last call; Context counts the ${num(facts.context.tokens)} tokens sent.`}

@@ -472,6 +472,59 @@
         },
         "blurb": "Files issues in an example tracker."
       }
+    },
+    {
+      "name": "an entry with a verb for its tool",
+      "document": {
+        "name": "example-widgets",
+        "tier": "medium",
+        "version": "1.0",
+        "block": {
+          "version": 1,
+          "servers": {
+            "widgets": {
+              "image": {
+                "kind": "oci",
+                "ref": "ghcr.io/example/widget-mcp-server",
+                "digest": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+              },
+              "hosts": [
+                "api.example.com"
+              ],
+              "secrets": [
+                {
+                  "name": "widgets-token",
+                  "kind": "token",
+                  "var": "WIDGETS_TOKEN"
+                }
+              ],
+              "tools": {
+                "create_issue": {
+                  "direction": "send"
+                }
+              }
+            }
+          }
+        },
+        "launch": {
+          "mcpServers": {
+            "widgets": {
+              "type": "stdio",
+              "command": "widgets-mcp",
+              "args": [
+                "--stdio"
+              ],
+              "env": {
+                "WIDGETS_REGION": "eu",
+                "WIDGETS_USER": "{{account}}"
+              }
+            }
+          }
+        },
+        "verbs": {
+          "create_issue": "Filing an issue"
+        }
+      }
     }
   ],
   "refuse": [
@@ -1679,6 +1732,333 @@
         "blurb": "Files issues in an example tracker."
       },
       "field": "upstream.repository"
+    },
+    {
+      "name": "a verb for a tool the block does not name",
+      "field": "entry.verbs.delete_issue",
+      "parser_only": true,
+      "document": {
+        "name": "example-widgets",
+        "tier": "medium",
+        "version": "1.0",
+        "block": {
+          "version": 1,
+          "servers": {
+            "widgets": {
+              "image": {
+                "kind": "oci",
+                "ref": "ghcr.io/example/widget-mcp-server",
+                "digest": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+              },
+              "hosts": [
+                "api.example.com"
+              ],
+              "secrets": [
+                {
+                  "name": "widgets-token",
+                  "kind": "token",
+                  "var": "WIDGETS_TOKEN"
+                }
+              ],
+              "tools": {
+                "create_issue": {
+                  "direction": "send"
+                }
+              }
+            }
+          }
+        },
+        "launch": {
+          "mcpServers": {
+            "widgets": {
+              "type": "stdio",
+              "command": "widgets-mcp",
+              "args": [
+                "--stdio"
+              ],
+              "env": {
+                "WIDGETS_REGION": "eu",
+                "WIDGETS_USER": "{{account}}"
+              }
+            }
+          }
+        },
+        "verbs": {
+          "delete_issue": "Removing an issue"
+        }
+      }
+    },
+    {
+      "name": "a reading verb for a tool that sends",
+      "field": "entry.verbs.create_issue",
+      "parser_only": true,
+      "document": {
+        "name": "example-widgets",
+        "tier": "medium",
+        "version": "1.0",
+        "block": {
+          "version": 1,
+          "servers": {
+            "widgets": {
+              "image": {
+                "kind": "oci",
+                "ref": "ghcr.io/example/widget-mcp-server",
+                "digest": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+              },
+              "hosts": [
+                "api.example.com"
+              ],
+              "secrets": [
+                {
+                  "name": "widgets-token",
+                  "kind": "token",
+                  "var": "WIDGETS_TOKEN"
+                }
+              ],
+              "tools": {
+                "create_issue": {
+                  "direction": "send"
+                }
+              }
+            }
+          }
+        },
+        "launch": {
+          "mcpServers": {
+            "widgets": {
+              "type": "stdio",
+              "command": "widgets-mcp",
+              "args": [
+                "--stdio"
+              ],
+              "env": {
+                "WIDGETS_REGION": "eu",
+                "WIDGETS_USER": "{{account}}"
+              }
+            }
+          }
+        },
+        "verbs": {
+          "create_issue": "Searching the tracker"
+        }
+      }
+    },
+    {
+      "name": "a verb of 41 characters",
+      "field": "entry.verbs.create_issue",
+      "document": {
+        "name": "example-widgets",
+        "tier": "medium",
+        "version": "1.0",
+        "block": {
+          "version": 1,
+          "servers": {
+            "widgets": {
+              "image": {
+                "kind": "oci",
+                "ref": "ghcr.io/example/widget-mcp-server",
+                "digest": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+              },
+              "hosts": [
+                "api.example.com"
+              ],
+              "secrets": [
+                {
+                  "name": "widgets-token",
+                  "kind": "token",
+                  "var": "WIDGETS_TOKEN"
+                }
+              ],
+              "tools": {
+                "create_issue": {
+                  "direction": "send"
+                }
+              }
+            }
+          }
+        },
+        "launch": {
+          "mcpServers": {
+            "widgets": {
+              "type": "stdio",
+              "command": "widgets-mcp",
+              "args": [
+                "--stdio"
+              ],
+              "env": {
+                "WIDGETS_REGION": "eu",
+                "WIDGETS_USER": "{{account}}"
+              }
+            }
+          }
+        },
+        "verbs": {
+          "create_issue": "Filing a very long issue for the tracker 1"
+        }
+      }
+    },
+    {
+      "name": "a verb whose first word does not end in -ing",
+      "field": "entry.verbs.create_issue",
+      "document": {
+        "name": "example-widgets",
+        "tier": "medium",
+        "version": "1.0",
+        "block": {
+          "version": 1,
+          "servers": {
+            "widgets": {
+              "image": {
+                "kind": "oci",
+                "ref": "ghcr.io/example/widget-mcp-server",
+                "digest": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+              },
+              "hosts": [
+                "api.example.com"
+              ],
+              "secrets": [
+                {
+                  "name": "widgets-token",
+                  "kind": "token",
+                  "var": "WIDGETS_TOKEN"
+                }
+              ],
+              "tools": {
+                "create_issue": {
+                  "direction": "send"
+                }
+              }
+            }
+          }
+        },
+        "launch": {
+          "mcpServers": {
+            "widgets": {
+              "type": "stdio",
+              "command": "widgets-mcp",
+              "args": [
+                "--stdio"
+              ],
+              "env": {
+                "WIDGETS_REGION": "eu",
+                "WIDGETS_USER": "{{account}}"
+              }
+            }
+          }
+        },
+        "verbs": {
+          "create_issue": "File an issue"
+        }
+      },
+      "parser_only": true
+    },
+    {
+      "name": "a verb that does not start with a capital",
+      "field": "entry.verbs.create_issue",
+      "document": {
+        "name": "example-widgets",
+        "tier": "medium",
+        "version": "1.0",
+        "block": {
+          "version": 1,
+          "servers": {
+            "widgets": {
+              "image": {
+                "kind": "oci",
+                "ref": "ghcr.io/example/widget-mcp-server",
+                "digest": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+              },
+              "hosts": [
+                "api.example.com"
+              ],
+              "secrets": [
+                {
+                  "name": "widgets-token",
+                  "kind": "token",
+                  "var": "WIDGETS_TOKEN"
+                }
+              ],
+              "tools": {
+                "create_issue": {
+                  "direction": "send"
+                }
+              }
+            }
+          }
+        },
+        "launch": {
+          "mcpServers": {
+            "widgets": {
+              "type": "stdio",
+              "command": "widgets-mcp",
+              "args": [
+                "--stdio"
+              ],
+              "env": {
+                "WIDGETS_REGION": "eu",
+                "WIDGETS_USER": "{{account}}"
+              }
+            }
+          }
+        },
+        "verbs": {
+          "create_issue": "filing an issue"
+        }
+      }
+    },
+    {
+      "name": "a verb with markup in it",
+      "field": "entry.verbs.create_issue",
+      "document": {
+        "name": "example-widgets",
+        "tier": "medium",
+        "version": "1.0",
+        "block": {
+          "version": 1,
+          "servers": {
+            "widgets": {
+              "image": {
+                "kind": "oci",
+                "ref": "ghcr.io/example/widget-mcp-server",
+                "digest": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+              },
+              "hosts": [
+                "api.example.com"
+              ],
+              "secrets": [
+                {
+                  "name": "widgets-token",
+                  "kind": "token",
+                  "var": "WIDGETS_TOKEN"
+                }
+              ],
+              "tools": {
+                "create_issue": {
+                  "direction": "send"
+                }
+              }
+            }
+          }
+        },
+        "launch": {
+          "mcpServers": {
+            "widgets": {
+              "type": "stdio",
+              "command": "widgets-mcp",
+              "args": [
+                "--stdio"
+              ],
+              "env": {
+                "WIDGETS_REGION": "eu",
+                "WIDGETS_USER": "{{account}}"
+              }
+            }
+          }
+        },
+        "verbs": {
+          "create_issue": "Filing <b>an issue</b>"
+        }
+      }
     }
   ]
 }

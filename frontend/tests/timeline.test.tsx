@@ -9,13 +9,14 @@ import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Timeline } from "../src/surfaces/chat/Timeline";
 import TimelineBody from "../src/surfaces/chat/TimelineBody";
-import { reduce } from "../src/kernel/lib/tracesteps";
+import { applySpan, reduce } from "../src/kernel/lib/tracesteps";
 import type { SpanFrame, TraceStep, ConversationCard, ConversationTrace, Trace } from "../src/contract/wire";
 import { TurnProvider } from "../src/kernel/lib/TurnStore";
 import Chat from "../src/surfaces/chat/Chat";
 import { AnswerOrFailedCall, FailedToolCall, failedToolCall, looksLikeACall, toolsCalled } from "../src/surfaces/chat/ToolCallAsAnswer";
 import { FailedTurn } from "../src/surfaces/chat/FailedTurn";
-import { DidLine, Steps, callsOf, type Call } from "../src/surfaces/chat/Steps";
+import { callsOf, type Call } from "../src/kernel/lib/calls";
+import { DidLine, Steps } from "../src/surfaces/chat/Steps";
 import { Thread } from "../src/surfaces/chat/Thread";
 import type { Message, Turn } from "../src/kernel/lib/turntypes";
 import { ApiError } from "../src/kernel/lib/api";
@@ -1040,9 +1041,32 @@ describe("steps", () => {
       expect(container.firstChild).toBeNull();
     });
 
+    it("live, names the newest call as the mark does: the connector's own verb, else the built-in's, then the count", () => {
+      const { rerender } = render(<Steps calls={[{ tool: "mcp__google-workspace__search_gmail_messages", doing: "Searching your mail" }]} live />);
+      expect(screen.getByRole("button", { name: "Searching your mail · 1 so far" })).toBeTruthy();
+      rerender(<Steps calls={[{ tool: "web_fetch" }, { tool: "web_fetch" }]} live />);
+      expect(screen.getByRole("button", { name: "Reading a web page · 2 so far" })).toBeTruthy();
+    });
+
+    it("live, names the call under way, as the mark does, and the last that ended between calls", () => {
+      const ended = [{ tool: "web_fetch" }];
+      const { rerender } = render(<Steps calls={ended} live going={{ tool: "mcp__google-workspace__search_gmail_messages", doing: "Searching your mail" }} />);
+      expect(screen.getByRole("button", { name: "Searching your mail · 1 so far" })).toBeTruthy();
+      rerender(<Steps calls={ended} live going={{ tool: "mcp__google-workspace__get_events" }} />);
+      expect(screen.getByRole("button", { name: /^get_events · 1 so far$/ })).toBeTruthy();
+      rerender(<Steps calls={ended} live />);
+      expect(screen.getByRole("button", { name: "Reading a web page · 1 so far" })).toBeTruthy();
+    });
+
+    it("live, takes the verb from the span the call arrives in, so the line and the mark say the same words", () => {
+      const span = { kind: "tool_call", span_id: "s1", tool: "mcp__google-workspace__search_gmail_messages", status: "ok", doing: "Searching your mail" } as SpanFrame;
+      render(<Steps calls={callsOf(applySpan([], span))} live />);
+      expect(screen.getByRole("button", { name: "Searching your mail · 1 so far" })).toBeTruthy();
+    });
+
     it("live, is one line naming the newest tool, and opens only when tapped: a list growing above the answer pushed the words being read down", () => {
       render(<Steps calls={FIVE.slice(0, 2)} live />);
-      const toggle = screen.getByRole("button", { name: /Using tools · 2 so far · search_gmail_messages/ });
+      const toggle = screen.getByRole("button", { name: /search_gmail_messages · 2 so far/ });
       expect(toggle.getAttribute("aria-expanded")).toBe("false");
       expect(screen.queryByText("search_gmail_messages ×2")).toBeNull();
       fireEvent.click(toggle);
@@ -1057,7 +1081,7 @@ describe("steps", () => {
 
     it("keeps what the reader chose through the settle", () => {
       const { rerender } = render(<Steps calls={FIVE.slice(0, 2)} live />);
-      fireEvent.click(screen.getByRole("button", { name: /Using tools/ }));      // the reader opens it
+      fireEvent.click(screen.getByRole("button", { name: / so far/ }));      // the reader opens it
       rerender(<Steps calls={FIVE.slice(0, 2)} live={false} />);
       expect(screen.getByRole("button", { name: /Used 2 tools/ }).getAttribute("aria-expanded")).toBe("true");
       rerender(<Steps calls={FIVE.slice(0, 2)} live={false} ms={1000} />);
@@ -1103,7 +1127,7 @@ describe("steps", () => {
         ],
       };
       thread([], [running]);
-      fireEvent.click(screen.getByRole("button", { name: /Using tools · 2 so far · list_tasks/ }));
+      fireEvent.click(screen.getByRole("button", { name: /list_tasks · 2 so far/ }));
       expect(screen.getByText("get_storage")).toBeTruthy();
     });
   });

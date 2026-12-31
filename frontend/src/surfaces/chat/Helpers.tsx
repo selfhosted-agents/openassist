@@ -26,7 +26,7 @@ import { Shown } from "../../kernel/ui/Shown";
 import { ThinkingMark } from "../../kernel/ui/Thinking";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 import { NotifyOffer } from "./NotifyOffer";
-import { outcomeOf } from "./Steps";
+import { outcomeOf } from "../../kernel/lib/calls";
 import { isLive, isOpen, isPaused, statusTone } from "./subagentwords";
 import { useWatchedSteps } from "./WatchDetail";
 

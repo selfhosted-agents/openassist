@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from core.memory.domain import claimtext
+from core.memory.domain import claimtext, secondperson
 from core.memory.domain.claimtext import _same_word, related
 
 
@@ -227,3 +227,52 @@ def test_asked_reads_a_megabyte_in_under_two_seconds(quote, source, expected):
     started = time.thread_time()                                    # this thread's CPU time: a loaded machine slows the wall clock, not the work
     assert claimtext.asked(quote, source) is expected
     assert time.thread_time() - started < 2.0
+
+
+@pytest.mark.parametrize("said,told", [
+    ("The owner is allergic to penicillin.", "You are allergic to penicillin."),
+    ("The owner's sister Elena Voss has her birthday on March 14.", "Your sister Elena Voss has her birthday on March 14."),
+    ("The owner was born in 1980.", "You were born in 1980."),
+    ("The owner has a sister named Elena.", "You have a sister named Elena."),
+    ("The owner prefers short answers.", "You prefer short answers."),
+    ("The owner lives in Rockford.", "You live in Rockford."),
+    ("The owner goes to the gym on Mondays.", "You go to the gym on Mondays."),
+    ("The owner tries to cycle to work.", "You try to cycle to work."),
+    ("The owner watches the news at six.", "You watch the news at six."),
+    ("The owner also likes tea.", "You also like tea."),
+    ("The owner does not eat meat.", "You do not eat meat."),
+    ("The owner isn't allowed peanuts.", "You aren't allowed peanuts."),
+    ("The owner moved to Rockford last year.", "You moved to Rockford last year."),
+    ("The owner can swim.", "You can swim."),
+    ("The owner and Dana are married.", "You and Dana are married."),
+    ("the owner's boat has a keel", "Your boat has a keel"),
+    ("Elena is the owner's sister.", "Elena is the owner's sister."),
+    ("The owner\u2019s dog is called Pip.", "Your dog is called Pip."),
+])
+def test_a_claim_about_the_owner_is_told_to_them(said, told):
+    assert secondperson.second_person(said) == told
+
+
+@pytest.mark.parametrize("claim", [
+    "Dana is allergic to penicillin.", "You are allergic to penicillin.", "I am allergic to penicillin.", "The ownership of the boat moved.", "The owner, Dana, lives in Rockford.",
+    "The owner", "The owner's", "The owner 42 times", ""])
+def test_any_other_claim_is_left_as_it_was(claim):
+    assert secondperson.second_person(claim) == claim
+
+
+def test_an_owner_word_inside_the_claim_is_told_to_them_too():
+    assert secondperson.second_person("The owner's sister visits the owner in May.") == "Your sister visits you in May."
+
+
+def test_a_second_person_claim_clears_the_bar_a_third_person_one_does_and_is_the_same_fact():
+    assert claimtext.faithful("You are allergic to penicillin.", "I am allergic to penicillin")
+    assert claimtext.faithful("Your NAS is called wrenlow", "my NAS is called wrenlow")
+    assert claimtext.repeats("The owner works at Bramblewood", "You work at Bramblewood"), "told in either person, one fact"
+
+
+def test_the_owner_told_in_either_person_is_one_word_when_a_claim_is_weighed_against_what_is_kept():
+    assert claimtext.containment("You are allergic to penicillin.", "The owner is allergic to penicillin.") == 1.0
+    assert claimtext.containment("The owner is allergic to penicillin.", "You are allergic to penicillin.") == 1.0
+    assert claimtext.containment("Your sister visits you in May.", "The owner's sister visits the owner in May.") == 1.0
+    assert claimtext.containment("Dana is allergic to penicillin.", "You are allergic to penicillin.") < 0.9, "another person is not the owner"
+    assert claimtext.containment("You are allergic to latex.", "The owner is allergic to penicillin.") < 0.9

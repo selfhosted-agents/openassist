@@ -1,9 +1,9 @@
 # Running it
 
-Every command that keeps OpenAssist alive on your own machine, where each is explained, and the recovery steps with no
+Every command that keeps OpenAssist alive on your machine, where each is explained, and the recovery steps with no
 page of their own. What is proven where: [`STATUS.md`](../../STATUS.md). Why the pieces are split: [security](../security.md).
 
-You run it yourself, so there is nobody to call. Your notes and the only copy of your keys live on your machine, and a
+Your notes and the only copy of your keys live on your machine, and a
 careless command can delete them. Every command that could hit the wrong stack refuses until you name the project
 (`OPENASSIST_PROJECT=openassist`).
 
@@ -77,9 +77,9 @@ The check lives in the running process: after a restart, only the anchor still n
 
 ## Why this shape
 
-Data is split by writer so that the agent, which a page can steer, cannot reach the vault, the ledger or the undo
-history. That same split is what makes backup small: four volumes are the install, and the rest can be dropped.
-Scripts run on the machine rather than in the browser because a restore writes over the folders the console reads.
+Data is split by writer so the agent, which a page can steer, cannot reach the vault, the ledger or the undo history;
+that split also keeps backup to four volumes. Scripts run on the machine because a restore writes over the folders the
+console reads.
 
 ## What it costs you
 

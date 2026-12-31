@@ -8,6 +8,8 @@ import time
 from pathlib import Path
 
 from tests.doubles import fresh_db
+from tests.plugins import widgets
+from tests.plugins.store_room import world  # noqa: F401  (the fixture)
 from core.db.events import SqliteEventSink
 from core.views.reads.trace import STEP_KINDS, steps_of
 from core.security import metered as metered_mod
@@ -713,3 +715,16 @@ def test_a_memory_step_with_nothing_sized_reports_bytes_as_none(db):
     step = next(s for s in steps_of(db, trace_id)["steps"] if s["kind"] == "memory")
     assert step["bytes"] is None, "nothing in the list is sized, so bytes must be None"
     assert step["count"] == 1
+
+
+def test_a_stored_tool_step_of_a_checked_connector_carries_the_words_the_live_frame_did(db, world):  # noqa: F811
+    world.list_plugins({**widgets.entry_dict(), "verbs": {"create_issue": "Filing an issue"}})
+    world.install()
+    sink = _start(db, "t-doing")
+    sink.emit(_call("t-doing", "turn-1", T0 + 100))
+    sink.emit(Event(trace_id="t-doing", span_id="c-1", parent_id="turn-1", kind="tool_call", ts=T0 + 110, tool="mcp__widgets__create_issue", allowed=1, status="ok",
+                    latency_ms=20, input_summary="title", tool_input={"title": "x"}))
+    sink.emit(Event(trace_id="t-doing", span_id="c-2", parent_id="turn-1", kind="tool_call", ts=T0 + 120, tool="memory_search", allowed=1, status="ok",
+                    latency_ms=20, input_summary="boat", tool_input={"query": "boat"}))
+    said = {step["tool"]: step.get("doing") for step in steps_of(db, "t-doing")["steps"] if step["kind"] == "tool_call"}
+    assert said == {"mcp__widgets__create_issue": "Filing an issue", "memory_search": None}

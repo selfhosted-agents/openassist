@@ -55,7 +55,7 @@ def test_a_mortgage_claim_lands_in_the_money_area_not_the_head(mem):
     assert "The mortgage is 410000" in folder.read(folder.daily_path(DAY))
 
 
-def test_a_second_claim_about_it_rewrites_the_line_and_moves_as_of(mem):
+def test_a_second_claim_about_it_strikes_the_line_beneath_the_new_one_and_moves_as_of(mem):
     _day(["The mortgage is 410000 at Crestline"])
     _file(mem, "The mortgage is 410000 at Crestline", "The mortgage is 410000")
     later = "2026-09-24"
@@ -63,12 +63,12 @@ def test_a_second_claim_about_it_rewrites_the_line_and_moves_as_of(mem):
     done = _file(mem, "The mortgage is 395000 at Crestline",
                  "The mortgage is 395000", day=later)
     text = folder.read(MONEY)
-    assert "395000" in text and "410000" not in text and "~~" not in text
-    assert text.count("\n- ") == 1 and f"as_of: {later}" in text
-    assert done.decisions[0]["decision"] == "area-rewrite"
+    assert f"as_of: {later}" in text and done.decisions[0]["decision"] == "area-rewrite"
     assert "410000" in folder.read(folder.daily_path(DAY))
     assert "395000" in folder.read(folder.daily_path(later))
-    assert [c.text for c in folder.claims(MONEY)] == ["The mortgage is 395000 at Crestline"]
+    # The old line stays as the note's history, struck for the day claim that replaced it: it is what an Undo puts back.
+    assert [(c.text, c.struck) for c in folder.claims(MONEY)] == [("The mortgage is 410000 at Crestline", True), ("The mortgage is 395000 at Crestline", False)]
+    assert folder.claims(MONEY)[0].struck_why.startswith(f"superseded by {folder.daily_path(later)}, claim ")
 
 
 def test_an_unlisted_area_files_nothing_there(mem):

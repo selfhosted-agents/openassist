@@ -171,7 +171,7 @@ def serve_registry(pem: str) -> bool:
         context.load_cert_chain(pem)
     except (OSError, ssl.SSLError):
         return False
-    server = ThreadingHTTPServer(("0.0.0.0", REGISTRY_PORT), Registry)
+    server = ThreadingHTTPServer((HOST, REGISTRY_PORT), Registry)
     server.socket = context.wrap_socket(server.socket, server_side=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return True
@@ -187,6 +187,9 @@ def serve_registry(pem: str) -> bool:
 #: `tests/deploy/test_compose.py` compares the three.
 KEY = os.environ.get("OPENASSIST_STUB_KEY", "stub-key-journey-7Q4KZ")
 PORT = int(os.environ.get("OPENASSIST_STUB_PORT", "9000"))
+#: Where it listens. Every interface by default, which is right only INSIDE a container (AGENTS.md, invariant 3) where the journey runs it; a run on a
+#: host names the one address the stack's containers reach it at (`deploy/upgrade_proof.py` passes the bridge's), never the wildcard.
+HOST = os.environ.get("OPENASSIST_STUB_HOST", "0.0.0.0")
 
 #: Two rows, so "the picker filled" is a count rather than a bool, each with the window the
 #: listing publishes (`context_length`).
@@ -992,7 +995,7 @@ class Stub(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"stub: listening on 0.0.0.0:{PORT}, {len(MODELS)} models", flush=True)
+    print(f"stub: listening on {HOST}:{PORT}, {len(MODELS)} models", flush=True)
     if serve_registry(os.environ.get("OPENASSIST_STUB_REGISTRY_PEM", "/app/registry.pem")):
         print(f"stub: serving {REGISTRY_HOST} on {REGISTRY_PORT} over TLS", flush=True)
-    ThreadingHTTPServer(("0.0.0.0", PORT), Stub).serve_forever()
+    ThreadingHTTPServer((HOST, PORT), Stub).serve_forever()

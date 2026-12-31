@@ -64,6 +64,8 @@ def test_a_name_is_the_words_of_the_instruction_in_the_grammar_a_task_name_has_a
     assert s.slug("remind me to call Dana") == "remind_me_to_call_dana", "a 'to' that is part of the first thought is not a break"
     assert s.slug("Check the night-build pool and tell me if it passes ninety percent") == "check_the_night_build_pool"
     assert not s.slug("email the team about the plan for the quarter and the next one").endswith(("_the", "_a", "_and", "_of"))
+    assert s.slug("give me a two-line summary of what is in my notes for today") == "give_me_a_two_line_summary", "a question word opens a second clause: the name is not cut inside it"
+    assert s.slug("tell me what the weather is") == "tell_me_what_the_weather", "a question word inside the first thought is no break"
     assert s.slug("  ---  ") == "task"
     assert s.slug("2 forms by Friday") == "task_2_forms_by_friday"
     assert authored.NAME_GRAMMAR.match(s.slug("Ünïcode wörds and ¡punctuation! " * 5))
@@ -136,6 +138,18 @@ def test_the_schedule_read_carries_the_words_of_an_authored_task_and_none_for_a_
     shipped = next(j for j in jobs.values() if not j["authored"])
     assert (shipped["space"], shipped["deliver"], shipped["said"], shipped["made_in"]) == ("", [], "", "")
     assert all(len(j["recent"]) <= 12 for j in jobs.values())
+
+
+def test_a_shipped_jobs_occurrence_is_marked_builtin_and_an_authored_tasks_is_not(store):
+    """The mark and the tray's Working group leave upkeep alone and watch the owner's tasks (`docs/specs/feel.md`)."""
+    from core.jobs.scheduler import queue as queue_mod
+    from core.views import reads
+
+    authored.create(**_fields())
+    conn = fresh_db(store.parent / "openassist.db")
+    queue_mod.claim(conn, "curate", 1)
+    queue_mod.claim(conn, "brief", 1)
+    assert {h["job"]: h["builtin"] for h in reads.schedule_dict(conn)["history"]} == {"curate": True, "brief": False}
 
 
 def _api(tmp_path, monkeypatch):

@@ -20,7 +20,7 @@ import { Plate, PlateRow, REACH } from "../../kernel/ui/claims/parts";
 import { SAID, ranAsRun } from "./words";
 
 const PAGE = 30;
-const BY = { curator: "the overnight tidy-up", you: "you", assistant: "the assistant", system: "the system" } as const;
+const BY = { curator: "the overnight tidy-up", idle: "after your chat", you: "you", assistant: "the assistant", system: "the system" } as const;
 
 function Diff({ removed, added }: { removed: string[]; added: string[] }) {
   if (!removed.length && !added.length) return null;
@@ -58,9 +58,9 @@ export default function ChangesTab() {
 
   return (
     <div>
-      <p className="m-0 mb-4 text-ui text-fg-dim">What the overnight tidy-up changed, and what you changed. One tap undoes any of it.</p>
+      <p className="m-0 mb-4 text-ui text-fg-dim">What it kept after your chats, what the overnight tidy-up changed, and what you changed. One tap undoes any of it.</p>
       <Loaded resource={rows} skeleton={3} skeletonShape="row" read="what changed" firstRun
-        empty={{ title: "Nothing has changed yet.", hint: "What the overnight tidy-up does, and what you change here, lists with one tap to undo it." }}>
+        empty={{ title: "Nothing has changed yet.", hint: "What it keeps after a chat, what the overnight tidy-up does, and what you change here, lists with one tap to undo it." }}>
         {(list) => (
           <>
             <Plate label="changes">

@@ -402,6 +402,17 @@ def test_an_install_in_flight_is_a_row_until_the_plugin_is_in_the_store(api, wor
     assert rows(api)["widgets"]["state"] == "installed" and "job" not in rows(api)["widgets"]
 
 
+def test_a_spaces_install_in_flight_is_no_connector_row_and_a_connectors_still_is(api):
+    """A space is installed through a connector's card, and Connectors listed "Install Personal" as one: the space's name is a draft's, and a draft is no connector."""
+    asked = api.post("/api/v1/spaces", json={"template": "personal"})
+    assert asked.status_code == 200 and asked.json()["source"] == f"checked:{asked.json()['name']}", asked.text
+    installs = api.app.state.plugin_installs
+    installs.begin(asked.json()["source"], lambda _id: False)
+    assert rows(api) == {}
+    installs.begin("checked:widgets", lambda _id: False)
+    assert set(rows(api)) == {"widgets"}
+
+
 def test_an_install_of_something_that_is_not_a_plugins_name_is_not_a_row(api):
     for source in ("checked:Not A <b>Name</b>", "github:widgets", "registry:", "registry:not a name", "registry:vault/vault", "registry:a/b c"):
         api.app.state.plugin_installs.begin(source, lambda _id: False)

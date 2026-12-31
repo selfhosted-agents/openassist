@@ -612,6 +612,26 @@ describe("box", () => {
   const send = () => screen.getByRole("button", { name: /^Send/ }) as HTMLButtonElement;
   const scrollBox = (top: number) => act(() => { fireEvent.scroll(screen.getByTestId("mail-box"), { target: { scrollTop: top } }); });
 
+  describe("an email whose box does not scroll but is partly out of sight", () => {
+    it("says part of it is out of sight, never 'longer than its box', and Send waits", () => {
+      // The box fits what it holds (no scroll), but its foot is under the verbs: a tall card in a short window.
+      HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+        const t = this.getAttribute("data-testid");
+        return { top: t === "approval-verbs" ? 20 : 0, bottom: t === "mail-box" ? 300 : 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON() {} } as DOMRect;
+      };
+      try {
+        card(mail(ARGS));
+        const notice = screen.getByTestId("approval-covered");
+        expect(notice.textContent).toContain("out of sight");
+        expect(notice.textContent).not.toContain("longer than its box");
+        expect(screen.queryByTestId("approval-continues")).toBeNull();
+        expect(send().disabled).toBe(true);
+        expect(send().title).not.toContain("longer than its box");
+        expect(send().title).toContain("out of sight");
+      } finally { delete (HTMLElement.prototype as unknown as Record<string, unknown>).getBoundingClientRect; }
+    });
+  });
+
   describe("an email longer than its box", () => {
     it("says so outside the scroller, and Send waits until the end of the box is reached", () => {
       metrics({ scrollHeight: 4000, clientHeight: 256 });
@@ -708,11 +728,13 @@ describe("box", () => {
       try {
         metrics({ scrollHeight: 100, clientHeight: 200 });                       // the box fits: nothing to scroll inside it
         card(mail({ to: "marco@example.com", subject: "Lunch", body: "Noon?" }));
-        expect(screen.getByTestId("approval-continues"), "the notice says so").toBeTruthy();
+        expect(screen.getByTestId("approval-covered").textContent, "the notice says part of it is out of sight, not that it is longer than its box").toContain("out of sight");
+        expect(screen.queryByTestId("approval-continues")).toBeNull();
         expect(send().disabled, "rows under the verbs are not read").toBe(true);
         rects.box = { top: 40, bottom: 230 };                                    // the sheet scrolled: the box is clear of the verbs
         act(() => { fireEvent.scroll(window); });
         expect(send().disabled).toBe(false);
+        expect(screen.queryByTestId("approval-covered")).toBeNull();
         expect(screen.queryByTestId("approval-continues")).toBeNull();
       } finally { HTMLElement.prototype.getBoundingClientRect = real; }
     });

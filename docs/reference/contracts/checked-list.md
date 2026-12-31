@@ -15,6 +15,7 @@ A field in bold is required.
 | `blurb` | string | One sentence the Add cards and Plugins page show under the name, at most 160 characters with no control character. Not checked. |
 | `examples` | list of string | One or two things to ask once the plugin is installed, shown on its card: plain, generic and fictional lines of at most 100 characters. Not checked. |
 | `notes` | map of string | By tool, a line for the model alone on its description. Not checked. |
+| `verbs` | map of string | By tool, what the mark and the chat say while it runs, in the owner's words ("Searching your mail"): 3 to 40 letters, digits, spaces, hyphens and apostrophes, a capital first. The reader also refuses a first word that does not end in -ing, and a tool the block does not seal to read (none counts as a write) said to read (Reading, Searching, Looking, Checking, Listing, Finding). Not checked. |
 | `load_with` | map of list of string | Tools loaded with it. |
 | `then` | map of string | A read run after it at Allow; its answer joins the tool's. |
 | `version` | string | The release the entry is checked at, as dotted numbers such as `1.4.0`. Exactly one of `version` and `digest`. |

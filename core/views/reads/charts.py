@@ -5,10 +5,12 @@ Nothing in this package opens a transaction or mutates a row.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from dataclasses import asdict
 
 from core.cost import metering
+from core.runs import toolrefused
 from core.views.eval import ledger as ledger_mod
 from core.views.reads import occurrence_cost, taskcost, toolwhere, usage
 
@@ -47,16 +49,43 @@ def ledger_dict(conn: sqlite3.Connection, since_ms: int, until_ms: int) -> dict:
 
 #: The `events` columns the ledger's rows may be filtered on by equality.
 EVENT_FILTERS = ("tool", "ns", "kind", "trace_id", "status", "model")
+#: How much of a refused call's words a row carries: the sentence the chat was told, not the whole stored output.
+REFUSAL_CHARS = 600
+
+
+def _of_plugin(plugin: str) -> str:
+    """The `LIKE` pattern (`ESCAPE '\\'`) for one connector's tools, `mcp__<plugin>__<tool>`: the underscores and any `%` in the name are themselves, not wildcards."""
+    return re.sub(r"([\\%_])", r"\\\1", f"mcp__{plugin}__") + "%"
+
+
+def _says_of_refusals(conn: sqlite3.Connection, events: list[dict]) -> None:
+    """Add `says` (the words the call was refused with, `tool_outputs.output`, cut at `REFUSAL_CHARS`) to the refused tool calls of one page, in place: what Activity's Refused reading tells the owner."""
+    denied = [e for e in events if e.get("kind") == "tool_call" and toolrefused.is_refused(e.get("allowed"), e.get("status")) and e.get("trace_id") is not None]
+    if not denied:
+        return
+    marks = ",".join("(?,?)" for _ in denied)
+    params = [REFUSAL_CHARS, *(value for e in denied for value in (e["trace_id"], e["id"]))]
+    said = {(r["trace_id"], r["event_id"]): r["says"] for r in conn.execute(
+        f"SELECT trace_id, event_id, substr(output, 1, ?) AS says FROM tool_outputs WHERE (trace_id, event_id) IN (VALUES {marks})", params)}
+    for e in denied:
+        if (e["trace_id"], e["id"]) in said:
+            e["says"] = said[(e["trace_id"], e["id"])]
 
 
 def events_page(conn: sqlite3.Connection, filters: dict, *, since_ms: int | None, limit: int) -> dict:
     """The ledger's rows newest first, with the count and the sums over every row the filters match.
-    `filters` maps an `EVENT_FILTERS` column to its value; an empty value filters nothing."""
+    `filters` maps an `EVENT_FILTERS` column to its value; an empty value filters nothing. `plugin` keeps the calls of one connector's tools, `refused` the tool calls the
+    chat calls "Refused" (`toolrefused.sql`: `allowed = 0`, whatever the status, but no wait). A refused tool call carries `says`, its refusal in words."""
     clauses, params = [], []
     for column in EVENT_FILTERS:
         if filters.get(column):
             clauses.append(f"{column} = ?")
             params.append(filters[column])
+    if filters.get("plugin"):
+        clauses.append("tool LIKE ? ESCAPE '\\'")
+        params.append(_of_plugin(filters["plugin"]))
+    if filters.get("refused"):
+        clauses.append(toolrefused.sql())
     if since_ms:
         clauses.append("ts >= ?")
         params.append(int(since_ms))
@@ -69,6 +98,7 @@ def events_page(conn: sqlite3.Connection, filters: dict, *, since_ms: int | None
         params).fetchone()
     events = [dict(r) for r in rows]
     toolwhere.where_for_events(conn, events)
+    _says_of_refusals(conn, events)
     return {"total": total, "limit": limit, "totals": dict(totals), "events": events}
 
 

@@ -16,10 +16,11 @@ install and more approval cards.
 
 ## Which models can I use?
 
-You bring the model; nothing picks one for you. Supported: Anthropic and OpenAI with your own API key, Ollama running
-on the same machine, and any OpenAI-compatible endpoint you run or rent (a gateway, a router, a local server). A
-subscription bridge you run yourself works as one of those, at your own risk under the provider's terms. Pick and
-test one in [First run](../get-started/first-run.md#3-add-a-model).
+You bring the model; nothing picks one for you. Pick and test one in [First run](../get-started/first-run.md#3-add-a-model).
+
+- **Anthropic and OpenAI**, on your own API key: [Anthropic Console](https://console.anthropic.com), [OpenAI Platform](https://platform.openai.com). Tested by automated tests only.
+- **Ollama** on the same machine ([ollama.com](https://ollama.com)) and **FreeLLMAPI**, a router over free tiers you run ([project](https://github.com/tashfeenahmed/freellmapi)): a local and a free model are walked live ([Status](status.md)).
+- **Any OpenAI-compatible endpoint** you run or rent, added as Custom. CI runs the whole stack against a stub one.
 
 **Which to start with:** a capable hosted model on a key you already have. A small model on your own machine works,
 but was too slow for daily use.

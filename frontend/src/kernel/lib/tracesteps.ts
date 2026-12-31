@@ -59,10 +59,14 @@ function toolCallStep(span: SpanFrame, steps: TraceStep[]): TraceStep {
     allowed: span.allowed ?? null, status: span.status || "",
     latency_ms: span.latency_ms || 0, step,
     ...(span.input_summary ? { input_summary: span.input_summary } : {}),
+    // WHAT IT WAS DOING, in the connector's own verb (`core/tools/doing.py`), so the live line and the mark say the same words.
+    ...(span.doing ? { doing: span.doing } : {}),
     // WHY THE CALL FAILED, the same word `steps_of` reads back off
     // `tool_outputs.reason` — absent, never null, on a call that worked, matching the
     // fixture's own discipline for every optional key on this step.
     ...(span.reason ? { reason: span.reason } : {}),
+    // WHY A REFUSED CALL DID NOT RUN, in the words the model was given without the rule's id (`core/runs/toolrefused.why`): the live Refused row says what the reopened one does.
+    ...(span.why ? { why: span.why } : {}),
     // THE PLATFORM'S NOTICE for a sign-in or folder failure (`core/runs/notices.py`), kept so the thread can draw it as a system notice; absent on every other call.
     ...(span.notice ? { notice: span.notice } : {}),
     // A PAGE THAT HELD INSTRUCTIONS FOR AN ASSISTANT (`core/config/fence.py`, `ignored`): the thread's one quiet line under the answer reads it.

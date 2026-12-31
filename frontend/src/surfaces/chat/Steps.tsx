@@ -1,5 +1,5 @@
 /* THE STEPS BLOCK: one quiet line above an answer, "Used 5 tools · 4 s", that opens to each tool the
- * turn called and the gate's word on it. Live it reads "Using tools · 2 so far · read_file", with the thinking mark, and it NEVER OPENS ON
+ * turn called and the gate's word on it. Live it reads "Reading a web page · 2 so far" (the words the mark says, `nowline.verbOf`, for the call under way, else the last that ended), with the thinking mark, and it NEVER OPENS ON
  * ITS OWN: a list growing above the answer pushed the words being read down with every call. It opens when the reader taps it, and stays
  * as they left it (`LiveLine`, the shared collapsed-live-line primitive).
  *
@@ -14,68 +14,25 @@
  * ASKED AND WAITING ARE DIFFERENT WORDS: a call that stopped on a card reads "Asked", and "Waiting"
  * (the one amber) only while that card is still pending. Allowed is a verdict, not a place, so it
  * wears no hue; Refused and Failed are the stop hue. EACH ROW'S OUTCOME IS THE SERVER'S (status, exit code, reason, run time), so a
- * model that over-claims sits beside a ✗ ("Failed · exit 1 · 0.4s"); a call that never ran says so.
+ * model that over-claims sits beside a ✗ ("Failed · exit 1 · 0.4s"); a call that never ran says so. A REFUSED ROW SAYS WHY in the clause the model was given (`reasonOf`), never a rule's id,
+ * and two reasons are two rows; "None of the steps ran" over an answer is counted from these same rows (`NoneRan.tsx`).
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { formatDuration } from "../../kernel/lib/format";
+import { bareTool, outcomeOf, type Call, type Tone } from "../../kernel/lib/calls";
+import { verbOf } from "../../kernel/lib/nowline";
 import { LiveLine } from "../../kernel/ui/LiveLine";
 import { Shown } from "../../kernel/ui/Shown";
-import { isLoaded } from "../../kernel/lib/loadedCall";
 import { KEY_REFUSED, replaceKeyPath } from "../../kernel/lib/keyRefused";
 
-import type { SpanFrame, TraceStep } from "../../contract/wire";
-
-type Tone = "neutral" | "signal" | "stop";
 const TAG: Record<Tone, string> = {
   neutral: "bg-surface-3 text-fg-dim", signal: "bg-signal-soft text-signal", stop: "bg-stop-soft text-stop",
 };
 
-export type Call = { tool: string; status?: string | null; allowed?: number | null; about?: string; reason?: string; exit?: number; ran_ms?: number };
-
-type Source = { kind?: string; tool?: string; span_id?: string; status?: string | null; allowed?: number | null;
-               input_summary?: string; reason?: string; exit?: number; ran_ms?: number };
-
-/** A plugin's call its service refused for its key (`core/runs/notices.py`'s reason): the row says so and offers the way to a new one, as the Plugins pages do. */
-const KEY_REFUSED_REASON = "credential_refused";
-
-/** The tool calls of a list of spans or steps, in the order they ran. A CALL THAT STOPPED ON A CARD AND RAN LATER IS ONE CALL, as the receipt under the answer counts it
- *  (`receiptFacts.receiptOf`): the held row is the card it stopped on, and the later row of the same span is the call itself, so the strip never reads "Used 2 tools" over a
- *  receipt of "1 call". */
-export function callsOf(rows: readonly (SpanFrame | TraceStep)[] | undefined): Call[] {
-  const calls = ((rows ?? []) as Source[]).filter((row) => row.kind === "tool_call" && row.tool && !isLoaded(row));
-  const last = new Map<string, number>();
-  calls.forEach((row, i) => { if (row.span_id) last.set(row.span_id, i); });
-  return calls.filter((row, i) => !(row.status === "needs_approval" && row.span_id && (last.get(row.span_id) ?? i) > i))
-    .map((row) => ({ tool: row.tool ?? "", status: row.status, allowed: row.allowed, about: row.input_summary, ...(row.reason ? { reason: row.reason } : {}),
-      ...(row.exit != null ? { exit: row.exit } : {}), ...(row.ran_ms != null ? { ran_ms: row.ran_ms } : {}) }));
-}
-
-/** The tool as its plugin names it: `write_file`, not the wire name `mcp__filesystem__write_file`, which the owner never typed and which says the plugin twice
- *  (the row's own plugin is on the receipt line below). The grouping stays on the full name, so two plugins' `search` are two rows. */
-const bareTool = (tool: string): string => /^mcp__[^_].*?__(.+)$/.exec(tool)?.[1] ?? tool;
 /** The plugin of a wire name, `github` for `mcp__github__get_me`; null for a built-in tool. */
 const pluginOf = (tool: string): string | null => /^mcp__([^_].*?)__.+$/.exec(tool)?.[1] ?? null;
-
-const NOT_RUN = "did not run";
-
-/** What became of a call, from its row and never the model's words: the tag, its hue, a short why beside it, and how long it ran when the row recorded it
- *  (an older row did not: it reads as before). */
-export function outcomeOf(call: Call, waiting = false): { word: string; tone: Tone; note?: string; took?: string } {
-  if (call.status === "needs_approval") {
-    return waiting ? { word: "Waiting", tone: "signal" } : { word: "Asked", tone: "neutral" };
-  }
-  if (call.allowed === 0) return { word: "Refused", tone: "stop", note: NOT_RUN };
-  if (call.status === "skipped") return { word: "Skipped", tone: "neutral", note: NOT_RUN };
-  const took = call.ran_ms != null ? { took: formatDuration(call.ran_ms) } : {};
-  if (call.exit) return { word: "Failed", tone: "stop", note: `exit ${call.exit}`, ...took };
-  if (call.status && call.status !== "ok" && call.status !== "running") {
-    if (call.reason === KEY_REFUSED_REASON) return { word: KEY_REFUSED.tag, tone: "stop" };
-    return { word: "Failed", tone: "stop", ...(call.reason ? { note: call.reason.replace(/_/g, " ") } : {}), ...took };
-  }
-  return { word: call.allowed === 1 && !took.took ? "Allowed" : "Ran", tone: "neutral", ...took };
-}
 
 /** A call's summary, cut to one line until tapped, then whole: the server keeps a long line's tail (`toolsummary._clip`), and the row must not cut it again. */
 function About({ text }: { text: string }) {
@@ -100,17 +57,19 @@ function grouped(calls: Call[], waiting: boolean) {
     /* only the newest held call can be the one still pending */
     const pending = waiting && i === calls.length - 1;
     const said = outcomeOf(call, pending);
-    const key = `${call.tool}|${said.word}`;
+    const key = `${call.tool}|${said.word}${said.word === "Refused" ? `|${said.note}` : ""}`;               // two reasons are two rows
     const seen = rows.get(key);
     if (seen) seen.n += 1; else rows.set(key, { call, n: 1, ...said });
   });
   return [...rows.values()];
 }
 
-export function Steps({ calls, live = false, waiting = false, ms }: {
+export function Steps({ calls, live = false, going, waiting = false, ms }: {
   calls: Call[];
   /** The turn is running now: the line says so and wears the live mark; it still opens only when tapped. */
   live?: boolean;
+  /** The call under way, which the live line names as the mark does; none between calls, and then the line names the last that ended. */
+  going?: { tool: string; doing?: string };
   /** A card is pending: the last held call reads "Waiting", not "Asked". */
   waiting?: boolean;
   /** How long the turn took, when the server said. */
@@ -119,13 +78,14 @@ export function Steps({ calls, live = false, waiting = false, ms }: {
   if (!calls.length) return null;
   const took = ms != null && ms > 0 ? ` · ${formatDuration(ms)}` : "";
   const last = calls[calls.length - 1]!;
-  const label = live ? <>Using tools · {calls.length} so far · <span className="font-mono"><Shown text={bareTool(last.tool)} /></span></>
+  const verb = going ? verbOf(going.tool, going.doing) : verbOf(last.tool, last.doing);
+  const label = live ? <>{verb.bare ? <span className="font-mono"><Shown text={verb.words} /></span> : <Shown text={verb.words} />} · {calls.length} so far</>
     : `Used ${calls.length} tool${calls.length === 1 ? "" : "s"}${took}`;
   return (
     <LiveLine testId="steps" className="mb-3" live={live} label={label}>
       <ul className="m-0 grid list-none gap-1.5 border-l-2 border-line-hi py-1 pl-3.5 text-body text-fg-dim">
         {grouped(calls, waiting).map(({ call, n, word, tone, note, took }) => (
-          <li key={`${call.tool}|${word}`} className="flex flex-wrap items-center gap-2">
+          <li key={`${call.tool}|${word}|${note ?? ""}`} className="flex flex-wrap items-center gap-2">
             <span className="font-mono"><Shown text={bareTool(call.tool)} />{n > 1 ? ` ×${n}` : ""}</span>
             {n === 1 && call.about ? <About text={call.about} /> : null}
             <span className={`rounded-in px-2 py-0.5 text-meta font-medium ${TAG[tone]}`}>

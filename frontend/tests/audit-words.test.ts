@@ -153,6 +153,11 @@ describe("locality words", () => {
       expect(budgetWords(0.5, true)).toBe("$0.50");
     });
 
+    it("says an import held a line: an instruction, or a note's question", () => {
+      expect(whyHeld({ kind: "import memory/areas/home.md", lineage: "imported", posture: "" }))
+        .toBe("It came in with an import and waited for you: it read like an instruction, or it is a note's question.");
+    });
+
     it("says upkeep held a person write, not a chat", () => {
       expect(whyHeld({ kind: "person ada (curation)", lineage: "tainted-derived", posture: "curation" }))
         .toBe("Upkeep wanted to file this under ada, and it waited for you.");

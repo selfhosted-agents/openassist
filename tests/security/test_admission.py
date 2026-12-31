@@ -92,6 +92,19 @@ def test_a_contained_route_refuses_an_off_box_provider():
                                  env={})
 
 
+def test_a_contained_route_refusal_is_its_own_kind_so_a_task_can_say_the_way_out():
+    """`NotOnThisMachine` is a `NotAdmitted` with the gate's own words; a run that knows it is a task replaces them (`executors.execute_provider`)."""
+    from core.security.admission import NotOnThisMachine
+    with pytest.raises(NotOnThisMachine, match="pinned to this machine") as caught:
+        assert_provider_admitted("openai", model=PRICED, local_only=True, budget_remaining_usd=100.0, enrolled=True, env={})
+    assert isinstance(caught.value, NotAdmitted)
+    with pytest.raises(NotOnThisMachine, match="is a cloud model"):
+        assert_provider_admitted("ollama-local", model="llama3.3:cloud", local_only=True, env={})
+    with pytest.raises(NotAdmitted) as other:
+        assert_provider_admitted("openai", model=PRICED, budget_remaining_usd=100.0, enrolled=False, env={})
+    assert not isinstance(other.value, NotOnThisMachine), "a missing key is not a route pinned to this machine"
+
+
 def test_a_contained_route_refusal_says_one_thing_inside_the_skip_rows_length():
     """A chain's `model_skip` row keeps 200 characters of `not admitted: <refusal>`."""
     with pytest.raises(NotAdmitted) as excinfo:
@@ -258,12 +271,11 @@ def test_the_gate_has_no_route_to_a_credential_at_all():
 
 def test_an_unpriced_metered_model_is_refused_rather_than_given_a_cheap_tier():
     """The ledger's whole claim is that `cost` is real."""
-    with pytest.raises(NotAdmitted, match="pricebook") as caught:
+    with pytest.raises(NotAdmitted, match="no price for some-model-nobody-priced") as caught:
         assert_provider_admitted("openai", model="some-model-nobody-priced",
                                  budget_remaining_usd=10.0, enrolled=True, env={})
-    # The refusal names both ways out: price the model, or declare the endpoint free on a card.
-    said = str(caught.value)
-    assert "core/cost/pricebook.json" in said and "--free" in said, said
+    # The refusal names the one way on, in the owner's words: tick Free on the provider's row.
+    assert "tick Free on its row in Models" in str(caught.value)
 
 
 def test_an_on_machine_model_is_not_asked_to_be_priced():
@@ -294,10 +306,21 @@ def test_assert_model_is_priced_is_the_same_check_and_the_same_sentence():
     """Split out so `hostd.spend.reserve`'s caller can ask this exact question before it ever touches the ledger, without a second copy of the paragraph."""
     from core.security.admission import assert_model_is_priced
 
-    with pytest.raises(NotAdmitted, match="pricebook") as caught:
+    with pytest.raises(NotAdmitted) as caught:
         assert_model_is_priced("some-model-nobody-priced")
-    assert "--free" in str(caught.value)
+    assert str(caught.value) == ("OpenAssist has no price for some-model-nobody-priced, so it did not call it. "
+                                 "If it costs nothing, tick Free on its row in Models.")
     assert_model_is_priced(PRICED)  # does not raise
+
+
+def test_the_unpriced_refusal_reads_in_a_chat_without_a_file_name_or_a_flag():
+    """What the owner reads in the thread is that sentence and nothing more: no repo path, no command-line flag, no developer word."""
+    from core.security.admission import assert_model_is_priced
+
+    with pytest.raises(NotAdmitted) as caught:
+        assert_model_is_priced("gpt-nobody-priced")
+    words = str(caught.value)
+    assert not any(token in words for token in ("pricebook", ".json", "--free", "re-enrol", "`", "core/"))
 
 
 # --------------------------------------------- the ledger, not the room, decides

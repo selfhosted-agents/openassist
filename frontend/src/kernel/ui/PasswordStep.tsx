@@ -25,7 +25,7 @@ export function PasswordStep({ verbLabel, busy, error, onSubmit, onCancel, act, 
   verbLabel: string;
   /** What it allows, the act and its object, in the server's words (`presenceacts`): drawn as text over the field. */
   act?: string | null;
-  /** The field's sentence is already drawn above it (the sheet's description): it stays its label for a reader, and is not drawn twice. */
+  /** The field's sentence is already drawn above it (the sheet's description): its label is then the one word, so no reader meets the sentence twice. */
   quiet?: boolean;
   busy: boolean;
   /** The server's sentence for the last try, if it failed. */
@@ -56,7 +56,7 @@ export function PasswordStep({ verbLabel, busy, error, onSubmit, onCancel, act, 
       {act ? <p data-testid="approval-password-act" className="m-0 text-ui font-semibold text-fg [overflow-wrap:anywhere]"><Shown text={act} /></p> : null}
       {/* THE ACCOUNT THIS PASSWORD IS FOR, hidden, so a password manager offers the credential the sign-in page fills and not another saved one. */}
       {username ? <input type="text" name="username" autoComplete="username" value={username} readOnly hidden data-testid="approval-password-username" /> : null}
-      <label htmlFor="approval-password-field" className={quiet ? "sr-only" : "text-meta text-fg"}>{PASSWORD_ASKS}</label>
+      <label htmlFor="approval-password-field" className={quiet ? "sr-only" : "text-meta text-fg"}>{quiet ? "Password" : PASSWORD_ASKS}</label>
       <div className="flex flex-wrap items-center gap-2">
         <input id="approval-password-field" ref={field} type="password" name="password" autoComplete="current-password" value={password}
           onChange={(e) => setPassword(e.target.value)} onKeyDown={onKey} disabled={busy} aria-invalid={error ? true : undefined}

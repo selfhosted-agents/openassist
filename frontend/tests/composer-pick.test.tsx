@@ -178,6 +178,26 @@ describe("the model pick", () => {
     expect((await opened(pill)).menu.getByRole("link", { name: "Manage models…" }).getAttribute("href")).toBe("/models");
   });
 
+  it("never reads Auto of the model beside the Auto mode: the mode's own word is Auto, so the pill names the model or says Your models", () => {
+    const unheard: ChainHealth = { answers_now: "custom/gemini-3.6-flash", chain: [
+      { model: "custom/gemini-3.6-flash", available: true, answers_now: true, last_ok_ms: null }] };
+    const failed: ChainHealth = { answers_now: null, chain: [
+      { model: "custom/gemini-3.6-flash", available: true, answers_now: false, last_failed: true }] };
+    const says = (extra: Partial<React.ComponentProps<typeof ModelPick>>) => {
+      const { pill, view } = draw("openassist-auto", () => {}, { autoMode: true, ...extra });
+      const text = pill.textContent;
+      view.unmount();
+      return text;
+    };
+    expect(says({})).toBe("gemini-3.6-flash");
+    expect(says({ chain: unheard })).toBe("Your models");
+    expect(says({ chain: null, chainError: "the console is down" })).toBe("Your models · nobody answers now");
+    expect(says({ chain: failed })).toBe("Your models · last try failed");
+    for (const chain of [CHAIN, unheard, failed, null]) expect(says({ chain })).not.toMatch(/\bAuto\b/);
+    // Another mode leaves the pill as it was, and a model the owner chose is named whatever the mode.
+    expect(draw("openassist-auto", () => {}, { autoMode: false }).pill.textContent).toBe("Auto · gemini-3.6-flash");
+  });
+
   it("keeps a stale pick visible and checked, never silently Auto, and says it is not listed", async () => {
     const { pill } = draw("custom/deepseek-v3-0324");
     expect(pill.textContent).toBe("deepseek-v3-0324");
@@ -255,6 +275,38 @@ describe("phone run", () => {
       fireEvent.click(within(sheet).getByRole("button", { name: /^Plan/ }));
       expect(onMode).toHaveBeenCalledWith("plan");
     });
+  });
+});
+
+/* AT 390 PX THE MODEL PICK AND SEND NEVER OVERLAP. jsdom lays nothing out, so the classes that keep them apart are read (the real widths are walked at 390 in a browser): the
+   mode, the pill and Send are one row that does not wrap; Send and the mode hold their size, and the pill is the one that gives way, by cutting its name short. */
+describe("the model pick and Send at phone width", () => {
+  const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
+
+  function draw(over: Partial<React.ComponentProps<typeof Composer>> = {}) {
+    render(
+      <TurnProvider><MemoryRouter>
+        <Composer draft="" onDraft={() => {}} onSend={() => {}} onStop={() => {}} onMode={() => {}} busy={false} pinned onJumpToLatest={() => {}} mode="accept_edits"
+          pick={<ModelPick model="custom/gemini-3.6-pro-a-long-name" onModel={() => {}} chain={CHAIN} models={LISTED} />} {...over} />
+      </MemoryRouter></TurnProvider>);
+    return screen.getByTestId("ask-row");
+  }
+
+  it("keeps the mode, the pill and Send in one row that never wraps, so the pill cannot drop under Send", () => {
+    const row = draw();
+    expect(classes(row)).toEqual(expect.arrayContaining(["flex", "basis-full", "min-w-0", "items-center"]));
+    expect(classes(row)).not.toContain("flex-wrap");
+    expect(classes(row.firstElementChild!), "the mode keeps its size").toContain("shrink-0");
+  });
+
+  it("lets the pill give way, cut short at 9rem with an ellipsis, while Send stays a 44px circle that does not shrink", () => {
+    const row = draw();
+    const pill = within(row).getByRole("combobox", { name: "model" });
+    expect(classes(pill)).toEqual(expect.arrayContaining(["min-w-0", "max-nav:max-w-[9rem]"]));
+    expect(pill.querySelector(".truncate"), "the name is the part that is cut").toBeTruthy();
+    const send = within(row).getByRole("button", { name: "send" });
+    expect(classes(send)).toEqual(expect.arrayContaining(["shrink-0", "max-nav:size-11"]));
+    expect(classes(send.parentElement!), "the controls shrink around Send, never over it").toEqual(expect.arrayContaining(["min-w-0", "items-center"]));
   });
 });
 

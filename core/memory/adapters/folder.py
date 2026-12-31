@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -30,7 +31,7 @@ from core.memory.adapters import writes as writes_mod
 __all__ = ["MEMORY_FILE", "INDEX_FILE", "PERSONA_FILE", "PENDING_FILE", "DAILY_DIR", "PEOPLE_DIR",
            "MEMORY_WRITERS", "APPEND_ATTEMPTS", "Claim", "Written", "SensitiveClaim",
            "MemoryFileRefused", "today", "is_day", "is_real_day", "daily_path", "person_path",
-           "file_stem", "person_file", "canonical", "tag", "read", "tree", "claims", "write",
+           "file_stem", "person_file", "heading_of", "canonical", "tag", "read", "tree", "claims", "write",
            "append_claim", "append_line", "supersede",
            "find_claims", "is_struck", "delete", "move", "plain_note_refusal", "verb_path",
            "MoveIncomplete"]
@@ -51,7 +52,7 @@ MEMORY_WRITERS = ("owner", "curation", "owner:approved")
 #: Retries of an append a concurrent write refused: re-reading and appending is the merge.
 APPEND_ATTEMPTS = 3
 
-_CLAIM = re.compile(r"^- (?P<text>.+?) — (?P<source>[^—]+?)\s*$")
+_CLAIM = re.compile(r"^- (?P<text>.+?) — (?P<source>[^—]*[^—\s])\s*$")   # no `[^—]+?\s*$`: padding with spaces makes that quadratic
 _STRUCK = re.compile(r"^- ~~(?P<inner>.+)~~ superseded (?P<day>\d{4}-\d{2}-\d{2})(?:\s*\((?P<why>.*)\))?")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _NAME = re.compile(r"[^a-z0-9]+")
@@ -177,6 +178,11 @@ def is_struck(line: str) -> bool:
     return bool(_STRUCK.match(line.strip()))
 
 
+def heading_of(rel: str) -> str:
+    """The heading a note opens with when a claim is the first thing written to it: `MEMORY.md`'s own, else its file stem."""
+    return MEMORY_HEADING if rel == MEMORY_FILE else f"# {rel.rsplit('/', 1)[-1][:-3]}"
+
+
 def claims(path: str, text: str | None = None) -> list[Claim]:
     """Every claim line in one file, struck ones included and marked."""
     if text is None:
@@ -257,13 +263,16 @@ def append_claim(conn: sqlite3.Connection | None, day: str, text: str, source: s
 
 
 def append_line(conn: sqlite3.Connection | None, path: str, text: str, source: str, *,
-                heading: str, actor: str, trace_id: str, repeats: bool = False) -> Written:
+                heading: str, actor: str, trace_id: str, repeats: bool = False,
+                strikes: Callable[[Claim], str] | None = None) -> Written:
     """Append `- <text> — <source>` to `path`, opening it with `heading` when empty.
 
     Text and compare-and-swap sha come from one read; a refused write is recomposed up to
     `APPEND_ATTEMPTS` times. A claim standing word for word is not written twice. With `repeats`, a line
     saying the same (`claimtext.repeats`) with the same label and area is left as is; a different label
     is a different witness and a different area a different seal, so those are written.
+    `strikes` names a reason for each live claim this line takes the place of: they are struck in the same
+    write, so a refused write leaves them standing, never struck with nothing in their place.
     """
     path = _canonical(path)
     _may_write(path, actor)
@@ -276,13 +285,18 @@ def append_line(conn: sqlite3.Connection | None, path: str, text: str, source: s
     for attempt in range(APPEND_ATTEMPTS):
         expected, block, body = sw.read_for_write(path)
         before = block + body
-        for claim in claims(path, before):
-            if not claim.struck and (claim.text.casefold() == fact.casefold() or (
-                    repeats and claim.lineage == said and claimedit.area_of_source(claim.source) == in_area
-                    and claimtext.repeats(claim.text, fact))):
-                return Written(path, claim.line_no, before.split("\n")[claim.line_no - 1],
-                               "", attempt)
-        after = f"{before.rstrip(chr(10)) if before.strip() else heading}\n{line}\n"
+        found = claims(path, before)
+        standing = next((c for c in found if not c.struck and (c.text.casefold() == fact.casefold() or (
+            repeats and c.lineage == said and claimedit.area_of_source(c.source) == in_area
+            and claimtext.repeats(c.text, fact)))), None)
+        replaced = {c.line_no: strikes(c) for c in found if strikes and not c.struck and strikes(c)}
+        if standing and not replaced:
+            return Written(path, standing.line_no, before.split("\n")[standing.line_no - 1], "", attempt)
+        lines = before.split("\n")
+        for line_no, why in replaced.items():
+            lines[line_no - 1] = _struck(lines[line_no - 1].strip(), why)
+        before = "\n".join(lines)
+        after = before if standing else f"{before.rstrip(chr(10)) if before.strip() else heading}\n{line}\n"
         try:
             receipt = _replace(conn, path, after, actor=actor, trace_id=trace_id,
                                expected_sha256=expected)
@@ -290,6 +304,8 @@ def append_line(conn: sqlite3.Connection | None, path: str, text: str, source: s
             if attempt + 1 >= APPEND_ATTEMPTS:
                 raise
             continue
+        if standing:       # only the replaced lines were struck: no new line landed
+            return Written(path, standing.line_no, lines[standing.line_no - 1], "", attempt)
         # `after` ends with "\n", so the claim is the last real line, numbered as `claims()` counts.
         return Written(path, len(after.split("\n")) - 1, line, receipt.audit_id, attempt)
     raise AssertionError("unreachable: the last attempt returns or raises")
@@ -297,11 +313,12 @@ def append_line(conn: sqlite3.Connection | None, path: str, text: str, source: s
 
 def supersede(conn: sqlite3.Connection | None, path: str, line_no: int, why: str = "", *,
               actor: str, trace_id: str, day: str | None = None,
-              expect: str | None = None) -> Written:
+              expect: str | None = None, reverts_audit_id: str | None = None) -> Written:
     """Strike one claim (`- ~~<text> — <source>~~ superseded <day>`); never delete it.
 
     Line and sha come from one read; not retried, since a line number means nothing against new text.
-    When the file moved, the one live claim still holding `expect` is struck; none or several, refused."""
+    When the file moved, the one live claim still holding `expect` is struck; none or several, refused.
+    `reverts_audit_id` records the strike as the undo of that write (`revert`)."""
     path = _canonical(path)
     _may_write(path, actor)
     expected, block, body = sw.read_for_write(path)
@@ -319,12 +336,17 @@ def supersede(conn: sqlite3.Connection | None, path: str, line_no: int, why: str
     match = _CLAIM.match(current)
     if not match:
         raise ValueError(f"{path}:{line_no} is not a claim line: {current[:80]!r}")
-    reason = f" ({' '.join(why.split())})" if why and why.strip() else ""
-    struck = f"- ~~{current[2:]}~~ superseded {day or today()}{reason}"
+    struck = _struck(current, why, day)
     lines[line_no - 1] = struck
     receipt = _replace(conn, path, "\n".join(lines), actor=actor, trace_id=trace_id,
-                       expected_sha256=expected)
+                       expected_sha256=expected, reverts_audit_id=reverts_audit_id)
     return Written(path, line_no, struck, receipt.audit_id)
+
+
+def _struck(current: str, why: str = "", day: str | None = None) -> str:
+    """`current`, a live claim line, struck through: `- ~~<text> — <source>~~ superseded <day> (<why>)`."""
+    reason = f" ({' '.join(why.split())})" if why and why.strip() else ""
+    return f"- ~~{current[2:]}~~ superseded {day or today()}{reason}"
 
 
 def _line_holding(path: str, text: str, line_no: int, expect: str) -> int:
@@ -472,7 +494,7 @@ def find_claims(words: str, *, paths: list[str] | None = None) -> list[Claim]:
 
 
 def _replace(conn, path: str, after: str, *, actor: str, trace_id: str,
-             expected_sha256: str) -> sw.WriteReceipt:
+             expected_sha256: str, reverts_audit_id: str | None = None) -> sw.WriteReceipt:
     """Write `after` as the whole file, or refuse (`sw.Diverged`) if the file is not the one `after` was read from.
 
     The sha is required: one taken after composing would let a write in between be lost."""
@@ -480,7 +502,8 @@ def _replace(conn, path: str, after: str, *, actor: str, trace_id: str,
     if block and after.startswith(block):
         after = after[len(block):]
     receipt = sw.safe_write(path, expected_sha256=expected_sha256, body=after,
-                            block=block or None, trace_id=trace_id, actor=actor)
+                            block=block or None, trace_id=trace_id, actor=actor,
+                            reverts_audit_id=reverts_audit_id)
     _settle(conn, path)
     return receipt
 

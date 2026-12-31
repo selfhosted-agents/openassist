@@ -5,7 +5,7 @@ Over `memory_writes` and its diffs, for a window of days:
 * Promoted: `MEMORY.md` lines the curator added.
 * False promotions: curator lines an owner write struck, edited or removed in the window, split by the
   strike's stated reason (wrong / stale / private / `unstated`). Moves, re-tags, merges and snapshot
-  restores do not count; an owner revert does.
+  restores do not count; an owner revert does. `restored` counts the strikes the digest's acts put back.
 * Misses: claims the owner appended that a day note the curator had already read said
   (`containment` both ways); appends the curator also promoted are duplicates.
 
@@ -20,6 +20,7 @@ import sqlite3
 from datetime import datetime, timezone
 
 from core.memory.domain import claimtext
+from core.memory.domain import fate
 from core.memory.adapters import clock
 from core.memory.app import curate as curate_mod
 from core.memory.adapters import folder
@@ -43,6 +44,12 @@ _REASON_RE = tuple((name, re.compile(r"\b(?:" + "|".join(re.escape(w) for w in w
 REASONS = tuple(name for name, _ in _REASON_WORDS) + ("unstated",)
 _CURATED = re.compile(r"(?:\[[\w-]+\]\s*)?curation, from (memory/\d{4}-\d{2}-\d{2}\.md)")
 _WHY = re.compile(r"~~ superseded \d{4}-\d{2}-\d{2}(?: \((?P<why>.*)\))?\s*$")
+
+
+def _digest_word(actor: str) -> str:
+    """`wrong` or `undone` for a write the digest's acts made, else '' (`claimrows.actor_of`)."""
+    head, _, word = actor.partition(":digest:")
+    return word if head == "owner" and word in (fate.WRONG, fate.UNDONE) else ""
 
 
 def _is_owner(actor: str) -> bool:
@@ -131,6 +138,7 @@ def compute(conn: sqlite3.Connection, *, days: int | None = None,
         if row["actor"] == pending_mod.UNATTENDED_ACTOR:
             unattended.update(t.casefold() for t in found)
 
+    restored = dict.fromkeys((fate.WRONG, fate.UNDONE), 0)
     struck_items: list[dict] = []
     appended: list[tuple[str, str]] = []            # (audit_id, claim text)
     for row in (r for r in head if _is_owner(r["actor"])):
@@ -143,6 +151,9 @@ def compute(conn: sqlite3.Connection, *, days: int | None = None,
             if hit:
                 now_struck[line] = hit.group("why")
         live = [c for c in _claims(added) if not c.struck]
+        word = _digest_word(row["actor"])
+        if word:
+            restored[word] += sum(1 for c in live if c.text.casefold() not in gone_texts)
         taken: set[int] = set()
         for held in gone:
             struck_line = next((l for l in now_struck if held.text in l and held.source in l), None)
@@ -183,6 +194,7 @@ def compute(conn: sqlite3.Connection, *, days: int | None = None,
             "struck": sum(1 for i in struck_items if i["claim"].casefold() in unattended)}
     result = {"window": {"from": _day(start), "to": _day(end), "days": days},
               "promoted": len(promoted), "struck": struck, "unattended": auto,
+              "restored": {**restored, "total": sum(restored.values())},
               "misses": {"total": len(miss_items), "items": miss_items},
               "unreadable": len(unreadable), "altered": len(altered)}
     split = ", ".join(f"{name} {struck[name]}" for name in REASONS if struck[name])

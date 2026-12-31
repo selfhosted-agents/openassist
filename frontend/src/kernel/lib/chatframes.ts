@@ -11,6 +11,7 @@ import type {
 } from "./turntypes";
 import type { ReportsTakenFrame, ToolProgressFrame, ToolStartedFrame } from "../../contract/wire";
 
+import { feed } from "./markfeed";
 import { markRunSettled } from "./runsended";
 import * as tracesteps from "./tracesteps";
 import { traceLineForSpan } from "./traceshape";
@@ -108,6 +109,8 @@ export function applyFrame(name: string, payload: unknown, sink: FrameSink): voi
   /* THE HEARTBEAT, FIRST: it exists for the transport (`readSSE` reads three missed as a dead connection) and says nothing about the turn, so it
      must not end a rate-limit wait the way every other frame does, just below. */
   if (name === "ping") return;
+  /* THE MARK WATCHES EVERY FRAME GO BY, live, rejoined or replayed, and decides what it shows (`markstate`); a turn is still made here and only here. */
+  feed({ on: "frame", name, payload }, sink.patch);
   /* A RATE-LIMIT WAIT IS SAID UNTIL THE NEXT FRAME, whichever frame that is: the chain asks
      again the moment the wait is over, so anything arriving after it is the wait having
      ended. The line names the model it waits on and why, never a countdown the server did
@@ -124,8 +127,8 @@ export function applyFrame(name: string, payload: unknown, sink: FrameSink): voi
   sink.patch({ waitingFor: undefined });
   /* A TOOL CALL BEGAN (the Overview's "busy · <tool>"): while it runs the run is not writing, and the working line names it until its `span` lands.
      A start taken back (`tool_settled`: held or refused) is no longer under way. The step list draws the call from its span, as before. */
-  if (name === "tool_started") { sink.patch({ writing: false, toolUnder: (payload as ToolStartedFrame).tool || undefined, toolTail: undefined }); return; }
-  if (name === "tool_settled") { sink.patch({ toolUnder: undefined, toolTail: undefined }); return; }
+  if (name === "tool_started") { sink.patch({ writing: false, toolUnder: (payload as ToolStartedFrame).tool || undefined, doingUnder: (payload as ToolStartedFrame).doing, toolTail: undefined }); return; }
+  if (name === "tool_settled") { sink.patch({ toolUnder: undefined, doingUnder: undefined, toolTail: undefined }); return; }
   /* ITS LAST LINES WHILE IT RUNS, drawn under the working line (`LiveTail`) until the call's span lands; the stored output takes over then. */
   if (name === "tool_progress") { sink.patch({ toolTail: payload as ToolProgressFrame }); return; }
   /* A MESSAGE THE OWNER SENT WHILE THE RUN WENT: the door took it (`steered`) and the loop read it (`steer_taken`). The bubble is the turn's own (`Turn.steers`); the
@@ -293,7 +296,7 @@ export function applyFrame(name: string, payload: unknown, sink: FrameSink): voi
        carries one, so this is left alone by every other span rather than being recomputed
        from the trace, which would count routing lines too. */
     /* A CALL THAT ENDED is no longer under way, and nothing has been written since it (`Turn.writing`). */
-    if (d.kind === "tool_call") sink.patch({ writing: false, toolUnder: undefined, toolTail: undefined, ...(d.step ? { stepCount: d.step } : {}) });
+    if (d.kind === "tool_call") sink.patch({ writing: false, toolUnder: undefined, doingUnder: undefined, toolTail: undefined, ...(d.step ? { stepCount: d.step } : {}) });
     else if (d.step) sink.patch({ stepCount: d.step });
     sink.addStep((steps) => tracesteps.applySpan(steps, d));
     return;
@@ -409,7 +412,7 @@ export function applyFrame(name: string, payload: unknown, sink: FrameSink): voi
     // carried the old id, appending to the `""` this line just wrote is the same answer.
     // `writing` goes with `output`: the plan's words made it true, and the second leg has
     // written nothing yet, so the working line must not say an answer is being written.
-    sink.patch({ state: "running", approvals: [], output: "", writing: false, toolUnder: undefined, toolTail: undefined });
+    sink.patch({ state: "running", approvals: [], output: "", writing: false, toolUnder: undefined, doingUnder: undefined, toolTail: undefined });
     sink.trace({ label: "resumed", detail: "decided — continuing", decided: true });
     // THE PAUSE STEP GOES WITH THE PAUSE CARD: the `answer` step added for the
     // `done{status: needs_approval}` that closed the first leg is the same contradiction one

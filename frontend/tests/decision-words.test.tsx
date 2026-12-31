@@ -189,7 +189,7 @@ describe("small sentences held to what the product does", () => {
 
   describe("why a listing failed, in one plain sentence", () => {
     it("says a key is missing, never the endpoint's JSON or the guard's own words", () => {
-      const raw = `the provider answered 403: {"detail":"'bridge' needs a key and none is enrolled. Nothing is being guessed at: this gate reads whether a credential is PRESENT, never what it is."}`;
+      const raw = `the provider answered 403: {"detail":"'custom' needs a key and none is enrolled. Nothing is being guessed at: this gate reads whether a credential is PRESENT, never what it is."}`;
       const said = listingWords(raw);
       expect(said).toBe("It needs an API key before it can list its models. Press Edit and paste the key.");
       expect(said).not.toMatch(/[{}]|PRESENT|gate/);
@@ -234,9 +234,16 @@ describe("small sentences held to what the product does", () => {
       expect(cut).toHaveLength(600);
       expect(cut).not.toMatch(/"\}?$/);
       expect(endpointSaid(cut)).toBe(`${SHIM}.`);
-      expect(listingWords(cut)).toBe(`The endpoint refused this machine (403). It said: \u201c${SHIM}.\u201d. If it only answers to localhost, give it an API key and paste it under Edit.`);
+      expect(listingWords(cut)).toBe(`The endpoint refused this machine (403). It said: \u201c${SHIM}.\u201d If it only answers to localhost, give it an API key and paste it under Edit.`);
       expect(endpointSaid(`the provider answered 403: {"detail":"cut mid-escape\\`)).toBe("cut mid-escape");
       expect(endpointSaid(`the provider answered 403: {"detail":"cut mid-unicode \\u00`)).toBe("cut mid-unicode u00");
+    });
+
+    it("says one full stop after what the endpoint said, never two: the stop goes inside the quote when its words already end in one", () => {
+      expect(listingWords(`the provider answered 401: {"error":"Invalid API key."}`)).toBe("It refused the request (401). It said: \u201cInvalid API key.\u201d Check the key under Edit.");
+      expect(listingWords(`the provider answered 401: {"error":"Invalid API key"}`)).toBe("It refused the request (401). It said: \u201cInvalid API key\u201d. Check the key under Edit.");
+      expect(listingWords(`the provider answered 500: {"error":{"message":"Is it loading?"}}`)).toBe("It answered with an error (500) when asked which models it has. It said: \u201cIs it loading?\u201d");
+      expect(listingWords(`the provider answered 401: {"error":"Invalid API key."}`)).not.toMatch(/\.\u201d\./);
     });
 
     it("does not throw on a body that is not valid JSON: a bad escape or a raw newline inside the message", () => {

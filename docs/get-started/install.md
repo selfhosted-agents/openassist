@@ -5,7 +5,7 @@ description: Install OpenAssist with Docker, from a release or from source.
 
 # Install
 
-OpenAssist runs on your own machine with Docker. It is a pre-release, installed from a release on macOS (Apple silicon,
+OpenAssist runs on your machine with Docker. It is a pre-release, installed from a release on macOS (Apple silicon,
 Docker Desktop) and from source on a clean Linux VM; on Windows only [through WSL2](#on-windows-community-tested).
 
 ## You need
@@ -30,7 +30,8 @@ doctor needs `python3`.
 
 Three images run as 14 containers, 2 one-shot
 ([what each does](../how-it-works.md#the-containers)); each is built from the tagged commit for amd64 and arm64,
-CVE-scanned and attested.
+CVE-scanned and attested. Two installs on one Docker engine share its images and the `:local` names backup, restore and the
+doctor use; their volumes and rollback tags are separate.
 
 ### Verify a release
 
@@ -84,7 +85,7 @@ instanceIdleTimeout=-1
 ## Check, watch, stop, update
 
 - **Check it:** `./install.sh doctor`
-- **Watch its logs:** `./install.sh logs [service]` (Ctrl-C stops only the watching).
+- **Watch its logs:** `./install.sh logs [service]`.
 - **Stop it:** `docker compose down`
 
 !!! danger "Never add `-v` to `docker compose down`"

@@ -15,12 +15,11 @@ __all__ = ["FIRST_WORD_WAIT_CEILING_S", "IMAGE_BYTES_MAX", "IMAGE_TOKENS_BY_MODE
 #: `core.inference.model.PREFILL_TOKENS_PER_S`.
 FIRST_WORD_WAIT_CEILING_S = 900.0
 
-#: The image types a chat message may carry, and so the only ones hostd relays (`hostd/wire_shape.py`): what both wires and
-#: the bridge take.
+#: The image types a chat message may carry, and so the only ones hostd relays (`hostd/wire_shape.py`): what both wires take.
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp")
 
 #: The largest image a message keeps, in bytes: 3.75 MiB, so its base64 is at most 5 MiB, Anthropic's limit (which counts the
-#: encoded string) and the bridge's. The door and the composer refuse a bigger one (`core.sessions.images`, `Attach.tsx`).
+#: encoded string). The door and the composer refuse a bigger one (`core.sessions.images`, `Attach.tsx`).
 IMAGE_BYTES_MAX = 5 * 1024 * 1024 * 3 // 4
 
 #: What hostd reserves one image at, in input tokens, for any model `IMAGE_TOKENS_BY_MODEL` does not name: above what

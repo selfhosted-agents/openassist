@@ -90,7 +90,8 @@ def test_the_registry_shares_head_bytes_with_the_memory_head(mem, monkeypatch):
     index_mod.reindex(mem)
     block = _head(mem)
     body = block.split("\n", 2)[2]
-    assert len(body.encode()) <= caps_mod.caps()["head_bytes"] + 300
+    # The banner rides in the body, so the allowance is the head's bytes, the banner and a hundred or so for the cut note and fences.
+    assert len(body.encode()) <= caps_mod.caps()["head_bytes"] + len(retrieval.UNTRUSTED_BANNER.encode()) + 130
     assert "first " in block and "bytes of MEMORY.md" in block
 
 

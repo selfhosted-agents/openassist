@@ -72,6 +72,14 @@ class NotAdmitted(RuntimeError):
     """This provider may not be called, and the message says which condition failed."""
 
 
+class NotOnThisMachine(NotAdmitted):
+    """A route pinned to this machine refused a provider or a model that is not on it. A caller that knows what the route is for says how to fix it."""
+
+
+#: What a task is told when its run is held to this machine (`allow_cloud` is off, the default) and its model is not on it: the sentence says the fix, where the gate's own names the endpoint.
+TASK_NOT_LOCAL = "This task may only use a model on this machine. Pick one for it in Tasks, or let it use cloud models."
+
+
 #: The request fields a row's `think_control` may send, and the only ones: otherwise a row could add
 #: a `system` prompt, a `tools` list or `stream` to a turn that had none.
 THINK_FIELDS = frozenset({"thinking", "output_config", "reasoning_effort"})
@@ -132,7 +140,7 @@ def catalog() -> tuple[dict, ...]:
                 f"repeated or of the wrong shape (contracts/providers.schema.json says what a row holds). "
                 f"No provider is admitted while it does.")
         seen.add(row["slug"])
-    return tuple(rows)
+    return (*rows, *_saved_under_retired_slugs(rows))
 
 
 def _row_problem(row: dict) -> str | None:
@@ -251,13 +259,35 @@ def configured_urls() -> list[str]:
 
 
 def providers_at_host(url: str) -> list[str]:
-    """The slugs of the catalog rows that answer at this URL's host now, each at `resolve_base_url`'s address (an approved one wins over the shipped one): who already points at it.
-    Empty when the URL or the catalog or the store cannot be read."""
+    """The slugs of the catalog rows that answer at this URL's host and port now, each at `resolve_base_url`'s address (an approved one wins over the shipped one): who already points at it.
+    The port counts: a second program on `host.docker.internal:3001` is not the one on `:8765`. Empty when the URL or the catalog or the store cannot be read."""
     try:
-        host = _host_port(url)[1]
-        return [row["slug"] for row in catalog() if row.get("slug") and (there := resolve_base_url(row["slug"], None, row)) and _host_port(there)[1] == host]
+        where = _host_port(url)[1:]
+        return [row["slug"] for row in catalog() if row.get("slug") and (there := resolve_base_url(row["slug"], None, row)) and _host_port(there)[1:] == where]
     except NotAdmitted:
         return []
+
+
+#: A slug an earlier build shipped as a row of its own and the catalog no longer lists, mapped to the row it became. Everything an install
+#: saved is keyed by the slug (the approved address and its free declaration in `hoststore`, the key in the vault, the models a role names), so an
+#: install that saved an endpoint under one keeps it working untouched: `_saved_under_retired_slugs` lists it as a copy of that row. An install
+#: that saved none never sees the slug, and nothing here moves a key or an approval.
+RETIRED_SLUGS = {"bridge": "custom"}
+
+
+def _saved_under_retired_slugs(rows: list[dict]) -> tuple[dict, ...]:
+    """The rows of `RETIRED_SLUGS` this install has an approved endpoint for, each the row it became under its old slug and a name that says
+    it was saved earlier. An unreadable store lists none: nothing is admitted from a rail that cannot be read."""
+    named = {row["slug"]: row for row in rows}
+    wanted = {old: named[new] for old, new in RETIRED_SLUGS.items() if old not in named and new in named}
+    if not wanted:
+        return ()
+    try:
+        saved = {row.get("slug") for row in hoststore.endpoints()}
+    except (hoststore.StoreError, OSError):
+        return ()
+    # `forwards` stays on: what was saved under these slugs sends each prompt on to other providers, so it is never counted as this machine.
+    return tuple({**row, "slug": old, "name": f"{row.get('name', old)} (saved earlier)", "forwards": True} for old, row in wanted.items() if old in saved)
 
 
 def provider(slug: str) -> dict | None:
@@ -341,7 +371,7 @@ def model_on_machine_here(slug: str, model: str | None, endpoint: str | None, ro
 
 def on_machine_here(slug: str, endpoint: str | None, row: dict | None = None) -> bool:
     """Whether this call stays on this machine: a loopback host, or the exact host AND port
-    an `on_machine: true` catalog row ships with. A row that `forwards` (a router or a bridge) is
+    an `on_machine: true` catalog row ships with. A row that `forwards` (a router or a gateway) is
     never on this machine, whatever its URL says.
 
     Host and port, not host alone: the owner's router answers on `host.docker.internal` too, on
@@ -442,7 +472,7 @@ def assert_endpoint_admitted(
     on_machine = on_machine_here(slug, endpoint, row)
     # A contained route refuses rather than degrades. The sentence fits a `model_skip` row's 200 characters whole.
     if local_only and not on_machine:
-        raise NotAdmitted(
+        raise NotOnThisMachine(
             f"this route is pinned to this machine and {slug!r} answers at "
             f"{hoststore.redacted(endpoint)}, which is not, so it was refused.")
     _assert_endpoint_is_granted(slug, row, endpoint, on_machine)
@@ -487,7 +517,7 @@ def assert_provider_admitted(
     row, endpoint = assert_endpoint_admitted(
         slug, base_url=base_url, local_only=local_only, env=env, enrolled=enrolled)
     if local_only and remote_model(model):
-        raise NotAdmitted(
+        raise NotOnThisMachine(
             f"this route is pinned to this machine and {model!r} is a cloud model: {slug!r} relays it to its own cloud, so it is refused here.")
     # Free is a thing a person declared, on a card they tapped (the flag's only writer), so the money
     # conditions below do not apply; no program can set it.
@@ -565,16 +595,14 @@ def assert_model_is_priced(model: str) -> None:
     """Priced: refuse a model with no rate in `core/cost/pricebook.json`, before any request naming
     it is built. The recorded cost is the ledger's whole claim. hostd's `reserve()` asks this same
     function first, so the sentence is the same whichever door refused.
+
+    The sentence is the owner's, on the chat's own line: what happened and the one tick that fixes it. An unpriced model given a
+    silent cheap tier is worse than a run that did not happen (the cost would read 0.00 because nobody could price it, not because it
+    was free), so the only way on is the owner's own "Free" on the provider's row, which puts that statement on a card.
     """
     if estimate_cost(model, 1, 1) is None:
-        raise NotAdmitted(
-            f"{model!r} is not in `core/cost/pricebook.json`, so this call could not be "
-            f"metered honestly, and it is refused before the request is built. An unpriced "
-            f"model given a silent cheap tier is worse than a run that did not happen: the "
-            f"cost reads 0.00 because nobody could price it, not because it was free. Either "
-            f"add the model's rates to the book, or — if this endpoint really does cost you "
-            f"nothing — re-enrol it with `--free`, which puts that statement on a card for "
-            f"you to approve and records the zero as yours.")
+        raise NotAdmitted(f"OpenAssist has no price for {model}, so it did not call it. "
+                          f"If it costs nothing, tick Free on its row in Models.")
 
 
 def _assert_metered_call_is_accountable(slug: str, model: str,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from pathlib import Path
 
 import pytest
 
@@ -46,6 +47,14 @@ def test_the_four_shipped_presets_load_in_the_prototypes_order_and_name_template
     assert list(made) == ["documents", "work", "personal", "custom"]
     assert made["custom"].spaces == () and made["custom"].picks == ()
     assert made["work"].spaces == ("work", "documents")
+
+
+def test_personal_ticks_nothing_for_the_owner_and_the_connector_it_would_have_ticked_says_what_it_needs():
+    """Personal's widgets wait on a Google account the owner may not have: setup does not pre-tick it, and the row says what it needs when they do."""
+    made = shipped_presets.load(shipped.load())
+    assert made["personal"].picks == ()
+    google = json.loads((Path(__file__).parents[2] / "config" / "plugins" / "checked" / "google-workspace.json").read_text())
+    assert "Needs a Google account" in google["blurb"] and "workspace-mcp" not in google["blurb"]
 
 
 def test_the_settings_choices_are_the_shipped_ids_and_nothing_else():

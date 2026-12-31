@@ -22,6 +22,7 @@ from core.security import provenance as provenance_mod
 from core.sessions import blocks as blocks_mod
 from core.agent.subagents import followup as followup_mod
 from core.types import Event, new_id
+from core.util import stayed
 
 
 log = logging.getLogger(__name__)
@@ -232,7 +233,9 @@ class EventsMixin:
         self._checkpoint(ctx.trace_id, "folded", "")
 
     def _terminal(self, task, ctx, status: str, started: float, note: str,
-                  detail: str = "") -> Event:
+                  detail: str = "", sent: bool | None = None) -> Event:
+        """The `model_call` row that closes a run on `status`: bookkeeping, not a call. `sent=False` says the model's prompt never left, which the row keeps in its `timings`
+        (`stayed.NEVER_LEFT`) so a reader that asks whether anything left does not take the ending for a call; None says nothing."""
         self._keep_the_folded(ctx, status)
         self.last_status = status
         if status != "needs_approval":
@@ -264,6 +267,7 @@ class EventsMixin:
             latency_ms=int((time.monotonic() - started) * 1000),
             status=status,
             on_machine=self._on_machine(),
+            **({"timings": {stayed.SENT_KEY: False}} if sent is False else {}),
         ))
 
     def _attach_compaction(self, event: Event) -> Event:

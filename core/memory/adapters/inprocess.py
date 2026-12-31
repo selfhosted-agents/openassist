@@ -338,9 +338,14 @@ class InProcessMemoryService:
             claim_id, trace_id=trace_id)
 
     @_translated()
-    def forget_claim(self, claim_id: str, *, trace_id: str) -> Acted:
-        return claim_actions_mod.ForgetClaim(claimrows_mod.FolderNotes(self._db()))(
-            claim_id, trace_id=trace_id)
+    def forget_claim(self, claim_id: str, *, trace_id: str, why: str = "", origin: bool = False) -> Acted:
+        return claim_actions_mod.ForgetClaim(claimrows_mod.FolderNotes(self._db(), claimrows_mod.actor_of(why)))(
+            claim_id, trace_id=trace_id, why=why, origin=origin)
+
+    @_translated()
+    def restore_claim(self, claim_ids: Sequence[str], *, trace_id: str, why: str, replace: str = "", origin: bool = False) -> Acted:
+        return claim_actions_mod.RestoreClaim(claimrows_mod.FolderNotes(self._db(), claimrows_mod.actor_of(why)))(
+            claim_ids, trace_id=trace_id, replace=replace, why=why, origin=origin)
 
     @_translated()
     def remains(self, phrases: Sequence[str], elsewhere: Mapping[str, Callable[[tuple[str, ...], float], int]]) -> Remains:

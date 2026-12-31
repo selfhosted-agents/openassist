@@ -64,7 +64,7 @@ def test_the_provider_s_count_fires_a_pass_where_the_estimate_alone_would_not_an
 
 def test_a_count_past_what_one_request_can_be_is_read_as_the_most_it_can_be_and_fires_no_early_pass():
     """The plan shim reported five times the estimate for a 45,000-token chat (its agent's steps underneath, summed): read whole, that fired a pass at a fifth of a 200,000-token
-    window. Twice the estimate and a bridge's harness prompt is the most one request is read as; a count under that is read as it is."""
+    window. Twice the estimate and a gateway's harness prompt is the most one request is read as; a count under that is read as it is."""
     sent = talk(30, 3_000)
     estimate = tokens(sent)
     most = numbers.MEASURED_MAX_RATIO * estimate + numbers.MEASURED_SLACK
@@ -111,7 +111,7 @@ def test_with_no_call_ever_counted_the_loop_reads_the_estimate(brain, monkeypatc
 
 
 def test_each_call_files_the_size_the_trigger_reads_and_its_row_keeps_the_provider_s_count(brain, monkeypatch):  # noqa: F811
-    """The receipt drew a bridge's count of a call (its agent's steps summed, 205,452 tokens for a request estimated at 65,054) as 100% of the window while no pass ran.
+    """The receipt drew a gateway's count of a call (its agent's steps summed, 205,452 tokens for a request estimated at 65,054) as 100% of the window while no pass ran.
     The call files the size the trigger reads (`timings.context_size`), and a call that reports no usage files the last count grown by what was appended, as the trigger reads it."""
     from tests.agent.test_loop import allow_all, drive, turn
 

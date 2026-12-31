@@ -244,6 +244,12 @@ services:
       # THE DOCKER BRIDGE'S ADDRESS, for the one sentence that tells a Linux owner where Ollama must listen (`core/inference/ollama_reach.py`).
       # `install.sh` writes it to `.env` on Docker Engine only; empty elsewhere, and the sentence then names the bridge without an address.
       OPENASSIST_OLLAMA_BIND_IP: "${OPENASSIST_OLLAMA_BIND_IP:-}"
+      # THIS STACK'S COMPOSE PROJECT, so the commands a page prints (the sign-in's reset, Health's backup fix) and the backup files' label name this stack and not the default one
+      # (`core/util/stack.py`). Compose fills it from `COMPOSE_PROJECT_NAME` (the environment or `.env`); a stack that sets none is `openassist`.
+      OPENASSIST_PROJECT: "${COMPOSE_PROJECT_NAME:-openassist}"
+      # THE ZONE A NEW INSTALL KEEPS TIME IN until its owner picks one in Settings (`core/settings/tz.py`). `install.sh` writes this machine's to `.env`; empty means UTC.
+      # The agent reads it too (its prompt's clock), so both carry the one value.
+      OPENASSIST_TZ: "${OPENASSIST_TZ:-}"
       # `_TrustedHostGate` answers 400 to any Host it does not know, so a cell POSTing
       # with `Host: web:8080` would get `foreign_host` and nothing would say why.
       OPENASSIST_TRUSTED_HOSTS: console,localhost,127.0.0.1
@@ -597,8 +603,8 @@ services:
     networks: [egress-vault, exit]
     # THE VAULT'S INSTANCE: provider and Google hosts (`hostd.acl.yaml`), and the private addresses it
     # may reach: the model servers the owner runs on the host, each by EXACT address and port, never a
-    # range or a wildcard. 11434 is Ollama; 3001 is an OpenAI-compatible router; 8766 is a local
-    # bridge the operator runs (this product holds no login). Any other model host
+    # range or a wildcard. 11434 is Ollama; 3001 is an OpenAI-compatible router; 8766 is a second local
+    # OpenAI-compatible server the operator runs. Any other model host
     # is the OWNER'S: saved on the Models page and approved on its card, the vault copies it to `proxylist`, and the
     # launcher in front of smokescreen (`gateway/cmd/proxylist`) checks each row again, adds the name and, for a
     # private address, that exact `address:port`, and starts smokescreen again when the list changes.
@@ -778,6 +784,7 @@ services:
       # that looked for the room's own per-run line and could not see it.
       PYTHONUNBUFFERED: "1"
       OPENASSIST_ROLE: agent
+      OPENASSIST_TZ: "${OPENASSIST_TZ:-}"
       OPENASSIST_DATA_DIR: /data
       # READ-ONLY here: the digest and the memory tools read the notes. A note is written, audited and indexed by the console; the room asks it (`POST /courier/memory`).
       OPENASSIST_MEMORY_DIR: /memory

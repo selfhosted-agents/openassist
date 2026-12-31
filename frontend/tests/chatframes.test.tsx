@@ -134,6 +134,15 @@ describe("the tool_started and tool_settled frames", () => {
     expect(lines).toEqual([]);
     expect(turn).toEqual({ waitingFor: undefined, output: "so far", state: "running", toolUnder: undefined, writing: false });
   });
+
+  it("carry what the call is doing with the tool under way, and take both away together", () => {
+    const turn: Record<string, unknown> = { state: "running" };
+    const sink = sinkOver(turn);
+    applyFrame("tool_started", { trace_id: "t1", span_id: "c1", tool: "mcp__google-workspace__search_gmail_messages", plugin: "google-workspace", ts: 1, doing: "Searching your mail" }, sink);
+    expect(turn).toMatchObject({ toolUnder: "mcp__google-workspace__search_gmail_messages", doingUnder: "Searching your mail" });
+    applyFrame("span", { trace_id: "t1", span_id: "c1", kind: "tool_call", tool: "mcp__google-workspace__search_gmail_messages", status: "ok", ts: 2 }, sink);
+    expect(turn).toMatchObject({ toolUnder: undefined, doingUnder: undefined });
+  });
 });
 
 /* The `done` frame's PARK, not a failure. `needs_approval` and `needs_spec` close the
@@ -632,9 +641,12 @@ describe("thinking", () => {
       expect(container.textContent).toBe("8.0s");
     });
 
-    it("keeps the ticking figure out of any live region", () => {
-      const { container } = render(<Elapsed startedAt={Date.now()} />);
-      expect(container.querySelector("[role=status], [aria-live]")).toBeNull();
+    it("keeps the ticking figure out of any live region, and out of the log it sits in: a screen reader does not read a figure rewritten ten times a second", () => {
+      const { container } = render(<div role="log" aria-live="polite" aria-relevant="additions text"><Elapsed startedAt={Date.now()} /></div>);
+      const figure = container.querySelector(".tnum")!;
+      expect(figure.getAttribute("aria-hidden")).toBe("true");
+      expect(figure.querySelector("[role=status], [aria-live]")).toBeNull();
+      expect(container.querySelectorAll("[role=status]")).toHaveLength(0);
     });
 
     it("keeps ticking, because movement must never be the only signal a run is alive", () => {

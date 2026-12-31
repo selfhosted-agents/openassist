@@ -1,8 +1,22 @@
 {
   "name": "google-workspace",
   "tier": "medium",
-  "blurb": "Gmail and Calendar, with drafts and send. workspace-mcp.",
+  "blurb": "Gmail and Calendar, with drafts and send. Needs a Google account.",
   "examples": ["What is on my calendar tomorrow?", "Draft a reply to Bob's latest email, but do not send it."],
+  "verbs": {
+    "search_gmail_messages": "Searching your mail",
+    "get_gmail_message_content": "Reading an email",
+    "get_gmail_messages_content_batch": "Reading emails",
+    "get_gmail_attachment_content": "Reading an attachment",
+    "get_gmail_thread_content": "Reading an email thread",
+    "get_gmail_threads_content_batch": "Reading email threads",
+    "list_gmail_labels": "Listing your mail labels",
+    "list_calendars": "Listing your calendars",
+    "get_events": "Checking your calendar",
+    "query_freebusy": "Checking when you are free",
+    "draft_gmail_message": "Drafting an email",
+    "send_gmail_message": "Sending an email"
+  },
   "version": "2.2.1",
   "block": {
     "version": 1,

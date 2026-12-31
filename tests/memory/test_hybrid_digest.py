@@ -237,6 +237,8 @@ def test_the_embedders_health_says_how_many_claims_have_a_vector_and_why_the_res
     write_note("memory/2026-02-03.md", "# 2026-02-03\n- The boiler is serviced in May — [own] you, chat, 2026-02-03\n")
     index_mod.upsert(conn, "memory/2026-02-03.md")
     hostd.on(PATH, httpx2.Response(503, json={"error": "down"}))
+    monkeypatch.setattr(embed_mod, "_retried", True)                     # the one retry of a failed start has come (tests/jobs/test_embed.py walks it): this pass says so
+    monkeypatch.setattr(embed_mod, "_fired", True)
     embed_mod._pass()
     health = client.get("/api/v1/memory/embedder").json()
     assert (health["done"], health["total"]) == (4, 5)

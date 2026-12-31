@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 from core.agent import dispatch as dispatch_mod
 from core.agent.dispatch import PARKED_SENTENCE, DispatchMixin
+from core.agent.repeats import Refusals
 from core.security.gateway_client import Decision
 from core.types import Caps
 
@@ -21,6 +22,7 @@ class _Loop(DispatchMixin):
         self.last_status = "running"
         self._turn_ended = False
         self._challenged = {}
+        self._refusals = Refusals()
 
     def _stop_requested(self, ctx):
         return False

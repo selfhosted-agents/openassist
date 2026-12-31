@@ -19,7 +19,7 @@ import { pluginName, titleOf } from "../../kernel/lib/pluginName";
 import { isPrivate, privateTitle } from "../../kernel/shell/words";
 import { alertsWord } from "../../kernel/lib/spaces";
 import { clock, dayGap } from "../../kernel/ui/clock";
-import type { AnalystFinding, AnalystRead, Approval, Brief, Levers, MemoryChanges, NightRead, Plugin, RanRead, StripCard } from "./types";
+import type { AnalystFinding, AnalystRead, Approval, Brief, DigestAct, DigestKind, DigestLine, DigestState, Levers, MemoryChanges, NightRead, Plugin, RanRead, StripCard } from "./types";
 
 /* ------------------------------------------------------------------ the page's fixed counts */
 
@@ -36,8 +36,9 @@ export const ICON_ROW = 14;
 export const ICON_NOTE = 14;
 export const ICON = {
   next: "chevron-right", calm: "check", activity: "activity", approvals: "approvals", model: "spark", finding: "graph", brief: "tasks",
-  nothing: "spark", spaces: "spaces", plugins: "plugins", goal: "target", idea: "bulb", result: "bot",
+  nothing: "spark", spaces: "spaces", plugins: "plugins", goal: "target", idea: "bulb", result: "bot", close: "close",
 } as const;
+const SMALL_HOURS = 5;
 const NOON = 12;
 const EVENING = 18;
 /** How many of a task's newest runs are read to find the night's. A task run so often since that the night is past them has its night's run read by its own trace (`runOf`). */
@@ -77,6 +78,10 @@ export const READ = {
   /** The changes the Changes feed lists since a moment, counted by the database. */
   changes: (since: number) => `/memory/changes/summary?since=${since}`,
   analyst: "/analyst/findings",
+  /** What memory changed in the night, in the owner's zone, and the two acts a line takes (`core/api/v1/today.py`); an act's own undo is the claim verbs' trace revert. */
+  digest: "/today/digest?tz=owner",
+  digestAct: "/today/digest/act",
+  revert: (trace: string) => `/memory/changes/${encodeURIComponent(trace)}/revert`,
   schedule: "/schedule",
   /** One task's newest runs, of which the night's is one (`slept`): what a morning card is drawn from. */
   runsOf: (job: string) => `/runs?job=${encodeURIComponent(job)}&limit=${NIGHT_RUNS}`,
@@ -91,13 +96,13 @@ export const READ = {
 } as const;
 
 /** The revisions the stream moves, each read again when its own does. */
-export const REV = { approvals: "approvals", events: "events", ledger: "ledger", runs: "runs", schedule: "schedule", sessions: "sessions", proposals: "proposals" } as const;
+export const REV = { approvals: "approvals", events: "events", ledger: "ledger", memory: "memory", runs: "runs", schedule: "schedule", sessions: "sessions", proposals: "proposals" } as const;
 
 /** What each read is called when it fails: "Could not read <what>: <why>". */
 export const READS = {
   approvals: "what is waiting on you", parked: "what your tasks kept for you", plugins: "your connectors", ran: "today's tool calls",
   spend: "today's spend", cap: "the day's cap", changes: "today's memory changes",
-  analyst: "the analyst's findings", briefs: "what your tasks said", spaces: "your spaces", strip: "your goals and ideas", skills: "the new skills",
+  digest: "what memory changed in the night", analyst: "the analyst's findings", briefs: "what your tasks said", spaces: "your spaces", strip: "your goals and ideas", skills: "the new skills",
 } as const;
 
 /** What a failed read of one task's night run says it was reading (`Failed read=`): "Could not read last night's run of <task>: <why>". */
@@ -106,7 +111,7 @@ export const nightRunOf = (task: string): string => `the latest run of ${task}`;
 /** Where the page's links go. */
 export const PATH = {
   chat: "/chat", approvals: "/approvals", activity: "/activity", models: "/models",
-  memoryChanges: "/memory/changes", tasks: "/tasks",
+  memoryChanges: "/memory/changes", memoryHeld: "/memory/held", tasks: "/tasks",
   /** Where the analyst's findings are read in full; the Activity tab that will hold them re-points this. */
   analyst: "/advanced/agents/analyst",
   install: (card: number) => `/plugins/install/${card}`,
@@ -143,10 +148,10 @@ export const saidOf = (answer: object): string | null => ("says" in answer && ty
 
 /* ------------------------------------------------------------------------------ the head */
 
-/** "Good evening, robin.": the hour's greeting, and the name the account signs in with where it is known (Welcome says "Ready, robin." by the same name). */
+/** "Good evening, robin.": the hour's greeting ("Hello" in the small hours, before 05:00, which are not a morning yet), and the name the account signs in with where it is known (Welcome says "Ready, robin." by the same name). */
 export function greeting(now: number, name?: string | null): string {
   const hour = new Date(now).getHours();
-  const hello = hour < NOON ? "Good morning" : hour < EVENING ? "Good afternoon" : "Good evening";
+  const hello = hour < SMALL_HOURS ? "Hello" : hour < NOON ? "Good morning" : hour < EVENING ? "Good afternoon" : "Good evening";
   const who = (name ?? "").trim();
   return who ? `${hello}, ${who}.` : `${hello}.`;
 }
@@ -159,9 +164,9 @@ const word = (n: number): string => COUNT[n] ?? String(n);
 
 /** "Three things need you: one since Monday, one from yesterday, one from today.": the count of what waits, then, for the cards the night parked (`parked`, the sentinel's own count, a part of
  *  `waiting`), the day each was parked on (`byDay`, one count a day, oldest first): "from" for today and yesterday, "since" for any day before. One day is said once ("both from today"), and a
- *  count that is not all of what waits is said first ("Five things need you. Three are parked: ..."). Nothing when its reads have not both answered. */
+ *  count that is not all of what waits is said first ("Five things need you. Three are parked: ..."). Nothing when its reads have not both answered. With nothing connected it is the clean start's line, unless something waits: the count is said then. */
 export function lede(waiting: number | null, empty = false, parked = 0, days: { day: string; ago: number; n: number }[] = []): string {
-  if (empty) return EMPTY.lede;
+  if (empty && !waiting) return EMPTY.lede;
   if (waiting === null) return "";
   if (waiting === 0) return "Nothing needs you.";
   const head = `${word(waiting)} ${waiting === 1 ? "thing needs" : "things need"} you`;
@@ -246,6 +251,46 @@ export const cardPath = (row: Approval): string =>
 
 /** The letter on a plugin's tile: its first letter, upper-cased. */
 export const letter = (name: string): string => name.trim().charAt(0).toUpperCase();
+
+/* ------------------------------------------------------------------------------ what memory changed */
+
+/** WHAT I LEARNED, WHAT I LET GO: the night's memory changes, at most five lines, each with the two acts that take it back (`GET /today/digest`). A button's name carries its line's claim,
+ *  clipped to `CLIP` characters, so a screen reader hears which line it acts on. */
+export const DIGEST = {
+  title: "What I learned, what I let go", close: "Hide this card",
+  kinds: { learned: "Learned", updated: "Updated", let_go: "Let go", stopped: "Last night" } as Record<DigestKind, string>,
+  undo: "Undo", wrong: "That's wrong", undoThat: "Undo that",
+  /** What a line says once its act is done, in the state the server reads it in. */
+  said: { undone: "Undone", wrong: "Marked wrong", restored: "Back in memory", changed: "Changed since: open in Memory" } as Partial<Record<DigestState, string>>,
+  was: (text: string): string => `was ${text}`,
+  held: (n: number): string => `${n} ${n === 1 ? "change waits" : "changes wait"} for your yes`,
+  last: (days: number, learned: number, wrong: number): string => `Last ${days} days: ${learned} learned, ${wrong} marked wrong`,
+  more: (n: number): string => `${n} more in Memory › Changes`,
+} as const;
+
+/** The most of a claim a button's name repeats. */
+const CLIP = 40;
+
+/** WHEN A NIGHT'S CARD IS READ AGAIN WITH NO EVENT TO SAY SO: the next night begins at the owner's 22:00, 24 hours on give or take the hour a clock change moves it, so the read is
+ *  made `after` the night began and again every `every` until the night it names is a new one. */
+export const DIGEST_ROLLOVER = { after: 23 * 3_600_000, every: 10 * 60_000 } as const;
+
+/** "Undo: learned Theo starts at the library…": the act, the kind of line and its claim, cut at a word. */
+export function actName(act: DigestAct, line: Pick<DigestLine, "kind" | "text">): string {
+  const claim = line.text.length > CLIP ? `${line.text.slice(0, CLIP + 1).replace(/\s+\S*$/, "") || line.text.slice(0, CLIP)}…` : line.text;
+  return `${act === "undo" ? DIGEST.undo : DIGEST.wrong}: ${DIGEST.kinds[line.kind].toLowerCase()} ${claim}`;
+}
+
+/** Which lines of which night this browser closed: the night's own start and the newest line it saw, so the next night's card draws and so does a line made later the same night.
+ *  Kept in `localStorage` with every read and write in try/catch. */
+export const CLOSED_KEY = "openassist.today.digest-closed";
+export const closedKey = (night: { from_ms: number; newest?: string }): string => `${night.from_ms}:${night.newest ?? ""}`;
+export function closedNight(): string | null {
+  try { return window.localStorage.getItem(CLOSED_KEY) || null; } catch { return null; }
+}
+export function closeNight(key: string): void {
+  try { window.localStorage.setItem(CLOSED_KEY, key); } catch { /* a browser that keeps nothing shows the card again */ }
+}
 
 /* ------------------------------------------------------------------------------ the quiet line */
 

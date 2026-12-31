@@ -204,7 +204,7 @@ def test_accepting_writes_what_the_card_showed_and_nothing_else(api, world, sent
     card_id = card_of(api)
     shown = api.get(f"/api/v1/approvals/{card_id}").json()["preview"]["plugin"]
     reply = tap(api, card_id)
-    assert reply.status_code == 200 and reply.json()["status"] == "installed" and "widgets is installed" in reply.json()["output"]
+    assert reply.status_code == 200 and reply.json()["status"] == "installed" and reply.json()["output"].startswith("Each tool is set as its card showed.")
 
     store = policystore.files()
     stored = store.read("widgets")
@@ -229,7 +229,7 @@ def test_a_registry_name_is_accepted_like_a_checked_one_and_writes_the_high_tier
     shown = api.get(f"/api/v1/approvals/{card_id}").json()["preview"]["plugin"]
     assert (shown["publisher"], shown["source"], shown["tier"]) == ("other", "registry:ai.adeu/adeu", "high")
     reply = tap(api, card_id)
-    assert reply.status_code == 200 and reply.json()["status"] == "installed" and "adeu is installed" in reply.json()["output"]
+    assert reply.status_code == 200 and reply.json()["status"] == "installed" and reply.json()["output"].startswith("Each tool is set as its card showed.")
 
     stored = policystore.files().read("adeu")
     assert stored is not None and stored.spec.identity.digest == shown["spec_digest"] and stored.spec.tier is Tier.HIGH
@@ -285,7 +285,7 @@ def test_a_package_is_accepted_like_a_checked_plugin_and_registers_its_skills_an
     staged = tmp_path / "plugin-skills"
     assert any(staged.rglob("SKILL.md")), "the skill is staged between the install and the tap"
     reply = tap(api, card_id)
-    assert reply.status_code == 200 and reply.json()["status"] == "installed" and "gadgets is installed" in reply.json()["output"]
+    assert reply.status_code == 200 and reply.json()["status"] == "installed" and reply.json()["output"].startswith("Each tool is set as its card showed.")
 
     stored = policystore.files().read("gadgets")
     assert stored is not None and stored.spec.origin == source and stored.spec.identity.digest == shown["spec_digest"]
@@ -516,7 +516,9 @@ def written() -> dict[str, Posture]:
 def test_the_positions_the_owner_chose_on_the_card_are_what_the_tap_writes_and_the_rest_start_where_the_card_showed(api):
     card_id = card_of(api)
     reply = tap(api, card_id, **positions(get_me=("off", False), search_code=("allow", True)))
-    assert reply.json()["status"] == "installed" and "each tool set as you chose on its card" in reply.json()["output"], reply.json()
+    assert reply.json()["status"] == "installed" and reply.json()["output"].startswith("Each tool is set as you chose on its card."), reply.json()
+    said = reply.json()["output"]
+    assert "widgets" not in said and "is installed" not in said, "the page says `Widgets is installed` once, by its title; the result line never says it again under the slug"
     assert written() == {"get_me": Posture.OFF, "create_issue": Posture.ASK, "search_code": Posture.ALLOW}
 
 

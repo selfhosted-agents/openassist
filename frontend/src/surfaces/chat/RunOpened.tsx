@@ -9,8 +9,8 @@
  * A FIGURE THE TRACE DOES NOT CARRY IS NOT DRAWN AS ZERO. The turn's number is its place among the conversation's answers, and only a
  * turn that belongs to one has it; a task's run is named by what it was asked.
  */
-import { lazy, Suspense, useState } from "react";
-import { Link } from "react-router-dom";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import type { MemoryTurnRead, ParkedRefused, RunParks, Trace } from "../../contract/wire";
 import { api } from "../../kernel/lib/api";
@@ -94,14 +94,19 @@ function TaskResult({ text }: { text: string }) {
   );
 }
 
-/** The sentinel's decision on each tool call of the turn, in the order they landed. */
-function Decisions({ trace }: { trace: Trace }) {
+/** The sentinel's decision on each tool call of the turn, in the order they landed. `span` is the step a link from the mark's panel opened at (`?span=`): its row is marked and brought into view. */
+function Decisions({ trace, span }: { trace: Trace; span: string | null }) {
   const rows = traceRows(trace.steps, "normal").rows.filter((row) => row.kind === "tool");
+  const at = useRef<HTMLLIElement>(null);
+  useEffect(() => { at.current?.scrollIntoView?.({ block: "center" }); }, [span, rows.length]);
   if (!rows.length) return <p className="m-0 text-ui text-fg-dimmer">No tool call was decided in this turn.</p>;
   return (
     <ul data-testid="sentinel-decisions" className="m-0 list-none overflow-hidden rounded-m border border-line bg-surface p-0">
-      {rows.map((row) => (
-        <li key={row.key} className="flex items-center gap-3 border-t border-line px-3.5 py-2.5 first:border-t-0">
+      {rows.map((row) => {
+        const here = span !== null && row.step.kind === "tool_call" && row.step.span_id === span;
+        return (
+        <li key={row.key} ref={here ? at : undefined} aria-current={here ? "location" : undefined}
+          className={`flex items-center gap-3 border-t border-line px-3.5 py-2.5 first:border-t-0 ${here ? "bg-brand-soft" : ""}`}>
           <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-soft text-brand"><Icon name="security" size={13} /></span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-2">
@@ -112,7 +117,8 @@ function Decisions({ trace }: { trace: Trace }) {
           </span>
           <span className="shrink-0 text-meta tnum text-fg-dimmer">{row.durMs ? `${row.durMs} ms` : "—"}</span>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
@@ -125,6 +131,7 @@ export function RunOpened({ traceId }: { traceId: string }) {
      none, draws no section, as the prototype's trace draws one only for a turn that has a read. */
   const handed = useResource<MemoryTurnRead>(() => api<MemoryTurnRead>(`/memory/turns/${encodeURIComponent(traceId)}`), [traceId, runs]);
   const run = resource.data;
+  const [params] = useSearchParams();
   /* The card this run left for the owner, if one still waits: the line's way to it. */
   const card = (nightOf(useParked().parked.data)?.cards ?? []).find((c) => c.run_trace === traceId);
   const conversation = run?.conversation?.id;
@@ -207,7 +214,7 @@ export function RunOpened({ traceId }: { traceId: string }) {
             <section aria-labelledby="decisions">
               <h2 id="decisions" className="m-0 mb-2 text-title font-semibold text-fg">Safety checks</h2>
               {traced.error ? <p role="alert" className="m-0 text-ui text-stop">The decisions could not be read.</p>
-                : whole ? <Decisions trace={whole} /> : <p className="m-0 text-meta text-fg-dimmer">{traced.data ? "This turn kept no steps." : "Reading…"}</p>}
+                : whole ? <Decisions trace={whole} span={params.get("span")} /> : <p className="m-0 text-meta text-fg-dimmer">{traced.data ? "This turn kept no steps." : "Reading…"}</p>}
             </section>
             {handed.data && Array.isArray(handed.data.items) && handed.data.items.length ? (
               <section aria-labelledby="handed">

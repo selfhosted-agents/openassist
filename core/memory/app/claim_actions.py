@@ -16,16 +16,18 @@ from typing import Protocol
 
 from core.memory.claimverbs import Acted, ClaimGone, NoRoom, NotPinned, Remains
 from core.memory.domain import caps as caps_mod
-from core.memory.domain import claimedit, claimid, memcap
+from core.memory.domain import claimedit, claimid, fate, memcap
 from core.memory.domain.claimview import ClaimView
 from core.memory.domain.shapes import MEMORY_FILE
 
 __all__ = ["Acted", "ClaimGone", "NoRoom", "NotPinned", "Changed", "Located", "ClaimNotes",
-           "CreateClaim", "EditClaim", "PinClaim", "UnpinClaim", "ForgetClaim", "MoveClaim",
+           "CreateClaim", "EditClaim", "PinClaim", "UnpinClaim", "ForgetClaim", "RestoreClaim", "MoveClaim",
            "STORES", "UNTOUCHED", "remains"]
 
 _HEAD_FULL = ("MEMORY.md has no room for another pin: unpin or forget one first, "
               "or let `openassist memory curate` consolidate it")
+_NO_ROOM_BACK = ("MEMORY.md has no room to put the claim back: forget one first, "
+                 "or let `openassist memory curate` consolidate it")
 
 
 class Changed(Exception):  # noqa: N818
@@ -39,8 +41,8 @@ class Changed(Exception):  # noqa: N818
 
 @dataclass(frozen=True)
 class Located:
-    """A live claim as its note holds it now: `note` text and `sha256` read together, `line_no` as `folder.claims`
-    numbers, `live` every live `(line_no, text)`."""
+    """A claim as its note holds it now: `note` text and `sha256` read together, `line_no` as `folder.claims`
+    numbers, `live` every live `(line_no, text)`. A struck claim (`ClaimNotes.locate(..., struck=True)`) carries the reason it was struck for."""
 
     path: str
     line_no: int
@@ -49,6 +51,7 @@ class Located:
     sha256: str
     note: str
     live: tuple[tuple[int, str], ...] = ()
+    why: str = ""
 
     @property
     def pinned(self) -> bool:
@@ -56,8 +59,11 @@ class Located:
 
 
 class ClaimNotes(Protocol):
-    def locate(self, claim_id: str) -> Located:
-        """The live claim with this id, read from its note; `ClaimGone` when no note holds it."""
+    def locate(self, claim_id: str, *, struck: bool = False) -> Located:
+        """The live claim with this id, read from its note; `struck` asks for the struck one instead. `ClaimGone` when no note holds it."""
+
+    def origins(self, at: Located) -> list[str]:
+        """The ids of the live lines of the day note `at` was promoted from that say what it says, as curate matches a copy to its day (`curate.ECHO_AT`): where a claim began."""
 
     def read(self, path: str) -> tuple[str, str]:
         """`(digest, text)` of a note; a missing note has `NEW_FILE` and the text a first write starts from."""
@@ -96,6 +102,14 @@ class _Verb:
         out = claimedit.strike(at.note, at.line_no, self._notes.today(), why)
         self._notes.write(at.path, out, expect=at.sha256, trace_id=trace_id)
         return self._notes.view_at(at.path, at.line_no)
+
+    def _struck_origins(self, at: Located, why: str, trace_id: str) -> None:
+        """Strike the day-note lines `at` began as, each read afresh. A day note keeps the remark otherwise, and curate would promote it again."""
+        for origin in self._notes.origins(at):
+            try:
+                self._strike(self._notes.locate(origin), why, trace_id)
+            except ClaimGone:
+                continue            # struck by an earlier step of this very act
 
     def _worded(self, text: str, *names: str) -> str:
         """The claim's wording, refused past `claim_chars` or when secret-shaped (the head goes to the provider every turn)."""
@@ -191,13 +205,14 @@ class UnpinClaim(_Verb):
 
 
 class ForgetClaim(_Verb):
-    def __call__(self, claim_id: str, *, trace_id: str) -> Acted:
+    def __call__(self, claim_id: str, *, trace_id: str, why: str = "", origin: bool = False) -> Acted:
         """Strike this line and every live claim built on it (`derived_of`), under one trace.
 
-        A pin of it stays until unpinned; a pin of a derived claim goes with it."""
+        `why` is the owner's word for it (`fate.UNDONE`, `fate.WRONG`), written after the reason; `origin` also strikes the day-note line it was promoted from,
+        which the owner calls wrong. A pin of it stays until unpinned; a pin of a derived claim goes with it."""
         at = self._notes.locate(claim_id)
         built = self._notes.derived_of(claim_id)
-        struck = self._strike(at, "forgotten by the owner", trace_id)
+        struck = self._strike(at, fate.forgot(why), trace_id)
         also = []
         for child in built:
             # Each is read afresh: an earlier strike of the same note moved its digest.
@@ -207,7 +222,47 @@ class ForgetClaim(_Verb):
                 continue            # struck by an earlier step of this very forget
             also.append(self._strike(found, f"forgotten with the claim it was built on "
                                             f"({at.text[:60]})", trace_id))
+        if origin:
+            self._struck_origins(at, fate.forgot(why), trace_id)
         return Acted(struck, trace_id, tuple(also))
+
+
+class RestoreClaim(_Verb):
+    def __call__(self, claim_ids: Sequence[str], *, trace_id: str, replace: str = "", why: str = "", origin: bool = False) -> Acted:
+        """Put struck claims back, and strike the claim that took their place.
+
+        Each of `claim_ids` (named as it stands struck) is written again as a live line right below its strike, with its own words and source: the strike stays as history. `replace`,
+        the live claim that superseded them, is struck with `why` (`fate.UNDONE`, `fate.WRONG`) in the same write when it shares their note, and `origin` also strikes the day-note line it began
+        as. A claim whose words already stand live in its note is back, and is left; with nothing to write the answer carries no trace."""
+        back = [self._notes.locate(claim_id, struck=True) for claim_id in claim_ids]
+        gone = self._notes.locate(replace) if replace else None
+        todo = [at for at in back if not self._stands(at)]
+        if not todo and gone is None:
+            return Acted(self._notes.view_at(back[0].path, back[0].line_no))
+        by_note: dict[str, list[tuple[int, Located, bool]]] = {}
+        for at in todo:
+            by_note.setdefault(at.path, []).append((at.line_no, at, True))
+        if gone is not None:
+            by_note.setdefault(gone.path, []).append((gone.line_no, gone, False))
+        # A write a note takes first is the one that puts claims back, so a refusal after it loses nothing.
+        for path in sorted(by_note, key=lambda p: not any(putting for _, _, putting in by_note[p])):
+            ops = sorted(by_note[path], key=lambda op: -op[0])      # from the bottom up, so an insert moves no line still to be edited
+            first = ops[0][1]
+            out = first.note
+            for line_no, at, putting in ops:
+                out = claimedit.restore(out, line_no) if putting else claimedit.strike(out, line_no, self._notes.today(), fate.forgot(why))
+            self._room(path, first.note, out, _NO_ROOM_BACK)
+            self._notes.write(path, out, expect=first.sha256, trace_id=trace_id)
+        if gone is not None and origin:
+            self._struck_origins(gone, fate.forgot(why), trace_id)
+        shown = min(todo, key=lambda at: at.line_no) if todo else None
+        return Acted(self._notes.view_at(shown.path, shown.line_no + 1) if shown else self._notes.view_at(gone.path, gone.line_no), trace_id)
+
+    @staticmethod
+    def _stands(at: Located) -> bool:
+        """Whether a live line of the claim's own note already says what it says."""
+        words = claimid.normalise(at.text).casefold()
+        return any(claimid.normalise(held).casefold() == words for _, held in at.live)
 
 
 #: Where words the owner forgot can still be, in the order a forget's sheet lists them. A forget changes none of them.

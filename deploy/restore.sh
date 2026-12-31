@@ -51,6 +51,11 @@ fi
 
 echo "restore: project $PROJECT, from $ARCHIVE"
 
+# THE PHASES ARE SAID AS THEY START, and `STEP` is the phase a failure reports. The start alone can be minutes of nothing but Docker's own lines.
+STEP="checking the archive"
+phase() { echo "restore: [$1/5] $2"; }
+phase 1 "checking the archive: the passphrase, what it holds, that every member stays in its volume (nothing changes yet)"
+
 # EVERYTHING THAT CAN BE CHECKED IS CHECKED WHILE THE STACK IS STILL UP. A wrong
 # passphrase, a truncated file, a tar this build cannot read, or an archive of something
 # else entirely must all be found before anything comes down — the alternative is finding
@@ -96,16 +101,40 @@ if ! OUTSIDE="$(openssl enc -d -aes-256-cbc -pbkdf2 -in "$ARCHIVE" -pass fd:3 \
   exit 3
 fi
 
+phase 2 "stopping the stack"
+STEP="stopping the stack"
 bash "$(dirname "${BASH_SOURCE[0]}")/keep-logs.sh" "$PROJECT"
+
+# A STEP BEFORE THE START THAT FAILS BRINGS THE STACK BACK UP, AND NAMES THAT STEP. Without the `up`, any failure in the pipeline below lands between the `down`
+# and the start at the end: the stack off, the volumes half-written, and a docker error as the only account of it. The ordering above cannot cover a failure
+# inside the extraction itself. `STEP` is why the message says "the extraction failed" only when the extraction did; the start is not under this trap.
+# A STEP AFTER THE EXTRACTION IS NOT AN EXCUSE TO SKIP THE INDEX: the notes are on disk, so once the stack is up again the index is rebuilt here too, or the exact line is
+# printed. The status the script exits with is still the failed step's.
+extracted=0
+reindex() {
+  if docker compose -p "$PROJECT" exec -T console openassist memory reindex; then
+    return 0
+  fi
+  echo "restore: the index was not rebuilt, so the restored notes are not in search yet. When the console is up, run:" >&2
+  echo "restore:   docker compose -p $PROJECT exec -T console openassist memory reindex" >&2
+  return 1
+}
+restore_failed() {
+  echo "restore: $STEP failed; bringing the stack back up." >&2
+  if [ "$STEP" != "stopping the stack" ]; then
+    echo "restore: a restore writes over and removes nothing of the four, so running it again with the same file is safe." >&2
+  fi
+  docker compose -p "$PROJECT" up -d --remove-orphans --wait || true
+  if [ "$extracted" -eq 1 ]; then
+    echo "restore: the extraction succeeded: the restored files are in place." >&2
+    reindex || true
+  fi
+}
+trap restore_failed ERR
 docker compose -p "$PROJECT" down --remove-orphans
 
-# THE STACK COMES BACK UP WHATEVER HAPPENS NEXT. Without this, any failure in the pipeline
-# below lands between the `down` above and the `up` at the end — the stack off, the volumes
-# half-written, and a docker error as the only account of it. That is precisely the outcome
-# the ordering above exists to prevent, and the ordering cannot cover a failure inside the
-# extraction itself.
-trap 'echo "restore: the extraction failed; bringing the stack back up." >&2; \
-      docker compose -p "$PROJECT" up -d --remove-orphans --wait || true' ERR
+phase 3 "extracting the archive over the volumes"
+STEP="the extraction"
 
 # `--user 0:0` for backup's reason: `/v` does not exist in the
 # image and a fresh volume arrives root-owned. Root extracts, and tar restores each file's
@@ -129,10 +158,12 @@ openssl enc -d -aes-256-cbc -pbkdf2 -in "$ARCHIVE" -pass fd:3 \
     --entrypoint tar openassist:local -xf - --overwrite \
     --anchored --exclude=policy/client-tokens.json --exclude=policy/job-ledger.json \
     -C /v
+extracted=1
 
 # A DATABASE PUT BACK STARTS WITHOUT AN OLD JOURNAL. Still with the stack down: a `-wal` left beside a database the
 # archive replaced (its writer was killed, not stopped) belongs to the old file, and SQLite would replay it onto the
 # restored pages. `core.db.backup.snapshot --settle` removes only those; a database the archive did not hold keeps its own.
+STEP="removing the old journals of the restored databases"
 printf '%s\n' "$LISTING" | docker run --rm -i --user 0:0 --network none \
   -v "${PROJECT}_secrets:/v/secrets" \
   -v "${PROJECT}_memory:/v/memory" \
@@ -143,21 +174,51 @@ printf '%s\n' "$LISTING" | docker run --rm -i --user 0:0 --network none \
 # NO PARK COMES BACK. Still with the stack down, after the extraction (a restore that failed to extract changes nothing): the
 # directory stays, with its owner and mode, and what is in it goes, the `<id>.spent` markers with the `<id>.json` files. The
 # `audit` volume is mounted here for this and for nothing else.
+STEP="emptying the parked calls"
 docker run --rm --user 0:0 \
   -v "${PROJECT}_audit:/v/audit" \
   --entrypoint sh openassist:local -c \
   'if [ -d /v/audit/parked ]; then find /v/audit/parked -mindepth 1 -delete; fi'
 
-docker compose -p "$PROJECT" up -d --remove-orphans --wait
+# FROM HERE THE FILES ARE BACK, and what fails is the start or the index, never "the extraction". The start is not under the trap: a service that is slow to be
+# healthy (or never is) must not stop the script before the index is rebuilt, and must not be reported as the extraction.
 trap - ERR
+started=0
+reindexed=0
+phase 4 "starting the stack: it waits for every service to report healthy, which can take several minutes (Docker's lines follow)"
+if docker compose -p "$PROJECT" up -d --remove-orphans --wait; then
+  started=1
+else
+  echo "restore: the start did not report every service healthy. The extraction succeeded: the restored files are in place." >&2
+  # Every service that is not running, or whose health is not "" or healthy, is named: the doctor's rule (deploy/doctor.py, check_containers). The one-shot
+  # `volume-init-*` services are the exception: they are meant to have exited, and are named only when they exited non-zero. `ps`'s template is Docker's; when
+  # it says nothing the line below still names the way to find out.
+  sick="$(docker compose -p "$PROJECT" ps --all --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}' 2>/dev/null \
+    | awk -F'|' '$1 ~ /^volume-init/ { if ($2 == "exited" && $4 + 0 != 0) print $1; next }
+                 $2 != "running" || ($3 != "" && $3 != "healthy") { print $1 }' | sort -u || true)"
+  if [ -n "$sick" ]; then
+    for service in $sick; do
+      echo "restore:   not healthy: $service. Why: docker compose -p $PROJECT logs --tail 100 $service" >&2
+    done
+  else
+    echo "restore:   which: docker compose -p $PROJECT ps    why: docker compose -p $PROJECT logs --tail 100 <service>" >&2
+  fi
+  echo "restore:   once it is fixed: docker compose -p $PROJECT up -d --remove-orphans --wait" >&2
+fi
 
-# AND THE INDEX IS REBUILT, for the reason `deploy/reset.sh` records: the note count a
-# person sees is derived from a table on `state`, which this deliberately does not carry.
-# Without this, every restored note lands on disk and search finds none of them — which
-# is the whole failure on the machine this feature exists for, a fresh install with an empty
-# database. Item 5.7 found it in `reset` and it came straight back in the twin.
-echo "restore: rebuilding the keyword index over the notes that came back."
-docker compose -p "$PROJECT" exec -T console openassist memory reindex
+# AND THE INDEX IS REBUILT, whether or not the start was clean, for the reason `deploy/reset.sh` records: the note count a person sees is derived from a table on
+# `state`, which this deliberately does not carry. Without this, every restored note lands on disk and search finds none of them, which is the whole failure on the
+# machine this feature exists for, a fresh install with an empty database. Item 5.7 found it in `reset` and it came straight back in the twin. When it cannot run
+# (the console is down) the exact line is printed, because a restore that ends with notes on disk and none in search has not told the truth.
+phase 5 "rebuilding the keyword index over the notes that came back"
+if reindex; then
+  reindexed=1
+fi
+
+if [ "$started" -eq 0 ] || [ "$reindexed" -eq 0 ]; then
+  echo "restore: the files are back, but the restore is not finished: see above." >&2
+  exit 1
+fi
 
 echo "restore: what that file held (the vault, the notes, their write trail and the approved endpoints, or the"
 echo "restore: ones of them it names) is as it was when the file was written. Anything added since is still there —"

@@ -4,15 +4,17 @@
  */
 import type { ReactNode } from "react";
 
-export function DockPill({ expanded, onClick, title, children }: {
+export function DockPill({ expanded, onClick, title, label, children }: {
   expanded?: boolean;
   onClick?: () => void;
   title?: string;
+  /** The accessible name, where the words drawn are not the whole of it. */
+  label?: string;
   children: ReactNode;
 }) {
   return (
     <button type="button" className="dockpill" aria-expanded={expanded ?? false}
-      title={title} onClick={onClick}>
+      title={title} aria-label={label} onClick={onClick}>
       {children}
     </button>
   );

@@ -179,7 +179,7 @@ def test_a_local_models_words_reach_a_watcher_of_the_run_piece_by_piece_while_th
     assert names.index("done") > max(i for i, name in enumerate(names) if name == "delta"), "every piece before the end"
 
 
-#: a subscription bridge's streamed answer and the same answer written again into its structured tool, which it adds after a blank line.
+#: a wrapping endpoint's streamed answer and the same answer written again into its structured tool, which it adds after a blank line.
 _SAID_AGAIN = Path(__file__).resolve().parents[1] / "fixtures" / "said-again"
 
 
@@ -198,7 +198,7 @@ def _paragraphs(text):
     return [first, *(f"\n\n{one}" for one in rest)]
 
 
-def test_a_second_write_a_bridge_adds_at_the_end_is_never_on_screen(watched):
+def test_a_second_write_an_endpoint_adds_at_the_end_is_never_on_screen(watched):
     """The text froze, then jumped to two copies of the answer."""
     first, again = ((_SAID_AGAIN / f"https.{which}.md").read_text(encoding="utf-8").strip() for which in ("first", "again"))
     assert _streamed(watched, [*_paragraphs(first), f"\n\n{again}"]) == first
