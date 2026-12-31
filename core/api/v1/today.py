@@ -109,10 +109,11 @@ def today_digest(request: Request, tz: str = tz_mod.OWNER) -> dict:
 
 
 @guarded.post("/today/digest/act")
-def today_digest_act(request: Request, body: dict = Body(...), tz: str = tz_mod.OWNER) -> dict:
+def today_digest_act(request: Request, body: dict = Body(...)) -> dict:
     """`{line, act}`, `act` being `undo` or `wrong`: `{line, trace_id}`, the line as it now stands and the trace that reverts the act (null when a second press wrote nothing), and for `wrong` `remains`. A line the night
-    does not have is a 404; a claim changed since is a 409 `changed`, a full `MEMORY.md` a 409 `no_room` (`core/api/v1/digest_acts.py`)."""
+    does not have is a 404; a claim changed since, or a line another act settled the other way, is a 409 `changed`, a full `MEMORY.md` a 409 `no_room` (`core/api/v1/digest_acts.py`). The night is the owner's
+    own: the caller does not pick the zone it is read in."""
     line, kind = body.get("line"), body.get("act")
     if not isinstance(line, str) or not isinstance(kind, str) or kind not in digest_acts.WORDS:
         raise HTTPException(400, {"error": "bad_value", "detail": "body: {\"line\": \"<id>\", \"act\": \"undo\" | \"wrong\"}"})
-    return digest_acts.act(request, _zone(tz), now_ms(), line, kind)
+    return digest_acts.act(request, _zone(tz_mod.OWNER), now_ms(), line, kind)

@@ -95,7 +95,7 @@ describe("a night with lines", () => {
     await open();
     const rows = within(card()).getAllByTestId("digest-line");
     expect(rows.map((row) => row.textContent?.split(/Undo|That's wrong/)[0])).toEqual([
-      "Didn't finishMemory upkeep did not finish: see Tasks",
+      "Last nightMemory upkeep did not finish: see Tasks",
       "UpdatedMara's dentist is Thursday 14:00was Mara's dentist is Tuesday 10:00",
       "Let goquotes due Friday",
       "LearnedTheo starts at the library on Monday 4",

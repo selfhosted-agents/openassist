@@ -78,6 +78,19 @@ def test_a_strike_whose_day_claim_nothing_was_promoted_from_is_a_let_go_beside_t
     assert lines_of(night(mem)) == [("let_go", "The NAS is at 10.123.0.12"), ("learned", "The NAS is at 10.123.0.40")]
 
 
+def test_a_promotion_with_no_parent_never_pairs_with_a_strike_that_names_no_claim(mem):
+    head("The NAS is at 10.123.0.12")
+    day_note("The NAS moved to 10.123.0.40")
+    record_run(mem, "r1")
+    folder.supersede(mem, folder.MEMORY_FILE, 2, "superseded by memory/2026-12-13.md", actor="curation", trace_id="r1", expect="The NAS is at 10.123.0.12")
+    folder.append_claim(mem, DAY, "The NAS is at 10.123.0.40", "curation, from " + folder.daily_path(DAY), actor="curation", trace_id="r1")
+    audit = {row["path"]: row["audit_id"] for row in memory_service(mem).memory_writes(trace_id="r1")}
+    builtin._write_decisions(mem, "r1", [{"claim": "The NAS is at 10.123.0.12", "decision": "struck", "audit_id": audit["MEMORY.md"]},
+                                          {"claim": "The NAS is at 10.123.0.40", "decision": "promoted", "audit_id": audit[folder.daily_path(DAY)]}])
+    clock_ran(mem, "r1")
+    assert sorted(kind for kind, _ in lines_of(night(mem))) == ["learned", "let_go"]
+
+
 def test_a_strike_that_names_no_day_claim_is_a_let_go(mem):
     head("The NAS is at 10.123.0.12")
     day_note("The NAS moved to 10.123.0.40")
@@ -134,6 +147,16 @@ def test_a_claim_a_chat_added_in_the_night_is_learned_and_the_owners_own_is_not(
     [line] = night(mem).lines
     assert (line.kind, line.text, line.by, line.run, line.state) == ("learned", "Mara likes tea", "assistant", "t-chat", "open")
     assert line.where == folder.daily_path(DAY)
+
+
+def test_a_line_a_system_writer_held_for_a_yes_is_never_a_line(mem):
+    """A held line is not a claim yet: only a count. A writer that is not the curator could not turn it into a line with Undo."""
+    service = memory_service(mem)
+    service.append_claim(DAY, "Mara likes tea", "you, chat, " + DAY, actor="assistant", trace_id="t-held")
+    folder.append_line(mem, folder.PENDING_FILE, "promote: Mara likes tea", "curation, from " + folder.daily_path(DAY), heading="# Pending head changes", actor="assistant", trace_id="t-held")
+    mem.execute("UPDATE memory_writes SET committed_ms = ?, intent_ms = ? WHERE trace_id = ?", (at(4), at(4), "t-held"))
+    mem.commit()
+    assert [(line.kind, line.where) for line in night(mem).lines] == [("learned", folder.daily_path(DAY))]
 
 
 def test_a_chat_write_outside_the_night_is_no_line(mem):

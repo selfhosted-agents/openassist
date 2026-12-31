@@ -13,7 +13,7 @@ from core.memory.app import curate as curate_mod
 from core.memory.app.claim_actions import ForgetClaim
 from core.memory.factory import service as memory_service
 from core.views.reads import digest
-from tests.doubles import fresh_db, set_cap
+from tests.doubles import fresh_db, set_cap, write_note
 from tests.night import DAY, NOW, curate_night, day_note, head, promote, record_run, clock_ran
 
 DIGEST, ACT = "/api/v1/today/digest", "/api/v1/today/digest/act"
@@ -30,6 +30,7 @@ def api(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
     monkeypatch.setenv("OPENASSIST_DB", str(tmp_path / "openassist.db"))
     monkeypatch.setenv("OPENASSIST_API_TOKEN", TOKEN)
+    monkeypatch.delenv("OPENASSIST_TZ", raising=False)      # the owner's zone is UTC here, as the reads ask for it
     monkeypatch.setattr("core.api.v1.today.now_ms", lambda: NOW)
     digest._AGREED.clear()
     conn = fresh_db(tmp_path / "openassist.db")
@@ -57,7 +58,7 @@ def lines(api) -> dict[str, dict]:
 
 
 def act(api, line: dict, kind: str):
-    return api.post(ACT, params={"tz": "UTC"}, json={"line": line["id"], "act": kind})
+    return api.post(ACT, json={"line": line["id"], "act": kind})
 
 
 def note_lines(path: str) -> list[folder.Claim]:
@@ -195,6 +196,26 @@ def test_a_race_after_the_first_write_takes_it_back_and_acts_again_from_the_nigh
     assert lines(api)["learned:MEMORY.md"]["state"] == "open"
 
 
+def test_a_race_whose_first_write_cannot_be_taken_back_answers_with_that_trace_so_undo_that_survives(api, monkeypatch):
+    """The strike of MEMORY.md landed, the day note lost its race, and the owner's own edit of MEMORY.md since stops the take-back: the act is half done, and its undo is not lost."""
+    a_night(api)
+    line = lines(api)["learned:MEMORY.md"]
+    raced = []
+
+    def racing(self, at, why, trace_id):
+        raced.append(trace_id)
+        write_note("MEMORY.md", folder.read(folder.MEMORY_FILE) + "- Mara likes tea\n")
+        raise memory_errors.WriteConflict("the day note moved")
+
+    monkeypatch.setattr(ForgetClaim, "_struck_origins", racing)
+    answered = act(api, line, "wrong")
+    body = answered.json()
+    assert answered.status_code == 200 and len(raced) == 1, "the act is not tried a second time over its own half-done write"
+    assert body["trace_id"] == raced[0] and body["line"]["state"] == "wrong"
+    assert struck("MEMORY.md", THEO) and not struck(folder.daily_path(DAY), THEO)
+    assert api.post(f"/api/v1/memory/changes/{body['trace_id']}/revert").status_code >= 400, "MEMORY.md moved, so Undo that says so rather than throwing the edit away"
+
+
 def test_a_race_that_keeps_winning_leaves_nothing_written_and_says_changed(api, monkeypatch):
     a_night(api)
     line, before = lines(api)["learned:MEMORY.md"], folder.read(folder.MEMORY_FILE)
@@ -215,6 +236,28 @@ def test_a_second_press_writes_nothing(api):
     before = len(memory_service(api.conn).memory_writes(limit=1000))
     again = act(api, line, "undo")
     assert again.status_code == 200 and again.json()["trace_id"] is None and again.json()["line"]["state"] == "undone"
+    assert len(memory_service(api.conn).memory_writes(limit=1000)) == before
+
+
+@pytest.mark.parametrize(("first", "then"), [("undo", "wrong"), ("wrong", "undo")])
+def test_the_other_act_on_a_settled_line_is_a_409_changed_and_writes_nothing(api, first, then):
+    a_night(api)
+    line = lines(api)["learned:MEMORY.md"]
+    assert act(api, line, first).status_code == 200
+    before = len(memory_service(api.conn).memory_writes(limit=1000))
+    answered = act(api, line, then)
+    assert answered.status_code == 409 and answered.json()["error"] == "changed"
+    assert len(memory_service(api.conn).memory_writes(limit=1000)) == before
+    assert act(api, line, first).json()["trace_id"] is None, "the same act again is still the no-op"
+
+
+def test_either_act_on_a_let_go_that_is_back_is_a_no_op(api):
+    a_night(api)
+    line = lines(api)["let_go:MEMORY.md"]
+    assert act(api, line, "undo").json()["line"]["state"] == "restored"
+    before = len(memory_service(api.conn).memory_writes(limit=1000))
+    again = act(api, line, "wrong")
+    assert again.status_code == 200 and again.json()["trace_id"] is None
     assert len(memory_service(api.conn).memory_writes(limit=1000)) == before
 
 

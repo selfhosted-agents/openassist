@@ -1,7 +1,8 @@
 """Undo and "That's wrong" on one line of the morning digest (`docs/specs/feel.md`).
 
 Each writes as the owner under one trace that `POST /memory/changes/{trace_id}/revert` undoes whole. The act is found again from the night as it stands now, never from what the page
-last showed: a claim the owner or a later run changed since writes nothing and is a 409 `changed`. A lost race reads the night once more, then says the same.
+last showed: a claim the owner or a later run changed since writes nothing and is a 409 `changed`, and so is a line another act already settled the other way. A lost race takes back what
+the act wrote, reads the night once more and tries again; when that write cannot be taken back, the answer carries its trace, so "Undo that" still has it.
 """
 
 from __future__ import annotations
@@ -26,6 +27,14 @@ log = logging.getLogger(__name__)
 #: The owner's word for each act, as the reason of the strike and the actor of the write carry it (`fate.UNDONE`, `fate.WRONG`).
 WORDS = {"undo": fate.UNDONE, "wrong": fate.WRONG}
 
+#: How many writes of one act are read to see whether any stays: an act writes two at most.
+_WRITES = 10
+
+
+def _asked(line: digest_mod.Line, kind: str) -> bool:
+    """Whether the line already stands as this act leaves it, so a second press is a no-op; a Let go put back reads the same for either."""
+    return line.state == WORDS[kind] or line.state == "restored"
+
 
 def _changed() -> HTTPException:
     return HTTPException(409, {"error": "changed", "detail": "that claim has changed since the night",
@@ -49,10 +58,13 @@ def _write(memory: ClaimVerbs, line: digest_mod.Line, word: str, trace_id: str) 
     return memory.restore_claim([line.claim_id], trace_id=trace_id, why=word).trace_id
 
 
-def _take_back(memory: memory_errors.MemoryService, trace_id: str) -> None:
-    """What an act wrote before a race stopped it, undone: the line is acted on whole or not at all, never left half done with its undo lost."""
-    with contextlib.suppress(memory_errors.RevertRefused):      # refused when the race came before its first write
+def _take_back(memory: memory_errors.MemoryService, trace_id: str) -> bool:
+    """Whether what an act wrote before a race stopped it is undone or was never written; False when a write stays because its note moved again."""
+    try:
         memory.revert_trace(trace_id, actor="owner:api")
+    except memory_errors.RevertRefused:
+        return not any(w["committed"] and not w["reverts_audit_id"] for w in memory.memory_writes(trace_id=trace_id, limit=_WRITES))
+    return True
 
 
 def act(request: Request, zone: ZoneInfo, now: int, line_id: str, kind: str) -> dict:
@@ -63,6 +75,8 @@ def act(request: Request, zone: ZoneInfo, now: int, line_id: str, kind: str) -> 
         for attempt in (1, 2):
             line = _line(conn, zone, now, line_id)
             if line.state in digest_mod.SETTLED:
+                if not _asked(line, kind):
+                    raise _changed()
                 return {"line": line.public(), "trace_id": None}
             if line.kind == "stopped":
                 raise _bad("that line has nothing to undo")
@@ -73,7 +87,9 @@ def act(request: Request, zone: ZoneInfo, now: int, line_id: str, kind: str) -> 
                 written = _write(memory, line, word, trace_id)
                 break
             except (ClaimGone, memory_errors.WriteConflict):
-                _take_back(memory, trace_id)
+                if not _take_back(memory, trace_id):
+                    written = trace_id      # half done and it stays: the line says what it now is, and this trace is what undoes it
+                    break
                 if attempt == 2:
                     raise _changed() from None
             except NoRoom as exc:

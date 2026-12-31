@@ -39,6 +39,8 @@ SETTLED = ("undone", "wrong", "restored")
 
 _COUNTED = ("promoted", "person-file", "struck", "consolidated")
 _HOLD = "pending-head"
+#: The notes a write of a chat may touch that hold no claims of the night: the index, and the held lines a yes has not made claims yet.
+_NOT_CLAIMS = ("INDEX.md", memory_types.PENDING_FILE)
 _PLACES = ((memory_types.MEMORY_FILE, 0), ("memory/people/", 1), ("memory/areas/", 2))
 _NOT_DONE = ("running", "queued")
 
@@ -178,7 +180,7 @@ def _curated(conn: sqlite3.Connection, writes: _Writes, run: str) -> tuple[list[
             if d["decision"] == "promoted":
                 promoted.setdefault(memory_types.parent_of(source), []).append((d["claim"], path, source, when))
     for text, path, why, when in strikes:
-        built = promoted.get(memory_types.fate.superseded_by(why), [])
+        built = promoted.get(sid, []) if (sid := memory_types.fate.superseded_by(why)) else []       # a strike that names no claim pairs with none
         if len(built) == 1:
             new, new_path, source, new_when = built.pop()
             found = [s for s in found if not (s.text == new and s.path == new_path and s.source == source)]
@@ -203,7 +205,7 @@ def _chats(conn: sqlite3.Connection, memory: memory_types.MemoryService, writes:
         if row["by"] not in ("assistant", "system") or row["reverted"]:
             continue
         for write in memory.memory_writes(trace_id=row["run"], limit=_FEED):
-            if write["reverts_audit_id"] or not write["committed"] or write["path"] == "INDEX.md" or write["path"].startswith("sources/"):
+            if write["reverts_audit_id"] or not write["committed"] or write["path"] in _NOT_CLAIMS or write["path"].startswith("sources/"):
                 continue
             edit, when = writes.edit(write["audit_id"])
             if not begin <= when <= end:        # a chat that kept writing past the night's edge: only what it wrote inside is the night's

@@ -257,7 +257,7 @@ export const letter = (name: string): string => name.trim().charAt(0).toUpperCas
  *  clipped to `CLIP` characters, so a screen reader hears which line it acts on. */
 export const DIGEST = {
   title: "What I learned, what I let go", close: "Hide this card",
-  kinds: { learned: "Learned", updated: "Updated", let_go: "Let go", stopped: "Didn't finish" } as Record<DigestKind, string>,
+  kinds: { learned: "Learned", updated: "Updated", let_go: "Let go", stopped: "Last night" } as Record<DigestKind, string>,
   undo: "Undo", wrong: "That's wrong", undoThat: "Undo that",
   /** What a line says once its act is done, in the state the server reads it in. */
   said: { undone: "Undone", wrong: "Marked wrong", restored: "Back in memory", changed: "Changed since: open in Memory" } as Partial<Record<DigestState, string>>,

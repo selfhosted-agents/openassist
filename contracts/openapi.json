@@ -9083,20 +9083,8 @@
     },
     "/api/v1/today/digest/act": {
       "post": {
-        "description": "`{line, act}`, `act` being `undo` or `wrong`: `{line, trace_id}`, the line as it now stands and the trace that reverts the act (null when a second press wrote nothing), and for `wrong` `remains`. A line the night\ndoes not have is a 404; a claim changed since is a 409 `changed`, a full `MEMORY.md` a 409 `no_room` (`core/api/v1/digest_acts.py`).",
+        "description": "`{line, act}`, `act` being `undo` or `wrong`: `{line, trace_id}`, the line as it now stands and the trace that reverts the act (null when a second press wrote nothing), and for `wrong` `remains`. A line the night\ndoes not have is a 404; a claim changed since, or a line another act settled the other way, is a 409 `changed`, a full `MEMORY.md` a 409 `no_room` (`core/api/v1/digest_acts.py`). The night is the owner's\nown: the caller does not pick the zone it is read in.",
         "operationId": "today_digest_act_api_v1_today_digest_act_post",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "tz",
-            "required": false,
-            "schema": {
-              "default": "owner",
-              "title": "Tz",
-              "type": "string"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
