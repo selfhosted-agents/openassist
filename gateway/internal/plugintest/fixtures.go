@@ -30,7 +30,7 @@ func Time() *Plugin {
 	}}
 }
 
-// GmailMCP is a mail server with one host: three reads, a draft that is a send, and tools the owner keeps off.
+// GmailMCP is a mail server with one host: three reads, a draft that is a write (a draft is not a send), and tools the owner keeps off.
 func GmailMCP() *Plugin {
 	p := &Plugin{Name: "gmail-mcp", Hosts: []string{"gmail.googleapis.com"}, Postures: map[string]string{}}
 	p.Tools = []Tool{
@@ -39,7 +39,7 @@ func GmailMCP() *Plugin {
 		{Name: "search_messages", ReadOnly: true, Properties: strs("account", "query", "max_results")},
 		{Name: "read_message", ReadOnly: true, Properties: merge(strs("account", "message_id", "max_body_chars"),
 			map[string]any{"format": map[string]any{"type": "string", "default": "full"}})},
-		{Name: "create_draft", Properties: strs("account", "to", "subject", "body", "cc", "bcc", "html",
+		{Name: "create_draft", Direction: "write", Properties: strs("account", "to", "subject", "body", "cc", "bcc", "html",
 			"reply_to_message_id", "reply_all", "from_addr")},
 	}
 	for _, hidden := range []string{"bulk_action", "create_filter", "delete_filter", "modify_labels", "trash"} {
@@ -51,7 +51,8 @@ func GmailMCP() *Plugin {
 
 // Google is a stand-in for the Google Workspace server's tools for Gmail and Calendar as the console pins them (the real list
 // replaces it when the checked entry is pinned): the reads are labelled read-only and start at Allow and read, the mail tools
-// that change something are sends and the calendar's are writes, and all of them start at Ask.
+// that change something are sends, except a draft (a write, as the checked entry has it), and the calendar's are writes, and all of them start at Ask. A send stays at Ask
+// for good (#102): the sentinel reads an Allow on one as a refusal.
 func Google() *Plugin {
 	return &Plugin{
 		Name:  "google-workspace",
@@ -66,7 +67,7 @@ func Google() *Plugin {
 			{Name: "get_gmail_thread_content", ReadOnly: true, Properties: strs("thread_id")},
 			{Name: "list_gmail_labels", ReadOnly: true},
 			{Name: "list_gmail_filters", ReadOnly: true},
-			{Name: "draft_gmail_message", Description: "Create a draft.", CardRequires: []string{"to"},
+			{Name: "draft_gmail_message", Description: "Create a draft.", Direction: "write", CardRequires: []string{"to"},
 				Properties: strs("to", "cc", "bcc", "subject", "body", "thread_id")},
 			{Name: "send_gmail_message", Description: "Send a message.", Properties: strs("to", "cc", "bcc", "subject", "body", "thread_id")},
 			{Name: "modify_gmail_message_labels", Properties: merge(strs("message_id"),

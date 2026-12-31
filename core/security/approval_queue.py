@@ -33,7 +33,7 @@ from core.security import presenceacts
 from core.security import rails
 from core.security import previews
 from core.security import taskcard
-from core.security.approval_kind import ONCE_ONLY_RULES, describe, judged_kind, kept_room, scopes_of
+from core.security.approval_kind import ONCE_ONLY_RULES, describe, held_at_ask, judged_kind, kept_room, scopes_of
 from core.sessions import clean as clean_mod
 from core.security.audit import ROUTE_GATE_SPAN
 from core.security.rulewords import plain_rule, rule_name
@@ -79,7 +79,7 @@ def _rows(conn: sqlite3.Connection, where: str, keep: Callable[[dict], bool] | N
         view = card_view(conn, row["id"]) or {}
         item["preview"] = view.get("preview")
         item["scopes"] = scopes_of(seen["kind"], has_run=row["run_status"] is not None,
-                                   gap=previews.is_gap(item["preview"]) or row["rule"] in ONCE_ONLY_RULES)
+                                   gap=previews.is_gap(item["preview"]) or row["rule"] in ONCE_ONLY_RULES, held=held_at_ask(row["tool"]))
         # "ALLOW FOR THIS CHAT", where the sentinel said what it would write (`modeverdict.chat_offer`) on a card a mode controls, in a chat.
         item["reviewer"] = _reviewer_line(row)
         # THE CARD'S THIRD LINE: the Guard's recommendation and where it came from (`modeverdict.recommendation`); a morning card's is the park's.
@@ -163,7 +163,7 @@ def _space_read_scopes(item: dict) -> None:
     card and no gap card; a change or a send stays Allow once and Deny. `core.agent.spacehold._granted` honours the tap for the chat's later reads."""
     if (item.get("rule") == cardlines.SPACE_RULE and item.get("effect") == "read" and item.get("session_id") and not item.get("parked")
             and item.get("actionable") and not previews.is_gap(item.get("preview")) and item.get("scopes") == ["once"]):
-        item["scopes"] = scopes_of(item.get("kind") or "", has_run=True, space_read=True)
+        item["scopes"] = scopes_of(item.get("kind") or "", has_run=True, space_read=True, held=held_at_ask(item.get("tool")))
 
 
 def _arguments(preview: dict | None) -> dict:

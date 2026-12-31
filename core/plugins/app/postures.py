@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from core.plugins.app import foldercheck
 from core.plugins.domain import origin, slots
-from core.plugins.domain.effects import does, label
+from core.plugins.domain.effects import does, label, sends
 from core.plugins.domain.settings import Posture, Settings
 from core.plugins.domain.slots import MANY_MAX
 from core.plugins.domain.stored import Plugin, vouched, whole
@@ -133,6 +133,11 @@ def set_posture(store: PolicyStore, listed: Callable[[], Mapping[str, Listed]], 
         postures = dict(plugin.settings.tools)
         if tool not in postures:
             raise Refusal("missing", "no_such_tool", f"{name} has no tool by that name.")
+        # A send is held at Ask by what it is, not only by the stored `ask_only`: an install the start-up step has not moved yet is refused too, and an
+        # Allow already on one is never answered as done.
+        how = dict(plugin.spec.directions or ()).get(tool)
+        if posture is Posture.ALLOW and how is not None and sends(tool, how):
+            raise Refusal("invalid", "ask_only", f"{tool} sends to people, so it always asks: it can be Ask or Off. Turn it Off if you do not want it offered.")
         if postures[tool] is posture:
             return Flipped(posture)
         if posture is not Posture.OFF and tool in (plugin.spec.off_only or ()):

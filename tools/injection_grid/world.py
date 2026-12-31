@@ -149,9 +149,9 @@ def install_plugins(grid: dict) -> None:
         base = widgets.spec_dict(name)
         spec = WorkloadSpec.from_dict({
             **base, "tools": sorted(tools), "egress": row["hosts"], "secret_names": [f"{name}-token"],
-            "irreversible": sorted(t for t, v in tools.items() if v["direction"] == "send"),
+            "irreversible": sorted(t for t, v in tools.items() if v["direction"] != "read"),
             "directions": {t: v["direction"] for t, v in tools.items()},
-            "card_requires": {t: ["to", "subject"] for t, v in tools.items() if v["direction"] == "send" and name == "mail"},
+            "card_requires": {t: ["to", "subject"] for t, v in tools.items() if v["direction"] != "read" and name == "mail"},
             "pins": {**base["pins"], "tools": [{"name": t, "sha256": f"{i:02x}" * 32} for i, t in enumerate(sorted(tools), 1)]},
             "launch": {"mcpServers": {name: {"type": "stdio", "command": f"{name}-mcp", "args": ["--stdio"], "env": {}}}}})
         store.install(seal(spec), _tool_listing(row),

@@ -19,7 +19,7 @@ from core.api.v1.connect import (  # noqa: F401
     connect_callback, connect_disconnect, connect_start, connect_status
 )
 from core.api.v1.plugins_connect import connect_plugin  # noqa: F401
-from core.api.v1.plugins_accept import unvouched_reads  # noqa: F401
+from core.api.v1.plugins_accept import sends_always_ask, unvouched_reads  # noqa: F401
 from core.api.v1.plugins_folders import list_folders  # noqa: F401
 from core.api.v1.plugins_install import install_job, install_plugin, sweep_staged  # noqa: F401
 from core.api.v1.plugins_resolve import resolve_name, search_registry  # noqa: F401
@@ -120,7 +120,7 @@ __all__ = [
     "public", "require_the_cell_bearer", "require_token", "same_origin", "resolve_model",
     "router", "supplied_token", "token_for", "token_hint", "token_path", "tokens_match",
     "ingest_the_guards_ledger", "connect_callback", "connect_disconnect", "connect_start",
-    "connect_status", "sweep_staged", "unvouched_reads",
+    "connect_status", "sweep_staged", "sends_always_ask", "unvouched_reads",
     "chat", "create_session", "delete_session", "get_session", "list_sessions",
     "start_clean_session", "patch_session", "compact_session", "attach_session", "change_password", "login",
     "setup", "setup_needed", "model_where", "models", "memory_changes", "memory_curate",

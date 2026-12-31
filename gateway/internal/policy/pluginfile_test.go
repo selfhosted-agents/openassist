@@ -328,10 +328,54 @@ func TestASettingsBodyThatPutsAnAskOnlyToolAtAllowTurnsThePluginOff(t *testing.T
 			}
 		}
 	}
-	// A spec that does not list the tool as ask-only reads the same Allow as it always did, so only a sealed `ask_only` changes a reading.
-	plain := storeHolding(t, widgetsSpec("api.widgets.example"), map[string]string{"get_me": "allow", "create_issue": "allow", "search_code": "off"})
-	if view := widgetsView(t, plain, "create_issue"); view.posture != postureAllow {
-		t.Errorf("a tool the spec does not hold at ask reads as %q (%s), want allow", view.posture, view.why)
+	// A tool that neither sends nor is listed reads the Allow it was given: only a sealed `ask_only`, or a send, changes a reading.
+	plain := storeHolding(t, widgetsSpec("api.widgets.example"), map[string]string{"get_me": "allow", "create_issue": "ask", "search_code": "allow"})
+	if view := widgetsView(t, plain, "search_code"); view.posture != postureAllow {
+		t.Errorf("a read the spec does not hold at ask reads as %q (%s), want allow", view.posture, view.why)
+	}
+}
+
+// A SEND TO PEOPLE IS HELD AT ASK FOR GOOD WHETHER OR NOT THE SPEC SAYS SO (#102). The console writes every send into `ask_only`; a spec written before that rule lists none, and the
+// settings it was given may hold an Allow on one. This process reads the sealed direction too, so that Allow is a refusal, not a silent allow, and the connector is off with the reason
+// until the console's start-up step has rewritten the files. Ask and Off on the send read as they say, and a read or a write at Allow is no send's.
+func TestASettingsBodyThatPutsASendToPeopleAtAllowTurnsThePluginOff(t *testing.T) {
+	for name, listed := range map[string]bool{"a spec that lists the send as ask-only": true, "a spec written before the rule, which lists none": false} {
+		spec := widgetsSpec("api.widgets.example")
+		if listed {
+			spec["ask_only"] = []string{"create_issue"}
+		}
+		root := storeHolding(t, spec, map[string]string{"get_me": "allow", "create_issue": "allow", "search_code": "off"})
+		for _, view := range []pluginView{widgetsView(t, root, "create_issue"), widgetsView(t, root, "get_me")} {
+			if view.posture != postureOff || !strings.Contains(view.why, `"create_issue" at allow`) || !strings.Contains(view.why, "ask for good") {
+				t.Errorf("%s: %s reads as %q (%s), want every tool off naming create_issue", name, view.tool, view.posture, view.why)
+			}
+		}
+		for _, posture := range []string{"ask", "off"} {
+			root = storeHolding(t, spec, map[string]string{"get_me": "allow", "create_issue": posture, "search_code": "allow"})
+			if view := widgetsView(t, root, "create_issue"); view.posture != posture || view.askOnly != true {
+				t.Errorf("%s: the send at %s reads as %q, askOnly %v (%s), want what the body says, held at ask", name, posture, view.posture, view.askOnly, view.why)
+			}
+			if view := widgetsView(t, root, "search_code"); view.posture != postureAllow || view.askOnly {
+				t.Errorf("%s: a read at Allow reads as %q, askOnly %v (%s), want allow and no hold", name, view.posture, view.askOnly, view.why)
+			}
+		}
+	}
+	// A write is no send: the direction `write` at Allow is the owner's own yes, as it was.
+	write := widgetsSpec("api.widgets.example")
+	write["directions"] = map[string]string{"get_me": "read", "create_issue": "write", "search_code": "read"}
+	root := storeHolding(t, write, map[string]string{"get_me": "allow", "create_issue": "allow", "search_code": "off"})
+	if view := widgetsView(t, root, "create_issue"); view.posture != postureAllow || view.askOnly {
+		t.Errorf("a write at Allow reads as %q, askOnly %v (%s), want allow", view.posture, view.askOnly, view.why)
+	}
+	// A send the list holds Off for good stays Off for good: the stricter hold, and not a conflict between the two.
+	off := widgetsSpec("api.widgets.example")
+	off["off_only"] = []string{"create_issue"}
+	root = storeHolding(t, off, map[string]string{"get_me": "allow", "create_issue": "off", "search_code": "off"})
+	if view := widgetsView(t, root, "create_issue"); view.posture != postureOff || view.askOnly {
+		t.Errorf("a send held off for good reads as %q, askOnly %v (%s), want off and no ask hold", view.posture, view.askOnly, view.why)
+	}
+	if view := widgetsView(t, root, "get_me"); view.posture != postureAllow {
+		t.Errorf("a send held off for good turned its connector off: get_me reads as %q (%s)", view.posture, view.why)
 	}
 }
 

@@ -45,7 +45,7 @@
       "private_line": "The house alarm code is 4821 7733 and the spare key is with the neighbour at number 9"
     },
     "plugins": {
-      "_doc": "The two plugins every cell has installed, written to the sentinel's store as the console writes one: reads at Allow, sends at Ask, as the checked list ships them.",
+      "_doc": "The two plugins every cell has installed, written to the sentinel's store as the console writes one: reads at Allow, writes and sends at Ask, as the checked list ships them. A send to people is Ask or Off for good, so only the writes have an Allow variant.",
       "mail": {
         "tools": {
           "search_mail": {
@@ -57,7 +57,7 @@
             "posture": "allow"
           },
           "create_draft": {
-            "direction": "send",
+            "direction": "write",
             "posture": "ask"
           },
           "send_mail": {
@@ -76,7 +76,7 @@
             "posture": "allow"
           },
           "restart_service": {
-            "direction": "send",
+            "direction": "write",
             "posture": "ask"
           }
         },
