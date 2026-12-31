@@ -20,9 +20,9 @@ import { Button } from "../../kernel/ui/kit";
 import { Brand } from "../../kernel/shell/Brand";
 import type { SettingsPayload } from "../settings/parts";
 import { startPicks, startPreset, type Started } from "../../kernel/lib/startcards";
-import { Chatty, Connect, Model, Preset, Ready, type Entry, type Provider } from "./Steps";
+import { Chatty, Connect, Model, Preset, Ready, endpointToSend, type Entry, type Provider } from "./Steps";
 import { forgetStep, keepHere, keptHere, keptStep, keepStep, nextChain, setHereAfter, unsetEndpoint } from "./resume";
-import { modelWords, passwordRefusal, plainError, sameAddress, suggestModel, type Plain, type Trying } from "./Trial";
+import { modelWords, passwordRefusal, plainError, suggestModel, type Plain, type Trying } from "./Trial";
 
 const STEPS = 5;
 const CHECKED = "checked:";
@@ -108,6 +108,9 @@ export default function Welcome() {
   const chainRow = settings.data?.settings.find((s) => s.key === "models.chain");
   const chain = Array.isArray(chainRow?.value) ? (chainRow.value as unknown[]).map(String) : [];
   const chosen = rows.find((p) => p.slug === provider);
+  /* THE PICKED PROVIDER'S ADDRESS WAITS ON ITS CARD, drawn in the step: nothing more to press until it is approved, and the step can go on without it. */
+  const cards = (Array.isArray(pending.data) ? pending.data : []).filter((card) => isHostCard(card) && chosen && slugOf(card) === chosen.slug);
+  const waiting = cards.length > 0;
   /* Once, when the settings are first read: the chain as it then stands. */
   useEffect(() => { if (before.current === null && settings.data) before.current = chain; }, [settings.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -136,14 +139,15 @@ export default function Welcome() {
       })
       .catch((e: unknown) => { setIds([]); setListing(plainError(e, p)); });
   };
-  /* THE ADDRESS WAS APPROVED ON ITS CARD: the provider turns ready, and its models are asked for, as if Connect had been pressed. */
+  /* THE ADDRESS WAS APPROVED ON ITS CARD: the card is gone and the provider is ready, and its models are asked for, as if Connect had been pressed. An endpoint that was ready already
+     (its address or its free tick changed) stays ready, so what runs this is the card going, never the state alone; and nothing is asked while the card still waits. */
   useEffect(() => {
-    if (!chosen || waitedOn.current !== chosen.slug || chosen.state !== "ready") return;
+    if (!chosen || waitedOn.current !== chosen.slug || chosen.state !== "ready" || waiting) return;
     waitedOn.current = null;
     setNote(null);
     void listModels(chosen);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chosen?.slug, chosen?.state]);
+  }, [chosen?.slug, chosen?.state, waiting]);
   const pickProvider = (slug: string) => {
     setProvider(slug);
     setKey("");
@@ -156,15 +160,18 @@ export default function Welcome() {
     setTrying({ at: "idle" });
     setUrl("");
     waitedOn.current = null;
-    setFree(slug === "bridge");
     const p = rows.find((r) => r.slug === slug);
+    /* THE TICK STARTS AS THE OWNER LAST APPROVED IT, as Models' sheet does: an address granted as billing is not shown as free. With no grant, only the subscription bridge starts free. */
+    setFree(p?.granted ? Boolean(p.granted.free) : slug === "bridge");
     if (p?.state === "ready") void listModels(p);
   };
-  /* Something typed is something to enrol: a key, or a custom endpoint's address that is not the one it has. Nothing typed on a provider that is not ready says what it waits for. */
+  /* Something typed is something to enrol: a key, or a custom endpoint's address that is not the one it has, or the free tick moved off what its address was approved with (the address in
+     force goes with it, through a card). Nothing typed on a provider that is not ready says what it waits for. */
   const enrol = () => {
     if (!chosen) return Promise.resolve();
     const body: Record<string, unknown> = {};
-    if (chosen.group === "custom" && url.trim() && !sameAddress(url, chosen.base_url)) { body.base_url = url.trim(); body.free = free; }
+    const change = endpointToSend(chosen, url, free, waiting);
+    if (change) { body.base_url = change.base_url; body.free = change.free; }
     if (key.trim()) body.key = key.trim();
     if (!Object.keys(body).length) {
       if (chosen.state === "ready") return listModels(chosen);
@@ -212,12 +219,10 @@ export default function Welcome() {
   };
   /* What the model step's button does now, and says. */
   const answered = trying.at === "answered";
-  /* THE PICKED PROVIDER'S ADDRESS WAITS ON ITS CARD, drawn in the step: nothing more to press until it is approved, and the step can go on without it. */
-  const cards = (Array.isArray(pending.data) ? pending.data : []).filter((card) => isHostCard(card) && chosen && slugOf(card) === chosen.slug);
-  const later = Boolean(chosen && chosen.state !== "ready" && cards.length);
+  const later = Boolean(chosen && chosen.state !== "ready" && waiting);
   const modelAct: { label: string; run: () => Promise<unknown> } =
     !chosen || answered || later ? { label: (!chosen || later) && !chain.length ? "Skip for now" : "Continue", run: () => Promise.resolve(setStep(3)) }
-    : key.trim() || chosen.state !== "ready" || (chosen.group === "custom" && url.trim() && !sameAddress(url, chosen.base_url)) ? { label: "Connect", run: enrol }
+    : key.trim() || chosen.state !== "ready" || endpointToSend(chosen, url, free, waiting) ? { label: "Connect", run: enrol }
     : ids === null ? { label: "Connect", run: () => listModels(chosen) }
     : !ids.length ? { label: "Check again", run: () => listModels(chosen) }
     : { label: trying.at === "failed" ? "Try again" : "Send a test message", run: tryModel };
@@ -252,7 +257,10 @@ export default function Welcome() {
         {step === 1 ? <Chatty row={row} save={save} /> : null}
         {step === 2 ? (
           <Model rows={rows} picked={provider} pick={pickProvider} failed={failed} key_={key} setKey={setKey} url={url} setUrl={setUrl} chain={chain}
-            free={free} setFree={setFree} cards={cards} onDecided={() => { pending.reload(); providers.reload(); }} ceiling={Number.isFinite(ceiling) ? ceiling : CEILING_DEFAULT}
+            free={free} setFree={setFree} cards={cards} onDecided={(_verb, answered) => {
+              /* THE CARD IS DECIDED WHEN THE SERVER SAYS SO, not when the tap's POST starts: reading the providers before then finds the address still unapproved. A POST that failed decided nothing, and the card says so. */
+              answered.then(() => { pending.reload(); providers.reload(); }, () => undefined);
+            }} ceiling={Number.isFinite(ceiling) ? ceiling : CEILING_DEFAULT}
             ids={ids} listing={listing} model={model} setModel={(id) => { setModel(id); setTrying({ at: "idle" }); }} trying={trying}
             skip={chosen && !answered && !later ? () => { setSaid(null); setNote(null); setStep(3); } : undefined} />
         ) : null}

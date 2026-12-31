@@ -1518,6 +1518,39 @@ def test_a_chain_whose_vault_proxy_is_down_blames_the_proxy_and_not_the_model(db
     assert "unreachable" in str(said), "and still names what happened to each member"
 
 
+def test_a_proxy_that_failed_beside_a_member_that_was_sent_the_prompt_never_says_nothing_was_sent(db):
+    """A sent request that failed, then a member the proxy did not take: "no connection opened and nothing was sent" is true of the second attempt alone."""
+    sent_then_dropped = ModelUnavailable("the call did not complete: the connection closed", status=None, human="a did not answer: it could not be reached")
+    client = chain(db, (A, Member("a", sent_then_dropped)), (B, Member("b", _proxy_down_502())))
+    with pytest.raises(ModelUnavailable) as caught:
+        ask(client)
+    said = caught.value
+    assert client.prompt_left() is True and said.before_send is False
+    assert said.proxy_down is False, "the call did leave for the first member"
+    for words in (said.human, str(said)):
+        assert "nothing was sent" not in words and "no connection could be made" not in words
+    assert "the vault's proxy did not answer for one attempt" in str(said), "and Why still says the proxy failed, of that attempt"
+    assert not said.human.startswith("The vault's proxy is not answering")
+
+
+def test_a_proxy_that_failed_for_every_member_still_says_nothing_was_sent(db):
+    client = chain(db, (A, Member("a", _proxy_down_502())), (B, Member("b", _proxy_down_502())))
+    with pytest.raises(ModelUnavailable) as caught:
+        ask(client)
+    assert client.prompt_left() is False and caught.value.before_send is True and caught.value.proxy_down is True
+    assert "nothing was sent" in caught.value.human
+
+
+def test_a_try_that_was_waited_out_and_sent_counts_as_the_prompt_leaving_though_the_retry_did_not(db):
+    """A provider's 429 was sent; the try after the wait met a proxy that did not answer. The chain's whole call sent a request."""
+    member = Member("a", busy(429, attempts=UNTRIED), _proxy_down_502())
+    client = chain(db, (A, member), fallback=False)
+    with pytest.raises(ModelUnavailable):
+        ask(client)
+    assert len(member.seen) == 2, "the member was asked again after the wait"
+    assert client.prompt_left() is True
+
+
 def test_an_unreachable_model_with_the_proxy_up_still_says_to_check_that_it_is_running(db):
     with pytest.raises(ModelUnavailable) as caught:
         ask(chain(db, (A, Member("a", _hostd_502()))))

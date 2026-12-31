@@ -5,11 +5,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { SpacePreset } from "../../contract/wire";
-import type { Approval } from "../../kernel/lib/approvaltypes";
+import type { Approval, DecideResult } from "../../kernel/lib/approvaltypes";
 import { standing, type Standable } from "../../kernel/lib/words";
 import { spaceIcon } from "../../kernel/lib/spaces";
 import type { Started } from "../../kernel/lib/startcards";
 import { ApprovalCard } from "../../kernel/shell/ApprovalCard";
+import type { Verb } from "../../kernel/shell/decisionRecords";
 import { Icon } from "../../kernel/ui/Icon";
 import { Field } from "../../kernel/ui/Field";
 import { SpaceTile } from "../../kernel/ui/SpaceTile";
@@ -24,7 +25,20 @@ import { OLLAMA_SLUG, PlainError, Trial, modelWords, sameAddress, type Plain, ty
 
 export type Provider = Standable & {
   slug: string; name?: string; group: string; on_machine?: boolean; needs_key?: boolean; has_key?: boolean; base_url?: string | null; suggest_chain_head?: string | null;
+  /** What the owner approved for this endpoint: its address and whether it was declared free (`GET /providers`); null before any approval. */
+  granted?: { base_url?: string | null; free?: boolean } | null;
 };
+
+/** WHAT A CUSTOM ENDPOINT'S FORM WOULD SEND that the endpoint does not already say: an address typed that is not the one it has, or, for an address already approved, the same address declared
+ *  free (or not) differently. The declaration is part of what the owner approves (`POST /providers/{slug}/enrol` files a card for it), so a changed tick is an enrolment as a new address is,
+ *  and it goes with the address in force. `waiting` is a card for this endpoint already on the page: it holds the change, and the tick is not sent again over it. */
+export function endpointToSend(p: Provider | undefined, url: string, free: boolean, waiting: boolean): { base_url: string; free: boolean } | null {
+  if (!p || p.group !== "custom") return null;
+  const typed = url.trim();
+  const moved = typed !== "" && !sameAddress(typed, p.base_url);
+  const redeclared = !waiting && Boolean(p.granted && p.base_url) && free !== Boolean(p.granted?.free);
+  return moved || redeclared ? { base_url: moved ? typed : p.base_url!, free } : null;
+}
 
 export type Entry = { name: string; title: string; tier: string; installed: boolean; blurb?: string;
   /** The optional pack it belongs to (`homelab`): never listed here unless the use case picks it. */
@@ -115,7 +129,7 @@ export function Model({ rows, picked, pick, key_, setKey, url, setUrl, free, set
   /** An endpoint you run costs nothing per call (ticked), or may bill: what Models' sheet asks of the same endpoint. */
   free: boolean; setFree: (v: boolean) => void;
   /** The cards that approve the picked provider's new address, drawn here as Models draws them on its row: the address is approved where it was typed. */
-  cards: Approval[]; onDecided: () => void;
+  cards: Approval[]; onDecided: (verb: Verb, answered: Promise<DecideResult>) => void;
   /** The daily ceiling in dollars on models that bill you (`caps.metered_budget_usd_per_day`), said before a cloud model is saved. */
   ceiling: number;
   /** The chat chain in force: its first member answers a new chat. */
@@ -131,7 +145,7 @@ export function Model({ rows, picked, pick, key_, setKey, url, setUrl, free, set
   /* A MODEL THAT BILLS YOU: anything off this machine, and an endpoint you run unless it is ticked as free. The ceiling is said before such a model is saved. */
   const bills = Boolean(row && !row.on_machine && !(custom && free));
   /* The models are asked only of a provider that answers, and nothing typed is waiting to be sent. */
-  const typed = Boolean(key_.trim()) || (custom && Boolean(url.trim()) && !sameAddress(url, row?.base_url));
+  const typed = Boolean(key_.trim()) || endpointToSend(row, url, free, cards.length > 0) !== null;
   return (
     <>
       <h1 className={H1}>Choose a model</h1>

@@ -11,6 +11,7 @@ import pytest
 
 from core.agent.turn import AgentLoop
 from core.inference import model as model_mod
+from core.inference import sdk as sdk_mod
 from core.types import Caps, Context, Task
 from tests.doubles import fresh_db
 from tests.provider_replies import refusal
@@ -270,6 +271,21 @@ def test_a_vault_proxy_that_is_down_is_said_on_the_line_and_not_blamed_on_the_ro
     assert exc.human == "gpt-oss-20b did not answer: the vault's proxy is not answering, so no connection opened and nothing was sent"
     assert "the router could not be reached" not in exc.human
     assert str(exc).endswith("(the vault's proxy did not answer, so nothing was sent)"), "Why says it too"
+
+
+def test_a_proxy_that_went_down_after_a_request_was_sent_does_not_say_nothing_was_sent(fake_hostd, monkeypatch):
+    """The first try was the provider's own 429 (sent, and waited out); the retry met a proxy that did not answer. "No connection opened and nothing was sent" is true of the retry only."""
+    monkeypatch.setattr(sdk_mod, "sleep", lambda _s: None)
+    down = {"X-OA-Refused-By": "hostd", "X-OA-Not-Sent": "1", "X-OA-Proxy-Down": "1"}
+    fake_hostd.on(CUSTOM, refusal(429, body(), **{"retry-after": "1"}), *[refusal(502, {"detail": "custom could not be reached."}, **down)] * 2)
+    client = model_mod.ProviderClient("custom", local_only=False, budget_remaining_usd=0.0)
+    with pytest.raises(model_mod.ModelUnavailable) as caught:
+        client.chat([{"role": "user", "content": "hi"}], model="openai/gpt-oss-20b")
+    exc = caught.value
+    assert [a["status"] for a in exc.attempts] == [429, 502, 502], "the 429 was a try of this call"
+    assert exc.before_send is False and exc.proxy_down is False
+    assert "nothing was sent" not in exc.human and "nothing was sent" not in str(exc)
+    assert "proxy" not in exc.human
 
 
 def test_a_router_that_could_not_be_reached_with_the_proxy_up_is_not_blamed_on_the_proxy(fake_hostd):

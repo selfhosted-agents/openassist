@@ -625,6 +625,118 @@ describe("the model", () => {
     expect(listings(), "asked once, by the step, with no second press").toBe(1);
   });
 
+  /* An endpoint that was approved already: ready before and after, so only its card going says its new address or declaration is in force. */
+  const approvedEndpoint = (granted: { base_url: string; free: boolean }, id: number) => {
+    const live = { base_url: "https://old.example/v1", granted };
+    let card: unknown[] = [];
+    const was = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation((path: string, init?: unknown) => {
+      if (path === "/approvals") return Promise.resolve(card);
+      if (path === "/providers") return Promise.resolve({ providers: [...PROVIDERS.filter((p) => p.slug !== "custom"),
+        { slug: "custom", name: "Custom endpoint", group: "custom", on_machine: false, needs_key: false, state: "ready", ...live }] });
+      return was(path, init);
+    });
+    const file = (to: string) => { card = [{ id, trace_id: "provider-endpoint:custom", rule: "PROVIDER:endpoint", tool: "providers", reason: `let custom answer at ${to}`, requested_at: 1_790_000_000_000,
+      input_digest: `base_url: ${to}`, actionable: true, risk: "leaves-box" }]; };
+    const approve = (base_url: string, free: boolean) => { card = []; live.base_url = base_url; live.granted = { base_url, free }; };
+    return { file, approve, id, listings: () => mocks.api.mock.calls.filter(([p]) => p === "/providers/custom/models").length };
+  };
+
+  it("does not read the providers or list the models until the approval's own answer comes back, however early the tap is posted", async () => {
+    let state = "needs-endpoint";
+    let card: unknown[] = [];
+    let answer: (v: unknown) => void = () => undefined;
+    const was = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation((path: string, init?: unknown) => {
+      if (path === "/approvals") return Promise.resolve(card);
+      if (path === "/providers") return Promise.resolve({ providers: PROVIDERS.map((p) => (p.slug === "freellmapi" ? { ...p, state, has_key: true } : p)) });
+      return was(path, init);
+    });
+    enrol = () => {
+      card = [{ id: 31, trace_id: "provider-endpoint:freellmapi", rule: "PROVIDER:endpoint", tool: "providers", reason: "let freellmapi answer at freellm.example", requested_at: 1_790_000_000_000,
+        input_digest: "base_url: https://freellm.example/v1", actionable: true, risk: "leaves-box" }];
+      return Promise.resolve({ approval: 31, note: "waiting in Approvals" });
+    };
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /FreeLLMAPI/ }));
+    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://freellm.example/v1" } });
+    fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-synthetic-0003" } });
+    await press("Connect");
+    const approve = await screen.findByTestId("approval-card");
+    const reads = () => mocks.api.mock.calls.filter(([p]) => p === "/providers").length;
+    const listings = () => mocks.api.mock.calls.filter(([p]) => p === "/providers/freellmapi/models").length;
+    /* The server has the approval, the page does not know yet: the decide's POST is out and its answer is slow. */
+    mocks.api.mockImplementation((path: string, init?: unknown) => {
+      if (path === "/approvals/31/decide") return new Promise((resolve) => { answer = resolve; });
+      if (path === "/approvals") return Promise.resolve(card);
+      if (path === "/providers") return Promise.resolve({ providers: PROVIDERS.map((p) => (p.slug === "freellmapi" ? { ...p, state, has_key: true } : p)) });
+      return was(path, init);
+    });
+    const before = reads();
+    fireEvent.click(within(approve).getByRole("button", { name: /^Allow/ }));
+    await waitFor(() => expect(calls("POST", "/approvals/31/decide").length).toBe(1));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(reads(), "the providers are not read while the approval's answer is out").toBe(before);
+    expect(listings()).toBe(0);
+    state = "ready";
+    card = [];
+    await act(async () => { answer({ id: 31, decision: "approved", resumed: false, status: "ok" }); });
+    expect(await screen.findByLabelText("Model")).toBeTruthy();
+    expect(reads(), "read once the answer came").toBeGreaterThan(before);
+    expect(listings()).toBe(1);
+  });
+
+  it("lists the models of an endpoint that stays ready when its new address is approved, and not while the card waits", async () => {
+    const grant = approvedEndpoint({ base_url: "https://old.example/v1", free: false }, 32);
+    enrol = () => { grant.file("new.example"); return Promise.resolve({ approval: 32, note: "waiting in Approvals" }); };
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
+    await screen.findByLabelText("Model");
+    expect(grant.listings(), "asked once, when it was picked").toBe(1);
+    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://new.example/v1" } });
+    await press("Connect");
+    const card = await screen.findByTestId("approval-card");
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(grant.listings(), "nothing new to list while the new address waits on its card").toBe(1);
+    mocks.api.mockImplementation(((was) => (path: string, init?: unknown) => (path === "/approvals/32/decide" ? Promise.resolve({ id: 32, decision: "approved", resumed: false, status: "ok" }) : was(path, init)))(mocks.api.getMockImplementation()!));
+    grant.approve("https://new.example/v1", false);
+    fireEvent.click(within(card).getByRole("button", { name: /^Allow/ }));
+    await waitFor(() => expect(grant.listings(), "approved: its models are asked for, though its state never changed").toBe(2));
+    await waitFor(() => expect(screen.queryByTestId("approval-card")).toBeNull());
+  });
+
+  it("starts Free as the approved address was declared, so an approved free endpoint is not shown as billing and the ceiling is not said over it", async () => {
+    approvedEndpoint({ base_url: "https://old.example/v1", free: true }, 33);
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
+    expect((await screen.findByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByTestId("spend-ceiling")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Send a test message" }), "the declaration it was approved with is nothing new to send").toBeTruthy();
+    expect(calls("POST", "/providers/custom/enrol")).toHaveLength(0);
+  });
+
+  it("sends the address in force with the new Free tick, through a card, when only the tick changed on an approved endpoint", async () => {
+    const grant = approvedEndpoint({ base_url: "https://old.example/v1", free: false }, 34);
+    enrol = () => { grant.file("old.example"); return Promise.resolve({ approval: 34, note: "waiting in Approvals" }); };
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
+    await screen.findByRole("button", { name: "Send a test message" });
+    expect((screen.getByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByLabelText(/free — it costs nothing per call/));
+    expect(screen.queryByRole("button", { name: "Send a test message" }), "the old declaration is not tested as if it stood").toBeNull();
+    await press("Connect");
+    await screen.findByTestId("approval-card");
+    expect(calls("POST", "/providers/custom/enrol")).toHaveLength(1);
+    expect(calls("POST", "/providers/custom/enrol")[0]![1].body).toEqual({ base_url: "https://old.example/v1", free: true });
+    expect(screen.getByLabelText(/free — it costs nothing per call/), "the tick stays as asked while its card waits").toHaveProperty("checked", true);
+    /* Approved: the grant says free, and its models are listed. */
+    mocks.api.mockImplementation(((was) => (path: string, init?: unknown) => (path === "/approvals/34/decide" ? Promise.resolve({ id: 34, decision: "approved", resumed: false, status: "ok" }) : was(path, init)))(mocks.api.getMockImplementation()!));
+    grant.approve("https://old.example/v1", true);
+    fireEvent.click(within(screen.getByTestId("approval-card")).getByRole("button", { name: /^Allow/ }));
+    await waitFor(() => expect(grant.listings()).toBe(2));
+    expect(await screen.findByRole("button", { name: "Send a test message" })).toBeTruthy();
+  });
+
   it("says the daily ceiling before a model that bills you is saved, and says nothing of it for a model on this machine", async () => {
     await toModel();
     expect(screen.queryByTestId("spend-ceiling")).toBeNull();

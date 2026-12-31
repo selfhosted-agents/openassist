@@ -12,12 +12,19 @@ from collections.abc import Iterable, Mapping
 
 from core.types import SENT_STATUS
 
-__all__ = ["COLUMNS", "SENT", "UNSAID", "of_events", "stayed"]
+__all__ = ["COLUMNS", "LEFT", "NEVER_LEFT", "SENT", "SENT_KEY", "UNSAID", "of_events", "stayed"]
 
 #: A prompt that left for an endpoint: a model call, or a chain member sent it that failed (`SENT_STATUS`).
 #: A member passed over unasked, or a `resumed` row, made no call.
 SENT = (f"((e.kind = 'model_call' AND COALESCE(e.status, '') <> 'resumed') "
          f"OR (e.kind = 'model_skip' AND e.status = '{SENT_STATUS}'))")
+
+#: The key a run's closing `model_call` row keeps in its `timings` when the prompt never left (`{"sent": false}`, `core/agent/events._terminal`): that row is the run's ending, not a call.
+SENT_KEY = "sent"
+NEVER_LEFT = f"(e.kind = 'model_call' AND COALESCE(CASE WHEN json_valid(e.timings) THEN json_extract(e.timings, '$.{SENT_KEY}') END = 0, 0))"
+#: `SENT` without the closing rows that say nothing left. The spend and the receipt keep counting those as calls (a refused run stayed where it was); a sentence that says
+#: what WENT to a model ("sent MEMORY.md to ...") asks this instead.
+LEFT = f"({SENT} AND NOT {NEVER_LEFT})"
 
 #: Calls, stayed and left, summed on the spend's join (events aliased `e`); unrecorded is in `calls` only.
 COLUMNS = (f"COALESCE(SUM({SENT}), 0) AS calls, "

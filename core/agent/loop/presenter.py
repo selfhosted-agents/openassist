@@ -18,7 +18,7 @@ __all__ = ["Presented", "Chapter", "compose_run", "did_lines", "did_by_trace"]
 
 #: What the memory door writes in a digest row's namespace when the question was searched and nothing matched (`core.memory.door.NO_MATCH_ROW`; a test holds the two together).
 _NO_MATCH_ROW = "no-match"
-#: A run that ended without an answer: it says "sent ..." only when a call that left is on record (`stayed.SENT`). A turn the vault refused before the
+#: A run that ended without an answer: it says "sent ..." only when a call that left is on record (`stayed.LEFT`). A turn the vault refused before the
 #: request was built, or whose connection never opened, sent nothing, whatever its context held.
 _NO_ANSWER = ("error", "refused", "failed")
 
@@ -118,10 +118,11 @@ def did_by_trace(conn, traces: list[str]) -> dict[str, list[str]]:
 
 
 def _left(conn, traces: list[str]) -> set[str]:
-    """The runs among `traces` with a call on record that left: a model call, or a chain member sent the prompt that failed (`stayed.SENT`)."""
+    """The runs among `traces` with a call on record that left: a model call, or a chain member sent the prompt that failed (`stayed.LEFT`). The row that closes a run
+    on an error is not one when it says the prompt never left."""
     marks = ",".join("?" * len(traces))
     try:
-        return {row[0] for row in conn.execute(f"SELECT DISTINCT e.trace_id FROM events e WHERE e.trace_id IN ({marks}) AND {stayed.SENT}", traces)}
+        return {row[0] for row in conn.execute(f"SELECT DISTINCT e.trace_id FROM events e WHERE e.trace_id IN ({marks}) AND {stayed.LEFT}", traces)}
     except sqlite3.Error:
         return set(traces)                              # an unreadable ledger says nothing new: the line stands as it was
 
