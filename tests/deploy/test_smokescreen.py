@@ -173,7 +173,7 @@ def test_the_edges_proxy_is_open_to_public_hosts_and_has_no_private_exception():
     parsed = [shape.fullmatch(a) for a in allowed]
     assert all(parsed), allowed
     ports = sorted(m.group(2) or m.group(3) for m in parsed)
-    assert ports == ["11434", "3001", "8766"], "Ollama, the router and the bridge, nothing else"
+    assert ports == ["11434", "3001", "8766"], "Ollama, the router and a second local server, nothing else"
     assert len({m.group(1) for m in parsed}) == 1, "all on the host's one address"
     conf = yaml.safe_load((ACLS / "smokescreen.yaml").read_text(encoding="utf-8"))
     assert conf["allow_missing_role"] is True

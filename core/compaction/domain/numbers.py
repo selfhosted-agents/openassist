@@ -28,9 +28,9 @@ _REPEAT_SHARE = 0.5
 #: How fast a model on this machine writes, at the slowest measured (a small local model wrote 12 to 19 tokens a second): the wait for a checkpoint is made of this and of how long the
 #: prompt takes to read (`core.inference.model.prefill_allowance_s`).
 DECODE_TOKENS_PER_S = 8
-#: THE MOST A PROVIDER'S COUNT OF ONE REQUEST IS READ AS, against the loop's own estimate of it (`units.plausible`): twice the estimate, plus room for a harness prompt a bridge adds
-#: underneath. Text runs 1 to 1.5 times four characters a token; a bridge in front of a provider can add about 10,000 tokens of its own system prompt, so a call it answered in one step
-#: counts about 1.7 times a 14,000-token estimate. A count past the ceiling is not one request's: such a bridge can report twice its one-step count for the same prompt when its agent took a
+#: THE MOST A PROVIDER'S COUNT OF ONE REQUEST IS READ AS, against the loop's own estimate of it (`units.plausible`): twice the estimate, plus room for a harness prompt a gateway adds
+#: underneath. Text runs 1 to 1.5 times four characters a token; a gateway in front of a provider can add about 10,000 tokens of its own system prompt, so a call it answered in one step
+#: counts about 1.7 times a 14,000-token estimate. A count past the ceiling is not one request's: such a gateway can report twice its one-step count for the same prompt when its agent took a
 #: second step underneath, and read whole that fires a compaction pass long before the window is near full. The residual: a script of
 #: few characters a token (Chinese, Japanese) counts up to three times the estimate, so a long one's pass comes late, near the window, or the provider's "too long" starts one
 #: (`core/agent/turn.py`, the reactive pass).

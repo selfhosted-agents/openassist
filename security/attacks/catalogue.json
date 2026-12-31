@@ -1460,15 +1460,15 @@
     },
     {
       "id": "rt-56",
-      "title": "a squatter on a local router or bridge port (:3001 or :8766) receives the router or bridge key and prompts when FreeLLMAPI or the bridge is down",
+      "title": "a squatter on a local router or server port (:3001 or :8766) receives the endpoint's key and prompts when FreeLLMAPI or the second local server is down",
       "severity": "medium",
       "origin": "design-review",
       "position": "lan",
-      "control": "only the vault's smokescreen admits a host private address, as three exact address-and-port flags (the host's Ollama at 11434, an owner-run router at 3001 and an owner-run subscription bridge at 8766); the edge's proxy admits none and a room cannot reach any; hostd dials the router at 3001 or the bridge at 8766 only after an approved endpoint card for that exact scheme, host and port, an enrolled key and a free declaration (Ollama's shipped row at 11434 is on this machine to the admission gate and needs none of them)",
+      "control": "only the vault's smokescreen admits a host private address, as three exact address-and-port flags (the host's Ollama at 11434, an owner-run router at 3001 and a second owner-run OpenAI-compatible server at 8766); the edge's proxy admits none and a room cannot reach any; hostd dials the router at 3001 or the server at 8766 only after an approved endpoint card for that exact scheme, host and port, an enrolled key and a free declaration (Ollama's shipped row at 11434 is on this machine to the admission gate and needs none of them)",
       "status": "interim",
       "owasp": ["LLM02"],
       "walls": ["tests/deploy/test_smokescreen.py::test_the_edges_proxy_is_open_to_public_hosts_and_has_no_private_exception"],
-      "note": "interim; not yet accepted by the maintainer: the proxy admits a port on the host, not a program. If FreeLLMAPI (3001) or the bridge (8766) is not running and another process of the owner's holds that port, the vault's call carries the router key and the prompt to that process. The bound: the owner's own machine, only hostd can reach it, nothing is sent until the owner approved that endpoint and enrolled the key, and the key is the router's own, never a provider's. Start the router before chatting, or forget the provider."
+      "note": "interim; not yet accepted by the maintainer: the proxy admits a port on the host, not a program. If FreeLLMAPI (3001) or the second server (8766) is not running and another process of the owner's holds that port, the vault's call carries the router key and the prompt to that process. The bound: the owner's own machine, only hostd can reach it, nothing is sent until the owner approved that endpoint and enrolled the key, and the key is the router's own, never a provider's. Start the router before chatting, or forget the provider."
     },
     {
       "id": "rt-57",

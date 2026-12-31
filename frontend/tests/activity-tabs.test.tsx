@@ -254,7 +254,7 @@ describe("Permissions", () => {
   describe("a model address the owner allowed", () => {
     const CUSTOM = { slug: "custom", name: "Custom OpenAI-compatible endpoint", group: "custom", base_url: "https://box.example:3001/v1", endpoint_source: "approved", has_key: true, state: "ready" };
     const SHIPPED = { slug: "anthropic", name: "Anthropic", group: "cloud", base_url: "https://api.anthropic.com", endpoint_source: "shipped", has_key: true, state: "ready" };
-    const UNSET = { slug: "bridge", name: "Subscription bridge", group: "custom", base_url: null, endpoint_source: null, has_key: false, state: "needs-endpoint" };
+    const UNSET = { slug: "freellmapi", name: "FreeLLMAPI (free models, one endpoint)", group: "custom", base_url: null, endpoint_source: null, has_key: false, state: "needs-endpoint" };
 
     it("is listed with the host its questions go to, and a shipped or unset address is not", async () => {
       serve({ providers: { providers: [CUSTOM, SHIPPED, UNSET] } });

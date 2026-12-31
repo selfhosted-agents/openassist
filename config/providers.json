@@ -44,7 +44,7 @@
         ]
       },
       "images": "claude-",
-      "why": "A user running Claude does so with THEIR own API key, as a first-class catalog provider: an owned HTTP client on the Messages wire. The key is the only way in: this product routes and stores no Claude.ai Free, Pro or Max credential. A bridge the owner runs over one is a `custom` endpoint (docs/decisions.md, decision 12)."
+      "why": "A user running Claude does so with THEIR own API key, as a first-class catalog provider: an owned HTTP client on the Messages wire. The key is the only way in: this product routes and stores no Claude.ai Free, Pro or Max credential."
     },
     {
       "slug": "openai",
@@ -112,28 +112,6 @@
         ]
       },
       "why": "A `custom` preset for FreeLLMAPI, a router the owner runs that fronts many providers' free tiers behind one OpenAI-compatible /v1, declared free. `base_url` is null and `on_machine` is false on purpose: the owner supplies the URL at enrolment and approves the host on a card, because a shipped host.docker.internal row would count as this machine wherever OPENASSIST_ON_MACHINE_HOSTS is unset (`tests/security/test_admission.py`)."
-    },
-    {
-      "slug": "bridge",
-      "name": "Subscription bridge (an endpoint you run)",
-      "group": "custom",
-      "kind": "api",
-      "wire": "openai-compat",
-      "base_url": null,
-      "on_machine": false,
-      "forwards": true,
-      "needs_key": true,
-      "env_key": null,
-      "think_control": {
-        "off": [
-          {"model": ".*", "send": {"reasoning_effort": "none"}}
-        ],
-        "levels": [
-          {"model": ".*", "send": {"low": {"reasoning_effort": "low"}, "medium": {"reasoning_effort": "medium"}, "high": {"reasoning_effort": "high"}}}
-        ]
-      },
-      "images": "claude-",
-      "why": "A `custom` preset for an OpenAI-compatible bridge the owner runs over their own Claude or ChatGPT subscription (docs/decisions.md, decision 12). The subscription credential stays in the bridge, which this product neither ships nor sees; here it is an endpoint with a URL, a key and a free declaration like FreeLLMAPI. Its prompts go to the provider, so `base_url` is null and `on_machine` is false: the owner supplies the URL at enrolment and approves the host on a card, and the vault's egress list must name the bridge's address and port (a port outside it is refused with a 407). Terms note: the provider's terms limit routing a consumer subscription through third-party apps, so this is the owner's risk and is never a default. Only the Claude models a bridge relays are sent images: one that drops an image is not trusted with it."
     }
   ]
 }

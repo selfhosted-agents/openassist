@@ -1,7 +1,7 @@
 """A caller that hangs up while hostd waits for the provider's first byte ends the call at once.
 
-A model answered nothing until it had finished (a bridge holds its reply while tools are offered), and Stop on the agent's side closed its connection to hostd, but hostd was
-inside `client.send` and only read the caller again when the provider answered: the call to the provider, and whatever the bridge ran for it, went on. The route now watches the
+A model answered nothing until it had finished (a gateway holds its reply while tools are offered), and Stop on the agent's side closed its connection to hostd, but hostd was
+inside `client.send` and only read the caller again when the provider answered: the call to the provider, and whatever the gateway ran for it, went on. The route now watches the
 caller while it waits, cancels the call to the provider and closes its connection when the caller is gone, and records the end.
 
 THE RESERVATION IS LEFT AT ITS ESTIMATE. The request had gone out, so the provider may bill it and nothing here knows what it did; the rule for a stream that was cut
@@ -34,7 +34,7 @@ SPAN = "0123456789abcdef0123456789abcdef"
 
 
 class Stalled:
-    """A provider that takes the request and answers nothing until it is cancelled, as a bridge that holds a reply does."""
+    """A provider that takes the request and answers nothing until it is cancelled, as a gateway that holds a reply does."""
 
     def __init__(self) -> None:
         self.started = asyncio.Event()

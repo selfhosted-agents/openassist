@@ -181,8 +181,8 @@ def test_only_search_files_has_its_pattern_made_recursive():
     assert held.coerced(calls) == calls
 
 
-def test_a_list_a_bridge_wrote_as_json_text_is_the_list_for_a_console_tool():
-    """A bridge can send `join`'s `tasks` as the JSON text of a list: it is read as the list, not refused."""
+def test_a_list_an_endpoint_wrote_as_json_text_is_the_list_for_a_console_tool():
+    """An endpoint can send `join`'s `tasks` as the JSON text of a list: it is read as the list, not refused."""
     from core.agent import toolbox
 
     ids = ["799230473c794eee8f5f3fd73d641de0", "86c280d06cf04f45886891dce7a89633"]
@@ -214,8 +214,8 @@ def test_a_search_called_as_if_it_were_a_plugins_tool_is_the_search():
     assert toolbox.typed_calls((plugin,)) == (plugin,), "a connector's own tool keeps its name"
 
 
-def test_a_bridges_doubled_prefix_is_the_offered_tool_it_names_and_never_one_not_offered():
-    """A bridge offers `mcp__shim__mcp__proxmox__x` and the model drops `shim__`; `mcp__mcp__proxmox__x` is `mcp__proxmox__x` when that tool is offered."""
+def test_an_endpoints_doubled_prefix_is_the_offered_tool_it_names_and_never_one_not_offered():
+    """An endpoint offers `mcp__shim__mcp__proxmox__x` and the model drops `shim__`; `mcp__mcp__proxmox__x` is `mcp__proxmox__x` when that tool is offered."""
     held = attached()
     (fixed, other, stays) = held.coerced((call("mcp__mcp__proxmox__pve_tasks", limit="3"), call("mcp__mcp__proxmox__gone"), call("mcp__mcp__time__now")))
     assert (fixed.name, fixed.arguments) == ("mcp__proxmox__pve_tasks", {"limit": 3})

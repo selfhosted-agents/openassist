@@ -62,7 +62,7 @@ export default function Welcome() {
   const [provider, setProvider] = useState("");
   const [key, setKey] = useState("");
   const [url, setUrl] = useState("");
-  /* An endpoint you run costs nothing per call: ticked for the subscription bridge (a plan already paid for), as Models' sheet starts it. */
+  /* Whether the endpoint you run is declared free of charge; it starts as Models' sheet starts it. */
   const [free, setFree] = useState(false);
   /* The provider whose new address this step put on a card: once it is approved and the provider answers, its models are listed without another press. */
   const waitedOn = useRef<string | null>(null);
@@ -175,8 +175,8 @@ export default function Welcome() {
     setUrl("");
     waitedOn.current = null;
     const p = rows.find((r) => r.slug === slug);
-    /* THE TICK STARTS AS THE OWNER LAST APPROVED IT, as Models' sheet does: an address granted as billing is not shown as free. With no grant, only the subscription bridge starts free. */
-    setFree(p?.granted ? Boolean(p.granted.free) : slug === "bridge");
+    /* THE TICK STARTS AS THE OWNER LAST APPROVED IT, as Models' sheet does: an address granted as billing is not shown as free, and one never granted starts unticked. */
+    setFree(Boolean(p?.granted?.free));
     if (p?.state === "ready") void listModels(p);
   };
   /* Something typed is something to enrol: a key, or a custom endpoint's address that is not the one it has, or the free tick moved off what its address was approved with (the address in

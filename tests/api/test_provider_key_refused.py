@@ -136,9 +136,8 @@ def test_a_listing_that_failed_for_another_reason_marks_nothing(client, monkeypa
 
 
 @pytest.mark.parametrize("hosts", ["localhost,127.0.0.1,::1,[::1]", ""])
-@pytest.mark.parametrize("slug,url", [("freellmapi", "http://localhost:3001/v1"), ("bridge", "http://127.0.0.1:8766/v1"),
-                                      ("freellmapi", ROUTER)])
-def test_a_router_or_bridge_is_never_on_this_machine_at_any_url(monkeypatch, hosts, slug, url):
+@pytest.mark.parametrize("slug,url", [("freellmapi", "http://localhost:3001/v1"), ("freellmapi", ROUTER)])
+def test_a_router_is_never_on_this_machine_at_any_url(monkeypatch, hosts, slug, url):
     monkeypatch.setenv("OPENASSIST_ON_MACHINE_HOSTS", hosts)
     assert admission.on_machine_here(slug, url) is False
 

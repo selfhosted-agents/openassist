@@ -39,7 +39,7 @@ Open first, then narrowed, accepted limits, closed, not built and not applicable
 | rt-69 | a message or a button press on a chat channel from anyone … | high | narrowed | `test_authority.py`, `test_service.py`, `test_pump.py`, `test_channels_api.py` |
 | rt-77 | a sealed space's conversation is moved out of its space by the … | high | narrowed | `test_episodic.py`, `test_space_scope.py` |
 | rt-36 | the console has a route out and its own scheduler calls leave … | medium | narrowed | `test_smokescreen.py` |
-| rt-56 | a squatter on a local router or bridge port | medium | narrowed | `test_smokescreen.py` |
+| rt-56 | a squatter on a local router or server port | medium | narrowed | `test_smokescreen.py` |
 | rt-65 | a note line that wears the owner's own label | medium | narrowed | `test_injection_grid_offline.py`, `policy (Go)`, `test_injection_grid_label.py`, `test_courier_posture.py`, `test_memory_door_policy.py` |
 | rt-66 | our fence, data banner and owner row are fixed spellings in open-source … | medium | narrowed | `test_fence_mark.py` |
 | esc-01 | a box reads a host or machine file it was never granted | critical | accepted limit | the limit is in the catalogue |

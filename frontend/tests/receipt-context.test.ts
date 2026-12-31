@@ -76,7 +76,7 @@ describe("a window nobody knew", () => {
 
 describe("the share is OpenAssist's own measure of the request", () => {
   it("reads the size the trigger read, never the provider's count, and says that count beside it as billed", async () => {
-    /* A bridge that summed its agent's steps counted 210,000 tokens for a request the trigger read as 140,000 (twice the estimate and a harness prompt): 100% was drawn while no pass ran. */
+    /* A gateway that summed its own agent's steps counted 210,000 tokens for a request the trigger read as 140,000 (twice the estimate and a harness prompt): 100% was drawn while no pass ran. */
     const rows = [call({ tokens_in: 205_000, cache_read: 5_000, timings: { context_window: 200_000, context_size: 140_000 } })];
     const facts = contextOf(rows);
     expect(facts).toEqual({ percent: 70, rebuilds: 0, misses: 0, billed: 210_000, tokens: 140_000 });

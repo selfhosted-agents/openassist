@@ -87,7 +87,7 @@ def health(conn: sqlite3.Connection | None) -> dict[str, dict]:
 
 #: `classify`'s reason for a call hostd refused because the sentinel could not be asked about the turn's capability.
 GUARD_DOWN = "the guard is down"
-#: A provider whose sign-in expired and could not be renewed (a hosted bridge answers it as a 500): ended on its own line, never fallen through.
+#: A provider whose sign-in expired and could not be renewed (a hosted gateway answers it as a 500): ended on its own line, never fallen through.
 SIGN_IN_EXPIRED = "sign-in expired"
 _EXPIRED = re.compile(r"(?:oauth|sign-?in|session|login|refresh token)\b[^.]{0,40}\b(?:expired|could not be refreshed)", re.IGNORECASE)
 

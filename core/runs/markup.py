@@ -4,7 +4,7 @@ Plain text rules, never a model's judgement; fenced blocks and code spans (found
 finds them) are left as written. Taken out: stray reasoning tags (a block opening its line goes whole; a tag
 named in a sentence stays); a transcript's role tags and chat-template tokens; steps or messages written out
 as text, kept in `Cleaned.steps`/`.results`/`.turns` for the `notice`; a cited number past `given` (`[n]`, `[Sources n, m]`, a range);
-a bridge's wrapper tag; and a bridge's repeated writes, moved to `Cleaned.restated` (`_once`, `_again`,
+a wrapper tag some endpoints add; and an endpoint's repeated writes, moved to `Cleaned.restated` (`_once`, `_again`,
 `_retried`, `_twice`). `for_display` applies the same rules to an older row and is idempotent. Never an error
 and never slow: an unreadable reply is kept, and every look-ahead is bounded (`_TRIES`, `_READ`,
 `_Scrub._closes_in_paragraph`). Tag families from Hermes Agent (MIT, `agent/think_scrubber.py`,
@@ -27,7 +27,7 @@ log = logging.getLogger(__name__)
 _REASONING = frozenset({"think", "thinking", "reason", "reasoning", "thought", "reasoning_scratchpad"})
 _CALLS = frozenset({"tool_call", "tool_calls", "toolcall", "function_call", "function_calls"})
 _RESULTS = frozenset({"tool_result", "tool_results", "tool_response", "function_results"})
-#: A bridge's wrapper around a structured reply: neither a step nor reasoning, so its tags go alone and its words are the answer.
+#: An endpoint's wrapper around a structured reply: neither a step nor reasoning, so its tags go alone and its words are the answer.
 _WRAPPERS = frozenset({"structuredoutput", "structured_output"})
 _NAMES = "|".join(sorted(_REASONING | _CALLS | _RESULTS | _WRAPPERS, key=len, reverse=True))
 #: A message the model wrote under a transcript's role: a tool's result or another speaker's words. Any other
@@ -113,9 +113,9 @@ TWICE_WORDS = 12
 ASKED_AGAIN = re.compile(r"\b(?:again|twice|thrice|repeat\w*|(?:two|three|four|five|\d+) times)\b", re.IGNORECASE)
 #: The most paragraphs that closing write is read as, so a reply of many short paragraphs is read a few times and not once per paragraph.
 TWICE_RUN = 32
-#: The model's answer to a bridge's retry (`_retried`): the longest aside that is a note about it.
+#: The model's answer to an endpoint's retry (`_retried`): the longest aside that is a note about it.
 RETRY_NOTE_CHARS = 300
-#: The bridge's nudge in a note (an aside, `_ASIDE`): its tool, the CLI's retry request, or "no previous
+#: The endpoint's nudge in a note (an aside, `_ASIDE`): its tool, the CLI's retry request, or "no previous
 #: response to retry". "valid tool call" counts only beside a retry, so a note about retrying keeps its words.
 _NUDGE = re.compile(
     r"\bStructuredOutput\b|structured-output-enforce|\bretr(?:y|ied|ying) the tool call\b"
@@ -432,7 +432,7 @@ def _twice(text: str) -> tuple[str, str]:
 
 
 def _retried(text: str) -> tuple[str, str]:
-    """`text` without the model's answer to a bridge's retry, and that answer; `(text, "")` when there was
+    """`text` without the model's answer to an endpoint's retry, and that answer; `(text, "")` when there was
     none. The note is a short aside past the first paragraph carrying `_NUDGE`; it goes with the second write
     it closes, the split whose sides are about as long (`AGAIN_SIZE`) and share words (`AGAIN_COVERS`,
     `AGAIN_NEW`). With no such split the note alone goes."""
@@ -463,7 +463,7 @@ def _retried(text: str) -> tuple[str, str]:
 
 
 def _is_note(paragraph: str) -> bool:
-    """Is `paragraph` the model's note to a bridge's retry: a short aside carrying the nudge's signature (`_NUDGE`)."""
+    """Is `paragraph` the model's note to an endpoint's retry: a short aside carrying the nudge's signature (`_NUDGE`)."""
     part = paragraph.strip()
     return 0 < len(part) <= RETRY_NOTE_CHARS and bool(_ASIDE.match(part) and _NUDGE.search(part))
 
@@ -606,7 +606,7 @@ class _Scrub:
         ends where the next message, call or result opens."""
         family, name, closing = _family(tag)
         if family == "wrapper":
-            return                                                   # a bridge's wrapper goes alone, wherever it stands
+            return                                                   # a wrapper goes alone, wherever it stands
         if self.state == _PROSE:
             if family == "thought":
                 if closing and name in named:

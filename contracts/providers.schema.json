@@ -62,7 +62,7 @@
           "type": "boolean"
         },
         "forwards": {
-          "description": "True for a router or a bridge: it answers on the owner's host but sends each prompt on to other providers' servers, so it is never counted as on this machine, whatever its URL.",
+          "description": "True for a router or a gateway: it answers on the owner's host but sends each prompt on to other providers' servers, so it is never counted as on this machine, whatever its URL.",
           "type": "boolean"
         },
         "needs_key": {
@@ -92,7 +92,7 @@
       }
     },
     "thinkControl": {
-      "$comment": "Each vendor's switch, as the shipped rows map it. Ollama: `reasoning_effort` `none` on /v1/chat/completions (docs.ollama.com/api/openai-compatibility). Anthropic Messages API: `thinking.type` `disabled`; a model that always thinks answers 400 to it, so its lowest `output_config.effort` is the nearest control, and a model that turns it off between tools takes `thinking.type` `between_tools`. OpenAI: `reasoning_effort`, whose values depend on the model; older chat models refuse the field, so their rule sends nothing (developers.openai.com/api/docs/guides/reasoning). Anthropic's `output_config.effort` takes a level on the models whose rule maps it; a model that takes only `thinking.budget_tokens` is left unmapped, because that mode refuses the `temperature` these calls send. The `custom`, `bridge` and `freellmapi` rows send the OpenAI-compatible `reasoning_effort`; a server that refuses it is asked again without it, once.",
+      "$comment": "Each vendor's switch, as the shipped rows map it. Ollama: `reasoning_effort` `none` on /v1/chat/completions (docs.ollama.com/api/openai-compatibility). Anthropic Messages API: `thinking.type` `disabled`; a model that always thinks answers 400 to it, so its lowest `output_config.effort` is the nearest control, and a model that turns it off between tools takes `thinking.type` `between_tools`. OpenAI: `reasoning_effort`, whose values depend on the model; older chat models refuse the field, so their rule sends nothing (developers.openai.com/api/docs/guides/reasoning). Anthropic's `output_config.effort` takes a level on the models whose rule maps it; a model that takes only `thinking.budget_tokens` is left unmapped, because that mode refuses the `temperature` these calls send. The `custom` and `freellmapi` rows send the OpenAI-compatible `reasoning_effort`; a server that refuses it is asked again without it, once.",
       "type": "object",
       "required": ["off"],
       "additionalProperties": false,

@@ -4,7 +4,7 @@
  * has no misses to count. A call whose provider sent no usage (`usageMissing`) is not a call that read nothing: it is left out of every count of the provider's.
  *
  * THE SHARE IS OPENASSIST'S OWN MEASURE OF THE REQUEST (`timings.context_size`), the number its compaction trigger reads, so the line and the trigger never disagree. The provider's count
- * of the same call is what it billed, said beside it when it differs (`billedWord`): a bridge that adds its agent's steps can count several times the tokens of one request, and the
+ * of the same call is what it billed, said beside it when it differs (`billedWord`): a gateway that adds its own agent's steps can count several times the tokens of one request, and the
  * share drawn from that read 100% while no pass ran. A row that filed no measure (a server before the field) is read by the provider's count, as before.
  */
 type Row = {

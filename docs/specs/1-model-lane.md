@@ -43,14 +43,13 @@ provider's own SDK, so a provider move is a catalog row and never a framework mi
 
 **The seam is credential-agnostic.** The rule is that a deployment reaches its provider through the relationship the owner
 set up and nowhere else (`docs/decisions.md`, decision 12): any OpenAI-compatible endpoint the owner runs may serve inference —
-a local model, a metered API key, a router over free tiers, or a bridge over the owner's own subscription (the credential stays
-in the bridge, which this product does not ship or see; the provider's terms are the owner's risk). A metered key still pays the daily ceiling
+a local model, a metered API key, or a router over free tiers. A metered key still pays the daily ceiling
 (`assert_model_is_priced`, `core/security/admission.py`); an endpoint the owner declared free records its
 tokens at $0 marginal instead, and its own usage cap is not tracked here.
 A model server the owner runs on the host is reachable from hostd only at `host.docker.internal:11434` (Ollama) or
-`:3001` (an OpenAI-compatible router) or `:8766` (a local bridge): the vault's
+`:3001` (an OpenAI-compatible router) or `:8766` (a second local OpenAI-compatible server): the vault's
 egress proxy admits exactly those three, each by address and port (`docker-compose.yml`), so a server on another port is refused with a 407 until the owner adds its address there. The shipped Ollama row is
-on this machine to the admission gate and needs no card, key or free declaration; a router at `:3001` or a bridge at `:8766` is not, so its
+on this machine to the admission gate and needs no card, key or free declaration; a router at `:3001` or a second server at `:8766` is not, so its
 provider row still needs an approved endpoint card, a key and the free declaration.
 
 **A lane this product does not own is a whole-turn provider row, never a tool inside another model's loop**; what is
@@ -73,7 +72,7 @@ pinned context block re-sent every turn.
 
 ## Known gaps
 
-- Through an OpenAI-compatible bridge that does not stream when tools are offered, an answer arrives as one chunk.
+- Through an OpenAI-compatible endpoint that does not stream when tools are offered, an answer arrives as one chunk.
 - An endpoint the owner declares free records its tokens at $0; its own usage cap is not tracked here.
 
 ## How to prove it works

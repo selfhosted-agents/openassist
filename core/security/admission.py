@@ -132,7 +132,7 @@ def catalog() -> tuple[dict, ...]:
                 f"repeated or of the wrong shape (contracts/providers.schema.json says what a row holds). "
                 f"No provider is admitted while it does.")
         seen.add(row["slug"])
-    return tuple(rows)
+    return (*rows, *_saved_under_retired_slugs(rows))
 
 
 def _row_problem(row: dict) -> str | None:
@@ -260,6 +260,28 @@ def providers_at_host(url: str) -> list[str]:
         return []
 
 
+#: A slug an earlier build shipped as a row of its own and the catalog no longer lists, mapped to the row it became. Everything an install
+#: saved is keyed by the slug (the approved address and its free declaration in `hoststore`, the key in the vault, the models a role names), so an
+#: install that saved an endpoint under one keeps it working untouched: `_saved_under_retired_slugs` lists it as a copy of that row. An install
+#: that saved none never sees the slug, and nothing here moves a key or an approval.
+RETIRED_SLUGS = {"bridge": "custom"}
+
+
+def _saved_under_retired_slugs(rows: list[dict]) -> tuple[dict, ...]:
+    """The rows of `RETIRED_SLUGS` this install has an approved endpoint for, each the row it became under its old slug and a name that says
+    it was saved earlier. An unreadable store lists none: nothing is admitted from a rail that cannot be read."""
+    named = {row["slug"]: row for row in rows}
+    wanted = {old: named[new] for old, new in RETIRED_SLUGS.items() if old not in named and new in named}
+    if not wanted:
+        return ()
+    try:
+        saved = {row.get("slug") for row in hoststore.endpoints()}
+    except (hoststore.StoreError, OSError):
+        return ()
+    # `forwards` stays on: what was saved under these slugs sends each prompt on to other providers, so it is never counted as this machine.
+    return tuple({**row, "slug": old, "name": f"{row.get('name', old)} (saved earlier)", "forwards": True} for old, row in wanted.items() if old in saved)
+
+
 def provider(slug: str) -> dict | None:
     """One catalog row, or None. `None` is an answer here, not an error — the caller above
     turns it into the refusal, so the message can say what was asked for."""
@@ -341,7 +363,7 @@ def model_on_machine_here(slug: str, model: str | None, endpoint: str | None, ro
 
 def on_machine_here(slug: str, endpoint: str | None, row: dict | None = None) -> bool:
     """Whether this call stays on this machine: a loopback host, or the exact host AND port
-    an `on_machine: true` catalog row ships with. A row that `forwards` (a router or a bridge) is
+    an `on_machine: true` catalog row ships with. A row that `forwards` (a router or a gateway) is
     never on this machine, whatever its URL says.
 
     Host and port, not host alone: the owner's router answers on `host.docker.internal` too, on
