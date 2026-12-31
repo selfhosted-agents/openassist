@@ -12,12 +12,23 @@ from dataclasses import dataclass, field
 from core.memory.domain import claimedit
 from core.util.plural import plural
 
-__all__ = ["Edit", "BY_HAND_SOURCE", "by_of", "parse", "sentence", "run_sentence"]
+__all__ = ["Edit", "BY_HAND_SOURCE", "IDLE_SOURCE", "IDLE_TASK", "run_by", "by_of", "parse", "sentence", "run_sentence"]
 
 #: The `runs.source` of a memory upkeep run the owner started by hand (Run now, `openassist memory curate`, Tidy memory now): Changes names
 #: it theirs, not the overnight run's. Not one of `core.runs.states.HUMAN_SOURCES`: it is no turn, so nothing that counts a person's tasks
 #: or lets one be critiqued should count it.
 BY_HAND_SOURCE = "manual"
+#: The `runs.source` of the upkeep run the scheduler's gap step makes when a chat has gone quiet (`core.jobs.builtin.flush_idle`): it is the daytime, after-a-chat extraction, not the overnight tidy-up. Changes names it so.
+IDLE_SOURCE = "idle"
+#: The task that run is filed under: what the runs of before the source was written carry, so they read the same.
+IDLE_TASK = "extract an idle conversation's facts into today's note"
+
+
+def run_by(source: str | None, task: str | None) -> str:
+    """Who a memory upkeep run's row is credited to: `you` for a run started by hand, `idle` for one made after a chat went quiet, `curator` for the overnight one."""
+    if source == BY_HAND_SOURCE:
+        return "you"
+    return "idle" if source == IDLE_SOURCE or task == IDLE_TASK else "curator"
 
 #: `- text — source`, a live claim line.
 _CLAIM = re.compile(r"^- (?P<text>.+?) — (?P<source>.*?)\s*$")
@@ -73,7 +84,7 @@ def parse(diff: str | None, *, pending: bool = False) -> Edit:
 
 
 def by_of(actor: str) -> str:
-    """Who made a write: `you`, `curator`, `assistant` or `system`."""
+    """Who made a write: `you`, `curator`, `assistant` or `system`. (A run's row can also be `idle`: `run_by`.)"""
     if actor.startswith("owner"):
         return "you"
     if actor.startswith("curation"):

@@ -17,10 +17,10 @@ CLAIM_IN_QUOTE_AT = 0.6
 _STOPWORDS = frozenset([
     "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have", "in", "is",
     "it", "its", "of", "on", "or", "that", "the", "to", "was", "were", "with"])
-#: Words a third-person rewrite adds ("my NAS" -> "the owner's NAS"); not counted against a claim.
+#: Words a third-person or second-person rewrite adds ("my NAS" -> "the owner's NAS", "your NAS"); not counted against a claim.
 _REWRITE_WORDS = frozenset([
     "owner", "owners", "their", "theirs", "they", "them", "he", "him", "his", "she", "her",
-    "hers", "user", "person"])
+    "hers", "user", "person", "you", "your", "yours", "yourself"])
 _WS = re.compile(r"\s+")
 _WORD = re.compile(r"[A-Za-z0-9]+")
 #: The letter an apostrophe leaves behind: Dana's, isn't, I'm, he'd.
@@ -70,10 +70,19 @@ def words(text: str) -> set[str]:
     return _tokens(text)
 
 
+#: The owner told in any person: "The owner is allergic ..." and "You are allergic ..." are one fact when two claims are compared (`containment`), so a note stored in one person is not written again in the other. The stored text is never rewritten.
+_OWNER_FORMS = frozenset(["owner", "owners", "you", "your", "yours", "yourself"])
+
+
+def _compared(text: str) -> set[str]:
+    """`_tokens(text)` with every form of the owner as one word."""
+    return {"owner" if w in _OWNER_FORMS else w for w in _tokens(text)}
+
+
 def containment(new: str, existing: str) -> float:
-    """How much of `new` `existing` already says, 0..1 — "does this add anything"."""
-    wanted = _tokens(new)
-    return len(wanted & _tokens(existing)) / len(wanted) if wanted else 0.0
+    """How much of `new` `existing` already says, 0..1 — "does this add anything". The owner told in the second or the third person is the same word (`_OWNER_FORMS`)."""
+    wanted = _compared(new)
+    return len(wanted & _compared(existing)) / len(wanted) if wanted else 0.0
 
 
 def _same_word(a: str, b: str) -> bool:

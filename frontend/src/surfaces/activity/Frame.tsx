@@ -41,7 +41,7 @@ function StatusLine() {
       <p className="m-0 flex flex-wrap gap-x-4.5 gap-y-1 text-body text-fg-dim">
         <Figure n={s.waiting === null ? null : count(s.waiting)} label={STATUS.waiting} />
         <Figure n={s.calls === null ? null : `${count(s.calls)}${s.callsMore ? "+" : ""}`} label={s.calls === 1 && !s.callsMore ? STATUS.call : STATUS.calls} hint={STATUS.callsHint} />
-        <Figure n={s.refused === null ? null : count(s.refused)} label={STATUS.refused} />
+        <Figure n={s.refused === null ? null : `${count(s.refused)}${s.refusedMore ? "+" : ""}`} label={STATUS.refused} />
         <Figure n={s.spent === null ? null : spentWord(s.spent)} label={STATUS.spent} />
       </p>
     </section>

@@ -37,6 +37,20 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   "<fact>. Please remember that." are kept at once, and "Nothing was saved to memory in this turn." shows without a reload.
   A file name with no folder in front is told to the model, not shown to you as "Choose folders".
 
+### Fixed
+- A new install no longer keeps time in UTC. The installer writes this machine's time zone to `.env` as `OPENASSIST_TZ` (it
+  never fails the install when the zone cannot be read), the console and the agent receive it, and the first-run steps save
+  this browser's zone when none is chosen and say so in one line. A task made in chat shows its zone.
+- The Memory search warning in Health and `openassist doctor` clears once a pass works, instead of staying for ever. A pass
+  that cannot start (right after a start or a restore) is retried once before anyone is told, its message no longer carries
+  raw JSON, and the warning's fix opens Settings › Models with Memory search unfolded.
+- `create_standing_task` files "Daily Summary" as `daily_summary`, as New task does, and refuses only a name with no letter or
+  digit. A refusal made before the safety check counts under Activity › Refused and in its "N refused" total.
+- Memory › Changes names facts kept after a chat went quiet "after your chat", not "the overnight tidy-up", and the extractor
+  writes facts to you ("You are allergic to penicillin"). Facts kept earlier stay as they were written.
+- A task made from a sentence is no longer named half-way through a clause ("give me a two line summary of what"), and a
+  chat's preview keeps the underscores in a task's name.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added

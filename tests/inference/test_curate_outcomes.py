@@ -233,8 +233,8 @@ def test_an_extraction_that_raises_still_curates_the_day_and_keeps_its_decisions
                      "quote": "my flight is at 6am Thursday", "message": "M1"},
                     {"claim": "The owner moved to Springfield", "quote": "I moved to Springfield",
                      "message": "M2"}]},
-        {"promote": [{"from": "D1", "claim": "The owner's flight is at 6am Thursday",
-                      "quote": "The owner's flight is at 6am Thursday"}], "supersede": []}))
+        {"promote": [{"from": "D1", "claim": "Your flight is at 6am Thursday",
+                      "quote": "Your flight is at 6am Thursday"}], "supersede": []}))
     real_append = folder.append_claim
     calls = {"n": 0}
 
@@ -251,8 +251,8 @@ def test_an_extraction_that_raises_still_curates_the_day_and_keeps_its_decisions
     rows = [tuple(r) for r in mem.execute(
         "SELECT claim, decision FROM memory_decisions WHERE trace_id = ? ORDER BY seq",
         (outcome.trace_id,))]
-    assert ("The owner's flight is at 6am Thursday", "extracted") in rows
-    assert ("The owner's flight is at 6am Thursday", "promoted") in rows, \
+    assert ("Your flight is at 6am Thursday", "extracted") in rows
+    assert ("Your flight is at 6am Thursday", "promoted") in rows, \
         "curation did not run after extraction failed"
 
 
@@ -444,13 +444,13 @@ def test_extraction_drops_a_claim_that_says_more_than_its_quote(mem):
     assert not folder.claims(folder.daily_path(DAY))
 
 
-def test_extraction_keeps_a_faithful_third_person_rewrite(mem):
+def test_extraction_keeps_a_faithful_rewrite_told_to_the_owner(mem):
     _say(mem, DAY, "s1", "user", "my NAS is called wrenlow, IP 10.123.0.40")
     model = Scripted({"claims": [{"claim": "The owner's NAS is called wrenlow, IP 10.123.0.40",
                                   "quote": "my NAS is called wrenlow, IP 10.123.0.40",
                                   "message": "M1"}]})
     done = extract_mod.extract(mem, day=DAY, trace_id="e1", asker=scripted_asker(model))
-    assert done.extracted == ["The owner's NAS is called wrenlow, IP 10.123.0.40"]
+    assert done.extracted == ["Your NAS is called wrenlow, IP 10.123.0.40"]
 
 
 def test_curation_drops_a_promotion_that_says_more_than_its_quote(mem):
@@ -477,7 +477,7 @@ def test_a_claim_forgotten_the_same_day_is_neither_extracted_nor_promoted_again(
     model = Scripted({"claims": [{"claim": "The owner's NAS is at 10.123.0.40",
                                   "quote": "the NAS is at 10.123.0.40", "message": "M1"}]})
     done = extract_mod.extract(mem, day=DAY, trace_id="e1", asker=scripted_asker(model))
-    assert done.decisions == [{"claim": "The owner's NAS is at 10.123.0.40",
+    assert done.decisions == [{"claim": "Your NAS is at 10.123.0.40",
                                "decision": "dropped-struck", "audit_id": ""}]
     assert not [c for c in folder.claims(folder.daily_path(DAY)) if not c.struck]
 

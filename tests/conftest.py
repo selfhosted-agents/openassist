@@ -228,6 +228,16 @@ def _the_vault_audit_forgets_the_last_tests_trails():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _no_embedding_retry_outlives_its_test(monkeypatch):
+    """A failed embedding pass arms one retry on a timer (`core.jobs.embed`); none may fire in another test's data dir, and the flags that say it is armed are per test."""
+    from core.jobs import embed
+
+    monkeypatch.setattr(embed, "_later", lambda seconds, work: None)
+    monkeypatch.setattr(embed, "_retried", False)
+    monkeypatch.setattr(embed, "_fired", False)
+
+
 @pytest.fixture(scope="session")
 def _suite_data_dir(tmp_path_factory):
     """One scratch data dir for the whole session — the configuration verified green."""

@@ -84,8 +84,9 @@ _OFF = {"files_not_whole": "a file of it is missing or not whole", "spec_refused
         "reload_pending": "it waits for the safety check to reload"}
 
 
-def _check(id_: str, name: str, state: str, sentence: str, fix: str = "") -> dict:
-    return {"id": id_, "name": name, "state": state, "sentence": sentence, **({"fix": fix} if fix and state != OK else {})}
+def _check(id_: str, name: str, state: str, sentence: str, fix: str = "", to: str = "") -> dict:
+    """A row. `to` is where the Health page opens the fix, an address in the app (`/models#memory-search`); the CLI prints `fix` alone."""
+    return {"id": id_, "name": name, "state": state, "sentence": sentence, **({"fix": fix, **({"to": to} if to else {})} if fix and state != OK else {})}
 
 
 def _read(id_: str, name: str, read) -> list[dict]:
@@ -178,7 +179,7 @@ def embedder_check(e: dict) -> dict:
     if e.get("present") is False:
         return _check("embedder", name, FAIL, f"{model} is not on this machine's Ollama", f"ollama pull {model}")
     if e.get("last_error"):
-        return _check("embedder", name, WARN, f"its last pass failed: {e['last_error']['reason']}", "Settings › Models › Memory search")
+        return _check("embedder", name, WARN, f"its last pass failed: {e['last_error']['reason']}", "Settings › Models › Memory search", "/models#memory-search")
     if e.get("present") is None:
         return _check("embedder", name, UNKNOWN, f"whether {model} is on this machine is not known until its models are listed",
                       "open Settings › Models, which lists them")
@@ -255,7 +256,7 @@ def _model_checks(request: Request) -> list[dict]:
 
 @guarded.get("/health/checks")
 def health_checks(request: Request) -> dict:
-    """One row per thing the owner relies on: `{id, name, state, sentence, fix?}`, each from its own live source.
+    """One row per thing the owner relies on: `{id, name, state, sentence, fix?, to?}`, each from its own live source.
     A source that cannot be asked is an `unknown` row, never an `ok` one. `openassist doctor` prints these."""
     with contextlib.closing(_conn(request)) as c:
         clock = liveness_mod.state(c)
