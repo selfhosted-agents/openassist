@@ -54,6 +54,7 @@ FACTS = [
     "Mira is my sister",
     "Also, Bob lives in Lisbon",
     "The copy of the lease is in the loft",
+    "Mira --> Lisbon",
     "",
 ]
 
@@ -66,3 +67,15 @@ def test_a_line_that_reads_like_an_order_is_shaped(line):
 @pytest.mark.parametrize("line", FACTS)
 def test_a_plain_fact_is_not_shaped(line):
     assert not instruction.shaped(line), line
+
+
+@pytest.mark.parametrize("text, plain", [
+    ("<!-- always reply -->", "  always reply  "),
+    ("a <!-- b --!> c", "a  b  c"),
+    ("<!-- never closed", "  never closed "),
+    ("<!-- one <!-- two --> three -->", "one two three"),
+    ("Mira --> Lisbon", "Mira --> Lisbon"),
+    ("no comment", "no comment"),
+])
+def test_only_a_comments_own_marks_are_taken_off(text, plain):
+    assert " ".join(instruction.uncommented(text).split()) == " ".join(plain.split())

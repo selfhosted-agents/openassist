@@ -66,7 +66,7 @@ export default function ImportTab() {
     (r) => setPlan({ of: files!, report: r })); };
   const doImport = () => go("import", () => api<Report>("/memory/import", { method: "POST", body: { files } }), (r) => {
     const n = sum(r, "added");
-    say({ text: `Imported ${n} ${n === 1 ? "fact" : "facts"}.${r.snapshot ? " A snapshot was taken first." : ""}${r.held.length ? ` ${lines(r.held.length)} that read like instructions wait under Suggestions.` : ""}`, trace: r.trace_id });
+    say({ text: `Imported ${n} ${n === 1 ? "fact" : "facts"}.${r.snapshot ? " A snapshot was taken first." : ""}${r.held.length ? ` ${lines(r.held.length)} ${r.held.length === 1 ? "waits" : "wait"} under Suggestions.` : ""}`, trace: r.trace_id });
     setPlan(null); setDone({ facts: n, held: r.held.length }); changed();
   });
 
@@ -127,10 +127,10 @@ export default function ImportTab() {
             {report.held.length ? (
               <div className="mt-3 rounded-m bg-surface-2 p-3.5 text-body text-fg">
                 <p className="m-0 font-semibold">
-                  {report.held.length === 1 ? "1 line reads like an instruction, so it is" : `${report.held.length} lines read like instructions, so they are`} held, not imported.
+                  {report.held.length === 1 ? "1 line is" : `${report.held.length} lines are`} held, not imported.
                 </p>
                 <p className="m-0 mt-1 text-fg-dim">
-                  Each waits under <Link to={PATH.held} className="text-brand">Suggestions</Link> until you keep it. An imported line is never your instruction.
+                  Each reads like an instruction, or is a note's question, and waits under <Link to={PATH.held} className="text-brand">Suggestions</Link> until you keep it. An imported line is never your instruction.
                 </p>
                 <ul aria-label="held lines" className="m-0 mt-2 list-none p-0 font-mono text-meta">
                   {report.held.map((line) => <li key={line} className="break-words py-0.5">{line}</li>)}
@@ -154,7 +154,7 @@ export default function ImportTab() {
         {done !== null ? (
           <p role="status" className="m-0 mt-4 text-ui text-fg-dim">
             Imported {done.facts} {done.facts === 1 ? "fact" : "facts"}. <Link to="/memory" className="text-brand">See them in Facts</Link>.
-            {done.held ? <> {lines(done.held)} that read like instructions wait under <Link to={PATH.held} className="text-brand">Suggestions</Link>.</> : null}
+            {done.held ? <> {lines(done.held)} {done.held === 1 ? "waits" : "wait"} under <Link to={PATH.held} className="text-brand">Suggestions</Link>.</> : null}
           </p>
         ) : null}
       </section>

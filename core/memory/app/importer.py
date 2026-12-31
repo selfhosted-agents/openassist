@@ -6,12 +6,12 @@ The folder is data. It may hold `MEMORY.md`, `memory/YYYY-MM-DD.md`, `memory/are
 
 Refused whole before any write (`ImportRefused`, every reason named): no `MEMORY.md`; too many or too large
 notes; a head over `head_bytes`; any line shaped like a secret or an ID number (named `file:line`, never the
-line). A line shaped like an order (`domain.instruction`) is held, not written: `pending.IMPORT_KIND`.
+line). A line shaped like an order (`domain.instruction`) is held (`pending.IMPORT_KIND`). A new note keeps only
+structural frontmatter; the rest of its words become `[imported]` claims.
 
 Additive only: a standing claim is left, a restatement is added beside it as `- ⚠ <claim>`, anything else
-appended; nothing is struck or rewritten. Claims are labelled `[imported]` unless already weaker. A snapshot is
-taken first and every write is `owner:import <snapshot>` under one trace, so revert or restore undoes it.
-`apply=False` plans and touches nothing.
+appended; nothing is struck or rewritten. Claims are labelled `[imported]` unless already weaker. A snapshot is taken
+first and every write is `owner:import <snapshot>` under one trace, so revert or restore undoes it. `apply=False` plans only.
 """
 
 from __future__ import annotations
@@ -51,12 +51,18 @@ LAYERS = ("head", "areas", "people", "days")
 _NOTE_NAME = re.compile(r"[^/\\]+\.md\Z", re.IGNORECASE)
 #: What an area or person note may be called: its name is printed in the registry every turn reads.
 _SLUG_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\.md\Z")
-#: Every line separator Python and an editor may show as a break (an HTML comment's marks go too; its words stay, as plain lines).
+#: Every line separator Python and an editor may show as a break.
 _LINE_BREAKS = re.compile(r"\r\n|[\r\v\f\x1c-\x1e\x85\u2028\u2029]")
 _HEADING = re.compile(r"#{1,6}\s+\S")
-_BULLET = re.compile(r"(?:[*+>]|\d+[.)])\s+")
-_KEY_VALUE = re.compile(r"[\w -]+:\s*(.*)\Z")
-
+_HEADING_MARK = re.compile(r"\A#{1,6}\s+")
+_FENCE = re.compile(r"`{3,}|~{3,}")
+_BULLET = re.compile(r"\A(?:[*+>]|\d+[.)])\s+")
+#: The frontmatter keys a new note keeps, and only when their value has the shape the registry and search expect.
+_STRUCTURAL = ("as_of", "volatility", "aliases", "tags")
+_AS_OF = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
+_WORD = re.compile(r"[a-z]{1,12}\Z")
+_TAG = re.compile(r"\w[\w'. -]{0,29}\Z")
+_SEQ_ITEM = re.compile(r"[ \t]*-[ \t]+(.*)\Z")
 #: ID numbers a note has no business holding: government ID shapes, card numbers, nine-plus digits.
 _ID_SHAPES = (
     re.compile(r"\b\d{3}[- ]\d{2}[- ]\d{4}\b"),
@@ -136,7 +142,7 @@ class _Plan:
 
 def _normalized(text: str) -> str:
     """The note's text with every line separator a newline and no HTML comment marks, so each line is read once, as an editor shows it."""
-    return instruction.COMMENT_MARKS.sub("", _LINE_BREAKS.sub("\n", text))
+    return instruction.uncommented(_LINE_BREAKS.sub("\n", text))
 
 
 def _layer_of(rel: str) -> str | None:
@@ -211,26 +217,71 @@ def _fact(text: str) -> str:
     return " ".join((text or "").split()).replace("—", "-")
 
 
+def _group_value(lines: list[tuple[int, str]]) -> tuple[str, list[str]]:
+    """`(key, values)` of one frontmatter key: its inline value, or the items of its block sequence."""
+    head = lines[0][1]
+    key, _, value = head.partition(":")
+    items = [m.group(1) for _, ln in lines[1:] if (m := _SEQ_ITEM.match(ln))]
+    inline = [v for v in re.split(r",", value.strip().strip("[]")) if v.strip()] if value.strip() else []
+    return key.strip().lower(), [v.strip().strip("\"'") for v in (inline or items)]
+
+
+def _structural_ok(key: str, values: list[str]) -> bool:
+    """Is a key's value the shape the registry or search reads, and no sentence? (`as_of` a date, `volatility` a word, a tag a few words)"""
+    if not values:
+        return False
+    if key == "as_of":
+        return len(values) == 1 and bool(_AS_OF.match(values[0]))
+    if key == "volatility":
+        return len(values) == 1 and bool(_WORD.match(values[0].lower()))
+    return all(_TAG.match(v) and not instruction.shaped(v) for v in values)
+
+
+def _is_its_name(note: _Note, title: str) -> bool:
+    """Does `title` only say the note's file name (`Money` for `money.md`)? Then leaving it out loses nothing."""
+    stem = note.rel.rsplit("/", 1)[-1][:-3].replace("-", " ").casefold()
+    return title.strip().strip("\"'").replace("-", " ").casefold() == stem
+
+
+def _frontmatter(note: _Note, block: str, plan: _Plan, report: ImportReport) -> str:
+    """A new note's frontmatter cut to its structural keys; `question` is held, every other key is listed as left out.
+
+    Nothing else may stay: the head carries the block whole and the registry prints a title and a question every turn."""
+    groups: list[list[tuple[int, str]]] = []
+    for number, line in enumerate(block.split("\n"), start=1):
+        if not line.strip() or line.strip() == "---":
+            continue
+        if groups and _SEQ_ITEM.match(line) and not groups[-1][0][1].partition(":")[2].strip():
+            groups[-1].append((number, line))
+        else:
+            groups.append([(number, line)])
+    kept: list[str] = []
+    for group in groups:
+        number = group[0][0]
+        key, values = _group_value(group) if ":" in group[0][1] else ("line", [])
+        if key == "question" and values:
+            plan.held.append((number, _fact(f"question: {', '.join(values)}"), lineage_mod.IMPORTED))
+        elif key in _STRUCTURAL and _structural_ok(key, values):
+            kept += [ln for _, ln in group]
+        elif not (key == "title" and _is_its_name(note, ", ".join(values))):
+            report.skipped.append(f"{note.rel}:{number} {key}")
+    return f"---\n{chr(10).join(kept)}\n---\n" if kept else ""
+
+
 def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportReport) -> _Plan:
     """The decisions for one note against what `live` (its current text, "" when absent) holds.
 
-    A new note keeps only its frontmatter and headings as the folder wrote them: every other line becomes a claim
-    tagged `[imported]`, so nothing imported rides a turn unlabelled. A line (or a claim's source) that reads like an
-    order is held instead; the text of a note that already stands is not imported, only its claims."""
+    A new note keeps the folder's own words nowhere but in claims tagged `[imported]`: its frontmatter is cut to the
+    structural keys (`question` is held), a title heading is left out (the registry names the note by its file name), the
+    other headings and every other line with words become claims, and a code fence's marks are dropped. A claim, or its
+    source, that reads like an order is held. The text of a note that already stands is not imported, only its claims."""
     block, body = sw.split_frontmatter(note.text)
     standing = [(c.text, c.line_no) for c in folder.claims(note.rel, live) if not c.struck]
     plan = _Plan(note.rel, note.layer, "", block)
     fresh = not live.strip()        # the registry reads a new note's frontmatter, and every turn its head
     keep: list[str] = []
     if fresh:
-        kept = []
-        for number, line in enumerate(block.split("\n"), start=1):
-            value = _KEY_VALUE.match(line)
-            if instruction.shaped(line) or (value and instruction.shaped(value.group(1))):
-                plan.held.append((number, _fact(line), lineage_mod.IMPORTED))
-            else:
-                kept.append(line)
-        plan.block = "\n".join(kept)
+        plan.block = _frontmatter(note, block, plan, report)
     default = f"export {note.rel}, {today}"
     first = block.count("\n") + 1
     for number, line in enumerate(body.split("\n"), start=first):
@@ -243,14 +294,22 @@ def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportRepor
             claim_text, source = found[0].text, found[0].source
         elif bare.startswith("- ") and len(bare) > 2:
             claim_text, source = bare[2:], default
-        elif fresh and re.search(r"\w", bare) and not _HEADING.match(bare):
-            claim_text, source = _BULLET.sub("", bare, count=1), default
-        else:
-            if fresh and instruction.shaped(bare):          # a heading
-                plan.held.append((number, _fact(bare), lineage_mod.IMPORTED))
-            else:
-                keep.append(line)
+        elif not fresh or _FENCE.match(bare):
             continue
+        elif not re.search(r"\w", bare):
+            keep.append(line)                   # blank, a rule, a symbol: no words to carry
+            continue
+        elif _HEADING.match(bare):
+            if bare == "## Claims" or (note.layer == "head" and bare == folder.MEMORY_HEADING):
+                keep.append(line)               # a heading this product writes itself
+                continue
+            if bare.startswith("# ") and note.layer != "head":
+                if not _is_its_name(note, bare[2:]):
+                    report.skipped.append(f"{note.rel}:{number} title")
+                continue
+            claim_text, source = _HEADING_MARK.sub("", bare, count=1), default
+        else:
+            claim_text, source = _BULLET.sub("", bare, count=1), default
         fact = _fact(claim_text)
         said = lineage_mod.bare(source)
         whole = _fact(f"{fact} — {said}")       # a held line whose source is the order is kept whole
