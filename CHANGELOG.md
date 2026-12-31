@@ -15,8 +15,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   about both once, at install. CI runs it under Git Bash on a hosted Windows runner (`install-windows.yml`).
 
 ### Changed
-- The Subscription bridge model row is now called CLI bridge, and the FAQ says to run one on the vendor's API key: a
-  subscription plan's sign-in behind a bridge is governed by the provider's terms, which change.
+- The Subscription bridge model row is now called CLI bridge. It is for trying OpenAssist on your own plan; with an API
+  key, pick Anthropic or OpenAI directly. A plan's sign-in behind a bridge is governed by the provider's terms, which
+  change.
 
 ## [0.2.1] - 2026-12-31
 
