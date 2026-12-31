@@ -5,7 +5,7 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 import type { Approval } from "../lib/approvaltypes";
-import { CONTINUES_WORDS, useBoxSeen } from "../lib/boxseen";
+import { CONTINUES_WORDS, COVERED_WORDS, useBoxSeen } from "../lib/boxseen";
 import { pieces } from "../lib/visible";
 import { clock } from "../ui/clock";
 import { Icon } from "../ui/Icon";
@@ -165,7 +165,7 @@ export function MailSection({ row, mail, flat, busy, keys, onKey, decide, edit, 
   /** The password field, while a tap that asks for it is open: it stands where the verbs were, so the card has one Allow. */
   asking?: ReactNode;
   /** The body's box, measured by the card (`useBoxSeen`); `approvable` is false until the end of a body longer than its box has been reached. */
-  box: { ref: RefObject<HTMLElement | null>; overflows: boolean; cover: RefObject<HTMLElement | null> }; approvable: boolean; whyNot?: string;
+  box: { ref: RefObject<HTMLElement | null>; overflows: boolean; covered?: boolean; cover: RefObject<HTMLElement | null> }; approvable: boolean; whyNot?: string;
   onKey: (e: KeyboardEvent<HTMLElement>) => void;
   decide: (verb: "once" | "deny", amended?: Record<string, unknown>) => void;
   edit: Edit | null; setEdit: (next: Edit | null) => void; failed?: string; note?: string;
@@ -186,7 +186,9 @@ export function MailSection({ row, mail, flat, busy, keys, onKey, decide, edit, 
       ) : undefined} />
       {/* OUTSIDE THE SCROLLER, as the generic card's is: a body longer than its box is said to be, and Send waits for its end. */}
       {box.overflows ? (
-        <p data-testid="approval-continues" role="note" className="m-0 mt-1.5 text-xs font-semibold text-signal">{CONTINUES_WORDS}</p>
+        box.covered
+          ? <p data-testid="approval-covered" role="note" className="m-0 mt-1.5 text-xs font-semibold text-signal">{COVERED_WORDS}</p>
+          : <p data-testid="approval-continues" role="note" className="m-0 mt-1.5 text-xs font-semibold text-signal">{CONTINUES_WORDS}</p>
       ) : null}
       {row.reason && row.preview?.kind !== "grant" ? (
         <p data-testid="approval-reason" className="m-0 mt-2 text-meta text-fg-dim"><Shown text={row.reason} /></p>

@@ -60,6 +60,10 @@ describe("the mark and its now line", () => {
         for (const ground of GROUNDS) expect(contrast(token(set, ink), token(set, ground)), `${ink} on ${ground}`).toBeGreaterThanOrEqual(3);
       });
 
+      it("reads the lead verb's words, in --brand-ink on --brand, at 4.5:1: the Allow button's sub-label wears that ink", () => {
+        expect(contrast(token(set, "--brand-ink"), token(set, "--brand"))).toBeGreaterThanOrEqual(4.5);
+      });
+
       it("reads the now line, in --fg-dim, at 4.5:1 on every ground", () => {
         for (const ground of GROUNDS) expect(contrast(token(set, "--fg-dim"), token(set, ground)), `--fg-dim on ${ground}`).toBeGreaterThanOrEqual(4.5);
       });

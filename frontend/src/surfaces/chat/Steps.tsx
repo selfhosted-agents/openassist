@@ -14,7 +14,8 @@
  * ASKED AND WAITING ARE DIFFERENT WORDS: a call that stopped on a card reads "Asked", and "Waiting"
  * (the one amber) only while that card is still pending. Allowed is a verdict, not a place, so it
  * wears no hue; Refused and Failed are the stop hue. EACH ROW'S OUTCOME IS THE SERVER'S (status, exit code, reason, run time), so a
- * model that over-claims sits beside a ✗ ("Failed · exit 1 · 0.4s"); a call that never ran says so.
+ * model that over-claims sits beside a ✗ ("Failed · exit 1 · 0.4s"); a call that never ran says so. A REFUSED ROW SAYS WHY in the clause the model was given (`reasonOf`), never a rule's id,
+ * and two reasons are two rows; "None of the steps ran" over an answer is counted from these same rows (`NoneRan.tsx`).
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -56,7 +57,7 @@ function grouped(calls: Call[], waiting: boolean) {
     /* only the newest held call can be the one still pending */
     const pending = waiting && i === calls.length - 1;
     const said = outcomeOf(call, pending);
-    const key = `${call.tool}|${said.word}`;
+    const key = `${call.tool}|${said.word}${said.word === "Refused" ? `|${said.note}` : ""}`;               // two reasons are two rows
     const seen = rows.get(key);
     if (seen) seen.n += 1; else rows.set(key, { call, n: 1, ...said });
   });
@@ -84,7 +85,7 @@ export function Steps({ calls, live = false, going, waiting = false, ms }: {
     <LiveLine testId="steps" className="mb-3" live={live} label={label}>
       <ul className="m-0 grid list-none gap-1.5 border-l-2 border-line-hi py-1 pl-3.5 text-body text-fg-dim">
         {grouped(calls, waiting).map(({ call, n, word, tone, note, took }) => (
-          <li key={`${call.tool}|${word}`} className="flex flex-wrap items-center gap-2">
+          <li key={`${call.tool}|${word}|${note ?? ""}`} className="flex flex-wrap items-center gap-2">
             <span className="font-mono"><Shown text={bareTool(call.tool)} />{n > 1 ? ` ×${n}` : ""}</span>
             {n === 1 && call.about ? <About text={call.about} /> : null}
             <span className={`rounded-in px-2 py-0.5 text-meta font-medium ${TAG[tone]}`}>

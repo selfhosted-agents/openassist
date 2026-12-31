@@ -17,7 +17,12 @@
  * A box with no layout (display none, a test with no layout engine) has nothing on screen to read, so the first is not asked of it, but only while it is CONNECTED: a box that has
  * left the page (the held view of a tapped card unmounts it) is not one that was seen. THE BOX IS READ FROM THE REF EACH TIME, not captured: a card that draws its box again (Undo
  * after a Deny, a tap that did not land) has a new element, which starts both over. A box that changes size (a window turned, a zoom, a call that reflows) starts them over too:
- * the pixels once seen are not the rows that are there now. A new `content` starts both again. */
+ * the pixels once seen are not the rows that are there now. A new `content` starts both again.
+ *
+ * A BOX THAT MOVES WITHOUT A SCROLL OR A RESIZE IS MEASURED TOO: a card that slides in, a page that lays out under it, a sibling above it that fills in late. Nothing scrolls and no scroller
+ * changes size, so the box's place in the band changes with no event of the old kinds; an `IntersectionObserver` on the box says when its share of the READABLE window changes (and once on
+ * the first draw), so a card that is fully in view on load is read without a scroll. Its `rootMargin` cuts the window as `band` does where the cut stays put (the phone's tab bar), so a box
+ * that moves clear of the bar, whole inside the viewport throughout, still crosses a threshold. The rule is unchanged: Allow waits for the whole exact call to have been in the band. */
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 export type BoxSeen = { overflows: boolean; atEnd: boolean; covered: boolean };
@@ -28,9 +33,20 @@ export const CONTINUES_WORDS = "This is longer than its box, and the model chose
 /** Said in the foot of a card whose exact call has not been brought fully into view (a tall card in a short window), where Allow is, and why it waits. */
 export const COVERED_WORDS = "Part of the exact call is out of sight: scroll to read all of it before you allow it.";
 export const UNSEEN_WORDS = "scroll the action to its end first: it is longer than its box";
+/** The tooltip on a dimmed Allow while the box does not scroll but part of it is out of sight: never the "longer than its box" words, which are for a box that is. */
+export const COVERED_TITLE = "part of the exact call is out of sight: scroll until all of it is in view first";
+/** How much of the box has to be in the window for the observer to speak: a few steps, so a slide in or a late layout is seen as it settles. */
+const STEPS = [0, 0.25, 0.5, 0.75, 1];
 
 /** One pixel of slack: a box is seen whole when what is missing is a rounding. */
 const SLACK = 1;
+
+/** Where a phone's tab bar starts, or null: it is fixed over the foot of the page, and rows scroll behind it, so what is under it is not on screen (a sheet is drawn above the bar,
+ *  so a box in one is not cut). */
+function tabBarTop(el: HTMLElement): number | null {
+  const bar = document.querySelector<HTMLElement>("[data-tabbar]");
+  return bar && !el.closest('[role="dialog"]') && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().top : null;
+}
 
 /** The part of the viewport a reader can see `el` through: the window cut by every ancestor that clips (a scroller, or `overflow: hidden`), less whatever `cover` is drawn over
  *  the foot, and the phone's tab bar. `[top, bottom]` in viewport pixels. */
@@ -49,10 +65,26 @@ function band(el: HTMLElement, cover?: HTMLElement | null): [number, number] {
     const over = cover.getBoundingClientRect().top;
     if (over > top) bottom = Math.min(bottom, over);
   }
-  // A PHONE'S TAB BAR is fixed over the foot of the page, and rows scroll behind it: what is under it is not on screen (a sheet is drawn above the bar, so a box in one is not cut).
-  const bar = document.querySelector<HTMLElement>("[data-tabbar]");
-  if (bar && !el.closest('[role="dialog"]') && getComputedStyle(bar).position === "fixed") bottom = Math.min(bottom, bar.getBoundingClientRect().top);
+  const bar = tabBarTop(el);
+  if (bar !== null) bottom = Math.min(bottom, bar);
   return [top, bottom];
+}
+
+/** The `rootMargin` that makes an observer's window the readable one: the viewport less what `band` cuts from it that stays put in the window (the pinch zoom's hidden part, the phone's
+ *  tab bar, a foot that is fixed or sticky). Without it a box that moves clear of the bar while it is whole inside the viewport keeps an intersection ratio of 1 and the observer
+ *  says nothing. What an ancestor clips, the observer already does. A foot that scrolls with the page is not here: its moving would remake the observer every frame, and the box
+ *  moves with it. */
+function readableMargin(el: HTMLElement, cover?: HTMLElement | null): string {
+  let top = 0, bottom = window.innerHeight;
+  const visual = window.visualViewport;
+  if (visual) { top = Math.max(top, visual.offsetTop); bottom = Math.min(bottom, visual.offsetTop + visual.height); }
+  const bar = tabBarTop(el);
+  if (bar !== null) bottom = Math.min(bottom, bar);
+  if (cover && /^(fixed|sticky)$/.test(getComputedStyle(cover).position)) {
+    const over = cover.getBoundingClientRect().top;
+    if (over > top) bottom = Math.min(bottom, over);
+  }
+  return `${-Math.round(top)}px 0px ${-Math.round(window.innerHeight - bottom)}px 0px`;
 }
 
 /** The empty pixels at the top and the foot of a box: its border and padding, where no text is drawn. */
@@ -94,8 +126,21 @@ export function useBoxSeen(ref: RefObject<HTMLElement | null>, content: string, 
     let seen: [number, number][] = [];
     let drawn = "";
     let observer: ResizeObserver | null = null;
+    let moved: IntersectionObserver | null = null;
+    let margin = "";
     const say = (next: BoxSeen) => setState((was) => was.overflows === next.overflows && was.atEnd === next.atEnd && was.covered === next.covered ? was : next);
-    const unbind = () => { bound?.removeEventListener("scroll", measure); observer?.disconnect(); observer = null; bound = null; };
+    const unbind = () => { bound?.removeEventListener("scroll", measure); observer?.disconnect(); observer = null; moved?.disconnect(); moved = null; margin = ""; bound = null; };
+    // The box moving in the window with no scroll and no resize: said once when it is first drawn, and at each step of how much of it is in view of the readable window. The
+    // window's edges move (a bar that changes height, a foot that moves), so the observer is made again whenever they do.
+    const watchMoves = (el: HTMLElement) => {
+      if (typeof IntersectionObserver === "undefined") return;
+      const next = readableMargin(el, cover?.current);
+      if (moved && next === margin) return;
+      moved?.disconnect();
+      margin = next;
+      moved = new IntersectionObserver(() => measure(), { threshold: STEPS, rootMargin: next });
+      moved.observe(el);
+    };
     const bind = (el: HTMLElement) => {
       bound = el; reachedAt = 0; seen = []; drawn = "";
       el.addEventListener("scroll", measure, { passive: true });
@@ -106,6 +151,7 @@ export function useBoxSeen(ref: RefObject<HTMLElement | null>, content: string, 
         // A scroller on the way that changes size changes what can be seen of the box.
         for (let up = el.parentElement; up && up !== document.documentElement; up = up.parentElement) observer.observe(up);
       }
+      watchMoves(el);
     };
     function measure() {
       const el = ref.current;
@@ -116,6 +162,7 @@ export function useBoxSeen(ref: RefObject<HTMLElement | null>, content: string, 
         bind(el);
       }
       if (!el || !el.isConnected) { say(GONE); return; }
+      watchMoves(el);
       const at = el.getBoundingClientRect();
       const height = at.bottom - at.top;
       // A box that is another size is another box: what was seen of it is not what is there now.

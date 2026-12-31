@@ -21,11 +21,11 @@ const gateway = (over: Record<string, unknown> = {}) => ({ ts_ms: NOON - 120_000
 let lines: Record<string, unknown[]>;
 let events: ReturnType<typeof event>[];
 
-/** `GET /events` as the door answers it: newest first, `plugin` and `since_ms` filter before `limit` cuts, `total` is every match. */
+/** `GET /events?refused=1` as the door answers it (`core/runs/toolrefused.sql`): newest first, only the calls refused (`allowed` 0, no wait), `plugin` and `since_ms` filter before `limit` cuts, `total` is every match. */
 function door(path: string) {
   const query = new URLSearchParams(path.split("?")[1]);
   const plugin = query.get("plugin"), since = Number(query.get("since_ms") || 0), limit = Number(query.get("limit") || 100);
-  const match = events.filter((e) => e.status === query.get("status") && (!plugin || e.tool.startsWith(`mcp__${plugin}__`)) && e.ts >= since).sort((a, b) => b.ts - a.ts);
+  const match = events.filter((e) => query.get("refused") === "1" && e.allowed === 0 && !["needs_approval", "parked"].includes(e.status) && (!plugin || e.tool.startsWith(`mcp__${plugin}__`)) && e.ts >= since).sort((a, b) => b.ts - a.ts);
   return { events: match.slice(0, limit), total: match.length };
 }
 

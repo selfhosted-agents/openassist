@@ -154,7 +154,7 @@ export type SpanFrame = {
   /** The control plane's own work, told apart from the answer (migration 051); `says` is the owner's word for the job. */
   overhead?: boolean;
   purpose?: string;
-  says?: string;
+  says?: string; /** On a refused call (`allowed: 0`, never a wait): why it did not run, without the rule's id (`core/runs/toolrefused.why`), live and reopened alike. */ why?: string;
   /** Why a tool call failed (`status: "error"`): `exception`, `timeout`, `http_error`, `not_run`, `search_refused`, `malformed_call`
    *  or `runner_unavailable` (`looprecord.recorded`). */
   reason?: string; /** On a `web_fetch` whose page held instructions for an assistant (`fence.ignored`): the thread says so in one quiet line. */ ignored?: true;

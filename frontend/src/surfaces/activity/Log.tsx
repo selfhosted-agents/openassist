@@ -18,8 +18,10 @@ import { whenExact } from "../../kernel/lib/format";
 import { staysHere } from "../../kernel/lib/hostPlace";
 import { visible } from "../../kernel/lib/visible";
 import { pluginName } from "../../kernel/lib/pluginName";
+import { plainWire } from "../../kernel/lib/words";
 import { useRevision } from "../../kernel/lib/stream";
 import { answered, useResource } from "../../kernel/lib/useResource";
+import { isRefused } from "../../kernel/lib/calls";
 import { Icon } from "../../kernel/ui/Icon";
 import { Button, Pill, Seg } from "../../kernel/ui/kit";
 import { Shown } from "../../kernel/ui/Shown";
@@ -57,37 +59,36 @@ export async function readChanges(show: Show, plugin: string | null, since: numb
   return { items: page.items ?? [], more: page.next !== null && page.next !== undefined };
 }
 
-/** The console's own refusal of a call, as the loop wrote it on the call's event: "Denied by policy [rule]: why". */
-const DENIED = /^Denied by policy \[([^\]]+)\]:\s*([\s\S]*)$/;
-/** One row of `GET /events` for a denied tool call: `says` is the refusal in words (`core/views/reads/charts.py`, off `tool_outputs`). */
-type RefusedEvent = { ts?: number; trace_id?: string | null; span_id?: string | null; tool?: string | null; ns?: string | null; says?: string | null };
+/** The console's own refusal of a call, as the loop wrote it on the call's event: "Denied by policy [rule]: why", or "Refused [rule]: why" (a run with nobody to ask). A call the critic sent
+ *  back says "Not run. A reviewer challenged this call: why", which names no rule. */
+const DENIED = /^(?:Denied by policy|Refused) \[([^\]]+)\]:\s*([\s\S]*)$/;
+/** One row of `GET /events?refused=1` (`core/views/reads/charts.py`): `says` is the refusal in words (off `tool_outputs`). */
+type RefusedEvent = { ts?: number; trace_id?: string | null; span_id?: string | null; tool?: string | null; ns?: string | null; says?: string | null; allowed?: number | null; status?: string | null };
 const EVENTS_READ = 200;
 
 /** `Audit`, and what could not be read for it: the console's own refusals, when `/events` failed (`missed` holds why). */
 export type AuditRead = Audit & { missed?: string };
 
-/** THE CALLS THE CONSOLE REFUSED BEFORE THEY REACHED THE GATEWAY, as lines of the log: a task name no one could file, a tool this chat was not offered, a connector whose room is down.
- *  The gateway never saw them, so its record has no line for them, yet the chat says "Refused" and the owner looks here: each denied call event whose trace AND span no gateway line names is
- *  one (a provider's call ids repeat between traces). The connector and the window are the server's, so the cap of 200 is of the rows wanted, never of other connectors' newer ones. When the
- *  gateway's lines were cut short, only the events from the oldest line read on are asked for, so an older refusal the gateway did write is not counted as one it did not.
- *  `cut` is true when the events wanted were more than the 200 read. */
+/** THE CALLS THE CONSOLE REFUSED, as lines of the log: a task name no one could file, a tool this chat was not offered, a connector whose room is down, a call nobody was awake to be asked about, a call the
+ *  reviewer sent back. The gateway has no refusal of them, or only an "asked" line, yet the chat says "Refused" and the owner looks here: every call the chat calls refused (`isRefused`: `allowed = 0`,
+ *  whatever the status, no wait) is read from the console's own ledger, asked of the server by that rule, and `deriveCalls` drops the ones a gateway line already shows (`withTheConsolesRefusals`). The
+ *  connector and the window are the server's, so the cap of 200 is of the rows wanted, never of other connectors' newer ones. When the gateway's lines were cut short, only the events from the oldest line
+ *  read on are asked for, so an older refusal the gateway did write is not counted as one it did not. `cut` is true when the events wanted were more than the 200 read. */
 async function refusedBeforeTheGate(lines: AuditLine[], truncated: boolean, plugin: string | null): Promise<{ lines: AuditLine[]; cut: boolean }> {
   const stamps = lines.map((line) => Number(line.ts_ms || 0)).filter(Boolean);
   const floor = truncated && stamps.length ? Math.min(...stamps) : 0;
-  const query = new URLSearchParams({ kind: "tool_call", status: "denied", limit: String(EVENTS_READ) });
+  /* EVERY CALL THE CHAT CALLS "REFUSED", asked of the server by that rule and not by one status. */
+  const query = new URLSearchParams({ kind: "tool_call", refused: "1", limit: String(EVENTS_READ) });
   if (floor) query.set("since_ms", String(floor));
   if (plugin) query.set("plugin", plugin);
   const page = await api<{ events?: RefusedEvent[]; total?: number }>(`/events?${query}`);
-  const events = page.events ?? [];
-  /* A gateway line with no trace names its span for any trace. */
-  const named = new Set(lines.flatMap((line) => [line.span_id, line.tool_use_id].filter(Boolean).map((span) => `${line.trace_id ?? ""}\u0000${span}`)));
-  const written = (event: RefusedEvent) => named.has(`${event.trace_id ?? ""}\u0000${event.span_id}`) || named.has(`\u0000${event.span_id}`);
+  const events = (page.events ?? []).filter((event) => isRefused(event));
   return {
-    cut: (page.total ?? 0) > events.length,
-    lines: events.filter((event) => event.span_id && !written(event)).map((event) => {
+    cut: (page.total ?? 0) > (page.events ?? []).length,
+    lines: events.filter((event) => event.span_id).map((event) => {
       const said = DENIED.exec(String(event.says ?? "").trim());
-      return { ts_ms: event.ts, trace_id: event.trace_id, span_id: event.span_id, tool: event.tool, ns: event.ns, decision: "deny", known: true,
-        rule: said?.[1] ?? "before-the-gate", plain: firstLine(said ? said[2] : event.says, 160) };
+      return { ts_ms: event.ts, trace_id: event.trace_id, span_id: event.span_id, tool: event.tool, ns: event.ns, decision: "deny", known: true, fromEvents: true as const,
+        rule: said?.[1] ?? "before-the-gate", plain: firstLine(plainWire(said ? said[2]! : String(event.says ?? "").replace(/^Not run\.\s*/, "")), 160) };
     }),
   };
 }

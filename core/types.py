@@ -32,6 +32,11 @@ Namespace = str
 #: imports it from here, beneath them all.
 LOADED = "loaded"
 
+#: The `events.status` of a `tool_call` row that is a wait, not a try: held for the owner's card (`needs_approval`) or parked for their morning (`parked`, which writes `allowed = 0`).
+#: Neither ran, was refused nor failed, so a count of what a turn's calls came to leaves them out (`core.jobs.scheduler.honest`, `core.runs.toolrefused`,
+#: `core.views.reads.overview`); `frontend/src/kernel/lib/calls.ts` keeps the same two (`tests/api/test_events_refusals.py`).
+WAITS = ("needs_approval", "parked")
+
 # Widened here rather than left at the two that ever hit the `events` table: the adapter
 # emits "thinking" for a reasoning block and "answer_text" for a text block of the
 # model's own words, and neither mypy nor pyright checks this module, so a Literal that omits

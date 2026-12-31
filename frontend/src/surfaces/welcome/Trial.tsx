@@ -127,6 +127,10 @@ export function noToolsLine(p: Pick<Provider, "on_machine" | "group">): string {
   return `This model chats, but cannot use tools, so it cannot create files, run commands or use connectors. Choose another model${local ? ` (for Ollama: ${PULL_TOOL_MODEL})` : ""}, or keep this one for chat only.`;
 }
 
+/** The tool test's result, said in the test line before "Chat is ready.": a chat works without tools, so the two are never one answer. */
+export const toolTest = (tools: boolean | null | undefined): string =>
+  tools === true ? "The tool test passed." : tools === false ? "The tool test failed." : "The tool test could not be run.";
+
 /** What to do when the test message failed, in one sentence that fits the kind of provider. */
 export function whatToDo(p: Provider): string {
   if (p.on_machine || p.group === "local") return "Check that it is running on this computer and has this model, then try again, or choose another model.";
@@ -185,15 +189,12 @@ export function Trial({ provider, ids, listing, model, setModel, trying }: {
         <div role="status" data-testid="test-reply" className="flex items-start gap-2.5 rounded-m bg-surface-2 px-3.5 py-3">
           <span aria-hidden="true" className="mt-0.5 text-here"><Icon name="check" size={14} /></span>
           <p className="m-0 text-body text-fg">
-            {`${trying.model} answered: `}<q className="text-fg-dim"><Shown text={trying.reply || "(an empty reply)"} /></q>{trying.short ? "" : " Chat is ready."}
+            {`${trying.model} answered: `}<q className="text-fg-dim"><Shown text={trying.reply || "(an empty reply)"} /></q>{` ${toolTest(trying.tools)}`}{trying.short ? "" : " Chat is ready."}
           </p>
         </div>
       ) : null}
       {trying.at === "answered" && trying.tools === false ? (
         <p role="note" data-testid="no-tools" className="m-0 text-body text-signal">{noToolsLine(provider)}</p>
-      ) : null}
-      {trying.at === "answered" && trying.tools == null ? (
-        <p data-testid="tools-unchecked" className="m-0 text-body text-fg-dimmer">Whether it can use tools could not be checked.</p>
       ) : null}
       {trying.at === "answered" && trying.short ? (
         <p role="alert" data-testid="window-short" className="m-0 text-body text-stop">{`But a chat message would be refused, so chat is not ready yet. ${trying.short}`}</p>

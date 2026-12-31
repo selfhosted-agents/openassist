@@ -92,6 +92,19 @@ def test_a_contained_route_refuses_an_off_box_provider():
                                  env={})
 
 
+def test_a_contained_route_refusal_is_its_own_kind_so_a_task_can_say_the_way_out():
+    """`NotOnThisMachine` is a `NotAdmitted` with the gate's own words; a run that knows it is a task replaces them (`executors.execute_provider`)."""
+    from core.security.admission import NotOnThisMachine
+    with pytest.raises(NotOnThisMachine, match="pinned to this machine") as caught:
+        assert_provider_admitted("openai", model=PRICED, local_only=True, budget_remaining_usd=100.0, enrolled=True, env={})
+    assert isinstance(caught.value, NotAdmitted)
+    with pytest.raises(NotOnThisMachine, match="is a cloud model"):
+        assert_provider_admitted("ollama-local", model="llama3.3:cloud", local_only=True, env={})
+    with pytest.raises(NotAdmitted) as other:
+        assert_provider_admitted("openai", model=PRICED, budget_remaining_usd=100.0, enrolled=False, env={})
+    assert not isinstance(other.value, NotOnThisMachine), "a missing key is not a route pinned to this machine"
+
+
 def test_a_contained_route_refusal_says_one_thing_inside_the_skip_rows_length():
     """A chain's `model_skip` row keeps 200 characters of `not admitted: <refusal>`."""
     with pytest.raises(NotAdmitted) as excinfo:

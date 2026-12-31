@@ -1,7 +1,8 @@
 /* What the Models page's rows share: the chain's health, the roles `GET /models/roles` sends, a
  * provider's listing and `GET /providers`' rows, and two helpers that read a model's name. Lever shapes stay
  * in Settings' parts. */
-import type { WindowFacts } from "../../kernel/lib/words";
+import type { ChainHealth } from "../../kernel/lib/modelchoice";
+import { memberSlug, type WindowFacts } from "../../kernel/lib/words";
 
 export type Member = {
   model: string; available: boolean; answers_now: boolean;
@@ -130,3 +131,19 @@ export function firstClause(help: string): string {
 
 export { memberSlug, providerWord, standing, troubleWords, windowWords } from "../../kernel/lib/words";
 export type { WindowFacts } from "../../kernel/lib/words";
+
+/** The page's first line: which model answers chat now (`answers_now` of `GET /models/chain`, which skips a model that is cooling or refused, so a backup that is answering is the one named),
+ *  and that every other model on the page is a fallback or a helper. Three states that read alike are kept apart: no chain (nobody to ask yet, so choose one), a chain whose members all cannot
+ *  answer now (the Main model section says why), and a read that has not come or failed, where the line says what the page is for and names no one. */
+export function leadLine(chain?: ChainHealth | null): string {
+  const providers = "Providers: API keys, FreeLLMAPI, Ollama or a custom endpoint.";
+  if (!chain || !Array.isArray(chain.chain)) return `Which model does each job, and where your words go. ${providers}`;
+  const rest = "the other models are fallbacks and helpers.";
+  if (!chain.chain.length) return `No model answers your chat yet, so choose one below; ${rest} ${providers}`;
+  if (!chain.answers_now) return `No model can answer your chat right now; the Main model section says why; ${rest} ${providers}`;
+  return `${chain.answers_now_label || memberSlug(chain.answers_now)[1]} answers your chat; ${rest} ${providers}`;
+}
+
+/** Said once where "auto" first appears on the page (the offers and the table below it): a job nobody set is not left empty. What answers it is the job's own default (some use your chat
+ *  model, some a model on this machine), so the line does not say whose: the Why column names the model, or says why none can. */
+export const AUTO_LINE = "Auto means you have not set that job, so its default answers. The Why column says which model, or why none can.";

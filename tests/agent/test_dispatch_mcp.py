@@ -13,6 +13,7 @@ from core.security import metered
 from core.tools import folders, mcp_session
 from core.types import Caps
 from core.agent.dispatch import DispatchMixin
+from core.agent.repeats import Refusals
 
 
 class _Loop(DispatchMixin):
@@ -20,6 +21,7 @@ class _Loop(DispatchMixin):
         self.conn = None
         self.messages, self.events, self.reasons, self.hosts, self.allowed = [], [], [], [], []
         self._tool_calls_made = 0
+        self._refusals = Refusals()
         self.unattended, self.offered, self.influenced_by = False, None, None
 
     def _stop_requested(self, ctx):

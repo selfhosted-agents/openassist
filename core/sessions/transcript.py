@@ -17,6 +17,7 @@ from core.config import fence
 from core.db.tool_input import parsed_hosts
 from core.runs import cancel as cancel_mod
 from core.runs import notices as notices_mod
+from core.runs import toolrefused
 from core.runs.record import exit_of, parsed_tool_input
 from core.security import metered as metered_mod
 from core.tools import folders as folders_mod
@@ -219,6 +220,10 @@ def _work(conn: sqlite3.Connection, traces: list[str]) -> dict[str, list[dict]]:
             ignored.add(r["event_id"])
         elif (code := exit_of(r["tool"], r["output"], r["exit_code"])) is not None:
             exits[r["event_id"]] = code
+    # WHY EACH REFUSED CALL DID NOT RUN (`toolrefused.why`), read from the words the model was given, as a live span's `why` is.
+    refusals = {r["event_id"]: reason for r in conn.execute(
+        f"SELECT o.event_id, substr(o.output, 1, {toolrefused.WHY_CHARS * 2}) AS says FROM tool_outputs o JOIN events e ON e.id = o.event_id "
+        f"WHERE {toolrefused.sql('e')} AND o.trace_id IN ({marks})", traces).fetchall() if (reason := toolrefused.why(r["says"]))}
     for row in conn.execute(
             f"SELECT id, trace_id, span_id, parent_id, kind, tool, model, provider, tokens_in, "
             f"tokens_out, cache_read, cost, latency_ms, allowed, status, ts, overhead, purpose, "
@@ -263,6 +268,8 @@ def _work(conn: sqlite3.Connection, traces: list[str]) -> dict[str, list[dict]]:
             line["notice"] = notices[row["id"]]
         if row["id"] in ignored:
             line["ignored"] = True
+        if row["id"] in refusals:
+            line["why"] = refusals[row["id"]]
         if row["id"] in exits:
             line["exit"] = exits[row["id"]]
         if row["id"] in ran_ms:

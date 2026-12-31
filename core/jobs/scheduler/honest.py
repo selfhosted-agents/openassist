@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from core.types import LOADED
+from core.types import LOADED, WAITS as _WAITS
 
 __all__ = ["UNFINISHED", "REFUSED_SAID", "DECLINED_SAID", "WAITS", "unfinished", "verdict", "tool_calls"]
 
@@ -28,9 +28,9 @@ REFUSED_SAID = ("The safety check refused the one tool it tried, so the work was
 #: What it says first when the owner said no on the card of every tool it tried: theirs, never the safety check's, and no code (the pages say "Didn't finish").
 DECLINED_SAID = ("You said no to the one tool it tried, so the work was not done.",
                  "You said no to every tool it tried, so the work was not done.")
-#: A call's statuses that are a wait, not a try: held for a card, or parked by the sentinel
+#: A call's statuses that are a wait, not a try (`core.types.WAITS`): held for a card, or parked by the sentinel
 #: (`core/agent/dispatch.py` writes `parked`, `allowed = 0`). A run whose only call was parked finished.
-WAITS = frozenset({"needs_approval", "parked"})
+WAITS = frozenset(_WAITS)
 
 
 def verdict(conn: sqlite3.Connection, trace_id: str | None, output: str) -> str | None:

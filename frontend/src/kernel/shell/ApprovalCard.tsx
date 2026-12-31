@@ -14,7 +14,7 @@ import { api } from "../lib/api";
 import { useHeld, type Outcome } from "../lib/decidehold";
 import { EXPIRED_WORDS, useExpiry } from "../lib/expiry";
 import { useSingleKeys } from "../lib/singlekeys";
-import { CONTINUES_WORDS, COVERED_WORDS, UNSEEN_WORDS, useBoxSeen } from "../lib/boxseen";
+import { CONTINUES_WORDS, COVERED_TITLE, COVERED_WORDS, UNSEEN_WORDS, useBoxSeen } from "../lib/boxseen";
 import { liftedScratchDir, plainOpener, splitContinues, withoutFrame, withoutScratchDir } from "../lib/cardframe";
 import { WorkingFolder } from "../ui/WorkingFolder";
 import { maskedLike } from "../lib/boxmask";
@@ -191,7 +191,7 @@ export function ApprovalCard({ row, onDecided, onTap, flat, compact, lead, onCra
   const unseen = (pair ? saidSo && !foldOpened : false) || unread || !box.atEnd;
   const approvable = Boolean(action) && !unbound && !unseen && !cramped;
   const whyNot = unbound ? UNBOUND : !action ? "an action that cannot be shown cannot be allowed"
-    : unread ? "open Details and read the exact call first" : unseen ? UNSEEN_WORDS : undefined;
+    : unread ? "open Details and read the exact call first" : unseen ? (continues || !box.covered ? UNSEEN_WORDS : COVERED_TITLE) : undefined;
   // WHY ALLOW WAITS, said in the foot beside the dimmed verbs on every width: a phone shows no hover title, and the body may hide it.
   const waits = unbound || !action ? null : unread ? { id: "approval-unread", words: "Open Details and read the exact call before you allow it." }
     : !unseen ? null : continues ? { id: "approval-continues", words: CONTINUES_WORDS } : box.covered ? { id: "approval-covered", words: COVERED_WORDS } : null;
@@ -232,7 +232,7 @@ export function ApprovalCard({ row, onDecided, onTap, flat, compact, lead, onCra
   if (mail) {
     return (
       <MailSection row={row} mail={mail} flat={flat} busy={busy ?? (standing ? "hold" : null)} onKey={onKey}
-        box={{ ref: boxRef, overflows: box.overflows || box.covered, cover: verbsRef }} approvable={approvable} whyNot={whyNot}
+        box={{ ref: boxRef, overflows: box.overflows || box.covered, covered: box.covered && !continues, cover: verbsRef }} approvable={approvable} whyNot={whyNot}
         keys={{ once: verbs.find((v) => v.verb === "once")?.key, deny: verbs.find((v) => v.verb === "deny")?.key }}
         decide={(verb, amended) => decide(verb, false, amended)} edit={edit}
         setEdit={(next: Edit | null) => { setDropped(false); setDraftEdit(row.id, next); if (!next) cancelAsking(); }}
