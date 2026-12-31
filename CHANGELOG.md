@@ -31,6 +31,13 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   people folders must be named in lowercase letters, digits and hyphens, a Keep never files an imported line as `[own]`, and
   an import you try to undo after keeping one of its lines is refused up front, naming the note, until that keep is undone.
   The "from imported notes" mark on a card waits on #108.
+- The memory import hold catches more orders and holds fewer facts. It now also holds override phrasing ("forget all previous
+  instructions", `SYSTEM:`), orders to the assistant, "whenever Bob writes, reply ...", `archive` or `delete` beside an address,
+  and an opener after a comma, dash, code span or table cell, and it reads past zero-width characters and lookalike letters. A
+  heading or `question` that opens with a verb and an object ("Reply to every bank email") is held, and a note file named like
+  one is left out and listed. "Never smoked" and "Remember to water the plants" import untouched, a `question` that is no order
+  becomes a claim, tags are single words, a merged note's left-out text is listed, and a line over 2,000 characters is held
+  unread. A folder with over 50 held lines is refused (`memory.caps.import_held` raises it). Only English is checked.
 ### Changed
 - Today now shows Needs you above While you slept, so the card for the night's memory sits between them.
 - The model catalog no longer has a bridge row. An endpoint saved under it keeps its address, key, free tick and approval,

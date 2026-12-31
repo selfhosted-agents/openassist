@@ -205,7 +205,7 @@ class Dial:
         "embed_dim", "embed_wait_ms", "floor_rare_pct", "area_restate_pct", "keys_weight", "fast_days",
         "registry_lines", "registry_pct",
         "flush_idle_minutes", "flush_batch", "flush_lookback_hours", "flush_retry_minutes",
-        "import_files", "import_file_bytes", "import_tar_bytes", "import_conflicts_listed",
+        "import_files", "import_file_bytes", "import_tar_bytes", "import_conflicts_listed", "import_held",
     )
 
     def memory_caps(self) -> dict[str, int]:
