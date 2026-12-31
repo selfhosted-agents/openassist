@@ -1,16 +1,18 @@
-/* `/brand`: the Window mark, its four states and the five safety colours. It reads and writes nothing and has nothing to choose between (no switcher), so what is tested is what is said. */
+/* `/brand`: the Window mark, its nine states and the five safety colours. It reads and writes nothing and has nothing to choose between (no switcher), so what is tested is what is said. */
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
+import { STATES } from "../src/kernel/lib/markstate";
 import BrandPage from "../src/surfaces/brand/Brand";
 
 describe("the Brand page", () => {
-  it("shows the mark in its four states, each by name, and the five colours by what each one means", () => {
+  it("shows the mark in its nine states, each by name, and the five colours by what each one means", () => {
     render(<MemoryRouter><BrandPage /></MemoryRouter>);
-    const states = within(screen.getByRole("list", { name: "the four states" })).getAllByRole("listitem");
-    expect(states.map((s) => s.querySelector("b")?.textContent)).toEqual(["At rest", "Thinking", "Waiting on you", "Refused or stopped"]);
-    expect(states.map((s) => s.querySelector("svg")?.getAttribute("data-state"))).toEqual(["idle", "thinking", "waiting", "stopped"]);
+    const states = within(screen.getByRole("list", { name: "the nine states" })).getAllByRole("listitem");
+    expect(states.map((s) => s.querySelector("b")?.textContent)).toEqual(
+      ["At rest", "Heard you", "Thinking", "Working", "Waiting on you", "Done", "Noted", "Refused or stopped", "Offline"]);
+    expect(states.map((s) => s.querySelector("svg")?.getAttribute("data-state"))).toEqual(STATES);
     const colours = within(screen.getByRole("list", { name: "the five colours" })).getAllByRole("listitem");
     expect(colours.map((c) => c.querySelector("b")?.textContent)).toEqual(["Blue", "Green", "Amber", "Red", "Grey"]);
   });

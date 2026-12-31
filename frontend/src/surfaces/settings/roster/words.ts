@@ -38,7 +38,7 @@ export function stateOf(p: Principal, held: number | null): [MarkState, string] 
   const session = p.name === "session";
   if (session && (held ?? 0) > 0) return ["waiting", "waiting on your card"];
   if (p.state === "working") return ["thinking", session ? "in a turn" : "on duty"];
-  return ["idle", session ? "idle" : "between runs"];
+  return ["rest", session ? "idle" : "between runs"];
 }
 
 /** Clock time for today, day and time for any other day. */

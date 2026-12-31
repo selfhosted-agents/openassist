@@ -14,7 +14,7 @@ export function Brand({ className = "", plain = false }: { className?: string; p
   const busy = Number(useStream().counts.busy || 0) > 0;
   return (
     <Wrap className={`flex items-center gap-2.5 text-fg no-underline ${className}`}>
-      <Mark size={22} state={busy ? "thinking" : "idle"} />
+      <Mark size={22} state={busy ? "thinking" : "rest"} />
       <span className="text-[1.0625rem] font-semibold tracking-normal text-fg">OpenAssist</span>
     </Wrap>
   );

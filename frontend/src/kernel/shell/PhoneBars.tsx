@@ -30,7 +30,7 @@ export function TopBar() {
     <header className="hidden shrink-0 items-center gap-2.5 border-b border-line bg-[color-mix(in_srgb,var(--bg)_86%,transparent)] pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))]
                        pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur-[16px] max-nav:flex">
       <Brand className="mr-auto max-nav:-my-2.5 max-nav:min-h-11" />
-      <div id="tray-bar-mount" className="flex" />
+      <div id="tray-bar-mount" className="flex min-w-0 max-w-1/2" />
       <button type="button" onClick={togglePalette} aria-label="Search pages and commands"
         className={BAR_BTN}>
         <Icon name="search" size={18} />

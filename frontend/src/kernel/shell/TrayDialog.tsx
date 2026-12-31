@@ -1,15 +1,26 @@
-/* The open panel: "Working now", its groups and rows. Its own chunk — nothing here is drawn
- * until the tray is opened, so none of it is in the first screen. */
+/* The open panel, "Now": the mark's line whole (and, when it waits on the owner, the way to the card), this turn's steps each with the gate's word and a way into the run's trace, then
+ * the groups and rows. Its own chunk — nothing here is drawn until the tray is opened, so none of it is in the first screen.
+ *
+ * THE PANEL DECIDES NOTHING. A card is one tap away and never answered here: no Allow or Deny is drawn (#123). */
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
+import type { Trace } from "../../contract/wire";
 import { api } from "../lib/api";
+import type { Approval } from "../lib/approvaltypes";
+import { callsOf, outcomeOf } from "../lib/calls";
+import type { MarkView } from "../lib/markstate";
+import { verbOf, type Line } from "../lib/nowline";
+import { thisTurn } from "../lib/thisturn";
 import { GROUPS, tallies, type Row } from "../lib/trayitems";
+import { useResource } from "../lib/useResource";
 import { since } from "../lib/format";
 import { READ_OUTSIDE } from "../lib/outside";
 import { useTurnStore } from "../lib/TurnStore";
 import { Icon } from "../ui/Icon";
 import { Mark } from "../ui/Mark";
+import { NowLine } from "../ui/NowLine";
+import { Shown } from "../ui/Shown";
 import { Pill, TrayGroup, TrayItem, TrayPanel } from "../ui/kit";
 import { useHotkey } from "./hotkeys";
 
@@ -29,8 +40,45 @@ function OtherCards({ n, onClose }: { n: number; onClose: () => void }) {
   );
 }
 
-export default function TrayDialog({ rows, others, onClose }: { rows: Row[]; others: number; onClose: () => void }) {
+/** The gate's words for a call, as the panel says them: what the guard did about it. */
+const GATE: Record<string, string> = { Ran: "Allowed", Asked: "Asked you", Waiting: "Asked you" };
+
+/** This turn's steps: each one a link to the run's trace at that step, with the gate's word on it. */
+function TurnSteps({ trace, live, onClose }: { trace: string; live: Trace["steps"] | undefined; onClose: () => void }) {
+  const read = useResource<Trace | null>(() => (live ? Promise.resolve(null) : api<Trace>(`/runs/${encodeURIComponent(trace)}/trace`)), [trace, live === undefined]);
+  const calls = callsOf(live ?? (Array.isArray(read.data?.steps) ? read.data!.steps : []));
+  if (!calls.length) return null;
+  return (
+    <>
+      <TrayGroup label="This turn" count={calls.length} />
+      {calls.map((call, i) => {
+        const word = outcomeOf(call).word;
+        return (
+          <li key={call.span ?? i} data-testid="tray-step">
+            <Link to={`/chat/run/${encodeURIComponent(trace)}${call.span ? `?span=${encodeURIComponent(call.span)}` : ""}`} onClick={onClose}
+              className="flex min-w-0 flex-1 items-center gap-2 text-fg no-underline hover:underline">
+              <Pill>{GATE[word] ?? word}</Pill>
+              <span className="min-w-0 truncate"><Shown text={verbOf(call.tool, call.doing).words} />{call.about ? <> — <Shown text={call.about} /></> : null}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </>
+  );
+}
+
+/** Where the card a waiting mark names is drawn: the chat of its run, else the Approvals page. */
+function cardPath(cards: readonly Approval[], rows: readonly Row[], session: (trace: string) => string | undefined): string {
+  const trace = cards[0]?.trace_id;
+  const chat = trace ? session(trace) ?? rows.find((row) => row.trace === trace)?.session : undefined;
+  return chat ? `/chat/${encodeURIComponent(chat)}` : "/approvals";
+}
+
+export default function TrayDialog({ rows, others, running, held, view, line, cards, onClose }: {
+  rows: Row[]; others: number; running: number; held: number; view: MarkView; line: Line; cards: readonly Approval[]; onClose: () => void;
+}) {
   const store = useTurnStore();
+  const target = thisTurn(view, store.turns, Date.now());
   const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set());
   const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
   const root = useRef<HTMLDivElement>(null);
@@ -66,9 +114,24 @@ export default function TrayDialog({ rows, others, onClose }: { rows: Row[]; oth
   return (
     <div ref={root} className="fixed left-[1.125rem] bottom-[3.875rem] z-[31] max-[47.4375rem]:inset-x-2
                                max-[47.4375rem]:bottom-[7.375rem] max-[47.4375rem]:[&>.panel]:w-auto">
-      <TrayPanel title="Working now" count={count === 1 ? "1 item" : `${count} items`} onClose={onClose}
+      <TrayPanel title="Now" count={count === 1 ? "1 item" : `${count} items`} onClose={onClose}
         footer={<>Turns, child tasks, jobs and cards across the product. <Link to="/activity" onClick={onClose}
           className="font-semibold text-brand">All activity</Link></>}>
+        {line.length ? (
+          <TrayItem held={view.state === "waiting"} lead={<Mark size={22} state={view.state} />}>
+            <div data-testid="tray-now" className="break-words"><NowLine line={line} /></div>
+            {view.state === "waiting" ? (
+              <div className="tray-s">
+                <Link to={cardPath(cards, rows, (trace) => store.turns.find((t) => t.traceId === trace)?.session)} onClick={onClose}
+                  className="font-semibold text-fg underline underline-offset-[0.1875rem] decoration-line-hi">Open the card</Link>
+              </div>
+            ) : null}
+          </TrayItem>
+        ) : null}
+        <li data-testid="tray-counts" className="tray-s text-fg-dim">
+          <span className="num font-semibold text-fg">{running}</span> running{held ? <> · <span className="num font-semibold text-fg">{held}</span> needs you</> : null}
+        </li>
+        {target ? <TurnSteps trace={target.trace} live={target.turn?.steps} onClose={onClose} /> : null}
         {GROUPS.map(({ group, label }) => {
           const list = rows.filter((row) => row.group === group);
           const more = group === "needs" ? others : 0;
@@ -112,7 +175,7 @@ function TrayRow({ row, stopping, refused, onStop, onClose }: {
     ) : undefined;
   return (
     <TrayItem held={held} spec={row.kind === "child" ? "chat.child" : undefined}
-      ended={row.kind === "child" && done} lead={<Mark size={22} state={held ? "waiting" : done ? "idle" : "thinking"} />}
+      ended={row.kind === "child" && done} lead={<Mark size={22} state={held ? "waiting" : done ? "rest" : "thinking"} />}
       action={action}>
       <div className="flex items-center gap-2">
         <b className="truncate">{title}</b>

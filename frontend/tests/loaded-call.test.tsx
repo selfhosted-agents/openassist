@@ -12,7 +12,8 @@ vi.mock("../src/kernel/lib/api", async (real) => ({ ...(await real<Record<string
 
 import { isLoaded } from "../src/kernel/lib/loadedCall";
 import { NoToolRan, claimsChange, showsNoToolRan } from "../src/surfaces/chat/NoToolRan";
-import { Steps, callsOf } from "../src/surfaces/chat/Steps";
+import { callsOf } from "../src/kernel/lib/calls";
+import { Steps } from "../src/surfaces/chat/Steps";
 import { noticesOf } from "../src/surfaces/chat/SystemNotice";
 import { Timeline } from "../src/surfaces/chat/Timeline";
 import { receiptOf } from "../src/surfaces/chat/receiptFacts";

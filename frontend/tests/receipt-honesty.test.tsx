@@ -20,7 +20,8 @@ import { claimsChange, NO_TOOL_CALLED, NO_TOOL_RAN, NoToolRan, printsCommand, sh
 import { Receipt } from "../src/surfaces/chat/Receipt";
 import { Timeline } from "../src/surfaces/chat/Timeline";
 import { priceWord, receiptOf } from "../src/surfaces/chat/receiptFacts";
-import { callsOf, Steps } from "../src/surfaces/chat/Steps";
+import { callsOf } from "../src/kernel/lib/calls";
+import { Steps } from "../src/surfaces/chat/Steps";
 import { TraceBlocks } from "../src/surfaces/chat/TraceBlocks";
 import { traceRows } from "../src/surfaces/chat/traceRows";
 import { CitedAnswer } from "../src/surfaces/chat/Cited";

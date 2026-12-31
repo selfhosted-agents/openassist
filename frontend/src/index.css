@@ -920,18 +920,30 @@ a.spc:hover { color: var(--fg); }
                 border-bottom: 1px solid var(--line); }
 
 /* ------------------------------------------------------------ the mark, live ----
-   The Window (`ui/Mark`): a frame with one lit pane. The pane carries the state: it rests, walks the four panes while it thinks, goes amber when it waits on you, and the
-   whole mark becomes a filled red square with a bar when it stops. One loop, `markWalk`, in the motion budget; reduced motion holds the pane on the third quarter. */
+   The Window (`ui/Mark`): a frame with one lit pane, in nine states (`lib/markstate`). The still poses come first: where the pane sits, how it is drawn and its colour, for every state,
+   with no movement at all. They are what reduced motion holds, so no state differs by motion alone. The movement below only travels between them, in the motion budget: `markWalk`
+   is the one loop, and the rest play once. The amber pane has a darker edge and the grey one is `--fg-dimmer`, both 3:1 on every surface the mark stands on in both themes. */
 .oa-mark { overflow: visible; flex: none; display: inline-block; vertical-align: middle; color: var(--fg); }
 .oa-frame { fill: none; stroke: currentColor; }
-.oa-pane { fill: var(--brand); }
+.oa-pane { fill: var(--brand); transform-box: fill-box; transform-origin: center; transition: transform 0.16s ease-out; }
 .oa-stop { display: none; }
 .oa-stop > :first-child { fill: var(--stop); }
 .oa-stop .oa-bar { fill: #fff; }
-.oa-mark.st-waiting .oa-pane { fill: var(--signal-solid); }
+.oa-mark.st-heard .oa-pane { transform: scale(1.3); }
+.oa-mark.st-thinking .oa-pane { transform: translate(-5.5px, -5.5px); }
+.oa-mark.st-working .oa-pane { transform: translate(var(--wx, 0px), var(--wy, -5.5px)); }
+.oa-mark.st-waiting .oa-pane { fill: var(--signal-solid); stroke: var(--signal); stroke-width: 1; }
+.oa-mark.st-done .oa-frame { stroke: var(--brand); }
+.oa-mark.st-noted .oa-pane { fill: none; stroke: var(--brand); stroke-width: 1.5; transform: translate(-5.5px, -5.5px); }
 .oa-mark.st-stopped .oa-nm { display: none; }
 .oa-mark.st-stopped .oa-stop { display: inline; }
+.oa-mark.st-offline .oa-frame { stroke-dasharray: 2.6 2.2; }
+.oa-mark.st-offline .oa-pane { fill: var(--fg-dimmer); }
+.oa-mark.st-heard .oa-pane { animation: markPop 0.24s ease-out; }
 .oa-mark.st-thinking .oa-pane { animation: markWalk 4.8s ease-in-out infinite; }
+.oa-mark.st-waiting .oa-pane { animation: markNudge 0.4s ease-out; }
+.oa-mark.st-done .oa-pane { animation: markBlink 0.5s ease-in-out; }
+.oa-mark.st-noted .oa-pane { animation: markFade 1.6s ease-out forwards; }
 @keyframes markWalk {
   0%, 18% { transform: translate(0, 0); }
   25%, 43% { transform: translate(-5.5px, 0); }
@@ -939,12 +951,16 @@ a.spc:hover { color: var(--fg); }
   75%, 93% { transform: translate(0, -5.5px); }
   100% { transform: translate(0, 0); }
 }
+@keyframes markPop { 0% { transform: scale(1); } 55% { transform: scale(1.55); } 100% { transform: scale(1.3); } }
+@keyframes markNudge { 0%, 100% { transform: translate(0, 0); } 40% { transform: translate(1.5px, -1.5px); } }
+@keyframes markBlink { 0%, 100% { opacity: 1; } 45% { opacity: 0.15; } }
+@keyframes markFade { 0% { opacity: 1; } 100% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) {
-  .oa-mark * { animation: none !important; }
-  .oa-mark.st-thinking .oa-pane { transform: translate(-5.5px, -5.5px); }
+  .oa-mark * { animation: none !important; transition: none !important; }
+  .oa-mark.st-working .oa-pane { transform: translate(0, -5.5px); }
 }
-:root[data-motion="reduced"] .oa-mark * { animation: none !important; }
-:root[data-motion="reduced"] .oa-mark.st-thinking .oa-pane { transform: translate(-5.5px, -5.5px); }
+:root[data-motion="reduced"] .oa-mark * { animation: none !important; transition: none !important; }
+:root[data-motion="reduced"] .oa-mark.st-working .oa-pane { transform: translate(0, -5.5px); }
 
 /* A line that says what is being read or waited for, with the thinking mark before it: what a spinner or a row of reading dots used to be. */
 .reading { display: flex; align-items: center; gap: 0.625rem; color: var(--fg-dimmer); }

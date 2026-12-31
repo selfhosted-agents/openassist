@@ -15,7 +15,8 @@ import { TurnProvider } from "../src/kernel/lib/TurnStore";
 import Chat from "../src/surfaces/chat/Chat";
 import { AnswerOrFailedCall, FailedToolCall, failedToolCall, looksLikeACall, toolsCalled } from "../src/surfaces/chat/ToolCallAsAnswer";
 import { FailedTurn } from "../src/surfaces/chat/FailedTurn";
-import { DidLine, Steps, callsOf, type Call } from "../src/surfaces/chat/Steps";
+import { callsOf, type Call } from "../src/kernel/lib/calls";
+import { DidLine, Steps } from "../src/surfaces/chat/Steps";
 import { Thread } from "../src/surfaces/chat/Thread";
 import type { Message, Turn } from "../src/kernel/lib/turntypes";
 import { ApiError } from "../src/kernel/lib/api";
@@ -1040,9 +1041,16 @@ describe("steps", () => {
       expect(container.firstChild).toBeNull();
     });
 
+    it("live, names the newest call as the mark does: the connector's own verb, else the built-in's, then the count", () => {
+      const { rerender } = render(<Steps calls={[{ tool: "mcp__google-workspace__search_gmail_messages", doing: "Searching your mail" }]} live />);
+      expect(screen.getByRole("button", { name: "Searching your mail · 1 so far" })).toBeTruthy();
+      rerender(<Steps calls={[{ tool: "web_fetch" }, { tool: "web_fetch" }]} live />);
+      expect(screen.getByRole("button", { name: "Reading a web page · 2 so far" })).toBeTruthy();
+    });
+
     it("live, is one line naming the newest tool, and opens only when tapped: a list growing above the answer pushed the words being read down", () => {
       render(<Steps calls={FIVE.slice(0, 2)} live />);
-      const toggle = screen.getByRole("button", { name: /Using tools · 2 so far · search_gmail_messages/ });
+      const toggle = screen.getByRole("button", { name: /search_gmail_messages · 2 so far/ });
       expect(toggle.getAttribute("aria-expanded")).toBe("false");
       expect(screen.queryByText("search_gmail_messages ×2")).toBeNull();
       fireEvent.click(toggle);
@@ -1057,7 +1065,7 @@ describe("steps", () => {
 
     it("keeps what the reader chose through the settle", () => {
       const { rerender } = render(<Steps calls={FIVE.slice(0, 2)} live />);
-      fireEvent.click(screen.getByRole("button", { name: /Using tools/ }));      // the reader opens it
+      fireEvent.click(screen.getByRole("button", { name: / so far/ }));      // the reader opens it
       rerender(<Steps calls={FIVE.slice(0, 2)} live={false} />);
       expect(screen.getByRole("button", { name: /Used 2 tools/ }).getAttribute("aria-expanded")).toBe("true");
       rerender(<Steps calls={FIVE.slice(0, 2)} live={false} ms={1000} />);
@@ -1103,7 +1111,7 @@ describe("steps", () => {
         ],
       };
       thread([], [running]);
-      fireEvent.click(screen.getByRole("button", { name: /Using tools · 2 so far · list_tasks/ }));
+      fireEvent.click(screen.getByRole("button", { name: /list_tasks · 2 so far/ }));
       expect(screen.getByText("get_storage")).toBeTruthy();
     });
   });

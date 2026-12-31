@@ -9,7 +9,7 @@
  * bars, the tray, the title, Activity's line, the Map and Approvals' own heading), so one revision costs five requests and not twenty, and no two places can show different numbers for
  * a moment. A caller with no provider above it (a page drawn alone) reads for itself.
  */
-import { createContext, useContext, useEffect, useReducer, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from "react";
 
 import { api } from "./api";
 import type { Approval } from "./approvaltypes";
@@ -27,13 +27,28 @@ type Row = { state?: string; needs_folder?: boolean };
 /** A plugin that reads folders and was given none: Today lists it under Needs you, so the number counts it. One that waits on a token is counted for that, once. */
 export const needsAFolder = (p: Row): boolean => p.needs_folder === true && p.state !== "needs_secret";
 
-/** The number, from the five reads, or null while one is not read. A parked read that failed leaves the night's cards in the queue and out of the count, so none disappears and none is counted twice. */
-export function needsYou(read: { approvals: Approval[] | null; paused: unknown; plans?: unknown; parked: ParkedRead | null; parkedFailed: boolean; plugins: Row[] | null; pluginsFailed?: boolean; held?: ReadonlySet<number> }): number | null {
-  const night = nightOf(read.parkedFailed ? null : read.parked);
-  const parkedN = waitingCount(night);
+type Reads = { approvals: Approval[] | null; paused: unknown; plans?: unknown; parked: ParkedRead | null; parkedFailed: boolean; plugins: Row[] | null; pluginsFailed?: boolean; held?: ReadonlySet<number> };
+
+/** The cards waiting, from the approvals read: not one in its hold for Undo (`lib/decidehold`), which is answered as far as the owner can tell, and not one the night parked once that read
+ *  has answered, which `parked` counts. Null while the approvals are not read. */
+function openCards(read: Pick<Reads, "approvals" | "held">, parkedN: number | null): Approval[] | null {
   /* A CARD IN ITS HOLD FOR UNDO (`lib/decidehold`) IS ANSWERED AS FAR AS THE OWNER CAN TELL: the number leaves it at the tap and takes it back if Undo does, instead of waiting out the four seconds. */
   const open = read.approvals && read.held?.size ? read.approvals.filter((row) => !read.held!.has(row.id)) : read.approvals;
-  const rows = open && parkedN !== null ? open.filter((row) => !row.parked) : open;
+  return open && parkedN !== null ? open.filter((row) => !row.parked) : open;
+}
+
+const parkedCount = (read: Pick<Reads, "parked" | "parkedFailed">): number | null => waitingCount(nightOf(read.parkedFailed ? null : read.parked));
+
+/** The cards a run can be waiting on, oldest first: what the mark says it waits for (`lib/nowline`). The plans, the denied calls still paused and the connectors that wait on a token
+ *  or a folder count in the number and have no card, so they are not here. */
+export function pendingCards(read: Pick<Reads, "approvals" | "held" | "parked" | "parkedFailed">): Approval[] {
+  return [...openCards(read, parkedCount(read)) ?? []].sort((a, b) => (a.requested_at ?? a.id) - (b.requested_at ?? b.id));
+}
+
+/** The number, from the five reads, or null while one is not read. A parked read that failed leaves the night's cards in the queue and out of the count, so none disappears and none is counted twice. */
+export function needsYou(read: Reads): number | null {
+  const parkedN = parkedCount(read);
+  const rows = openCards(read, parkedN);
   /* A read that failed counts none, as `paused` does: a number that is wrong is worse than one a plan short for a moment. */
   const stuck = (Array.isArray(read.paused) ? read.paused.length : 0) + (Array.isArray(read.plans) ? read.plans.length : 0);
   /* A PLUGINS READ THAT FAILED COUNTS NONE where the caller says so (the shell's one number), as a failed parked read does: left as "not read yet" it kept the number unread
@@ -43,12 +58,14 @@ export function needsYou(read: { approvals: Approval[] | null; paused: unknown; 
   return rows.length + (read.plugins ?? []).filter((p) => p.state === "needs_secret" || needsAFolder(p)).length + (parkedN ?? 0) + stuck;
 }
 
-type Read = { value: number | undefined };
+type Read = { value: number | undefined; cards: readonly Approval[] };
 /** `null` is "no provider above": the hook then reads for itself. */
 const Shared = createContext<Read | null>(null);
 
+const NO_CARDS: readonly Approval[] = [];
+
 /** The five reads and the sum. With `skip` it asks nothing and says nothing: the caller has the number from above. */
-function useNeedsYouRead(skip: boolean): number | undefined {
+function useNeedsYouRead(skip: boolean): Read {
   /* A TURN OF THIS TAB PAUSED OR ENDED (`lib/runsended`): its card, or its plan, is on the server before its `done` is, so the number is read then and a
      card on screen is never one the count does not hold yet. */
   const [settled, settle] = useReducer((n: number) => n + 1, 0);
@@ -63,15 +80,17 @@ function useNeedsYouRead(skip: boolean): number | undefined {
   const plugins = useResource<Row[] | null>(() => (skip ? none<Row[]>() : api<Row[]>("/plugins")), [approvalsRev, skip]);
   const all = (value: unknown): Row[] | null => (Array.isArray(value) ? (value as Row[]) : null);
   const holds = useHolds();
-  if (skip) return undefined;
-  return needsYou({ approvals: all(approvals.data) as Approval[] | null, paused: paused.data, plans: plans.data, parked: parked.data, parkedFailed: parked.error !== null,
-                    plugins: all(plugins.data), pluginsFailed: plugins.error !== null, held: new Set(holds.map((h) => h.id)) }) ?? undefined;
+  const cards = useMemo(() => (skip ? NO_CARDS : pendingCards({ approvals: all(approvals.data) as Approval[] | null, parked: parked.data, parkedFailed: parked.error !== null,
+                                                                 held: new Set(holds.map((h) => h.id)) })), [skip, approvals.data, parked.data, parked.error, holds]);
+  if (skip) return { value: undefined, cards };
+  return { cards, value: needsYou({ approvals: all(approvals.data) as Approval[] | null, paused: paused.data, plans: plans.data, parked: parked.data, parkedFailed: parked.error !== null,
+                                    plugins: all(plugins.data), pluginsFailed: plugins.error !== null, held: new Set(holds.map((h) => h.id)) }) ?? undefined };
 }
 
 /** The shell's one read of the number. */
 export function NeedsYouProvider({ children }: { children: ReactNode }) {
-  const value = useNeedsYouRead(false);
-  return <Shared.Provider value={{ value }}>{children}</Shared.Provider>;
+  const read = useNeedsYouRead(false);
+  return <Shared.Provider value={read}>{children}</Shared.Provider>;
 }
 
 /** The number from the provider above and nothing else: undefined with none, and while it has not answered. For a page that holds reads of its own to fall back on (Approvals' line under its title). */
@@ -83,5 +102,10 @@ export function useSharedNeedsYou(): number | undefined {
 export function useNeedsYou(): number | undefined {
   const shared = useContext(Shared);
   const own = useNeedsYouRead(shared !== null);
-  return shared !== null ? shared.value : own;
+  return shared !== null ? shared.value : own.value;
+}
+
+/** The cards waiting, oldest first, from the provider above: empty with none, and until its reads have answered. The mark waits for these and nothing else. */
+export function useNeedsCards(): readonly Approval[] {
+  return useContext(Shared)?.cards ?? NO_CARDS;
 }

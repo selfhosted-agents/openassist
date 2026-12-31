@@ -11,6 +11,7 @@ import type {
 } from "./turntypes";
 import type { ReportsTakenFrame, ToolProgressFrame, ToolStartedFrame } from "../../contract/wire";
 
+import { feed } from "./markfeed";
 import { markRunSettled } from "./runsended";
 import * as tracesteps from "./tracesteps";
 import { traceLineForSpan } from "./traceshape";
@@ -108,6 +109,8 @@ export function applyFrame(name: string, payload: unknown, sink: FrameSink): voi
   /* THE HEARTBEAT, FIRST: it exists for the transport (`readSSE` reads three missed as a dead connection) and says nothing about the turn, so it
      must not end a rate-limit wait the way every other frame does, just below. */
   if (name === "ping") return;
+  /* THE MARK WATCHES EVERY FRAME GO BY, live, rejoined or replayed, and decides what it shows (`markstate`); a turn is still made here and only here. */
+  feed({ on: "frame", name, payload });
   /* A RATE-LIMIT WAIT IS SAID UNTIL THE NEXT FRAME, whichever frame that is: the chain asks
      again the moment the wait is over, so anything arriving after it is the wait having
      ended. The line names the model it waits on and why, never a countdown the server did

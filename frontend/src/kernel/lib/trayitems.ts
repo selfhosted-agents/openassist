@@ -32,6 +32,8 @@ export type Node = {
 export type Tree = { root: Node; subagents: Node[] };
 export type Occurrence = {
   id: number; job: string; started_ts?: number | null; status?: string; trace_id?: string | null;
+  /** One of the product's own upkeep jobs (`GET /schedule`): it keeps its row, and the mark leaves it alone. */
+  builtin?: boolean;
 };
 
 export type Kind = "turn" | "child" | "job";
@@ -45,6 +47,8 @@ export type Row = {
   started?: number | null;
   /** A child that read outside text: its row says so. */
   outside?: boolean;
+  /** A job that is the product's own upkeep: it is listed, and the mark does not show it. */
+  builtin?: boolean;
 };
 
 const PAUSED = ["needs_approval", "needs_spec"];
@@ -116,7 +120,7 @@ export function openRows(
     if (!group) continue;
     rows.set(`job:${o.id}`, {
       id: `job:${o.id}`, kind: "job", group, title: o.job, started: o.started_ts,
-      trace: o.trace_id || undefined,
+      trace: o.trace_id || undefined, builtin: o.builtin,
     });
   }
   return [...rows.values()].filter((row) => row.group !== "done");

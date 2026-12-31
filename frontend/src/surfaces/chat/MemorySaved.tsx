@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 
 import type { MemoryChange } from "../../contract/wire";
 import { api, ApiError } from "../../kernel/lib/api";
+import { savedWords } from "../../kernel/lib/savedwords";
 import { useRevision } from "../../kernel/lib/stream";
 import { answered, useResource } from "../../kernel/lib/useResource";
 
@@ -45,16 +46,6 @@ export function useSaved(traceId?: string | null): { row: MemoryChange | undefin
 }
 
 const STUCK = "A later change touched the same note, so this one cannot be taken back on its own.";
-
-/** The longest quote of a kept claim the line draws; the whole of every claim is its hover. */
-const QUOTE_CHARS = 120;
-
-/** "“Prefers 2026 files”", or the first claim cut short, and how many more the run kept. */
-export function savedWords(added: readonly string[]): string {
-  const first = String(added[0] ?? "").trim();
-  const quote = first.length > QUOTE_CHARS ? `${first.slice(0, QUOTE_CHARS - 1).trimEnd()}…` : first;
-  return `“${quote}”${added.length > 1 ? ` and ${added.length - 1} more` : ""}`;
-}
 
 export function MemorySaved({ traceId }: { traceId?: string | null }) {
   const saved = useContext(Ctx);

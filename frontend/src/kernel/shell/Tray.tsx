@@ -1,5 +1,6 @@
 /* The working tray: the pill at the foot of every screen, the phone's button, and the panel
- * they open. Turns, child tasks and jobs, grouped by who they are waiting on, on any screen.
+ * they open. The pill and the button are the living mark and the "now" line beside it, always drawn (rest included): layer one of the three the spec names. The panel is layer two: the
+ * line whole, this turn's steps, then turns, child tasks and jobs, grouped by who they are waiting on, on any screen.
  *
  * A CHUNK OF ITS OWN, mounted through `lazy()` in `App.tsx`: the pill and the reads behind its
  * counts did not fit the first screen's byte budget. Everything that draws only once the panel
@@ -11,21 +12,27 @@
  * (`/runs?state=ok`): finished well, it is kept as Done until the page reloads; otherwise it
  * leaves. That is the bound on Done: what the stream reported since the page loaded.
  */
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 
 import { api, onTurnsChanged, turnsInFlight } from "../lib/api";
 import type { Approval } from "../lib/approvaltypes";
-import { useNeedsYou } from "../lib/needsyou";
+import { NAMES } from "../lib/markstate";
+import { useNeedsCards, useNeedsYou } from "../lib/needsyou";
+import { callsEnded, nowLine, wordsOf } from "../lib/nowline";
 import { onRunsSettled, runEnded } from "../lib/runsended";
 import { useRevision, useStream } from "../lib/stream";
+import { useMark, useMarkFeeds } from "../lib/useMark";
+import { useTurnStore } from "../lib/TurnStore";
 import {
   doneRows, openRows, tallies, type Occurrence, type Row, type RunRow, type Tree,
 } from "../lib/trayitems";
 import { DockPill } from "../ui/DockPill";
 import { Kbd } from "../ui/Kbd";
 import { Mark } from "../ui/Mark";
+import { NowLine } from "../ui/NowLine";
+import { MarkLive } from "./MarkLive";
 import { useHotkey } from "./hotkeys";
 
 const TrayDialog = lazy(() => import("./TrayDialog"));
@@ -149,8 +156,9 @@ export default function Tray() {
     setDockMount(document.getElementById("tray-dock-mount"));
     setBarMount(document.getElementById("tray-bar-mount"));
   }, []);
-  const { running: served, held: heldTurns, items } = tallies(rows);
-  const running = Math.max(served, useTurnsHere());
+  const { running: served, held: heldTurns } = tallies(rows);
+  const here = useTurnsHere();
+  const running = Math.max(served, here);
   /* "NEEDS YOU" IS THE RAIL'S OWN COUNT: the number the Today badge, the lede and the Approvals page show (the stream's pending approvals). A turn parked on a card
      is one of them, but an install card or a task's card has no turn row, so counting turns said 1 where everything else said 2. */
   /* THE ONE NUMBER (`lib/needsyou`), the rail's and Today's, once its reads have answered; the stream's own count until then. */
@@ -162,46 +170,53 @@ export default function Tray() {
      line to Approvals, and "needs you" never opens onto "Nothing is running". */
   const others = Math.max(0, held - heldTurns);
   const amber = held > 0 && !HERE.test(pathname);
-  /* QUIET AT REST, AS THE PROTOTYPE IS: nothing draws the tray while nothing runs and nothing waits on the owner. ⌘J still opens it
-     (and says "Nothing is running."), and the pill is drawn for as long as it is open, so it has somewhere to stand. */
-  const needed = running > 0 || held > 0 || open;
+  /* THE MARK AND ITS LINE (`lib/markstate`, `lib/nowline`): drawn at rest too, where it is the mark alone. Its feeds are the reads this component already holds. */
+  const { turns } = useTurnStore();
+  const cards = useNeedsCards();
+  useMarkFeeds(rows, here);
+  const mark = useMark();
+  const line = nowLine({ view: mark, turns, rows, cards });
+  const said = wordsOf(line);
+  const name = said ? `OpenAssist: ${NAMES[mark.state]}, ${said}` : `OpenAssist: ${NAMES[mark.state]}`;
+  const beat = callsEnded(turns, mark.by);
   /* The pill's own page id is stamped when it is drawn, which is no longer at first paint. */
-  useEffect(() => tagged(dock.current, ".dockpill"), [dockMount, needed]);
+  useEffect(() => tagged(dock.current, ".dockpill"), [dockMount]);
   /* THE PILL, ONCE. It renders either portalled into the rail's foot or, with no mount,
      in the old fixed corner — one element, two homes. */
   const pill = (
-    <DockPill expanded={open} onClick={toggle} title="What is running (⌘J)">
-      <Mark size={18} state={running ? "thinking" : held ? "waiting" : "idle"} />
-      <span><b className="num">{running}</b> running{held
-        ? <> · <b className="num">{held}</b> needs you</> : null}</span>
+    <DockPill expanded={open} onClick={toggle} title="What is running (⌘J)" label={name}>
+      <Mark size={18} state={mark.state} beat={beat} />
+      {said ? <span className="min-w-0 truncate"><NowLine line={line} /></span> : null}
       {amber ? <i data-testid="tray-dot" className="inline-block h-[0.4375rem] w-[0.4375rem] flex-none rounded-full bg-signal" /> : null}
       <Kbd>⌘J</Kbd>
     </DockPill>
   );
-  const countId = useId();
   const phoneButton = (
-    <button type="button" aria-label="What is running" aria-describedby={countId} aria-expanded={open} onClick={toggle}
-      className="relative isolate -my-[5px] flex h-11 min-w-11 items-center justify-center gap-1.5 border-0 bg-transparent px-2 text-meta font-semibold tnum text-fg-dim
+    <button type="button" aria-label={name} aria-expanded={open} onClick={toggle}
+      className="relative isolate -my-[5px] flex h-11 min-w-11 max-w-full items-center justify-center gap-1.5 border-0 bg-transparent px-2 text-meta font-semibold text-fg-dim
                  before:absolute before:inset-x-0 before:inset-y-[5px] before:-z-10 before:rounded-in before:content-[''] hover:before:bg-surface-3 active:before:bg-surface-3">
-      <Mark size={16} state={running ? "thinking" : held ? "waiting" : "idle"} />
-      {/* WORDS AND NOT A BARE NUMBER, and the number the Today tab carries: what needs the owner when something does (the tab's count), else what is running. A sum of the two said 3 over a tab that said 1. */}
-      <span id={countId} data-testid="tray-phone-count">{held ? `${held} needs you` : running ? `${running} running` : items}</span>
+      <Mark size={16} state={mark.state} beat={beat} />
+      {said ? <span data-testid="tray-phone-line" className="min-w-0 truncate"><NowLine line={line} /></span> : null}
     </button>
   );
+  /* THE CHAT OF THE TURN THE MARK WATCHES has its own live line, so the mark's live region leaves it most of what it says. */
+  const chat = /^\/chat\/([^/]+)/.exec(pathname)?.[1];
+  const watching = turns.find((t) => t.traceId === mark.by)?.session;
+  const onChat = chat !== undefined && watching !== undefined && decodeURIComponent(chat) === watching;
   return (
     <>
-      {!needed ? null : barMount ? createPortal(phoneButton, barMount)
-        : <div className="hidden justify-end max-[47.4375rem]:flex">{phoneButton}</div>}
+      {barMount ? createPortal(phoneButton, barMount) : <div className="hidden justify-end max-[47.4375rem]:flex">{phoneButton}</div>}
       {/* THE DOCK. The pill is portalled into `#tray-dock-mount` in the rail foot: in flow
           in the nav's own chrome, so it covers no content. */}
-      {!needed ? null : dockMount
+      {dockMount
         ? createPortal(<div ref={dock} className="tray-dock-rail flex max-[47.4375rem]:hidden">{pill}</div>, dockMount)
         : (
           <div ref={dock} className="fixed right-[1.125rem] bottom-4 z-30 flex gap-2 max-[47.4375rem]:hidden">
             {pill}
           </div>
         )}
-      {open ? <Suspense fallback={null}><TrayDialog rows={rows} others={others} onClose={close} /></Suspense> : null}
+      <MarkLive state={mark.state} said={said} onChat={onChat} />
+      {open ? <Suspense fallback={null}><TrayDialog rows={rows} others={others} running={running} held={held} view={mark} line={line} cards={cards} onClose={close} /></Suspense> : null}
     </>
   );
 }
