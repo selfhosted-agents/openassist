@@ -803,14 +803,27 @@ UPDATE_FROM=""
 # version running; in a checkout it is the commit. tests/deploy/test_install_release.py drives that path.
 UPDATE_RELEASE=0
 
-# Writes the id of each running `<image>:local` of UPDATE_IMAGES to UPDATE_IMAGES_FILE and tags it `<image>:rollback-<project>`; an image with no
-# `:local` is left out. A successful update leaves the tags: they are the next rollback's target.
+# `<base name> <image id>` for each container of project `$1`, newest first: the image a container of THIS project was made from, not what an engine-wide
+# name such as `openassist:local` points at now (another install may have moved it). The base name is the reference without registry, tag or digest, so
+# `openassist:local` and `ghcr.io/x/openassist-gateway@sha256:...` give `openassist` and `openassist-gateway`.
+update_project_images() {
+  local c
+  for c in $(docker ps -a --filter "label=com.docker.compose.project=$1" --format '{{.ID}}' 2>/dev/null); do
+    docker inspect -f '{{.Config.Image}}|{{.Image}}' "$c" 2>/dev/null || true
+  done | awk -F'|' 'NF == 2 { ref = $1; sub(/@.*/, "", ref); sub(/:[^\/]*$/, "", ref); n = split(ref, part, "/"); print part[n], $2 }'
+}
+
+# Writes the id of each UPDATE_IMAGES image this project runs to UPDATE_IMAGES_FILE and tags it `<image>:rollback-<project>`. An image none of this project's
+# containers was made from falls back to `<image>:local`, and one with neither is left out. A successful update leaves the tags: they are the next
+# rollback's target.
 update_images_keep() {
-  local image id project
+  local image id project held
   project="$(compose_project)"
+  held="$(update_project_images "$project")"
   : > "$UPDATE_IMAGES_FILE" || return 1
   for image in $UPDATE_IMAGES; do
-    id="$(docker image inspect --format '{{.Id}}' "$image:local" 2>/dev/null)" || continue
+    id="$(printf '%s\n' "$held" | awk -v n="$image" '$1 == n { print $2; exit }')"
+    [ -n "$id" ] || id="$(docker image inspect --format '{{.Id}}' "$image:local" 2>/dev/null)" || continue
     [ -n "$id" ] || continue
     printf '%s %s\n' "$image" "$id" >> "$UPDATE_IMAGES_FILE" || return 1
     docker tag "$id" "$image:rollback-$project" || return 1

@@ -20,6 +20,11 @@ echo "docker $*" >> "$FAKE_LOG"
 case "$*" in
   "info --format {{.ServerVersion}}") echo 29.6.2 ;;
   "compose version --short") echo v2.32.1 ;;
+  "ps -a --filter label=com.docker.compose.project="*" --format {{.ID}}")
+    # FAKE_CONTAINERS: one `project|container|the image it names|the image id it was made from` per line
+    printf '%s\n' "${FAKE_CONTAINERS-}" | awk -F'|' -v p="${4#label=com.docker.compose.project=}" '$1 == p { print $2 }' ;;
+  "inspect -f {{.Config.Image}}|{{.Image}} "*)
+    printf '%s\n' "${FAKE_CONTAINERS-}" | awk -F'|' -v c="$4" '$2 == c { print $3 "|" $4 }' ;;
   "image inspect --format {{.Id}} "*:local)
     # a build moves `:local` to the new image: the id the rollback needs is the one `:local` had before it
     if [ -f "$FAKE_STATE/built" ]; then gen=new; else gen=old; fi
@@ -57,7 +62,7 @@ IMAGES = ("openassist", "openassist-gateway", "openassist-smokescreen")
 
 def _update(tmp_path: Path, *args: str, busy: str = "0", up: str = "0", build_rc: int = 0, new: str = NEW,
             volumes: str | None = None, record: str | None = None, project: str | None = None,
-            ids_gone: bool = False) -> tuple[subprocess.CompletedProcess, list[str]]:
+            ids_gone: bool = False, containers: str = "") -> tuple[subprocess.CompletedProcess, list[str]]:
     fakes, state, repo = tmp_path / "bin", tmp_path / "state", tmp_path / "repo"
     for folder in (fakes, state, repo / "deploy"):
         folder.mkdir(parents=True, exist_ok=True)
@@ -80,6 +85,7 @@ def _update(tmp_path: Path, *args: str, busy: str = "0", up: str = "0", build_rc
     env = {"PATH": f"{fakes}:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(tmp_path), "FAKE_LOG": str(log), "FAKE_STATE": str(state),
            "FAKE_NEW": new, "FAKE_DIGEST": DIGEST, "FAKE_BUILD_RC": str(build_rc),
            "FAKE_VOLUMES": volumes if volumes is not None else " ".join(sorted(set().union(*known.values())))}
+    env["FAKE_CONTAINERS"] = containers
     if project:
         env["COMPOSE_PROJECT_NAME"] = project
     if ids_gone:
@@ -146,6 +152,38 @@ def test_a_second_install_on_the_engine_cannot_move_the_first_ones_rollback_tags
     assert tags(first_log) == {f"{image}:rollback-alice-home" for image in IMAGES}
     assert tags(second_log) == {f"{image}:rollback-bob-lab" for image in IMAGES}
     assert not tags(first_log) & tags(second_log), "one install's update names no tag of the other's"
+
+
+GATEWAY_REF = "ghcr.io/example/openassist-gateway@sha256:" + "e" * 64
+ALICE = [("openassist:local", "sha256:alice-console"), (GATEWAY_REF, "sha256:alice-gateway"), ("openassist-smokescreen:local", "sha256:alice-smokescreen")]
+
+
+def _containers(project: str, made_from: list[tuple[str, str]]) -> str:
+    return "\n".join(f"{project}|{project}-{n}|{ref}|{image_id}" for n, (ref, image_id) in enumerate(made_from))
+
+
+def test_the_rollback_target_is_what_this_projects_containers_run_not_what_the_engines_local_names(tmp_path):
+    """Another install moved `:local` (the fake answers `sha256:old-<name>` for it): the record and the rollback tag take the image alice-home runs, by the
+    base name of the reference its containers name, registry, tag and digest removed. One of them has no container, so it falls back to `:local`."""
+    others = _containers("bob-lab", [("openassist:local", "sha256:bob-console")])
+    done, log = _update(tmp_path, project="alice-home", containers=_containers("alice-home", ALICE[:2]) + "\n" + others)
+    assert done.returncode == 0, done.stderr
+    record = (tmp_path / "repo" / ".release-previous-images").read_text(encoding="utf-8").splitlines()
+    assert record == ["openassist sha256:alice-console", "openassist-gateway sha256:alice-gateway", "openassist-smokescreen sha256:old-openassist-smokescreen"]
+    assert [line for line in log if ":rollback-" in line] == [f"docker tag {line.split()[1]} {line.split()[0]}:rollback-alice-home" for line in record]
+    assert not any("bob-console" in line for line in log), "a container of another project is not this one's image"
+
+
+def test_two_projects_each_roll_back_to_their_own_image_though_local_points_elsewhere(tmp_path):
+    bob = [(ref, image_id.replace("alice", "bob")) for ref, image_id in ALICE]
+    everyone = _containers("alice-home", ALICE) + "\n" + _containers("bob-lab", bob)
+    for project in ("alice-home", "bob-lab"):
+        done, log = _update(tmp_path / project, up="1 0", project=project, containers=everyone)
+        who = project.split("-")[0]
+        assert done.returncode == 1 and "Rolled back" in done.stderr, done.stderr
+        after = log[_at(log, "docker compose up -d") + 1:]
+        assert [line for line in after if line.startswith("docker tag")] == [
+            f"docker tag sha256:{who}-{name} {image}:local" for image, name in zip(IMAGES, ("console", "gateway", "smokescreen"), strict=True)]
 
 
 def test_a_rollback_goes_back_by_the_projects_tag_when_the_recorded_id_is_gone(tmp_path):

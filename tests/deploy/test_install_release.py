@@ -38,6 +38,7 @@ case "$*" in
   "compose pull"*) echo "pull COMPOSE_PROGRESS=${COMPOSE_PROGRESS-}" >> "$FAKE_STATE/progress"; [ "${FAKE_PULL_RC:-0}" -eq 0 ] && : > "$FAKE_STATE/pulled"; exit "${FAKE_PULL_RC:-0}" ;;
   "image inspect --format {{.Id}} "*) case "$5" in *:local) echo "${FAKE_LOCAL_ID-sha256:id-${5%:local}}" ;; *) echo "${FAKE_RELEASE_ID-}" ;; esac ;;
   "ps --filter ancestor="*) printf '%s\n' "${FAKE_PS-}" ;;
+  "ps -a --filter label="*) ;;
   "compose port console 8080") [ -z "${FAKE_PUBLISHED-}" ] || echo "127.0.0.1:$FAKE_PUBLISHED" ;;
   "compose logs"*|"compose -p "*" logs"*) ;;
   "image inspect"*|"tag "*) ;;

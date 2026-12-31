@@ -10,6 +10,9 @@ from tests.deploy.test_restore_parks import _restore, _volume
 NOTE = {"memory/notes/alice.md": b"Alice likes tea"}
 REINDEX = "compose exec -T console openassist memory reindex"
 PS = "agent|running|healthy|0\nvault|running|unhealthy|0\nvolume-init-state|exited||0\nsentinel|exited||1\nconsole|running||0\n"
+#: The doctor's rule (deploy/doctor.py, check_containers): anything not running is named, a one-shot `volume-init-*` only when it exited non-zero.
+PS_STOPPED = ("vault|running|unhealthy|0\nconsole|exited||0\nrooms|created||0\nrunner|dead||137\nedge|paused||0\nagent|running|starting|0\n"
+              "sentinel|running|healthy|0\nvolume-init-state|exited||0\nvolume-init-hops|exited||2\nvolume-init-uids|created||0\n")
 
 
 def test_a_restore_that_works_prints_its_phases_in_order_and_says_the_start_takes_minutes(tmp_path):
@@ -75,3 +78,40 @@ def test_a_start_that_is_healthy_but_a_reindex_that_fails_is_not_reported_as_don
     done, _ = _restore(tmp_path, NOTE, fake_env={"FAKE_EXEC_RC": "1"})
     assert done.returncode == 1 and "docker compose -p p exec -T console openassist memory reindex" in done.stderr
     assert "parks again at its next run" not in done.stdout, "the closing summary is for a restore that finished"
+
+
+def test_a_failed_start_names_every_service_that_is_not_running_the_way_the_doctor_does(tmp_path):
+    _volume(tmp_path, "memory")
+    done, _ = _restore(tmp_path, NOTE, fake_env={"FAKE_UP_RC": "1", "FAKE_PS": PS_STOPPED})
+    named = {line.split("not healthy: ")[1].split(".")[0] for line in done.stderr.splitlines() if "not healthy: " in line}
+    assert named == {"vault", "console", "rooms", "runner", "edge", "agent", "volume-init-hops"}, named
+    assert "volume-init-state" not in done.stderr and "volume-init-uids" not in done.stderr, "a one-shot that is meant to have exited is not sick"
+    assert "sentinel" not in done.stderr
+
+
+def test_a_step_that_fails_after_the_extraction_still_rebuilds_the_index_and_keeps_its_exit_status(tmp_path):
+    """The notes are on disk once the extraction ends. A journal that cannot be settled or a park that cannot be emptied brings the stack back up, and
+    the index is rebuilt there too: the restored notes are not left out of search."""
+    for entry, step in (("python", "removing the old journals of the restored databases"), ("sh", "emptying the parked calls")):
+        where = tmp_path / entry
+        _volume(where, "memory")
+        done, log = _restore(where, NOTE, fake_env={"FAKE_FAIL_ENTRY": entry})
+        assert done.returncode != 0, "the failed step's status is the script's"
+        assert f"restore: {step} failed; bringing the stack back up." in done.stderr
+        assert "the extraction failed" not in done.stderr
+        assert "restore: the extraction succeeded: the restored files are in place." in done.stderr
+        assert log[-2:] == ["compose up -d --remove-orphans --wait", REINDEX], log
+        assert (where / "v" / "memory" / "notes" / "alice.md").read_bytes() == b"Alice likes tea"
+
+
+def test_a_step_that_fails_after_the_extraction_prints_the_reindex_line_when_it_cannot_run_it(tmp_path):
+    _volume(tmp_path, "memory")
+    done, _ = _restore(tmp_path, NOTE, fake_env={"FAKE_FAIL_ENTRY": "python", "FAKE_EXEC_RC": "1"})
+    assert done.returncode != 0
+    assert "restore:   docker compose -p p exec -T console openassist memory reindex\n" in done.stderr
+
+
+def test_a_failed_extraction_does_not_try_the_reindex(tmp_path):
+    _volume(tmp_path, "memory")
+    done, log = _restore(tmp_path, NOTE, fake_env={"FAKE_TAR_FAILS": "1"})
+    assert done.returncode != 0 and REINDEX not in log and "memory reindex" not in done.stderr

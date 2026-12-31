@@ -18,7 +18,8 @@ PASSPHRASE = "a-test-passphrase"
 
 # Volumes are directories under $FAKE_ROOT/v; `run` executes its entrypoint on the host with /v mapped there and logs `run <entrypoint> while=<state>`.
 # Extraction uses Python's tarfile: a Mac's bsdtar has neither `--overwrite` nor `--anchored`.
-# `FAKE_TAR_FAILS`, `FAKE_UP_RC`, `FAKE_EXEC_RC` and `FAKE_PS` make the extraction, the start, the reindex and `ps` fail or answer (test_restore_tells_the_truth.py).
+# `FAKE_TAR_FAILS`, `FAKE_UP_RC`, `FAKE_EXEC_RC` and `FAKE_PS` make the extraction, the start, the reindex and `ps` fail or answer, and `FAKE_FAIL_ENTRY`
+# (`python` or `sh`) the step after the extraction that runs it (test_restore_tells_the_truth.py).
 FAKE = r'''#!/usr/bin/env python3
 import os, subprocess, sys
 
@@ -95,6 +96,8 @@ if args[:1] == ["run"]:
         os.makedirs(os.path.join(base, m.split(":")[1].removeprefix("/v/")), exist_ok=True)
     cmd = [a.replace("/v/", base + "/").replace("-C /v", "-C " + base) if a != "/v" else base for a in cmd]
     log(f"run {entry} while={state()}")
+    if entry == os.environ.get("FAKE_FAIL_ENTRY"):
+        sys.exit(1)
     if entry == "tar":
         extract(cmd)
     if entry == "python":                       # the image's interpreter: this checkout's, where `core` imports
