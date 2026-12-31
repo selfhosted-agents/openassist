@@ -354,3 +354,6 @@ label
 'the Health page answers with its rows, the disk and the last backup among them'
 'and no row of it is a fail but the role choices this stack never makes'
 'and it knows of the backup the machine just made'
+'smokescreen is healthy again after a restart'
+'a restarted smokescreen can write its list to /tmp'
+'after the restart, a provider host is reached through smokescreen'

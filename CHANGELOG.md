@@ -8,6 +8,12 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ## [Unreleased]
 
+### Fixed
+- Chat works again after a restart. A restarted smokescreen could not write to its `/tmp` (`proxylist: open /tmp/acl.yaml:
+  permission denied`), so no model could be reached until it was recreated. Every `/tmp` now keeps its mode across a restart,
+  connector containers' too, and the journey restarts smokescreen to prove it. If you hit this on 0.2.0, update, or run
+  `docker compose up -d --force-recreate --no-deps smokescreen` in the install folder.
+
 ### Changed
 - Plugins are now called Connectors, and History is now Activity, everywhere you read them. What was called a connector
   (the sign-in to an account such as Google) is now an Account. Paths, API routes and config folders are unchanged.
