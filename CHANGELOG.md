@@ -81,6 +81,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - "Please update your memory, ..." saves the correction at once, and so does a short "yes please" when the assistant itself offered
   to save. A yes saves nothing when the chat had read a page or a file that could have written the offer. The overnight pass no
   longer passes over a fact you asked to have remembered: it skips only one that was saved.
+- "Remember that I park in spot 14. Oh, and translate good morning to Portuguese" saves the fact and not the request, and two facts
+  in one message are two lines, so each can be corrected or forgotten alone.
 - Allowing a custom model endpoint fills the model menu on the tap, and the console keeps answering while it asks.
 - Health names the right fix for a stopped scheduler (it runs in the console), and with the agent stopped it says the runner is not
   known, not that it is down.

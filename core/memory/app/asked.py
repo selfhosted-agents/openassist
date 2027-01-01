@@ -13,9 +13,9 @@ from __future__ import annotations
 import re
 import sqlite3
 
-from core.memory.domain import claimtext
+from core.memory.domain import claimtext, oneoff
 
-__all__ = ["fact_in", "forget_in", "owner_words", "answered", "PREAMBLES", "FORGETS"]
+__all__ = ["FACTS_MAX", "fact_in", "facts_in", "forget_in", "owner_words", "answered", "PREAMBLES", "FORGETS"]
 
 #: The imperatives, anchored at the start ("I should remember to…" does not match); the rest is the note.
 PREAMBLES = (
@@ -102,6 +102,46 @@ def fact_in(text: str) -> str | None:
     if fact.endswith("?"):
         return None
     return _sentence(fact) if len(fact) >= MIN_FACT_CHARS else None
+
+
+#: More facts than this in one message is a pasted text, kept as one line.
+FACTS_MAX = 5
+#: Where a next sentence may start, and the words whose full stop ends none ("St. Mary's", "5 p.m. on Mondays", "J. Voss").
+_NEXT = re.compile(r"(?<=[.!?])\s+(?=[^a-z\s]|(?:oh|and|also|please|i|my|our|we)\b)")
+_SHORTENED = re.compile(r"(?:^|[\s(.])(?:[a-z]|st|dr|mrs?|ms|prof|jr|sr|mt|ft|no|vs|etc|approx|apt|ave|rd|blvd|ext|inc|ltd|co|dept)\.$", re.IGNORECASE)
+#: A sentence that leans on the one before it, and one that says nothing.
+_LEANS = re.compile(r"(?:he|she|it|they|his|her|hers|its|their|(?:this|that|these|those)(?=['’\s]+(?:s|is|are|was|were)\b))(?:['’]\w+)?\b", re.IGNORECASE)
+_THANKS = re.compile(r"(?:many\s+)?(?:thanks|thank\s+you|cheers)(?:\s+(?:a\s+lot|so\s+much))?[.!]*", re.IGNORECASE)
+
+
+def facts_in(text: str) -> list[str]:
+    """The facts in an explicit remember instruction, one for each sentence, so each can be corrected or forgotten alone; `[]` for none.
+
+    A later sentence that asks or orders something is the turn's, not a fact. What cannot be cut safely is kept whole: a quote, a
+    sentence too short or leaning on the one before it, more than `FACTS_MAX`. Cut here and not by the model, which may skip the
+    write and, in a chat that read the internet, cannot keep the owner's words as their own."""
+    if (fact := fact_in(text)) is None:
+        return []
+    said, start = [], 0
+    for gap in _NEXT.finditer(fact):
+        if not _SHORTENED.search(fact[:gap.start()]):
+            said.append(fact[start:gap.start()])
+            start = gap.end()
+    said.append(fact[start:])
+    if len(said) > FACTS_MAX or any(mark in fact for mark in '"“('):
+        return [fact]
+    facts, kept = said[:1], True
+    for sentence in said[1:]:
+        again = _ASKED.match(sentence)
+        sentence = again.group("fact") if again else re.sub(rf"^{_LEAD_IN}", "", sentence, flags=re.IGNORECASE)
+        if _LEANS.match(sentence) or (len(sentence) < MIN_FACT_CHARS and not _THANKS.fullmatch(sentence)):
+            if kept or not _LEANS.match(sentence):
+                facts[-1] += f" {sentence}"
+            continue
+        kept = not (sentence.endswith("?") or _THANKS.fullmatch(sentence) or oneoff.requested(sentence, sentence))
+        if kept:
+            facts.append(_sentence(sentence))
+    return facts
 
 
 #: "forget …" and its plain synonyms, anchored at the start like the preambles above.

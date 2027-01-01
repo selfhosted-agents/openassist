@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from core.memory.app.asked import fact_in, forget_in
+from core.memory.app.asked import FACTS_MAX, fact_in, facts_in, forget_in
 
 
 def test_asked_anchor_is_message_start():
@@ -115,3 +115,42 @@ def test_a_long_run_of_spaces_never_makes_the_instruction_readers_crawl(build):
     fact_in(text)
     forget_in(text)
     assert time.perf_counter() - began < 1.0
+
+
+@pytest.mark.parametrize(("said", "kept"), [
+    ("Remember that I park in spot 14. Oh, and translate good morning to Portuguese", ["I park in spot 14."]),
+    ("remember i park in spot 14. oh, and translate good morning to portuguese", ["I park in spot 14."]),
+    ("Remember that I park in spot 14. Translate good morning to Portuguese. It is for a card.", ["I park in spot 14."]),
+    ("Remember my sister is Elena. What is the capital of France? Also, my bike is blue and heavy.",
+     ["My sister is Elena.", "My bike is blue and heavy."]),
+    ("Remember that I park in spot 14. Also remember that Elena lives in Oslo.", ["I park in spot 14.", "Elena lives in Oslo."]),
+    ("I park in spot 14. Elena lives in Oslo. Please remember that.", ["I park in spot 14.", "Elena lives in Oslo."]),
+    ("Remember that I park in spot 14. What is the weather? This Friday Elena visits me.", ["I park in spot 14.", "This Friday Elena visits me."]),
+    ("Remember that I park in spot 14. What is the weather? I am 44.", ["I park in spot 14. I am 44."]),
+    ("Remember that I park in spot 14. That's on level 2.", ["I park in spot 14. That's on level 2."]),
+    ("Remember that I park in spot 14. Thanks!", ["I park in spot 14."]),
+])
+def test_each_fact_of_a_remember_is_its_own_line_and_a_request_beside_it_is_none(said, kept):
+    """#233: the whole message was one claim, its request included."""
+    assert facts_in(said) == kept
+
+
+@pytest.mark.parametrize("said", [
+    "Remember that I park at St. Mary's",
+    "remember: 1.5 litres of milk is what we use a week",
+    "Remember my dentist is Dr. Wen at Harbor Dental",
+    "Remember I see J. Voss at 5 p.m. on Mondays",
+    "Remember my dentist is Dr Wen. She is on 5th Street.",
+    "Remember that Elena is 42. I am 44.",
+    'Remember that Elena said "Bring tea. And bring milk." to me',
+    "Remember: email Ana about the rent every month",
+    "Remember to translate the menu",
+    "Remember this: " + " ".join(f"Bill number {i} is due in May." for i in range(FACTS_MAX + 1)),
+])
+def test_a_single_sentence_and_what_cannot_be_cut_safely_is_kept_whole_as_before(said):
+    assert facts_in(said) == [fact_in(said)]
+
+
+@pytest.mark.parametrize("said", ["Remember this.", "Do you remember my dentist?", "Please update the document."])
+def test_no_ask_has_no_facts(said):
+    assert facts_in(said) == []
