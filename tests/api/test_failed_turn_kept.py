@@ -4,15 +4,10 @@ from __future__ import annotations
 
 import json
 
-import pytest
-from fastapi.testclient import TestClient
-
-from core.api import create_app
 from core.inference.model import ModelUnavailable
 from core.runs import kept as kept_mod
-from tests.doubles import fresh_db, use_scripted_model
+from tests.doubles import use_scripted_model
 
-TOKEN = "kept-test-token"
 REASON = "stopped mid-answer (unreachable); no other model was asked to finish it"
 
 
@@ -24,18 +19,6 @@ class _ACutStream:
 
     def chat(self, messages, **_kw):
         raise ModelUnavailable("the stream broke", status=None, spoke=bool(self.partial), partial=self.partial, human=REASON)
-
-
-@pytest.fixture()
-def wired(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_DB", str(tmp_path / "openassist.db"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", TOKEN)
-    conn = fresh_db(tmp_path / "openassist.db")
-    client = TestClient(create_app(tmp_path / "openassist.db"))
-    client.headers.update({"Authorization": f"Bearer {TOKEN}"})
-    yield client, conn
-    conn.close()
 
 
 def _turn(client, partial: str) -> tuple[dict, dict]:

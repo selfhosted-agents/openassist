@@ -5,29 +5,11 @@ import concurrent.futures
 from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
 
 from core import chat as chat_mod
-from core.api import create_app
-from tests.doubles import fresh_db
 from core.sessions import moderecord as moderecord_mod
 from core.sessions import store as sessions_mod
 from core.settings import store as settings_mod
-
-TOKEN = "modes-test-token"
-
-
-@pytest.fixture()
-def wired(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_DB", str(tmp_path / "openassist.db"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", TOKEN)
-    db_path = tmp_path / "openassist.db"
-    conn = fresh_db(db_path)
-    client = TestClient(create_app(db_path))
-    client.headers.update({"Authorization": f"Bearer {TOKEN}"})
-    yield client, conn
-    conn.close()
 
 
 @pytest.fixture()

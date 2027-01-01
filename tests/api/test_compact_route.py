@@ -5,32 +5,15 @@ from __future__ import annotations
 import json
 
 import pytest
-from fastapi.testclient import TestClient
 
-from core.api import create_app
 from core.compaction.adapters import route as route_mod
 from core.compaction.domain import checkpoint
 from core.inference import model as model_mod
 from core.sessions import blocks as blocks_mod
 from core.sessions import store as sessions_mod
 from tests.compaction.fakes import Stub
-from tests.doubles import fresh_db
 
-TOKEN = "compact-test-token"
 FILLER = "and some more detail about the matter at hand " * 80
-
-
-@pytest.fixture()
-def wired(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_DB", str(tmp_path / "openassist.db"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", TOKEN)
-    db_path = tmp_path / "openassist.db"
-    conn = fresh_db(db_path)
-    client = TestClient(create_app(db_path))
-    client.headers.update({"Authorization": f"Bearer {TOKEN}"})
-    yield client, conn
-    conn.close()
 
 
 class _Client:

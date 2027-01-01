@@ -28,23 +28,6 @@ STRUCK = r"- ~~{} — {}~~ superseded \d{{4}}-\d{{2}}-\d{{2}} \({}\)"
 
 
 @pytest.fixture
-def api(tmp_path, monkeypatch):
-    from fastapi.testclient import TestClient
-
-    from core.api import create_app
-
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", "test-token-abc")
-    monkeypatch.setenv("OPENASSIST_SCHEDULER", "1")
-    db = tmp_path / "openassist.db"
-    fresh_db(db).close()
-    client = TestClient(create_app(db))
-    client.headers.update({"Authorization": "Bearer test-token-abc"})
-    return client
-
-
-@pytest.fixture
 def seeded(api, tmp_path):
     from core.db import migrate as migrations
     from core.memory.adapters import index as index_mod
