@@ -129,3 +129,21 @@ def test_hostd_refuses_count_tokens_to_a_run_held_to_this_machine(hostd):
     refused = _post(client, "/v1/anthropic/v1/messages/count_tokens", body)
     assert refused.status_code == 402, refused.text
     assert seen == [], "count_tokens carried the prompt off this machine for a $0 task"
+
+
+def test_a_custom_endpoint_on_this_machine_is_worded_local(monkeypatch):
+    """The chat menu's `local` follows where the endpoint answers, not the row's group:
+    a custom endpoint on loopback is local, the same row off this machine is not, and a
+    remote (`-cloud`) model name is never local whatever the endpoint."""
+    import importlib
+
+    models_mod = importlib.import_module("core.api.v1.models")
+
+    spec = {"provider": "custom", "group": "custom", "provider_model": "some-model"}
+    monkeypatch.setattr(models_mod.admission_mod, "resolve_base_url",
+                        lambda slug: "http://127.0.0.1:9999/v1")
+    assert models_mod.model_where(spec)["local"] is True
+    assert models_mod.model_where({**spec, "provider_model": "some-model-cloud"})["local"] is False
+    monkeypatch.setattr(models_mod.admission_mod, "resolve_base_url",
+                        lambda slug: "https://example.invalid/v1")
+    assert models_mod.model_where(spec)["local"] is False

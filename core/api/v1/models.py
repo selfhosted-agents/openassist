@@ -13,6 +13,7 @@ from core.inference import autos as autos_mod
 from core.inference import chain as chain_mod
 from core.inference import chosen as chosen_mod
 from core.jobs import modelswatch
+from core.security import admission as admission_mod
 from core.security import presenceacts
 from core.tools import overlay as overlay_mod
 from core.views.reads import usage as usage_mod
@@ -21,9 +22,21 @@ from core.settings import modelroles as modelroles_mod, roletable as roletable_m
 
 def model_where(spec: dict) -> dict:
     """Where a pick actually runs: a provider row names its own slug; Auto runs on
-    `models.chain`, which the turn resolves per model call."""
+    `models.chain`, which the turn resolves per model call.
+
+    `local` is the one on-machine rule (`admission.model_on_machine_here`), not the row's
+    group: a custom endpoint the owner runs on this machine is local here exactly as the
+    Models page says, and a remote (`-cloud`) model relayed by a local endpoint is not.
+    The group still decides a task's `allow_cloud` spending rule elsewhere; this label
+    does not move it."""
     if spec.get("provider"):
-        return {"local": spec.get("group") == "local", "provider": spec["provider"]}
+        slug = spec["provider"]
+        try:
+            local = admission_mod.model_on_machine_here(
+                slug, spec.get("provider_model"), admission_mod.resolve_base_url(slug))
+        except admission_mod.NotAdmitted:
+            local = False
+        return {"local": local, "provider": slug}
     return {"local": False, "provider": "the chat chain"}
 
 
