@@ -54,6 +54,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   and the setup test line says whether the tool test passed before "Chat is ready."
 
 ### Fixed
+- The quiet line under an answer that claims a write or a web search no tool did also reads a curly apostrophe ("I’ve created
+  todo.txt"). It no longer shows for a quoted sentence, a condition, something done on another day, a poem or table written in
+  the answer, or a search of your own folders.
 - The line under a chat's Private chip names what the chat read, such as "your notes or mail". It said "something from outside"
   even when the chat had read only your own notes.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
