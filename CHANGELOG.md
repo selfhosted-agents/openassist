@@ -15,6 +15,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   stopped or offline. Beside it a line says what, such as "Reading a web page · 2 so far". It is always on screen, on the
   phone too. Tap it for this turn's steps, and a step opens that moment in the run. A connector can give each of its tools a
   plain-words verb.
+- Each finished chat reply is measured by fixed rules, with no model call: its words, whether it opens with a greeting or other
+  wind-up, whether it ends in an offer, and its question marks. Only the figures are kept, with the run, and never the
+  reply's text. No screen shows them yet.
 - The install page has a Windows section, community-tested: `wsl --install`, Docker Engine (or Docker Desktop's WSL
   integration) in Ubuntu, the one-liner in the Ubuntu terminal, the `.wslconfig` setting that keeps an idle distro
   running, and where Ollama must run for the containers to reach it. `install.sh` under WSL prints a note
@@ -39,6 +42,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   becomes a claim, tags are single words, a merged note's left-out text is listed, and a line over 2,000 characters is held
   unread. A folder with over 50 held lines is refused (`memory.caps.import_held` raises it). Only English is checked.
 ### Changed
+- A new install's rail has five doors. Tasks and Spaces join it once you have a task or a space, or open the page from Settings,
+  the phone's More or the command palette; then they stay.
 - Today now shows Needs you above While you slept, so the card for the night's memory sits between them.
 - The model catalog no longer has a bridge row. An endpoint saved under it keeps its address, key, free tick and approval,
   and now shows as a Custom OpenAI-compatible endpoint, which sends no images. The FAQ and First run list the supported

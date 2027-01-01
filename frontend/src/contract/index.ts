@@ -24,13 +24,16 @@ export type SlotId =
   | "today" | "chat" | "approvals" | "activity" | "spaces" | "plugins" | "models" | "vault"
   | "settings" | "memory" | "tasks" | "advanced";
 
-/** The rail, in reading order: seven plain pages, ONE HOME PER PAGE. Memory is a door of its own, after Chat; Models, Vault
+/** The rail, in reading order: seven plain pages, five of them drawn from the first day (`LATER_SLOTS`), ONE HOME PER PAGE. Memory is a door of its own, after Chat; Models, Vault
  *  and the Setup group are pages of Settings;
  *  History, System view, the Map, Trace and Agents are pages of Advanced, which the rail pins at its foot (`ADVANCED_SLOT`). Approvals is not a door: Today's count,
  *  its Needs you list and ⌘K lead to it. */
 export const RAIL_SECTIONS: readonly { label: string | null; slots: readonly SlotId[] }[] = [
   { label: null, slots: ["today", "chat", "memory", "tasks", "spaces", "plugins", "settings"] },
 ] as const;
+
+/** The doors the rail leaves out until the owner has a task or a space, or has opened the page (`kernel/shell/doors.ts`). */
+export const LATER_SLOTS: readonly SlotId[] = ["tasks", "spaces"] as const;
 
 /** The door the rail pins at its foot, under a rule. */
 export const ADVANCED_SLOT: SlotId = "advanced";

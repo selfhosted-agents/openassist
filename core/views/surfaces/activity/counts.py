@@ -1,7 +1,7 @@
 """The badge numbers: `counts()`.
 
 `counts()` is polled twice a second by the live watcher for the lifetime of an open tab, so
-it stays one round trip plus whatever a contributed surface registered, which cannot be a scalar subquery.
+it stays one round trip, one small file (the owner's tasks) and whatever a contributed surface registered, which cannot be a scalar subquery.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ import json
 import sqlite3
 
 from core.views.reads import contributed
+from core.views.reads.schedule import own_task_count
 from core.types import now_ms
 
 from .model import FAILED_WINDOW_MS
@@ -94,6 +95,12 @@ def counts(conn: sqlite3.Connection) -> dict:
     # count here and is listed on the Approvals page (`GET /approvals?state=paused`). A read that fails loses this term and not the frame.
     try:
         out["approvals"] += len(approvals_mod.paused_after_deny_ids(conn))
+    except Exception:                                                      # noqa: BLE001
+        pass
+    # THE OWNER'S OWN TASKS, never the shipped jobs: the rail draws Tasks once there is one (`frontend/src/kernel/shell/doors.ts`). No badge, and in no sum below. They are a
+    # file and not a table; one that cannot be read leaves the key out, which the rail takes as "not known" and not as none.
+    try:
+        out["tasks"] = own_task_count()
     except Exception:                                                      # noqa: BLE001
         pass
     # What the rail badge shows: everything that is blocked on a human. Work in flight is

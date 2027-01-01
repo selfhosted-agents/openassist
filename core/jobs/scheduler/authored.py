@@ -113,9 +113,21 @@ def read() -> list[dict]:
     jobs too, so a broken store costs the authored tasks and nothing else.
     """
     try:
-        payload = json.loads(path().read_text(encoding="utf-8"))
+        return _stored()
     except (OSError, json.JSONDecodeError):
         return []
+
+
+def count() -> int:
+    """How many tasks the owner has. Raises on a store that cannot be read, where `read` says none: the rail hides Tasks on a zero."""
+    try:
+        return len(_stored())
+    except FileNotFoundError:
+        return 0
+
+
+def _stored() -> list[dict]:
+    payload = json.loads(path().read_text(encoding="utf-8"))
     found = payload.get("tasks") if isinstance(payload, dict) else payload
     return [t for t in (found or []) if isinstance(t, dict)]
 

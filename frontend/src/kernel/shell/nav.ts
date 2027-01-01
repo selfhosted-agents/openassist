@@ -101,10 +101,10 @@ const doorOfSlot = (views: ViewDef[], id: SlotId): Door[] => {
   return view && sourceOf(view.slot ?? "") !== "mock" ? [view] : [];
 };
 
-/** The doors the rail draws, in the contract's order: the one list the column, the phone's top bar and its tab bar all read. A door whose data is still mock is hidden
+/** The doors the rail draws, in the contract's order, less the slots `hidden` names (`useHiddenDoors`). A door whose data is still mock is hidden
  *  rather than badged. Spaces is ONE door; the rail draws the installed spaces under it only while one is open. */
-export function railDoors(views: ViewDef[]): Door[] {
-  return RAIL_SECTIONS.flatMap(({ slots }) => slots.flatMap((id) => doorOfSlot(views, id)));
+export function railDoors(views: ViewDef[], hidden: readonly SlotId[] = []): Door[] {
+  return RAIL_SECTIONS.flatMap(({ slots }) => slots.flatMap((id) => (hidden.includes(id) ? [] : doorOfSlot(views, id))));
 }
 
 /** Advanced, which the rail pins at its foot under a rule. */

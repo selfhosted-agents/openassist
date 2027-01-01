@@ -13,7 +13,7 @@ The [manual index](README.md) lists a page per screen. If a screen and a page di
 
 ## The screens
 
-The left rail lists Today, Chat, Memory, Tasks, Spaces, Connectors and Settings, with Advanced pinned at its foot. On a phone the tab bar holds
+The left rail lists Today, Chat, Memory, Connectors and Settings, Advanced at its foot; Tasks and Spaces join once used. On a phone the tab bar holds
 Today, Chat, Activity and Memory, and More holds the rest.
 
 **Today** — your day: what is on, what is waiting for you, and what the night's tasks left for you
