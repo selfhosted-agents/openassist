@@ -204,7 +204,7 @@ def test_the_card_shows_the_host_and_says_where_the_notes_go(db):
 
 
 def test_a_second_enrolment_does_not_file_a_second_card(db):
-    """`file_model_delete`'s dedup, for the same reason: one pending decision per subject."""
+    """One pending decision per subject."""
     first = audit_mod.file_provider_endpoint(
         db, slug="custom", base_url="https://a.example.com/v1", host="a.example.com",
         by="test")

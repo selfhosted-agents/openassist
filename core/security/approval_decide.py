@@ -33,10 +33,10 @@ PRIVATE_DATA_RULE = "private-data"
 ALWAYS = "always"
 
 
-#: The cards that hold no tool call: a tap carries out what the row's own columns say (an install, an endpoint, a task's start, a model's deletion)
+#: The cards that hold no tool call: a tap carries out what the row's own columns say (an install, an endpoint, a task's start)
 #: or answers a grant by name (the cloud ask and the flagged-note stop). The agent can write a `pending_approval` checkpoint under any of them, so
 #: none of them offers its arguments, its editor, or an amendment.
-HOLDS_NO_CALL = ("TASK:run", "TASK:create", "MODEL:delete", "PROVIDER:endpoint", *audit_mod.PLUGIN_CARDS, audit_mod.SENSITIVE_ASK_RULE, *audit_mod.RETIRED_RULES)
+HOLDS_NO_CALL = ("TASK:run", "TASK:create", "PROVIDER:endpoint", *audit_mod.PLUGIN_CARDS, audit_mod.SENSITIVE_ASK_RULE, *audit_mod.RETIRED_RULES)
 
 
 def holds_a_call(rule: str | None) -> bool:
@@ -145,8 +145,7 @@ def decide(conn: sqlite3.Connection, approval_id: int, decision: str, *, by: str
 
     `by` is required and keyword-only: pass the identity the caller can prove (`apiv1._decider`
     names the credential presented). A default would let every caller claim "owner".
-    `via` defaults to 'single'; NULL is reserved for rows older than the column. The fatigue
-    telemetry reads it. `reason` lands on this row (`decided_reason`); `close_denied_run` also
+    `via` defaults to 'single'; NULL is reserved for rows older than the column. `reason` lands on this row (`decided_reason`); `close_denied_run` also
     appends it to the run's `output`.
 
     `amendment` is `(amended_json, amended_sha256)` from `prepare_amendment`, recorded in the same
