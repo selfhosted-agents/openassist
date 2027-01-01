@@ -42,7 +42,16 @@ def _when(task: dict) -> str:
     return Job.from_dict({**task, "handler": "", "box": "console", "enabled": False}).when_text
 
 
-def text(task: dict, budget_usd: float) -> str:
+def _budget_line(budget_usd: float, *, before_update: bool = False) -> str:
+    """The card's budget line. `before_update` is the wording cards were filed with before they said a task stays on this machine until a cloud model is picked for it: a card
+    filed then and still waiting shows those words, and the owner's tap is for the words shown."""
+    if before_update:
+        return f"Each run is held to ${float(budget_usd):.2f} on a paid model (0.00 keeps it on this machine).\n"
+    return (f"Each run is held to ${float(budget_usd):.2f} on a paid model, if you pick a cloud model for it in Tasks. "
+            "Without one it stays on this machine (0.00 keeps it there).\n")
+
+
+def text(task: dict, budget_usd: float, *, before_update: bool = False) -> str:
     """What the card shows, built from the stored task and the budget alone. A script is shown whole with its digest, and calls no model."""
     if task.get("kind") == "script":
         script = str(task["task"]).strip()
@@ -52,7 +61,7 @@ def text(task: dict, budget_usd: float) -> str:
                 "An edit to the script switches it off and asks you again.")
     return (f"Turn on the standing task {str(task['name'])!r}? Its instructions, verbatim: {task['task']}\n"
             f"When it runs: {_when(task)}.\n"
-            f"Each run is held to ${float(budget_usd):.2f} on a paid model (0.00 keeps it on this machine).\n"
+            f"{_budget_line(budget_usd, before_update=before_update)}"
             "Pre-allowed: nothing. A write it needs your yes for waits as a card for your morning.\n"
             "Reading the web needs no tap.")
 
@@ -67,12 +76,13 @@ def read(digest: str | None) -> tuple[str, float] | None:
 
 
 def unchanged(digest: str | None, task: dict | None) -> bool:
-    """Whether the task as it stands now is the one this card's text was built from."""
+    """Whether the task as it stands now is the one this card's text was built from: the text as it is written now, or exactly as it was before the budget line changed (a card still
+    waiting across an update). Nothing else matches: the task and the budget are compared in either."""
     shown = read(digest)
     if shown is None or task is None or str(task.get("name")) != shown[0]:
         return False
     try:
-        return text(task, shown[1]) == digest
+        return digest in (text(task, shown[1]), text(task, shown[1], before_update=True))
     except (KeyError, ValueError):
         return False
 

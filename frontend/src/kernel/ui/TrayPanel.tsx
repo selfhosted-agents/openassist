@@ -8,6 +8,9 @@ import type { ReactNode } from "react";
 
 import { Icon } from "./Icon";
 
+/** Where the open panel stands (fixed above the dock, across the phone's width): the panel's own box and what stands in its place when its chunk cannot load. */
+export const PANEL_PLACE = "fixed left-[1.125rem] bottom-[3.875rem] z-[31] max-[47.4375rem]:inset-x-2 max-[47.4375rem]:bottom-[7.375rem] max-[47.4375rem]:[&>.panel]:w-auto";
+
 export function TrayPanel({ title, count, onClose, footer, float, children }: {
   title: string;
   /** "3 items": the quiet count beside the title. */

@@ -38,6 +38,7 @@ export const ICON = {
   next: "chevron-right", calm: "check", activity: "activity", approvals: "approvals", model: "spark", finding: "graph", brief: "tasks",
   nothing: "spark", spaces: "spaces", plugins: "plugins", goal: "target", idea: "bulb", result: "bot", close: "close",
 } as const;
+const SMALL_HOURS = 5;
 const NOON = 12;
 const EVENING = 18;
 /** How many of a task's newest runs are read to find the night's. A task run so often since that the night is past them has its night's run read by its own trace (`runOf`). */
@@ -147,10 +148,10 @@ export const saidOf = (answer: object): string | null => ("says" in answer && ty
 
 /* ------------------------------------------------------------------------------ the head */
 
-/** "Good evening, robin.": the hour's greeting, and the name the account signs in with where it is known (Welcome says "Ready, robin." by the same name). */
+/** "Good evening, robin.": the hour's greeting ("Hello" in the small hours, before 05:00, which are not a morning yet), and the name the account signs in with where it is known (Welcome says "Ready, robin." by the same name). */
 export function greeting(now: number, name?: string | null): string {
   const hour = new Date(now).getHours();
-  const hello = hour < NOON ? "Good morning" : hour < EVENING ? "Good afternoon" : "Good evening";
+  const hello = hour < SMALL_HOURS ? "Hello" : hour < NOON ? "Good morning" : hour < EVENING ? "Good afternoon" : "Good evening";
   const who = (name ?? "").trim();
   return who ? `${hello}, ${who}.` : `${hello}.`;
 }
@@ -163,9 +164,9 @@ const word = (n: number): string => COUNT[n] ?? String(n);
 
 /** "Three things need you: one since Monday, one from yesterday, one from today.": the count of what waits, then, for the cards the night parked (`parked`, the sentinel's own count, a part of
  *  `waiting`), the day each was parked on (`byDay`, one count a day, oldest first): "from" for today and yesterday, "since" for any day before. One day is said once ("both from today"), and a
- *  count that is not all of what waits is said first ("Five things need you. Three are parked: ..."). Nothing when its reads have not both answered. */
+ *  count that is not all of what waits is said first ("Five things need you. Three are parked: ..."). Nothing when its reads have not both answered. With nothing connected it is the clean start's line, unless something waits: the count is said then. */
 export function lede(waiting: number | null, empty = false, parked = 0, days: { day: string; ago: number; n: number }[] = []): string {
-  if (empty) return EMPTY.lede;
+  if (empty && !waiting) return EMPTY.lede;
   if (waiting === null) return "";
   if (waiting === 0) return "Nothing needs you.";
   const head = `${word(waiting)} ${waiting === 1 ? "thing needs" : "things need"} you`;
