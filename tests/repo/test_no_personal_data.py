@@ -194,6 +194,15 @@ def test_a_trailer_still_meets_the_private_list():
     assert script.message_hits("[fix] x\n\nSigned-off-by: Valerie Quint <vq@example.org>\n") == []
 
 
+def test_a_github_handle_at_its_own_no_reply_address_is_its_public_profile():
+    script = _script(name="quintessa", host=None)
+    at = "@users.noreply." + "github.com"
+    assert script.message_hits(f"[fix] x\n\nCo-authored-by: quintessa <42+quintessa{at}>\n") == []
+    assert script.message_hits(f"[fix] x\n\nCo-authored-by: quintessa <42+someone{at}>\n")
+    assert script.message_hits(f"[fix] x\n\nCo-authored-by: Quintessa Vale <42+quintessa{at}>\n")
+    assert script.message_hits(f"[fix] merged by quintessa\n\nCo-authored-by: quintessa <42+quintessa{at}>\n")
+
+
 def test_a_trailer_meets_the_private_hosts():
     script = _script(host="tallowmere")
     assert script.message_hits("[fix] x\n\nCo-authored-by: bot <bot@tallowmere.example>\n")
