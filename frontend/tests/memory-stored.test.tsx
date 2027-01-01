@@ -160,6 +160,37 @@ describe("Memory › Stored", () => {
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
   });
 
+  it("leaves focus where the owner has put it while a save is on its way", async () => {
+    let land: (done: unknown) => void = () => {};
+    open({ "view:head": { claims: [NAS], next: null }, "PATCH /memory/claims/c1": new Promise((resolve) => { land = resolve; }) });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit “The printer is a Brother.”" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Edit fact" }), { target: { value: "The printer is a Canon." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const search = screen.getByRole("searchbox");
+    act(() => search.focus());
+    await act(async () => { land({ claim: claim("c2", "The printer is a Canon."), trace_id: "tr-edit", also: [] }); });
+    await screen.findByRole("button", { name: "Edit “The printer is a Brother.”" });
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("gives focus back to the fact's Edit button when the edit closes: on Escape, on Cancel and on Save", async () => {
+    const held = { claims: [NAS], next: null as string | null };
+    const canon = claim("c2", "The printer is a Canon.");     // new words are a new claim, whose row is a new one
+    open({ "view:head": held, "PATCH /memory/claims/c1": { claim: canon, trace_id: "tr-edit", also: [] } });
+    const edit = (of = "Brother") => screen.findByRole("button", { name: `Edit “The printer is a ${of}.”` });
+    const start = async () => { fireEvent.click(await edit()); return screen.getByRole("textbox", { name: "Edit fact" }); };
+    fireEvent.keyDown(await start(), { key: "Escape" });
+    expect(document.activeElement).toBe(await edit());
+    await start();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(await edit());
+    fireEvent.change(await start(), { target: { value: "The printer is a Canon." } });
+    held.claims = [canon];
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const renamed = await edit("Canon");
+    expect(document.activeElement).toBe(renamed);
+  });
+
   it("names what a tainted claim was built from: a chat's run read outside text, but a note that held it is not a web page", async () => {
     const read = claim("w1", "The vendor ships on Friday.", { label: "tainted-derived", source: "[tainted-derived] you, chat 1a2b3c4d, 2026-09-20", chat: { id: "chat-1", title: "Vendor" } });
     const upkeep = claim("w2", "Warranty runs to 2028.", { label: "tainted-derived", source: "[tainted-derived] curation, 2026-09-20" });

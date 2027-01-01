@@ -11,9 +11,8 @@ off the machine: a backup on the disk that fails is not one.
 
 !!! warning "A restore has not been tried on a real install"
 
-    Backup is used live. Restore is held by tests on a throwaway stack (back up, take notes and a provider away,
-    restore, both come back). A restore on a clean machine is on the [roadmap](../project/roadmap.md). Try yours on a
-    spare machine first.
+    Backup is used live. Restore is held by tests on a throwaway stack. A restore on a clean machine is on the
+    [roadmap](../project/roadmap.md). Try yours on a spare machine first.
 
 ## Where your data lives
 
@@ -86,8 +85,9 @@ nothing. The script prints each phase; the start waits for every service to be h
   restore again is safe.
 
 - **To a new machine:** [install](../get-started/install.md) first, then restore into that stack.
-- **A restore writes over and never empties:** a note or a key added since the backup survives.
+- **A restore writes over and never empties:** a note or key made since survives; one changed since goes back, losing
+  added lines (a fact joins that day's note). To keep them, back up first.
 - **Two files are never backed up:** the client tokens and the job ledger. An older copy would revive a token you
   revoked or let a task run twice. Make new client tokens after restoring onto a new machine.
 - **Calls a task parked for your approval do not come back.** The task parks again at its next run.
-- **Conversations are not in a backup.** They are history; a backup is your rollback for notes and keys, not chats.
+- **Conversations are not in a backup:** it is a rollback for notes and keys.

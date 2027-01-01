@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import re
+import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -34,6 +37,129 @@ def read(text: str) -> s.Reading:
 ])
 def test_a_sentence_is_read_as_its_cadence_its_time_and_its_instruction(text, every, on, at, rest):
     assert read(text) == s.Reading(every=every, on=on, at=at, rest=rest)
+
+
+@pytest.mark.parametrize("text, every, on, at, rest", [
+    # The schedule the sentence opens with, not one in what it asks for.
+    ("Every Monday at 9, summarise the hourly report", "week", "mon", "09:00", "Summarise the hourly report"),
+    ("summarise the daily report every Monday at 9", "week", "mon", "09:00", "Summarise the daily report"),
+    ("Daily standup notes every Monday at 9", "week", "mon", "09:00", "Daily standup notes"),
+    ("every Friday at 9 list what is due on Monday", "week", "fri", "09:00", "List what is due on Monday"),
+    ("remind me every day at 9 to check tomorrow's calendar", "day", "mon", "09:00", "Remind me to check tomorrow's calendar"),
+    ("list tomorrow's meetings every day at 18:00", "day", "mon", "18:00", "List tomorrow's meetings"),
+    # The time beside the schedule, before it or after it, not one in what it asks for.
+    ("At 9am every day, list meetings after 5pm", "day", "mon", "09:00", "List meetings after 5pm"),
+    ("at 9am check the mail every day", "day", "mon", "09:00", "Check the mail"),
+    ("list meetings after 5pm every day at 9", "day", "mon", "09:00", "List meetings after 5pm"),
+    # The time straight after the schedule wins over one before it, across a comma or a colon too, and the other stays in the instruction.
+    ("remind me about dinner at 7pm every day, at 5pm", "day", "mon", "17:00", "Remind me about dinner at 7pm"),
+    ("check the meeting at 3pm every Friday, at 9am", "week", "fri", "09:00", "Check the meeting at 3pm"),
+    ("remind me to leave for the class at 6pm every Monday, at 5:15pm", "week", "mon", "17:15", "Remind me to leave for the class at 6pm"),
+    ("list the calls I have at 3pm every weekday: at 9am", "weekday", "mon", "09:00", "List the calls I have at 3pm"),
+    ("at 9 people arrive; every Friday, at 5pm", "week", "fri", "17:00", "At 9 people arrive"),
+    ("at 2 sites stock runs low: every Friday morning, 8am, check both", "week", "fri", "08:00", "At 2 sites stock runs low: check both"),
+    # Evening, night and afternoon say which 8 o'clock.
+    ("Every evening at 8, remind me to take my pills", "day", "mon", "20:00", "Remind me to take my pills"),
+    ("every evening remind me at 8:30 to read", "day", "mon", "20:30", "Remind me to read"),
+    ("every night at 9 lock the door", "day", "mon", "21:00", "Lock the door"),
+    ("every night at 12 lock the door", "day", "mon", "00:00", "Lock the door"),
+    ("every afternoon at 3 stretch a bit", "day", "mon", "15:00", "Stretch a bit"),
+    ("every afternoon at 12 stretch a bit", "day", "mon", "12:00", "Stretch a bit"),
+    ("every Monday evening at 8, water the plants", "week", "mon", "20:00", "Water the plants"),
+    ("tomorrow evening at 8 water the plants", "once", "2026-11-07", "20:00", "Water the plants"),
+    ("every day at 8 in the evening water the plants", "day", "mon", "20:00", "Water the plants"),
+    ("at 8 every evening water the plants", "day", "mon", "20:00", "Water the plants"),
+    ("every evening at 20:00 read a page", "day", "mon", "20:00", "Read a page"),
+    ("every night at 11pm back up the notes", "day", "mon", "23:00", "Back up the notes"),
+    ("every night at 3, prune the logs", "day", "mon", "03:00", "Prune the logs"),
+    ("daily 7:15 at night lock the doors", "day", "mon", "19:15", "Lock the doors"),
+    # Two phrases that are one schedule.
+    ("every morning at 7 on weekdays, brief me", "weekday", "mon", "07:00", "Brief me"),
+    ("every Monday to Friday at 9 open the blinds", "weekday", "mon", "09:00", "Open the blinds"),
+    # A year.
+    ("on Jan 5 2028 at 9:00 renew my passport", "once", "2028-01-05", "09:00", "Renew my passport"),
+    ("on February 29th, 2028 at 9:00 renew my passport", "once", "2028-02-29", "09:00", "Renew my passport"),
+    ("on January 5th at 9:00 renew my passport", "once", "2027-01-05", "09:00", "Renew my passport"),
+    ("on December 1 2000 steps at 9am", "once", "2026-12-01", "09:00", "2000 steps"),
+])
+def test_a_plain_sentence_is_read_as_a_person_means_it(text, every, on, at, rest):
+    assert read(text) == s.Reading(every=every, on=on, at=at, rest=rest)
+
+
+@pytest.mark.parametrize("text, rest", [
+    ("every day at 7, 5 things to know", "5 things to know"),
+    ("every day at 9am send the report to Bob and Ann", "Send the report to Bob and Ann"),
+    ("every day at 9 check the 8am and 10am slots", "Check the 8am and 10am slots"),
+    ("every Friday at 17:00 - Monday plan: write it", "Monday plan: write it"),
+    ("finish what is due Sunday, every Monday at 9", "Finish what is due Sunday"),
+    ("every Monday at 9 send the monthly report", "Send the monthly report"),
+    ("on Jan 5 at 9, 10 things to pack", "10 things to pack"),
+    ("every day at 9 and 3 facts about cats", "3 facts about cats"),
+    ("every day at 7am and 5 minutes of stretching ideas", "5 minutes of stretching ideas"),
+    ("every day at 7am, at 3 sites check the backups", "At 3 sites check the backups"),
+    ("every Friday at 5pm and weekend plans", "Weekend plans"),
+    ("every Friday, weekend plans at 5pm", "Weekend plans"),
+    # What a refusal says to do, a colon before the instruction, is read.
+    ("every weekday at 7: Sun exposure tips", "Sun exposure tips"),
+    ("every Friday: Saturday chores list at 5pm", "Saturday chores list"),
+    ("every day at 9am: 5pm meeting notes", "5pm meeting notes"),
+    ("every day at 9: 3 other people get the report", "3 other people get the report"),
+])
+def test_what_only_looks_like_a_second_schedule_stays_in_the_instruction(text, rest):
+    assert read(text).rest == rest
+
+
+@pytest.mark.parametrize("text, said", [
+    *((f"{when} at 9, water the plants", s.ONE_DAY) for when in (
+        "every Monday and Wednesday", "Mondays, Wednesdays and Fridays", "Monday, Wednesday and Fridays", "every Tuesday/Thursday",
+        "every Monday through Thursday", "every weekday and Saturday", "every day except Sunday", "tomorrow and Friday",
+        "on Jan 5 and Jan 6", "on Jan 5 and 6")),
+    ("every Monday at 9 and Wednesday at 10 water the plants", s.ONE_DAY),
+    ("every day at 8am and 8pm remind me to take my pills", s.ONE_TIME),
+    ("every day at 8 and 20 remind me to take my pills", s.ONE_TIME),
+    ("every day at 8, 12 and 18 remind me to take my pills", s.ONE_TIME),
+    ("At 8am and 8pm every day take my pills", s.ONE_TIME),
+    ("At 8am every day and 8pm take my pills", s.ONE_TIME),
+    ("every day at 9 and 5, water the plants", s.ONE_TIME),
+    ("every Monday and weekends at 9, water the plants", s.ONE_DAY),
+    ("every day at 9 but not on weekends water the plants", s.ONE_DAY),
+    ("every weekday at 7 and Sun exposure tips", "“and Sun” reads as a second day"),
+    ("every day at 9 and 3 other people get the report", "“and 3” reads as a second time"),
+    ("every weekday at 7 and Sun exposure tips", "put a colon before it"),
+    # Two times, and nothing that says which is the task's.
+    ("at 9am every day at 5pm water the plants", s.ONE_TIME),
+    ("at 9am every day, 5pm meeting notes", s.ONE_TIME),
+    ("talk about dinner at 7pm every day and ping me at 5pm", s.WHICH_TIME),
+    ("at 9 people arrive; every Friday check the doors at 5pm", s.WHICH_TIME),
+    ("every 2 hours on weekdays check the queue", s.ONE_SCHEDULE),
+    *((f"{when} water the plants", "is not a schedule a task can have. Say when it runs") for when in (
+        "every 2 weeks on Monday at 9", "every two weeks on Monday at 9", "every Monday at 9 every 2 weeks", "every other Monday at 9",
+        "biweekly on Monday at 9", "every 3 days at 9", "every month on Monday at 9", "twice a day at 9", "monthly at 9")),
+    ("every Friday night at 12 lock the door", "either of two days"),
+])
+def test_what_a_task_cannot_hold_is_refused_and_not_half_read(text, said):
+    with pytest.raises(s.Unclear) as refused:
+        read(text)
+    assert said in str(refused.value)
+
+
+@pytest.mark.parametrize("phrase", ["at 9, ", "1, ", "every ", "every monday and ", "on jan 1 ", "morning ", " ", "x times ", "daily "])
+def test_a_long_hostile_sentence_is_read_or_refused_at_once(phrase):
+    """A pattern that backtracks takes minutes here; the bound is loose so a slow machine passes."""
+    start = time.perf_counter()
+    for opening in ("", "every day at 9", "every monday"):
+        with contextlib.suppress(s.Unclear):
+            read(opening + phrase * (6000 // len(phrase)) + "!")
+    assert time.perf_counter() - start < 5
+
+
+@pytest.mark.parametrize("year", [2026, 2031])
+def test_the_example_date_in_a_refusal_can_be_copied(year):
+    now = datetime(year, 12, 30, 10, 0, tzinfo=ZoneInfo(TZ))
+    with pytest.raises(s.Unclear) as refused:
+        s.read("check the backup", tz=TZ, now=now)
+    example = re.findall("“(once on .*?)”", str(refused.value))[0]
+    assert s.read(f"{example}, check the backup", tz=TZ, now=now).on > now.strftime("%Y-%m-%d")
 
 
 def test_a_date_with_no_year_is_the_next_one_in_the_owners_zone():

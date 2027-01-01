@@ -9,7 +9,7 @@
  * that change stays readable in one place rather than split across two files on the same
  * diff.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 
 import { usd } from "../../kernel/lib/format";
 import { wireWords } from "../../kernel/lib/words";
@@ -37,11 +37,13 @@ import type { Message, Turn } from "../../kernel/lib/turntypes";
  *  THE BAR HAS ITS ROW, drawn under the bubble and not inside it, so its controls are never hidden behind the bubble's padding and
  *  `.turn:hover` reaches them (index.css).
  */
-export function QuestionActions({ message, tree, onSwitch, onEdit }: {
+export function QuestionActions({ message, tree, onSwitch, onEdit, penRef }: {
   message: Message;
   tree?: Message[];
   onSwitch?: (headId: number) => void;
   onEdit?: (message: Message) => void;
+  /** The pencil, for the page that gives it focus back when an edit is cancelled (`Thread`). */
+  penRef?: Ref<HTMLButtonElement>;
 }) {
   const spot = wordingOf(tree, message);
   const kin = spot ? editsOf(tree, message) : [];
@@ -69,7 +71,7 @@ export function QuestionActions({ message, tree, onSwitch, onEdit }: {
       <span className="row-actions inline-flex">
         {/* THE NAME SAYS THE VERB, not the noun. A control called "Edit" reads as a mode
             you enter; this one says what pressing it will do. */}
-        <button type="button" className={button} aria-label="change this question and try again" title="Edit this question"
+        <button ref={penRef} type="button" className={button} aria-label="change this question and try again" title="Edit this question"
           onClick={() => onEdit?.(message)}>
           <Icon name="pen" size={14} />
         </button>
@@ -95,11 +97,14 @@ export function EditQuestion({ message, onSave, onCancel, images = [], noImages 
 }) {
   const [text, setText] = useState(message.content);
   const [kept, setKept] = useState(images);
+  const placed = useRef(false);
   const blocked = kept.length > 0 && noImages ? noImages : null;
   const save = () => { if (!blocked) onSave(text, kept.map((image) => image.value)); };
   return (
     <div className="flex flex-col gap-2">
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3}
+      {/* It opens with focus and the caret after the last word: the pencil that opened it is not drawn while it is. */}
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} autoFocus
+        onFocus={(e) => { if (!placed.current) { placed.current = true; e.target.setSelectionRange(e.target.value.length, e.target.value.length); } }}
         aria-label="your question, as you want to ask it"
         className="w-full bg-surface-2 border border-line rounded-sm p-2 text-sm
                    font-sans min-w-0"

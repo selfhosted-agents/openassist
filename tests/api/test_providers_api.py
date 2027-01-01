@@ -304,6 +304,45 @@ def test_approving_the_endpoint_fills_the_picker_too(client, monkeypatch,
         f"the sentence a person reads says {decided['output']!r}")
 
 
+def test_the_console_answers_while_an_approved_endpoint_lists_its_models(client, tmp_path, monkeypatch, credentials_process):
+    """The vault's proxy restarts to take a new host (`hostd.proxylist.SETTLE_S`), so the listing outwaits that, off the event loop and with no
+    write held open on the database."""
+    import asyncio
+    import contextlib
+    import sqlite3
+    import threading
+
+    import httpx
+
+    from hostd.proxylist import SETTLE_S
+
+    filed = client.post("/api/v1/providers/custom/enrol", json={"key": "sk-real", "base_url": URL}, headers=_auth()).json()
+    sha, asked, answered, waits = shown(client, filed["approval"]), threading.Event(), threading.Event(), []
+
+    def listing(slug, *, timeout):
+        waits.append(timeout)
+        asked.set()
+        return 3 if answered.wait(5) else None                            # None: the console said nothing until this gave up
+
+    monkeypatch.setattr(modelcache_mod, "refresh_models", listing)
+
+    async def tap_and_look():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=client.app), base_url="http://127.0.0.1", headers=_auth()) as door:
+            tap = asyncio.create_task(door.post(f"/api/v1/approvals/{filed['approval']}/decide", json={"content_sha256": sha, "decision": "approve"}))
+            await asyncio.to_thread(asked.wait, 5)
+            other = await door.get("/api/v1/approvals")
+            with contextlib.closing(sqlite3.connect(tmp_path / "openassist.db", timeout=0.2)) as writer:
+                writer.execute("BEGIN IMMEDIATE")
+                writer.rollback()
+            answered.set()
+            return other.status_code, (await tap).json()
+
+    status, decided = asyncio.run(tap_and_look())
+    assert status == 200 and decided["status"] == "granted"
+    assert "It lists 3 models, and they are in the pickers now." in decided["output"], "the page was held until the listing gave up"
+    assert waits[0] > SETTLE_S + 1, "the listing ends before the vault has sent it"
+
+
 def test_a_provider_that_will_not_answer_does_not_fail_the_approval(client, monkeypatch,
                                                                     credentials_process):
     """The grant is the person's decision and is already recorded."""

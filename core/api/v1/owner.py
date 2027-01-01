@@ -153,8 +153,10 @@ def delete_task(request: Request, name: str) -> dict:
     taskterms.withdraw(name)
     # The calls it parked for the morning go with it (the sentinel closes them): a tap that raced this meets 'no open park'.
     parks_mod.close_task(name, "the task was removed")
-    # The switch goes with the task, so a name filed again does not appear already on.
+    # The switch and the saved schedule go with the task, so a name filed again is not already on, nor on the old one's schedule.
     overlay_mod.clear_key("schedule", name, nest="jobs")
+    overlay_mod.clear_key("schedule", name, nest="cadence")
+    overlay_mod.clear_key("schedule", name, nest="edited")
     # A card that asked to turn it on has nothing left to turn on: withdrawn, not left to a tap that would find no task.
     _withdraw_turn_on_card(request, name, "withdrawn: the task was deleted")
     return {"name": name, "removed": True}
@@ -295,6 +297,18 @@ def _hhmm(raw: str) -> str:
         return str(raw or "")
 
 
+def _slot_moves(base: dict, name: str, new: schedule_mod.Job) -> bool:
+    """Whether the newest slot of `new` is another than that of the schedule the job has now. One that both share is the same
+    run, still owed until it is taken, so saving a schedule as it stands, or "weekdays" for "every day", stamps nothing."""
+    saved = (overlay_mod.nested(overlay_mod.read("schedule"), "cadence") or {}).get(name)
+    try:
+        was = schedule_mod.Job.from_dict({**base, **(saved if isinstance(saved, dict) else {})})
+    except schedule_mod.InvalidJob:                       # an override that does not load: the save puts it right
+        return True
+    moment = now_ms()
+    return schedule_mod.previous_due(was, moment) != schedule_mod.previous_due(new, moment)
+
+
 @guarded.put("/schedule/jobs/{name}", dependencies=[Depends(presence_always)])
 def set_job_cadence(request: Request, name: str, body: dict = Body(default={})) -> dict:
     """A job's cadence, validated by building the SAME `Job` the scheduler loads, not a second
@@ -313,12 +327,17 @@ def set_job_cadence(request: Request, name: str, body: dict = Body(default={})) 
                                   "detail": f"Nothing in the schedule is called {name!r}."})
     try:
         validated = schedule_mod.Job.from_dict({**base, **fields})
+        schedule_mod.refuse_gone(validated, now_ms())
     except schedule_mod.InvalidJob as exc:
         raise HTTPException(400, {"error": "bad_cadence", "detail": str(exc)}) from None
     cadence = {"every": validated.every, "on": validated.on, "at": _hhmm(validated.at),
               "tz": validated.tz}
     default_cadence = {"every": base.get("every", "day"), "on": base.get("on", "mon"),
                        "at": _hhmm(base.get("at", "07:00")), "tz": base.get("tz", "UTC")}
+    if _slot_moves(base, name, validated):
+        # WHEN IT WAS CHANGED, so the clock tells an edit from a zone that moved (`schedule.ran_already`). Written first: a pass between
+        # the two writes never reads the new schedule without it.
+        overlay_mod.write_key("schedule", name, now_ms(), nest="edited")
     overlay_mod.write_key("schedule", name, cadence, default=default_cadence, nest="cadence")
     return {"name": name, **cadence}
 

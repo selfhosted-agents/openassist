@@ -41,6 +41,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   one is left out and listed. "Never smoked" and "Remember to water the plants" import untouched, a `question` that is no order
   becomes a claim, tags are single words, a merged note's left-out text is listed, and a line over 2,000 characters is held
   unread. A folder with over 50 held lines is refused (`memory.caps.import_held` raises it). Only English is checked.
+- A connector tool whose name has a send word behind a change word (`create_message`, `add_comment`, `update_post`), or says `dm`, `sms`,
+  `dispatch`, `deliver` or `text_user`, now counts as a send: it can only be Ask or Off. An Allow you set on one returns to Ask at the next
+  start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still a write.
 ### Changed
 - A new install's rail has five doors. Tasks and Spaces join it once you have a task or a space, or open the page from Settings,
   the phone's More or the command palette; then they stay.
@@ -60,8 +63,33 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - "Forget …" strikes the line you named. "Forget that my sister is allergic to cats" also struck "allergic to peanuts", and "Forget about
   penicillin" found nothing, because a full stop counted as part of a word. It now finds lines in any script,
   and there only those with every word you named. A forget can name at most 50 words; a longer one strikes nothing and says so.
+  penicillin" found nothing, because a full stop counted as part of a word. It now finds lines in any script, too.
+- "What's my sister's birthday, remember that" is a question even without its question mark, so it is not saved to memory. Nor is
+  a "remember that" inside a pasted "> " line.
+- The quiet line under an answer that claims a write or a web search no tool did also reads a curly apostrophe ("I’ve created
+  todo.txt"). It no longer shows for a quoted sentence, a condition, something done on another day, a poem or table written in
+  the answer, or a search of your own folders.
+- Editing a question or a fact keeps keyboard focus. The question's box opens with it; closing an edit gives it back to the button that
+  opened it, and sending an edited question moves it to the message box.
+- `restore.sh` runs with the python3 a Mac ships (3.9); it refused every backup there and blamed the file. A check that cannot run now
+  says so, and still refuses. Its closing words and the manual now say that a note changed since the backup goes back whole, lines
+  added to it included; only a file made since stays.
+- Allowing a custom model endpoint fills the model menu on the tap, and the console keeps answering while it asks.
+- Health names the right fix for a stopped scheduler (it runs in the console), and with the agent stopped it says the runner is not
+  known, not that it is down.
 - The line under a chat's Private chip names what the chat read, such as "your notes or mail". It said "something from outside"
   even when the chat had read only your own notes.
+- Deleting a task also forgets a schedule you changed on its page, so a new task with the same name runs when you said and not
+  when the deleted one did.
+- A one-off task for a time that has gone is refused, earlier today included, when it is made and when a schedule is changed, and
+  the date the schedule editor starts on is today in the task's time zone.
+- A daily task that ran this morning and is moved to a later time today now runs at that time, as its page said. One moved to a
+  time that has gone waits for its next day, a change that leaves today's run where it was does not drop it, and after your time zone
+  changes the page no longer lists a run the clock will skip.
+- New task reads plain sentences as they are meant. It takes the schedule a sentence opens with and not one in what it asks for,
+  "every evening at 8" is 20:00, and a year is kept. The time said straight after the day is the task's, and a sentence with two times that
+  does not say which is refused. Several days, several times or "every 2 weeks" are refused with what to say
+  instead, where half of it was dropped before, and the example date in a refusal is always ahead.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - The model pick is no longer drawn under Send in a window about 800 to 1200 px wide. When the message box is too narrow for the four
@@ -74,6 +102,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   follow; a time you set stays), Tasks says "your time zone", the footer counts what the card counts, a close hides only
   the lines it saw, area filings appear as Learned or Updated with Undo, and a held replacement asks "Replace … with …?"
   with a Keep. Run now on the curate task updates Memory › Changes; Today's card shows only the nightly run.
+- Time zone, a task's schedule, New task, the notes search and editor, the daily cap and the Activity and Models pickers have their border, padding
+  and background again.
 - A restore names the step that failed and prints its phases. A slow service no longer ends it as "the extraction failed" before the
   search index is rebuilt: the index is rebuilt whenever the files came back, and if it cannot be, the exact command is printed. An
   update that finds nothing newer no longer replaces the rollback target, and a rollback restores the images the update started from
@@ -82,6 +112,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   server down, the mark's panel says "Can't reach your OpenAssist; this opens when it is back", not an error screen that
   blames the browser. The mark no longer waits again on a card you just decided, and a task refused for a model off this machine
   says to pick one for it in Tasks.
+- Tab rows no longer show a stray grey scrollbar at their end or under them.
 - An answer no longer reads as success when its tools did not run. A turn whose calls were all refused or failed says "None of the steps ran: 5 refused, 1 failed" above the answer, and a request to open a page that opened none says "No page was opened in this turn". A Refused row gives its reason in plain words, a tool refused three times for the same reason is not offered again in that turn, and every refused call is listed under Activity › Refused.
 
 ## [0.2.1] - 2026-12-31
