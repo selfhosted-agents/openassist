@@ -529,7 +529,7 @@ PRESENCE_NO_PASSWORD = ("This console has no password to check, so a card like t
 
 
 def require_presence(request: Request, *, high_stakes: bool, password: object = None,
-                     loosening: frozenset[str] = frozenset(), act: str | None = None) -> None:
+                     loosening: frozenset[str] = frozenset(), act: str | None = None, grace: bool = True) -> None:
     """THE ONE GATE (rt-31) every act that makes or widens a standing permission, or allows an action marked destructive or
     irreversible, passes, whatever path it arrives by: the decide route, every route `core/security/presence.ROUTES` gates, and a
     chat channel's decide later. The password comes in the decide body's `password`, a JSON body's `PRESENCE_FIELD` or `PRESENCE_HEADER`. Returns, or
@@ -554,7 +554,8 @@ def require_presence(request: Request, *, high_stakes: bool, password: object = 
     via = "card field" if password is not None else "sheet"
     if password is None:
         password = getattr(request.state, PRESENCE_FIELD, None) or _from_header(request.headers.get(PRESENCE_HEADER))
-    if (not isinstance(password, str) or not password) and _first_run_grace(request, loosening):
+    # `grace=False` is an act whose password the vault checks for itself, so nothing stands in for it.
+    if grace and (not isinstance(password, str) or not password) and _first_run_grace(request, loosening):
         return
     if not isinstance(password, str) or not password:
         raise HTTPException(status_code=403, detail={"error": "presence_required", "detail": act or _action_of(request)})

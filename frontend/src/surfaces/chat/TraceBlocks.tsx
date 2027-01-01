@@ -7,6 +7,8 @@
 import type { ReactNode } from "react";
 
 import { cachedShare, num } from "../../kernel/lib/format";
+import { pluginName } from "../../kernel/lib/pluginName";
+import { usePluginNames } from "../../kernel/lib/pluginNames";
 import { madeCall } from "../../kernel/lib/price";
 import { Icon } from "../../kernel/ui/Icon";
 
@@ -36,6 +38,7 @@ function Line({ icon, children }: { icon?: "external" | "home"; children: ReactN
 }
 
 export function TraceBlocks({ steps }: { steps: TraceStep[] }) {
+  const plugins = usePluginNames();
   const facts = receiptOf(steps as Parameters<typeof receiptOf>[0], null, null, false);
   /* A CALL THAT WAS MADE (`madeCall`): a skipped member, a run's closing row, a pause and a resume's stamp made none. */
   const models = steps.filter((s): s is ModelStep => s.kind === "model_call" && madeCall(s));
@@ -65,7 +68,7 @@ export function TraceBlocks({ steps }: { steps: TraceStep[] }) {
         ) : null}
       </Block>
       <Block title="Stayed here">
-        {facts.stayed.map((name) => <Line key={name} icon="home"><span className="font-mono">{name}</span></Line>)}
+        {facts.stayed.map((name) => <Line key={name} icon="home">{pluginName(name, plugins)}</Line>)}
         {home.map((e) => <Line key={e.slug} icon="home"><EndpointHost slug={e.slug} left={false} />: {e.side ? "a side call" : "the chat model"}</Line>)}
         {/* The control plane's own local thinking is the green row the trace draws for it, so the block names it too. */}
         {/* A SIDE CALL BY ITS JOB, then its model: "Ollama on this machine: safety check (qwen2.5:7b), a side call, not the chat". */}
