@@ -23,6 +23,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from core import datadir
 from core.tools import overlay as overlay_mod
+from core.util import jsonstate
 
 __all__ = ["StoreError", "path", "endpoints", "endpoint_for", "free_for",
            "grant", "revoke", "normalise_base_url", "redacted"]
@@ -120,14 +121,14 @@ def host_of(base_url: str) -> str:
 def _read(data_root: Path | None = None) -> dict:
     p = path(data_root)
     try:
-        raw = p.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return {"schema_version": SCHEMA_VERSION, "endpoints": []}
+        held = jsonstate.raw(p)                  # a `stat` unless the file moved: this gates every call a provider is asked
     except OSError as exc:
         raise StoreError(f"the provider endpoint store at {p} could not be read ({exc})") from None
+    if held is None:
+        return {"schema_version": SCHEMA_VERSION, "endpoints": []}
     try:
-        data = json.loads(raw)
-    except json.JSONDecodeError as exc:
+        data = json.loads(held.decode("utf-8"))
+    except ValueError as exc:
         raise StoreError(
             f"the provider endpoint store at {p} is not valid JSON ({exc}). It is written "
             f"only by an approved enrolment, so a malformed one means the file was edited by "

@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import re
 
-__all__ = ["TIDY_TOLD", "HEAD_TOLD", "BLOCK_EDIT", "UNASKED", "tidy_asked", "head_named", "told", "block_edit", "keep_asked"]
+__all__ = ["TIDY_TOLD", "HEAD_TOLD", "BLOCK_EDIT", "UNASKED", "tidy_asked", "head_named", "told", "block_edit", "keep_asked", "FORGET_WORDS_MAX"]
+
+#: The most words a "forget …" can name: each is looked for in every claim. A longer one is a pasted text, and strikes nothing rather than what part of it says.
+FORGET_WORDS_MAX = 50
 
 #: "tidy up my memory", "clean up memory", "dedupe my memories", "consolidate the memory"; never a memory card or a memory leak.
 _TIDY = re.compile(

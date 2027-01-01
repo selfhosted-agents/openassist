@@ -168,6 +168,15 @@ def test_the_upgrade_wants_every_service_running_and_names_the_one_that_is_not(t
     assert "volume-init" not in done.stdout.split("::error::", 1)[1], "the two services that run once and exit are not expected to be up"
 
 
+def test_the_upgrade_does_not_call_a_running_service_stopped_when_grep_leaves_early(tmp_path):
+    """Under `pipefail`, `printf | grep -q` fails on a match when grep exits before printf has written the rest (SIGPIPE, 141). A list longer
+    than a pipe holds makes that happen every time."""
+    long = " ".join(f"another-service-{n}" for n in range(4000))
+    done = _the_digest_step(tmp_path, f"console sentinel smokescreen {long}")
+    assert done.returncode == 1 and done.stdout.rstrip().endswith("not running: vault"), done.stdout[-300:] + done.stderr[-300:]
+    assert "| grep -q" not in _runs("upgrade"), "the image check reads its list the same way"
+
+
 def test_the_upgrade_still_refuses_a_running_container_that_is_not_this_commits_image(tmp_path):
     done = _the_digest_step(tmp_path, _LONG_RUNNING, digest="b" * 64)
     assert done.returncode == 1 and "is not running an image of this commit" in done.stdout, done.stdout + done.stderr

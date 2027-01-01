@@ -21,7 +21,7 @@ _RUNNER_HOMES = ("a run's home under the runner's `/workspace`, a tmpfs of a `re
 #: `(file, function, call)` -> why the delete cannot be walked onto another volume by a link the agent planted.
 _BACKUP_SCRATCH = "the snapshot's own scratch file, in a temporary folder this process made and no other process knows of"
 JUSTIFIED: dict[tuple[str, str, str], str] = {
-    ("core/db/backup/snapshot.py", "copy_database", "unlink"): _BACKUP_SCRATCH,
+    ("core/db/backup/snapshot.py", "_copy", "unlink"): _BACKUP_SCRATCH,
     ("core/db/backup/snapshot.py", "write", "unlink"): _BACKUP_SCRATCH,
     ("core/db/backup/snapshot.py", "settle", "unlink"): ("`deploy/restore.sh` with the stack down, in the four volumes it restores, none of "
                                                          "which the agent can write; a link is skipped, never followed"),
@@ -43,7 +43,6 @@ JUSTIFIED: dict[tuple[str, str, str], str] = {
     ("core/cli/memory_import.py", "run", "rmtree"): "the CLI's own `mkdtemp` scratch folder, made and removed by the same call",
     ("core/db/backup/folder.py", "MountedFolder.remove", "unlink"): "the backup folder, a volume the owner names and the agent does not mount",
     ("core/db/backup/folder.py", "MountedFolder.drop_note", "unlink"): "the backup folder, a volume the owner names and the agent does not mount",
-    ("core/inference/modelcache.py", "_write", "unlink"): _OWN_TEMP + ", directly under the data root",
     ("core/plugins/adapters/pending.py", "PendingFiles.clear", "unlink"): _CONSOLE_ONLY,
     ("core/plugins/adapters/pending.py", "PendingFiles.clear_all", "unlink"): _CONSOLE_ONLY,
     ("core/plugins/adapters/policystore.py", "PolicyStore.forget_postures", "unlink"): _CONSOLE_ONLY,
@@ -52,10 +51,8 @@ JUSTIFIED: dict[tuple[str, str, str], str] = {
     ("core/security/previews.py", "_forget", "unlink"): "the held-action spool under `/audit`, a volume the agent does not mount",
     ("core/security/previews.py", "sweep_held", "unlink"): "the held-action spool under `/audit`, a volume the agent does not mount",
     ("core/security/vault.py", "LocalEncryptedStore._commit", "unlink"): _OWN_TEMP + " in the vault folder, which only hostd mounts",
-    ("core/tools/overlay.py", "_clear_key", "unlink"): _CONSOLE_ONLY,
-    ("core/tools/overlay.py", "_write_key", "unlink"): _CONSOLE_ONLY,
-    ("core/tools/overlay.py", "set_aside_key", "unlink"): _CONSOLE_ONLY,
     ("core/util/atomic.py", "atomic_write_bytes", "unlink"): _OWN_TEMP,
+    ("core/util/jsonstate.py", "JsonState.delete", "unlink"): _CONSOLE_ONLY + " (its one caller is the overlays'; a state file in an agent-writable folder is not deleted through it)",
     ("core/util/hops.py", "bind_over", "remove"): _OWN_TEMP + " (a socket) in the callee's own hop directory",
 }
 

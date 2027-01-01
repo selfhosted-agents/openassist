@@ -13,6 +13,7 @@ journal the archive did not hold beside a database it put back: SQLite would rep
 from __future__ import annotations
 
 import errno
+import hashlib
 import os
 import posixpath
 import sqlite3
@@ -20,6 +21,7 @@ import stat
 import sys
 import tarfile
 import tempfile
+import time
 from contextlib import closing
 from pathlib import Path
 from typing import BinaryIO, Iterable, Iterator
@@ -54,42 +56,66 @@ def _companion_of(path: Path) -> bool:
     return any(path.name.endswith(c) and is_database(path.with_name(path.name[: -len(c)])) for c in COMPANIONS)
 
 
+def _sha256(path: Path) -> bytes:
+    with open(path, "rb") as handle:
+        return hashlib.file_digest(handle, "sha256").digest()
+
+
+def _open(uri: str, mode: str) -> sqlite3.Connection:
+    reader = sqlite3.connect(f"{uri}?{mode}", uri=True, timeout=BUSY_S)
+    try:
+        reader.execute("SELECT count(*) FROM sqlite_master").fetchone()   # opening is lazy: this is the open
+    except sqlite3.Error:
+        reader.close()
+        raise
+    return reader
+
+
+def _copy(reader: sqlite3.Connection, target: Path) -> None:
+    target.unlink(missing_ok=True)
+    with closing(reader), closing(sqlite3.connect(target)) as copy:
+        reader.backup(copy)
+
+
 def copy_database(source: Path, target: Path) -> None:
     """A whole copy of the database at `source` in `target`, made through SQLite without writing to `source`.
 
     The volume is mounted read-only. SQLite reads a WAL database there only while its `-shm` exists, which it does while
-    the writer has it open. A database no process holds has no `-wal` to miss, so it is read `immutable`; if a writer
-    opened it meanwhile (its `-wal` is there afterwards), the copy is made again the first way.
+    a writer has it open. A database no process holds has no `-wal` to miss, so it is read `immutable`, which takes no
+    lock: hostd opens `spend.db` for one call and closes it, and a call that lands meanwhile changes pages under the read
+    and leaves no `-wal` to show for it. So that copy counts only if the file's bytes are the same after it as before it
+    and no journal is there; else the copy is made again, for up to `BUSY_S`.
 
     Never `immutable` beside a `-journal`: that is a rollback-mode writer mid-transaction, waited on for `BUSY_S`, or
     one that was killed, whose hot journal only a writer can replay; `immutable` would copy its half-written pages."""
     uri = source.resolve().as_uri()
-    journal = source.with_name(source.name + "-journal")
-    for attempt in range(2):
-        if attempt == 0:
-            try:
-                reader = sqlite3.connect(f"{uri}?mode=ro", uri=True, timeout=BUSY_S)
-                reader.execute("SELECT count(*) FROM sqlite_master").fetchone()   # opening is lazy: this is the open
-            except sqlite3.OperationalError as exc:
-                if journal.exists():
-                    raise sqlite3.OperationalError(
-                        f"{source.name} has an unfinished transaction in {journal.name}: start the stack once so its "
-                        f"writer replays it, then back up again ({exc})") from None
-                if source.with_name(source.name + "-wal").exists():
-                    raise
-                reader = sqlite3.connect(f"{uri}?immutable=1", uri=True)
-                immutable = True
-            else:
-                immutable = False
+    journal, wal = (source.with_name(source.name + c) for c in ("-journal", "-wal"))
+    deadline = time.monotonic() + BUSY_S
+    while True:
+        try:
+            reader = _open(uri, "mode=ro")
+        except sqlite3.OperationalError as exc:
+            if journal.exists():
+                raise sqlite3.OperationalError(
+                    f"{source.name} has an unfinished transaction in {journal.name}: start the stack once so its "
+                    f"writer replays it, then back up again ({exc})") from None
+            stopped: sqlite3.Error = exc
         else:
-            reader = sqlite3.connect(f"{uri}?mode=ro", uri=True, timeout=BUSY_S)
-            immutable = False
-        target.unlink(missing_ok=True)
-        with closing(reader), closing(sqlite3.connect(target)) as copy:
-            reader.backup(copy)
-        if not (immutable and source.with_name(source.name + "-wal").exists()):
-            return
-    raise sqlite3.OperationalError(f"{source.name} changed while it was copied")
+            return _copy(reader, target)
+        if not wal.exists():
+            before, torn = _sha256(source), None
+            try:
+                _copy(_open(uri, "immutable=1"), target)
+            except sqlite3.DatabaseError as exc:
+                torn = exc
+            if not wal.exists() and not journal.exists() and _sha256(source) == before:
+                if torn is not None:
+                    raise torn
+                return None
+            stopped = sqlite3.OperationalError(f"{source.name} kept changing while it was copied")
+        if time.monotonic() >= deadline:
+            raise stopped
+        time.sleep(0.01)   # the writer's call is a few milliseconds
 
 
 def _changed(arc: str) -> OSError:

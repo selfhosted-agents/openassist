@@ -25,9 +25,9 @@ with the reason, never with another model's answer.
 
 ## remember and forget
 
-Start a message with **Remember this:** and it is kept in today's note before the answer is written; start one with
-**Forget** and the claims that say it are struck through. The answer says what was done. A new conversation reads
-`MEMORY.md` and the lines that match its question ([memory](memory.md)).
+Start a message with **Remember this:** and it is in today's note before the answer is written; start one with
+**Forget** and the claims saying it are struck through. The line under the answer quotes them, with **Undo**. A new
+conversation reads `MEMORY.md` and the lines matching its question ([memory](memory.md)).
 
 ## reading a turn
 
