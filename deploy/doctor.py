@@ -47,6 +47,8 @@ ollama_reach = _load_reach()
 #: The console's published port when `OPENASSIST_PORT` names none: the default of `${OPENASSIST_PORT:-8080}` in docker-compose.yml and in
 #: `install.sh` (`tests/deploy/test_install_script.py` holds the three together). `Probe.port()` reads the one in force.
 DEFAULT_PORT = 8080
+#: The compose file's `name:`.
+DEFAULT_PROJECT = "openassist"
 HEALTH = f"http://127.0.0.1:{DEFAULT_PORT}/api/v1/health"
 #: What `/api/v1/health` lists under `reachable` when the whole stack answers.
 REACHABLE = ("sentinel", "vault", "agent", "runner", "rooms")
@@ -577,7 +579,15 @@ def _project(p: Probe) -> str:
         found = re.search(r"^name:\s*([A-Za-z0-9_-]+)\s*$", (p.repo / "docker-compose.yml").read_text(), re.MULTILINE)
     except OSError:
         found = None
-    return found.group(1) if found else "openassist"
+    return found.group(1) if found else DEFAULT_PROJECT
+
+
+def _named(p: Probe, fix: str) -> str:
+    """`fix` with a second stack's project in each command, whether or not its `.env` has the name; the default stack's are as written."""
+    project = _project(p)
+    if project == DEFAULT_PROJECT or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", project):
+        return fix
+    return re.sub(r"docker compose (?!-p )", f"docker compose -p {project} ", fix).replace("./install.sh", f"COMPOSE_PROJECT_NAME={project} ./install.sh")
 
 
 def check_orphans(p: Probe) -> Result | None:
@@ -631,7 +641,7 @@ def run(p: Probe, out=None) -> int:
         for result in said if isinstance(said, list) else [] if said is None else [said]:  # None: nothing to say here (`check_window` with no model)
             print(f"{result.level:<5} {result.name:<13} {result.detail}", file=out)
             if result.fix:
-                first, *rest = result.fix.split("\n")
+                first, *rest = _named(p, result.fix).split("\n")
                 print(f"{'':<5} {'':<13} fix: {first}", file=out)
                 for line in rest:                       # a fix that is commands to paste: one per line, each indented under the first
                     print(f"{'':<5} {'':<13}      {line}", file=out)

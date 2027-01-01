@@ -27,8 +27,8 @@ one root of `env/`, `backups/` and `logs/` (`~/.openassist`), which `OPENASSIST_
 override.
 
 A second stack needs its own folder, home, project and port: `OPENASSIST_DIR=~/oa2 OPENASSIST_HOME=~/.oa2
-COMPOSE_PROJECT_NAME=oa2 OPENASSIST_PORT=8081` for the install. Name the project in every later command
-(`COMPOSE_PROJECT_NAME=oa2 ./install.sh doctor`, `docker compose -p oa2 down`, `OPENASSIST_PROJECT=oa2`).
+COMPOSE_PROJECT_NAME=oa2 OPENASSIST_PORT=8081` at install, kept in `.env`. Elsewhere, and for
+`deploy/` scripts, name it (`docker compose -p oa2 down`, `OPENASSIST_PROJECT=oa2`).
 
 ## `deploy/` scripts and `make`
 

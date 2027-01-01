@@ -117,6 +117,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   "Remember ..." example is a fact the next chat can use, not a preference that waits for the night.
 - The Usage table no longer counts a connector call waiting for you as refused, nor one you were asked about and allowed as two. The
   nightly analyst's summary counts the same way.
+- A second install keeps its project name in `.env`, so a plain `docker compose` in its folder reaches it and not the first install, and the
+  commands that Health and the doctor print name it. An install already running without the line keeps working as it did; to add it, run
+  `COMPOSE_PROJECT_NAME=<name> ./install.sh` in its folder again.
+- With the vault stopped, Health says so and lists the jobs waiting on it in one row. It no longer says that each provider's key is missing.
+- `./install.sh update` in a checkout that is on a tag says that, and how to move on, and blames local changes only when there are some.
 
 ## [0.2.1] - 2026-12-31
 
