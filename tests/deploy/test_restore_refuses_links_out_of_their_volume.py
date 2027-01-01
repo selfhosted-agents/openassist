@@ -50,9 +50,13 @@ def _seal(members: list[tuple[str, bytes, str, bytes | None]]) -> bytes:
     return s.header() + s.update(plain.getvalue()) + s.finish()
 
 
-def _restore(tmp_path: Path, sealed: bytes) -> tuple[subprocess.CompletedProcess, list[str]]:
+def _restore(tmp_path: Path, sealed: bytes, python3: str = "") -> tuple[subprocess.CompletedProcess, list[str]]:
+    """`python3` is the body of a shell script to run in place of the machine's."""
     bindir = tmp_path / "bin"
     bindir.mkdir(exist_ok=True)
+    if python3:
+        (bindir / "python3").write_text(f"#!/bin/sh\n{python3}\n")
+        (bindir / "python3").chmod(0o755)
     (bindir / "docker").write_text(FAKE)
     (bindir / "docker").chmod(0o755)
     log = tmp_path / "docker.log"
@@ -149,3 +153,14 @@ def test_an_archive_that_is_no_tar_is_refused_by_the_first_check_as_before(tmp_p
     s = Sealer(PASS)
     done, calls = _restore(tmp_path, s.header() + s.update(b"not a tar at all " * 100) + s.finish())
     assert done.returncode == 3 and not _went_on(calls)
+
+
+@needs_openssl
+@pytest.mark.parametrize("python3", [
+    "echo \"ImportError: cannot import name 'X' from 'datetime'\" >&2; exit 1", "echo 'python3: command not found' >&2; exit 127"],
+    ids=["a python that raises", "no python"])
+def test_a_check_that_could_not_run_is_refused_without_blaming_the_archive(python3, tmp_path):
+    done, calls = _restore(tmp_path, _seal(IN["all four volumes and nothing else"]), python3)
+    assert done.returncode == 3 and not _went_on(calls), "a check that did not run is never a pass"
+    assert "could not run" in done.stderr and "Nothing was changed" in done.stderr
+    assert "leaves its own volume" not in done.stderr

@@ -92,10 +92,18 @@ fi
 # would plant the vault's key among the notes the agent reads, and a symbolic link out of its volume would let a later member be written through it. `archive_members.py`
 # applies `member_ok` of `core/db/backup/archive.py`, the rule the console's staging applies, to every member. It needs python3 and the check is not skipped without it: a
 # machine that cannot run it refuses, because an archive that was not looked at is not one to extract as root.
-if ! OUTSIDE="$(openssl enc -d -aes-256-cbc -pbkdf2 -in "$ARCHIVE" -pass fd:3 \
+# A CHECK THAT COULD NOT RUN IS REFUSED TOO, AND SAYS SO: only exit 4 is a word about the archive (archive_members.py); a traceback or no python3 is not.
+checked=0
+OUTSIDE="$(openssl enc -d -aes-256-cbc -pbkdf2 -in "$ARCHIVE" -pass fd:3 \
                  3< <(printf '%s' "$PASSPHRASE") 2>/dev/null \
-                 | python3 -I "$(dirname "${BASH_SOURCE[0]}")/archive_members.py" 2>&1 >/dev/null)"; then
-  echo "restore: refusing. A member of that archive leaves its own volume, or is a pipe or a device (or the check could not run):" >&2
+                 | python3 -I "$(dirname "${BASH_SOURCE[0]}")/archive_members.py" 2>&1 >/dev/null)" || checked=$?
+if [ "$checked" -ne 0 ]; then
+  if [ "$checked" -eq 4 ]; then
+    echo "restore: refusing. A member of that archive leaves its own volume, or is a pipe or a device:" >&2
+  else
+    echo "restore: refusing. The check of what that archive holds could not run on this machine; it needs python3, 3.9 or later:" >&2
+    OUTSIDE="$(printf '%s\n' "$OUTSIDE" | tail -n 1)"
+  fi
   echo "restore:   ${OUTSIDE:-no reason given}" >&2
   echo "restore: Nothing was changed." >&2
   exit 3

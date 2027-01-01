@@ -54,6 +54,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   and the setup test line says whether the tool test passed before "Chat is ready."
 
 ### Fixed
+- `restore.sh` runs with the python3 a Mac ships (3.9); it refused every backup there and blamed the file. A check that cannot run now
+  says so, and still refuses.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC
