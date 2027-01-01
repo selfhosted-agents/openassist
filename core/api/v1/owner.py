@@ -151,12 +151,12 @@ def delete_task(request: Request, name: str) -> dict:
     if not authored_mod.remove(name):
         raise HTTPException(404, {"error": "no_such_task", "detail": f"no task {name!r}"})
     taskterms.withdraw(name)
-    overlay_mod.clear_key("schedule", name, nest="edited")
     # The calls it parked for the morning go with it (the sentinel closes them): a tap that raced this meets 'no open park'.
     parks_mod.close_task(name, "the task was removed")
     # The switch and the saved schedule go with the task, so a name filed again is not already on, nor on the old one's schedule.
     overlay_mod.clear_key("schedule", name, nest="jobs")
     overlay_mod.clear_key("schedule", name, nest="cadence")
+    overlay_mod.clear_key("schedule", name, nest="edited")
     # A card that asked to turn it on has nothing left to turn on: withdrawn, not left to a tap that would find no task.
     _withdraw_turn_on_card(request, name, "withdrawn: the task was deleted")
     return {"name": name, "removed": True}
