@@ -102,8 +102,15 @@ def _read(id_: str, name: str, read) -> list[dict]:
 
 
 def service_checks(reachable: dict[str, bool]) -> list[dict]:
-    return [_check(f"service:{name}", _SERVICES.get(name, name), OK if up else FAIL, "answers" if up else "is not answering",
-                   f"docker compose up -d --wait {name}, then: docker compose logs --tail 50 {name}") for name, up in reachable.items()]
+    """The runner is asked through the agent (`ready.boundary`): behind a silent one it is not known, and the agent's row has the fix."""
+    rows = []
+    for name, up in reachable.items():
+        if name == "runner" and not up and reachable.get("agent") is False:
+            rows.append(_check("service:runner", _SERVICES[name], UNKNOWN, "can only be asked through the agent, which is not answering"))
+            continue
+        rows.append(_check(f"service:{name}", _SERVICES.get(name, name), OK if up else FAIL, "answers" if up else "is not answering",
+                           f"docker compose up -d --wait {name}, then: docker compose logs --tail 50 {name}"))
+    return rows
 
 
 GIB = 1024 ** 3
@@ -131,7 +138,7 @@ def backup_check(at: float | None, now: float) -> dict:
 
 
 def scheduler_check(state: dict) -> dict:
-    name, fix = "Scheduler", "docker compose logs --tail 50 agent, then: docker compose restart agent"
+    name, fix = "Scheduler", "docker compose logs --tail 50 console, then: docker compose restart console"
     if state.get("by_design"):
         return _check("scheduler", name, OK, state["detail"])
     if state.get("alive") is None:

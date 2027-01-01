@@ -4,6 +4,7 @@ No Docker and no network: the compose file is read as text and as YAML, the bund
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib.util
 import io
@@ -358,6 +359,27 @@ def test_every_file_backup_and_restore_run_or_load_by_path_is_in_the_bundle():
             module = (REPO / path).read_text(encoding="utf-8")
             assert not re.search(r"^(?:from|import) (?:core|hostd)\b", module, re.M), f"{path} is loaded alone"
         assert loaded or "core" not in text
+
+
+HOST_PYTHON = [relative for relative in rb.RUNTIME_FILES if relative.endswith(".py")]
+#: Loads a file as the oldest host would: `datetime.UTC` came with Python 3.11, so it is taken away where the interpreter has it.
+_LOAD = "import datetime, runpy, sys; vars(datetime).pop('UTC', None); runpy.run_path(sys.argv[1], run_name='loaded')"
+
+
+def _old_python() -> str | None:
+    """A system python3 older than 3.11 (macOS ships 3.9), which proves more than the stand-in; None on a machine without one."""
+    found = shutil.which("python3", path="/usr/bin:/bin")
+    old = found and subprocess.run([found, "-c", "import sys; sys.exit(sys.version_info >= (3, 11))"], check=False).returncode == 0
+    return found if old else None
+
+
+@pytest.mark.parametrize("relative", HOST_PYTHON)
+def test_the_bundles_python_loads_on_the_python_3_9_a_mac_ships(relative):
+    """`doctor.py` states the floor; it and `archive_members.py` run on the host's own python3, with the files they load by path."""
+    ast.parse((REPO / relative).read_text(encoding="utf-8"), feature_version=(3, 9))
+    for python in filter(None, (sys.executable, _old_python())):
+        done = subprocess.run([python, "-I", "-c", _LOAD, str(REPO / relative)], capture_output=True, text=True, check=False)
+        assert done.returncode == 0, f"{relative} on {python}: {done.stderr}"
 
 
 def test_reset_runs_from_a_release_directory_with_no_make_no_uv_and_no_checkout():

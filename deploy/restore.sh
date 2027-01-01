@@ -14,8 +14,11 @@
 # **IT EXTRACTS OVER WHAT IS THERE AND REMOVES NOTHING OF THE FOUR.** A restore that emptied the
 # volumes first would have a failure mode of an empty vault: the window between "the only
 # copy of the master key is gone" and "the archive turned out not to contain it" is a window
-# this refuses to open. So a note written since the backup survives a restore, and so does a
-# credential enrolled since. That is a deliberate asymmetry with `reset`, which may remove
+# this refuses to open. So a FILE made since the backup survives a restore: a new note, a
+# credential enrolled since. A file CHANGED since is replaced whole, and a fact saved that day is a
+# line in the day's older note, so it goes; the closing words and docs/running/backup-restore.md
+# say so. No copy of it is left beside the restored one: a restore is also how an owner gets rid of
+# a note they no longer trust, and the agent reads all of `memory`. That is a deliberate asymmetry with `reset`, which may remove
 # because everything it removes is derivable or is history somebody asked to be rid of.
 #
 # **THE ONE THING IT EMPTIES IS `/audit/parked/`, with the stack down.** A park is a call the sentinel wrote down
@@ -92,10 +95,18 @@ fi
 # would plant the vault's key among the notes the agent reads, and a symbolic link out of its volume would let a later member be written through it. `archive_members.py`
 # applies `member_ok` of `core/db/backup/archive.py`, the rule the console's staging applies, to every member. It needs python3 and the check is not skipped without it: a
 # machine that cannot run it refuses, because an archive that was not looked at is not one to extract as root.
-if ! OUTSIDE="$(openssl enc -d -aes-256-cbc -pbkdf2 -in "$ARCHIVE" -pass fd:3 \
+# A CHECK THAT COULD NOT RUN IS REFUSED TOO, AND SAYS SO: only exit 4 is a word about the archive (archive_members.py); a traceback or no python3 is not.
+checked=0
+OUTSIDE="$(openssl enc -d -aes-256-cbc -pbkdf2 -in "$ARCHIVE" -pass fd:3 \
                  3< <(printf '%s' "$PASSPHRASE") 2>/dev/null \
-                 | python3 -I "$(dirname "${BASH_SOURCE[0]}")/archive_members.py" 2>&1 >/dev/null)"; then
-  echo "restore: refusing. A member of that archive leaves its own volume, or is a pipe or a device (or the check could not run):" >&2
+                 | python3 -I "$(dirname "${BASH_SOURCE[0]}")/archive_members.py" 2>&1 >/dev/null)" || checked=$?
+if [ "$checked" -ne 0 ]; then
+  if [ "$checked" -eq 4 ]; then
+    echo "restore: refusing. A member of that archive leaves its own volume, or is a pipe or a device:" >&2
+  else
+    echo "restore: refusing. The check of what that archive holds could not run on this machine; it needs python3, 3.9 or later:" >&2
+    OUTSIDE="$(printf '%s\n' "$OUTSIDE" | tail -n 1)"
+  fi
   echo "restore:   ${OUTSIDE:-no reason given}" >&2
   echo "restore: Nothing was changed." >&2
   exit 3
@@ -221,7 +232,7 @@ if [ "$started" -eq 0 ] || [ "$reindexed" -eq 0 ]; then
 fi
 
 echo "restore: what that file held (the vault, the notes, their write trail and the approved endpoints, or the"
-echo "restore: ones of them it names) is as it was when the file was written. Anything added since is still there —"
-echo "restore: this writes over, it does not empty. Client tokens and the job ledger are not restored: a token"
-echo "restore: you revoked stays revoked. No call a task parked for you comes back: the cards are cleared, and a task"
-echo "restore: parks again at its next run."
+echo "restore: ones of them it names) is as it was when the file was written. A file made since is still there;"
+echo "restore: one changed since went back, and the lines added to it are gone. Client tokens and the job"
+echo "restore: ledger are not restored: a token you revoked stays revoked. No call a task parked for you comes"
+echo "restore: back: the cards are cleared, and a task parks again at its next run."

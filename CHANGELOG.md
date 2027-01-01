@@ -54,6 +54,12 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   and the setup test line says whether the tool test passed before "Chat is ready."
 
 ### Fixed
+- `restore.sh` runs with the python3 a Mac ships (3.9); it refused every backup there and blamed the file. A check that cannot run now
+  says so, and still refuses. Its closing words and the manual now say that a note changed since the backup goes back whole, lines
+  added to it included; only a file made since stays.
+- Allowing a custom model endpoint fills the model menu on the tap, and the console keeps answering while it asks.
+- Health names the right fix for a stopped scheduler (it runs in the console), and with the agent stopped it says the runner is not
+  known, not that it is down.
 - The line under a chat's Private chip names what the chat read, such as "your notes or mail". It said "something from outside"
   even when the chat had read only your own notes.
 - Deleting a task also forgets a schedule you changed on its page, so a new task with the same name runs when you said and not
