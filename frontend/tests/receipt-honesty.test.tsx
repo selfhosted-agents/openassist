@@ -25,7 +25,7 @@ import { claimsChange, claimsSearch, claimsWrite, isReadCall, NO_SEARCH_RAN, NO_
 import { asksForAPage, NO_PAGE_OPENED, NoneRan, noPageLine } from "../src/surfaces/chat/NoneRan";
 import { Receipt } from "../src/surfaces/chat/Receipt";
 import { Timeline } from "../src/surfaces/chat/Timeline";
-import { priceWord, receiptOf } from "../src/surfaces/chat/receiptFacts";
+import { priceWord, ranHere, receiptOf } from "../src/surfaces/chat/receiptFacts";
 import { callsOf } from "../src/kernel/lib/calls";
 import { Steps } from "../src/surfaces/chat/Steps";
 import { TraceBlocks } from "../src/surfaces/chat/TraceBlocks";
@@ -374,6 +374,46 @@ describe("a model call that recorded nothing about where it ran", () => {
 });
 
 /* ------------------------------------------------------------------------------------------------------ 3 */
+
+describe("a cloud model the prompt never left for", () => {
+  /* The closing row of a turn whose proxy was down: it names the model it meant to ask, and `sent: false` says nothing went. */
+  const down = model({ provider: "anthropic", model: "claude-haiku-4-5", local: false, status: "model_unavailable", tokens_in: 0, tokens_out: 0, timings: { sent: false } });
+
+  it("is under neither Left nor Stayed, in the receipt and in the blocks, and is not called unrecorded", () => {
+    render(<MemoryRouter><Receipt facts={receiptOf([down], null, null, false)} partial={false} /><TraceBlocks steps={[down]} /></MemoryRouter>);
+    for (const id of ["receipt-left", "receipt-stayed", "receipt-unrecorded", "trace-not-recorded"]) expect(screen.queryByTestId(id), id).toBeNull();
+    expect(screen.getByTestId("trace-blocks").textContent).toContain("No call is recorded as leaving this machine.");
+  });
+
+  it("is a row in no colour, and the collapsed line does not say it left", () => {
+    expect(traceRows([down], "normal").rows.map((row) => row.where)).toEqual([null]);
+    const { container } = render(<MemoryRouter><Timeline steps={[down]} traceId="t1" model="claude-haiku-4-5" /></MemoryRouter>);
+    expect(container.textContent).not.toMatch(/stayed on this machine|left this machine/);
+    expect(ranHere([down])).toBeUndefined();
+    expect(ranHere([model({ local: true }), down])).toBe(true);
+  });
+
+  it("still says Left for a call that went, beside one that did not", () => {
+    expect(receiptOf([model({ provider: "anthropic", local: false }), down], null, null, false).endpoints).toEqual([{ slug: "anthropic", left: true }]);
+  });
+
+  it("is left out of a background task's reach too", () => {
+    const spawn = tool("s1", "spawn", { unfinished: 0, reach: [down] });
+    expect(receiptOf([spawn], null, null, false).endpoints).toEqual([]);
+  });
+});
+
+describe("a connector under Stayed", () => {
+  it("is named by its title, not its slug", async () => {
+    const was = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation((path: string) => (path === "/plugins" ? Promise.resolve([{ name: "apple-notes", title: "Apple Notes" }]) : was(path)));
+    const rows = [tool("t1", "mcp__apple-notes__list", { hosts: [] })];
+    render(<MemoryRouter><Receipt facts={receiptOf(rows, null, null, false)} partial={false} /><TraceBlocks steps={rows} /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId("receipt-stayed").textContent).toBe("Stayed on this machine: Apple Notes"));
+    expect(screen.getByTestId("trace-blocks").textContent).toContain("Apple Notes");
+    expect(document.body.textContent).not.toContain("apple-notes");
+  });
+});
 
 describe("the blocks under a trace agree with the trace", () => {
   const recall = model({ local: true, overhead: true, purpose: "recall", says: "looking through your notes", span_id: "m0", seq: 1 });

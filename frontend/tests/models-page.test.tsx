@@ -266,13 +266,13 @@ describe("the providers", () => {
     open();
     expect(await screen.findByText("host not admitted")).toBeTruthy();
     // No card is waiting, so it does not say one is: the host is what it needs.
-    expect(screen.getByText("Needs an approved host")).toBeTruthy();
+    expect(screen.getByText("Needs an address")).toBeTruthy();
     expect(screen.queryByText("Waiting for approval")).toBeNull();
     // The owner taps the host's card: the endpoint is approved and the provider answers.
     w.providers = [CUSTOM];
     w.listing = () => Promise.resolve({ models: [{ id: "stub-large" }, { id: "stub-small" }] });
     await edit();
-    fireEvent.change(await screen.findByLabelText("base URL"), { target: { value: "https://stub.example/v1" } });
+    fireEvent.change(await screen.findByLabelText("Address"), { target: { value: "https://stub.example/v1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText(ROW)).toBeTruthy();
     expect(screen.queryByText("host not admitted")).toBeNull();
@@ -283,7 +283,7 @@ describe("the providers", () => {
     serve(world({ providers: [waiting], cards: [HOST_CARD], listing: () => Promise.reject(new Error("host not admitted")) }));
     open();
     expect(await screen.findByText("Waiting for approval")).toBeTruthy();
-    expect(screen.queryByText("Needs an approved host")).toBeNull();
+    expect(screen.queryByText("Needs an address")).toBeNull();
     expect(screen.queryByText("Connected")).toBeNull();
   });
 
@@ -332,8 +332,8 @@ describe("the providers", () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Set up Anthropic" }));
     expect(await screen.findByText("goes to the vault; not shown again")).toBeTruthy();
-    // The base URL is for a custom endpoint alone.
-    expect(screen.queryByLabelText("base URL")).toBeNull();
+    // The address is for a custom endpoint alone.
+    expect(screen.queryByLabelText("Address")).toBeNull();
     expect(screen.getByText("A cloud provider. Your prompts leave this machine.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-synthetic-0000" } });
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
@@ -348,7 +348,7 @@ describe("the providers", () => {
     serve(world());
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Set up FreeLLMAPI" }));
-    fireEvent.change(await screen.findByLabelText("base URL"), { target: { value: "http://freellm.home.arpa:3001/v1" } });
+    fireEvent.change(await screen.findByLabelText("Address"), { target: { value: "http://freellm.home.arpa:3001/v1" } });
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-synthetic-0001" } });
     fireEvent.click(screen.getByLabelText(/free — it costs nothing per call/));
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
@@ -567,14 +567,14 @@ describe("FreeLLMAPI", () => {
     serve(world({ providers: [CUSTOM, PRESET] }));
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Set up FreeLLMAPI" }));
-    const url = (await screen.findByLabelText("base URL")) as HTMLInputElement;
+    const url = (await screen.findByLabelText("Address")) as HTMLInputElement;
     expect(url.placeholder).toBe(ROUTER);
     expect(url.value).toBe("");
     expect(screen.getByText(/host\.docker\.internal, not localhost/)).toBeTruthy();
     // A custom endpoint with no suggestion keeps the generic placeholder, and says the same about reaching this machine and when a key is needed.
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit Custom" }));
-    expect(((await screen.findByLabelText("base URL")) as HTMLInputElement).placeholder).toBe("https://…/v1");
+    expect(((await screen.findByLabelText("Address")) as HTMLInputElement).placeholder).toBe("https://…/v1");
     expect(screen.getByText("A server on this machine is reached as host.docker.internal, not localhost. If it only answers to localhost, give it an API key and paste that key here.")).toBeTruthy();
   });
 
@@ -593,7 +593,7 @@ describe("FreeLLMAPI", () => {
     serve(world({ providers: [CUSTOM, PRESET] }));
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Set up FreeLLMAPI" }));
-    await screen.findByLabelText("base URL");
+    await screen.findByLabelText("Address");
     expect(screen.queryByRole("button", { name: /as the first model/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 

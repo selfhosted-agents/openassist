@@ -343,17 +343,13 @@ def plain_rule(rule: str | None, *, tool: str | None = None, ns: str | None = No
 # this cannot fill degrades to it, whole-template, never a half-invented sentence.
 
 #: The command's consequence, spoken in a few words, for a `tool_call`-preview sentence.
-#: Keyed on the RAW rule id first (so a core-minted synthetic rule like `MODEL:delete` —
-#: which is not gateway `prefix:name` shorthand and must not be run through `rule_name`,
-#: see `_tool_call_sentence` — matches directly) and falls back to `rule_name()` for the
-#: gateway's own rules, so both the current unprefixed spelling and every row written
-#: before the prefix drop still resolve. A rule with NO entry here has no tail,
+#: Keyed on `rule_name()`, so both the current unprefixed spelling and every row written
+#: before the prefix drop resolve. A rule with NO entry here has no tail,
 #: which means no tool_call sentence — see the whole-template rule above.
 _CONSEQUENCE_TAILS: dict[str, str] = {
     "irreversible-needs-approval": "can't be undone",
     "effect-not-understood": "this machine can't tell what it does",
     "runs-fetched-code-asks": "runs downloaded code in the sandbox",
-    "MODEL:delete": "frees space; you'd need to re-download it",
 }
 
 #: The soft cap `core/api/v1/owner.py` and the design memo both name for the collapsed
@@ -370,9 +366,8 @@ def _fits(sentence: str) -> str | None:
     """The whitespace-normalized sentence if it is within budget, else `None`.
 
     NEVER TRUNCATES. A composed sentence that is still too long after its VARIABLE slot
-    was already clipped (see the callers below) is not a sentence this module may chop —
-    chopping here is exactly how "Runs `...` — frees space; you'd need to re-download
-    it." lost its own tail mid-word. A branch that gets `None` back falls through to the
+    was already clipped (see the callers below) is not a sentence this module may chop:
+    that cuts the fixed tail mid-word. A branch that gets `None` back falls through to the
     next one and finally to `plain_rule`, whole-template, per this module's own rule.
     """
     sentence = _normalize(sentence)
@@ -380,14 +375,14 @@ def _fits(sentence: str) -> str | None:
 
 
 def _clip_variable(text: str, budget: int, *, keep: str = "head") -> str:
-    """Clip ONE slot — a path, a command, a model name — to `budget` characters, before it
+    """Clip ONE slot — a path, a command — to `budget` characters, before it
     is ever composed into a sentence. `keep="tail"` keeps the end of the text (a long note
     path reads by its filename, not its leading directories); `keep="head"` (the default)
     keeps the start (a command's own name is the part worth keeping when it runs long).
 
     This is the fix for the amputation bug: the old code composed the WHOLE sentence first
     and clipped the RESULT, which chopped whichever fixed tail happened to sit past
-    character 90 — "can't be undone." or "frees space; you'd need to re-download it."
+    character 90 — "can't be undone."
     regardless of what it actually said. Clipping the variable slot first means the fixed
     tail is never at risk; only the part that was always going to vary is shortened.
     """
@@ -523,12 +518,7 @@ def _tool_call_sentence(rule: str, preview: dict) -> str | None:
     # sentence is its Details' Rule row. The exact line is in the box under it.
     if str(preview.get("tool") or "").lower() in _SHELL_TOOLS and (plain := _shell_plain(" ".join(card_headline(action, preview.get("tool")).split()))):
         return plain
-    # A synthesized preview (`core/security/approvals.py:_model_delete_preview`) may carry the row's OWN
-    # already-composed consequence — real freed-byte numbers, read from `input_digest` —
-    # and that is always better than the constant per-rule tail below when it is there to
-    # read. `preview["tail"]` is the only place that ever sets it; nothing here invents one.
-    tail = (str(preview.get("tail") or "").strip()
-           or _CONSEQUENCE_TAILS.get(rule) or _CONSEQUENCE_TAILS.get(rule_name(rule)))
+    tail = _CONSEQUENCE_TAILS.get(rule_name(rule))
     if not tail:
         return None
     tool = str(preview.get("tool") or "")
@@ -550,11 +540,7 @@ def _tool_call_sentence(rule: str, preview: dict) -> str | None:
     else:
         verb, subject = "Runs", first_line
     # Budget the target against what THIS tail actually costs, rather than a fixed generic
-    # cap: a short tail ("can't be undone.") leaves far more room than a long one ("frees
-    # 17.0 GB; getting it back is a 17.0 GB download."), and a one-size cap either wastes
-    # the short tail's budget or blows the long one's — which is exactly how a realistic
-    # Ollama model tag ("qwen2.5-coder:32b-instruct-q8") used to overflow and get its own
-    # tail amputated by the old whole-sentence clip. A path keeps its end (the file's name), a command its start.
+    # cap: a short tail ("can't be undone.") leaves more room than a long one. A path keeps its end (the file's name), a command its start.
     fixed = f"{verb}  — {tail}."
     subject = _clip_variable(subject, _MAX_SENTENCE - len(fixed), keep="tail" if subject.startswith("/") else "head")
     return _fits(f"{verb} {subject} — {tail}.")
@@ -585,15 +571,6 @@ def action_sentence(rule: str | None, *, tool: str | None = None, ns: str | None
     and finally to `plain_rule` — a sentence half-built from data that was not there is
     worse than the constant fallback it would replace, because it reads as specific and
     is not.
-
-    `MODEL:delete` reaches the `tool_call` branch exactly like a gateway-spooled action:
-    `core/security/approvals.py:_rows` hands this function a synthesized preview
-    (`{"kind": "tool_call", "action": "ollama rm <model>"}`) built from the row's own
-    trace id rather than a real `approval_previews` row — that table is keyed on
-    `span_id`, and every route-level pause (this one included) shares the literal
-    sentinel span `core.security.audit.ROUTE_GATE_SPAN`, so writing a real preview row there
-    would serve one model's command as the preview for every OTHER pending route-level
-    pause sharing that same span id. Composed in memory, per row, instead.
     """
     if preview and preview.get("kind") == "note_edit":
         sentence = _note_edit_sentence(preview)

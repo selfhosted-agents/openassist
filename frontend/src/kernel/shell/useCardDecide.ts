@@ -15,7 +15,8 @@ import type { Approval, DecideResult } from "../lib/approvaltypes";
 import { declined, notSaved, saidOf } from "../ui/feedback";
 import { asksPassword, PRESENCE_CODES } from "../ui/PasswordStep";
 import { DECIDE_BODY } from "./cardVerbs";
-import { DEAD_STATUSES, HELD_WORDS, forget, leftUnresolved, recordOf, remember, setDraftEdit, setNotice, whatOf,
+import { isHostCard } from "./cardWords";
+import { DEAD_STATUSES, forget, heldWords, leftUnresolved, recordOf, remember, setDraftEdit, setNotice, whatOf,
   type DecisionRecord, type Verb } from "./decisionRecords";
 import { mailOf, sameAmendment, snapshotOf, WHO } from "./mailfields";
 
@@ -49,7 +50,7 @@ export function useCardDecide(row: Approval, { plugins = [], onDecided, onTap }:
 
   /** The record a tap leaves: for an email, with the email it was about (and the owner's words, when the tap carried an edit). */
   const recordFor = (verb: Verb, at: number, amended?: Amended): DecisionRecord => ({
-    id: row.id, verb, at, landed: Date.now(), what: whatOf(row, plugins),
+    id: row.id, verb, at, landed: Date.now(), what: whatOf(row, plugins), ...(isHostCard(row) ? { stands: true as const } : {}),
     ...(mail && verb !== "always" ? { mail: snapshotOf(mail, row.tool ?? "", amended?.body as string | undefined) } : {}) });
 
   function decide(verb: Verb, confirm = false, amended?: Amended, password?: string) {
@@ -75,7 +76,7 @@ export function useCardDecide(row: Approval, { plugins = [], onDecided, onTap }:
     // Held, not sent. An edited approve is held like any other: the words and the fingerprint seen are taken at the tap.
     const sha = row.content_sha256;
     const outcome = holdDecide({
-      id: row.id, at, words: HELD_WORDS[verb],
+      id: row.id, at, words: heldWords(verb, row),
       what: mail ? `${WHO[mail.kind]} to ${mail.to}${amended ? " (edited)" : ""}` : whatOf(row, plugins),
       post: ({ keepalive }) => post(verb, confirm, at, amended, sha, keepalive),
       back: () => { setBusy(null); forgetTap(); },

@@ -26,7 +26,7 @@ __all__ = ["VIA", "CHALLENGED", "CHALLENGED_CALL", "SUPERSEDED", "REINSTALLED", 
 VIA = WITHDRAWN
 SUPERSEDED = "withdrawn: superseded by a later call in the same run"
 REINSTALLED = "withdrawn: superseded by a later install of the same connector"
-RETIRED = "withdrawn: this kind of card is retired; a connector is added from the Connectors page"
+RETIRED = "withdrawn: this kind of card is retired, so there was nothing left to approve"
 FORGOTTEN = "withdrawn: the console restarted and forgot the install this card belonged to; add the connector again"
 
 
@@ -34,7 +34,7 @@ def live_span(conn: sqlite3.Connection, trace_id: str) -> str | None:
     """The span of the call this trace is waiting on, or None when it is waiting on none.
 
     None for every card that is not a held tool call — a route-level cloud ask, a task's
-    run, an offer, a model deletion, a plan to agree — because none of them writes a
+    run, an offer, a plan to agree — because none of them writes a
     `pending_approval` checkpoint; and None once the call ran (`done`).
     """
     # `replay.last_checkpoint`'s read, spelled here because this module cannot import

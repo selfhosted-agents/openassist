@@ -12,6 +12,7 @@ import { announceGrowth } from "../lib/threadGrowth";
 import { clock } from "../ui/clock";
 import { errorText } from "../ui/feedback";
 import { Shown } from "../ui/Shown";
+import { isHostCard } from "./cardWords";
 import { DecidedMail, type Edit } from "./MailCard";
 import { amendedMail, snapshotOf, type MailSnapshot } from "./mailfields";
 
@@ -28,6 +29,8 @@ export type DecisionRecord = {
   what?: string;
   /** A Deny that was recorded and could not carry its run on: tapping Deny again asks the console to try the run once more. Never set on an Allow. */
   retry?: boolean;
+  /** A model address the owner allowed (`isHostCard`): it stays allowed until it is revoked, so its record never says "once". */
+  stands?: true;
   /** A mail card's decision, kept with the email it was about so the thread can draw it decided; `landed` is when this tab recorded it. */
   mail?: MailSnapshot; landed?: number;
 };
@@ -50,15 +53,18 @@ export function verbOfScope(scope: string | null | undefined): Verb {
 }
 
 export function recordWords(record: DecisionRecord): string {
-  return VERB_WORDS[record.verb];
+  return record.stands && record.verb === "once" ? "allowed until you revoke it" : VERB_WORDS[record.verb];
 }
 
 /** What a tap says while its Undo time runs, and until the server answers: the decision is the owner's, not yet the record's, so no word here claims it landed
  *  (the toast, the queue's mark and the card's line all read these, and `VERB_WORDS` takes over when it did). */
-export const HELD_WORDS: Record<Verb, string> = {
+const HELD_WORDS: Record<Verb, string> = {
   once: "allowing once", run: "allowing for this task", mark: "allowing for this task", always: "allowing always", deny: "denying", each: "allowing once",
   chat: "allowing for this chat", "chat-prefix": "allowing for this chat",
 };
+
+/** `HELD_WORDS` for this card: a model address stays allowed until it is revoked, as its button says (`cardVerbs`). */
+export const heldWords = (verb: Verb, row: Approval): string => (verb === "once" && isHostCard(row) ? "allowing until you revoke it" : HELD_WORDS[verb]);
 
 /** The three fields that say how a paused call was closed — on a `tool_call` step, stored
  *  (`steps_of`) or live (`applyDecision`). */
@@ -201,7 +207,7 @@ export function recordOf(row: Approval): DecisionRecord | null {
   if (!row.decided_at || (row.decision !== "approved" && row.decision !== "denied")) return null;
   const verb: Verb = row.decision === "denied" ? "deny" : verbOfScope(row.scope);
   const edited = verb === "deny" || verb === "always" ? null : amendedMail(row);
-  return { id: row.id, verb, at: row.decided_at, what: whatOf(row), ...(edited ? { mail: snapshotOf(edited, row.tool ?? "", edited.body) } : {}) };
+  return { id: row.id, verb, at: row.decided_at, what: whatOf(row), ...(verb === "once" && isHostCard(row) ? { stands: true as const } : {}), ...(edited ? { mail: snapshotOf(edited, row.tool ?? "", edited.body) } : {}) };
 }
 
 /* THE RECORDS SURVIVE A RELOAD: read once per page load from the decided history; a record already held is never overwritten. */

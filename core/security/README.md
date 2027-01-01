@@ -13,7 +13,6 @@ trail — admission, approvals, identity, vault. Does not own what a tool DOES o
 - `privatemarks.py` — the file of keyed hashes of the owner's private text the sentinel checks outbound strings against (`contracts/private-marks.md`); built by `core/jobs/marks.py`
 - `approval_decide.py` / `approval_queue.py` / `approval_card.py` / `approvals.py` — the
   approvals store, its queue, its card, and recording a human's decision
-- `approval_telemetry.py` — fatigue telemetry: approve rate, tap latency, named triggers
 - `vault.py` — OpenAssist's own credential custody
 - `vault_audit.py` — the vault's own custody trail: one durable, chained line per access
 - `hoststore.py` / `api_token.py` — per-install provider endpoints and this instance's bearer

@@ -1,4 +1,4 @@
-/* One provider's sheet, from its row's Edit or Set up. The form follows the catalog's own flags: a base URL for a custom endpoint (a new host is an
+/* One provider's sheet, from its row's Edit or Set up. The form follows the catalog's own flags: an address for a custom endpoint (a new host is an
  * approval card, never a silent allow; a preset suggests the URL a container reaches the owner's computer at), an API key where the provider needs one
  * (`POST /providers/{slug}/enrol` files it in the vault at once and it is never shown again), and for a custom endpoint whether it costs nothing per call.
  * A model daemon on your machine or network (Ollama) shows its address and may be moved to another, through the same enrol and approval card.
@@ -109,7 +109,7 @@ export function ProviderSheet({ row, word, listing, ids, chain, onChain, onClose
             onChange={(e) => setUrl(e.target.value)} />
         ) : null}
         {custom ? (
-          <Field label="base URL" mono value={url} placeholder={row.suggest_base_url || "https://…/v1"}
+          <Field label="Address" mono value={url} placeholder={row.suggest_base_url || "https://…/v1"}
             hint="A server on this machine is reached as host.docker.internal, not localhost. If it only answers to localhost, give it an API key and paste that key here."
             onChange={(e) => setUrl(e.target.value)} />
         ) : null}
@@ -163,7 +163,7 @@ export function ProviderSheet({ row, word, listing, ids, chain, onChain, onClose
             ) : null}
             <Button ghost size="xs" onClick={onClose}>Cancel</Button>
             <Button primary type="submit" busy={busy} disabled={!(custom && url.trim()) && !moved && !key.trim() && !writes.length}
-              title={custom ? "give it a key, or a base URL" : row.needs_key ? "type its key first" : local ? "change its address first" : "there is nothing to change here"}>{held ? "Save" : "Connect"}</Button>
+              title={custom ? "give it a key, or an address" : row.needs_key ? "type its key first" : local ? "change its address first" : "there is nothing to change here"}>{held ? "Save" : "Connect"}</Button>
           </div>
         )}
       </form>

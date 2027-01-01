@@ -252,7 +252,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "pattern": "^(plugin_install|plugin_tool|task_run|task_create|endpoint|model_delete|private_data|other)$",
+                  "pattern": "^(plugin_install|plugin_tool|task_run|task_create|endpoint|private_data|other)$",
                   "type": "string"
                 },
                 {

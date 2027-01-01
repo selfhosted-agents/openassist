@@ -38,7 +38,7 @@ export type CardHead = {
 };
 
 /** The kinds of card that hold no tool call, whatever their `tool` column says. */
-const NOT_A_CALL = new Set(["plugin_install", "task_run", "task_create", "endpoint", "model_delete"]);
+const NOT_A_CALL = new Set(["plugin_install", "task_run", "task_create", "endpoint"]);
 
 /** What a plugin tool's sealed direction lets the card say, as a verb and a kind of object. */
 const DIRECTION: Record<"read" | "write" | "send", string> = {

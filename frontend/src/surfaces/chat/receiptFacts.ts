@@ -35,7 +35,7 @@ type Row = {
   hosts?: string[]; decision?: string; cost?: number; model?: string | null; provider?: string | null;
   local?: boolean; overhead?: boolean; purpose?: string;
   /** What a model call read: `tokens_in` is the part not from the cache, so what it read is that plus `cache_read`. `timings.ttft_ms` is its first word (`core/inference/sdk.py`). */
-  tokens_in?: number; cache_read?: number; tokens_out?: number; timings?: string | { ttft_ms?: number; usage_reported?: false; thought_tokens?: number | null } | null;
+  tokens_in?: number; cache_read?: number; tokens_out?: number; timings?: string | { ttft_ms?: number; usage_reported?: false; thought_tokens?: number | null; sent?: false } | null;
   /** On a `spawn` row: where the background tasks it started went (`ChildCall`), for the Left and Stayed lines and the price. */
   reach?: Row[];
   /** On a stored `spawn` row: how many of those tasks are not over. Absent on a row only watched. */
@@ -51,6 +51,17 @@ type Row = {
  *  says nothing (an older one, a failed call with no client behind it) is not Stayed. */
 export function stayed(row: { local?: boolean }): boolean {
   return row.local === true;
+}
+
+/** Whether a model call is the closing row of a turn whose prompt never left (`timings.sent` is false: the vault's proxy was down, the call was refused before it was built). It names
+ *  the model the turn meant to ask, which is nowhere the turn went (`core/util/stayed.py`, `NEVER_LEFT`). */
+export function neverLeft(row: { kind?: string; timings?: unknown }): boolean {
+  try {
+    const timings: unknown = typeof row.timings === "string" ? JSON.parse(row.timings) : row.timings;
+    return row.kind === "model_call" && typeof timings === "object" && timings !== null && (timings as { sent?: unknown }).sent === false;
+  } catch {
+    return false;
+  }
 }
 
 /** The hover of a figure that says "not priced": how many of its calls left for an endpoint declared free and how many recorded no place, or undefined when none.
@@ -189,7 +200,7 @@ function sentAndFailed(row: Row): boolean {
  *  call was sent and has its own row just before this one, which counts the endpoint. So a refused row adds none, and the call it follows is never missed. */
 function endpointOf(row: Row): { slug: string; local: boolean | undefined } | null {
   if (!row.provider && !row.local) return null;
-  if (row.status === "refused") return null;
+  if (row.status === "refused" || (!stayed(row) && neverLeft(row))) return null;
   if (sideCallLabel(row) && stayed(row)) return null;
   return row.provider ? { slug: row.provider, local: row.local } : null;
 }

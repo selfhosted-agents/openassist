@@ -1138,7 +1138,7 @@ def test_the_card_classifier_keys_on_facts_and_fails_closed():
     assert hs("effect-not-understood", scope=None, kind="other")
     assert hs("approval-unverified", scope=None, kind="other")
     # The named kinds, and a card whose kind is missing.
-    for rule, kind in (("MODEL:delete", "model_delete"), ("private-data", "private_data"), ("PROVIDER:endpoint", "endpoint"),
+    for rule, kind in (("MODEL:delete", "other"), ("private-data", "private_data"), ("PROVIDER:endpoint", "endpoint"),
                        ("TASK:create", "task_create"), ("PLUGIN:install", "plugin_install"), ("PLUGIN:update", "plugin_install")):
         assert hs(rule, scope=None, kind=kind), rule
     assert hs("egress-unlisted-asks", scope=None, kind=None)
