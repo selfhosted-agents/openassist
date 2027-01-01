@@ -70,7 +70,7 @@ describe("the list", () => {
     expect(rows()).toHaveLength(1);                          // the shipped job is not among the owner's tasks
     const row = rows()[0]!;
     expect(row.textContent).toContain("Morning brief");
-    expect(row.textContent).toContain("Every day at 07:00 · Today, for overnight runs · ");
+    expect(row.textContent).toContain("Every day at 07:00 · Today · ");
     expect(row.textContent).toMatch(/· finished/);
     expect(within(row).getByRole("link", { name: "work" }).getAttribute("href")).toBe("/spaces/work");
     expect(within(row).getByRole("link", { name: /Morning brief/ }).getAttribute("href")).toBe("/tasks/morning_brief");
@@ -265,7 +265,7 @@ describe("where a task shows up", () => {
     serve({ jobs: [job("fun_fact", { deliver: ["today"] }), job("quiet_one", { deliver: [] })] });
     await open("/tasks/fun_fact");
     const page = await screen.findByText("Shows up in");
-    expect(page.closest("div.flex")!.textContent, "Today draws only the night's runs").toBe("Shows up inToday, for overnight runs");
+    expect(page.closest("div.flex")!.textContent, "Today draws a run of any hour").toBe("Shows up inToday");
     expect(document.body.textContent).not.toMatch(/Delivers to|History only/);
     cleanup();
     await open("/tasks/quiet_one");
