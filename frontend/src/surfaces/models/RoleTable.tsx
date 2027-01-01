@@ -44,6 +44,7 @@ function Thinking({ row, save }: { row: Resolved; save?: (key: string, value: st
   );
 }
 
+const SETTING_WORDS: Record<string, string> = { auto: "Auto", set: "Set by you", none: "Not set" };
 const ROLE_WORDS: Record<string, string> = {
   chat: "Chat", reader: "Page reader", reviewer: "Safety check", summariser: "Summariser", background: "Background tasks", utility: "Utility",
   embedder: "Memory search",
@@ -76,7 +77,7 @@ export function RoleTable({ rows: data, save }: { rows: readonly Resolved[]; sav
           {data.map((row) => (
             <tr key={row.role} className="border-t border-line align-top" data-testid={`role-${row.role}`}>
               <td className="px-4 py-2 text-fg">{ROLE_WORDS[row.role] ?? row.role}</td>
-              <td className="px-4 py-2 text-fg-dim">{row.setting === "auto" ? "Auto" : row.setting === "set" ? "Set by you" : row.setting}</td>
+              <td className="px-4 py-2 text-fg-dim">{SETTING_WORDS[row.setting] ?? row.setting}</td>
               <td className="px-4 py-2 text-fg" data-testid={`role-${row.role}-answers`}>
                 {row.answers.length ? row.answers.map((name) => memberSlug(name)[1]).join(", then ") : "nobody"}
               </td>
