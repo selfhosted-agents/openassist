@@ -38,6 +38,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   one is left out and listed. "Never smoked" and "Remember to water the plants" import untouched, a `question` that is no order
   becomes a claim, tags are single words, a merged note's left-out text is listed, and a line over 2,000 characters is held
   unread. A folder with over 50 held lines is refused (`memory.caps.import_held` raises it). Only English is checked.
+- A connector tool whose name has a send word behind a change word (`create_message`, `add_comment`, `update_post`), or says `dm`, `sms`,
+  `dispatch`, `deliver` or `text_user`, now counts as a send: it can only be Ask or Off. An Allow you set on one returns to Ask at the next
+  start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still a write.
 ### Changed
 - Today now shows Needs you above While you slept, so the card for the night's memory sits between them.
 - The model catalog no longer has a bridge row. An endpoint saved under it keeps its address, key, free tick and approval,

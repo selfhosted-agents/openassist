@@ -6,12 +6,17 @@ import (
 )
 
 // WHETHER A TOOL'S NAME SAYS IT SENDS TO PEOPLE, as the console reads it (core/plugins/domain/effects.py `does` and `sends`): a shell word first makes it a run,
-// otherwise the first send or change word decides. This process holds such a tool at Ask whatever direction an install sealed for it, so a spec written
+// otherwise a send word anywhere makes it a send, unless `draft` comes before it. This process holds such a tool at Ask whatever direction an install sealed for it, so a spec written
 // before the console moved every send into `ask_only` (or one its start-up step could not move) is never read as an Allow on a send.
-// tests/plugins/test_send_words_parity.py holds these three lists to effects.py's, word for word.
+// tests/plugins/test_send_words_parity.py holds these lists to effects.py's, word for word, and runs sendwords_test.go's cases through effects.py.
 var (
-	runWords    = wordSet("run exec execute shell command cmd bash sh ssh script eval spawn")
-	sendWords   = wordSet("send post publish share notify invite reply comment email mail message forward broadcast")
+	runWords  = wordSet("run exec execute shell command cmd bash sh ssh script eval spawn")
+	sendWords = wordSet("send post publish share notify invite reply comment email mail message forward broadcast")
+	// Also what a read fetches (`get_sms`, `get_dispatch_status`): after a verb of fetchWords they say nothing.
+	sendUnlessReadWords = wordSet("dm sms dispatch deliver")
+	// `text` is mostly a noun (`get_text`, `replace_text`, `text_to_speech`): it sends only in front of one of these, after no other verb, or alone.
+	peopleWords = wordSet("me user users contact contacts customer customers client clients person people someone everyone member members number numbers phone group team owner friend friends")
+	fetchWords  = wordSet("get list read search find fetch view show count query check lookup export download extract")
 	changeWords = wordSet("create update delete remove edit write put move rename merge push fork set add draft assign close reopen archive upload apply patch insert modify copy save replace append clear reset enable disable start stop restart mark label tag star unstar")
 )
 
@@ -63,7 +68,7 @@ func nameWords(name string) []string {
 	return out
 }
 
-// sendsToPeople is effects.py `sends`: a sealed send, or a tool that is not a read and whose name's deciding word is a send word.
+// sendsToPeople is effects.py `sends`: a sealed send, or a tool that is not a read and whose name says it sends.
 func sendsToPeople(name, how string) bool {
 	if how == "send" {
 		return true
@@ -75,12 +80,22 @@ func sendsToPeople(name, how string) bool {
 	if len(words) > 0 && runWords[words[0]] {
 		return false
 	}
-	for _, w := range words {
-		if sendWords[w] {
-			return true
-		}
-		if changeWords[w] {
+	return saysSend(words)
+}
+
+// saysSend is effects.py `_says_send`: a change word in front never hides a send word, and `draft` in front of one does.
+func saysSend(words []string) bool {
+	verb := ""
+	for i, w := range words {
+		switch {
+		case w == "draft":
 			return false
+		case sendWords[w], sendUnlessReadWords[w] && !fetchWords[verb]:
+			return true
+		case w == "text" && (len(words) == 1 || verb == "" && i+1 < len(words) && peopleWords[words[i+1]]):
+			return true
+		case fetchWords[w], changeWords[w]:
+			verb = w
 		}
 	}
 	return false
