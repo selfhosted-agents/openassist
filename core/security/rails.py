@@ -141,7 +141,7 @@ def _sha_of(base: bytes, overlay: bytes) -> str:
 
 @lru_cache(maxsize=8)
 def _effective_cached(base_raw: bytes, overlay_raw: bytes) -> tuple[dict, str]:
-    # Keyed on the files' CONTENT. The bytes come from `jsonstate.raw`, which opens a file again until its mtime is older than the clock's tick, because a
+    # Keyed on the files' CONTENT. The bytes come from `jsonstate.raw`, which opens a file again until both its times are older than the clock's tick, because a
     # same-size rewrite inside one tick leaves mtime, size and inode unchanged.
     try:
         document = json.loads(base_raw.decode("utf-8")) if base_raw else {}
