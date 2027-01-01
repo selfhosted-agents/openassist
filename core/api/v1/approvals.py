@@ -585,8 +585,6 @@ async def decide_approval(request: Request, approval_id: int,
             # Denial closes the run it paused — every kind of pause, not only the cloud
             # ask. The rule lives in `core.security.approvals` because there are two ways to
             # say no and a rule enforced on one of them is a rule with a hole in it.
-            # (A denied MODEL:delete needs nothing more: the card was the only thing
-            # that existed, and the model it named is exactly as installed as before.)
             closed = (approvals_store.close_denied_run(c, approval_id, reason=reason)
                      if decision == "denied" else None)
             # A DECLINED TASK:run has parked occurrences too, and they are the same rows the

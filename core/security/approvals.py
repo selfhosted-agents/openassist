@@ -17,8 +17,8 @@ sibling's top-level import finds them. `approval_card` and `approval_decide` cal
 from __future__ import annotations
 
 import json
-import re
 
+from core.security.audit import RETIRED_RULES
 from core.security.rulewords import action_sentence, plain_rule, rule_name
 from core.security.supersede import CHALLENGED_CALL
 
@@ -111,7 +111,7 @@ def _unread(said: dict) -> bool:
 
 # Risk chip mapping: it labels, never decides (the gate stays reversibility); three names, not a
 # scale. Core-minted ids with a colon (`_RAW_RULES`) are matched raw: `rule_name()` strips to the
-# last colon and would turn `MODEL:delete` into "delete".
+# last colon and would turn `PLUGIN:install` into "install".
 _IRREVERSIBLE_RULE_NAMES = {"irreversible-needs-approval"}
 _LEAVES_BOX_RULE_NAMES = {"cloud-ask-needs-grant", "may-not-leave-box",
                           "egress-not-allowlisted",
@@ -135,7 +135,7 @@ _LEAVES_BOX_RULE_NAMES = {"cloud-ask-needs-grant", "may-not-leave-box",
 
 #: Rules minted by core with a colon in the id, matched raw because `rule_name()` would collapse
 #: them to the word after the colon.
-_RAW_RULE_RISK = {"MODEL:delete": "irreversible",
+_RAW_RULE_RISK = {**dict.fromkeys(RETIRED_RULES, "irreversible"),
                   # Granting an endpoint widens where content may go (ADR-034 §3); reversible, but never "contained".
                   "PROVIDER:endpoint": "leaves-box",
                   # An install's card names the hosts the plugin's room will reach.
@@ -175,30 +175,6 @@ def _rule_risk(rule: str | None) -> str:
     if name in _LEAVES_BOX_RULE_NAMES:
         return "leaves-box"
     return "contained"
-
-
-# `file_model_delete` writes `input_digest` as a full sentence with real sizes; its first clause
-# beats the generic `_CONSEQUENCE_TAILS["MODEL:delete"]` tail, kept for a row with no digest.
-_MODEL_DELETE_TAIL_RE = re.compile(r"^ollama rm \S+ — (frees .+? download)\.")
-
-
-def _model_delete_preview(trace_id: str | None, tool: str | None,
-                          digest: str | None = None) -> dict | None:
-    """A synthetic `tool_call` preview for a `MODEL:delete` row, built from the row's own
-    data rather than read from `approval_previews` — see `action_sentence`'s docstring for
-    why that table cannot hold this one safely."""
-    trace = trace_id or ""
-    if not trace.startswith("model-delete:"):
-        return None
-    model = trace.split(":", 1)[1].strip()
-    if not model:
-        return None
-    preview = {"kind": "tool_call", "tool": tool or "ollama", "action": f"ollama rm {model}"}
-    # Absent key: `rulewords._tool_call_sentence` falls back to the generic tail itself.
-    match = _MODEL_DELETE_TAIL_RE.match(digest or "")
-    if match:
-        preview["tail"] = match.group(1)
-    return preview
 
 
 # The rest of the surface, imported after every name above is defined (see the module docstring).

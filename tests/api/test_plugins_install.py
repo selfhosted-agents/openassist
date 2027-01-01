@@ -781,9 +781,9 @@ def test_the_old_kinds_of_card_are_gone_and_the_database_refuses_to_file_one(tmp
     assert not hasattr(approvals, "_install_the_server") and not hasattr(approvals, "_accept_the_spec")
     for gone in ("admit", "card", "derive", "secret_means"):
         assert importlib.util.find_spec(f"core.plugins.app.{gone}") is None
-    assert audit_mod.RETIRED_RULES == ("MCP:install", "PLUGIN:spec")
+    assert audit_mod.RETIRED_RULES == ("MCP:install", "PLUGIN:spec", "MODEL:delete")
     with contextlib.closing(fresh_db(tmp_path / "a.db")) as conn:
-        for rule in (*audit_mod.RETIRED_RULES, "TASK:run"):
+        for rule in ("MCP:install", "PLUGIN:spec", "TASK:run"):
             try:
                 conn.execute("INSERT INTO approvals (trace_id, span_id, ns, tool, rule, reason, requested_at, input_digest, principal) "
                              "VALUES ('t', 's', 'maintenance', 'x', ?, 'r', ?, 'a card', 'agent')", (rule, int(time.time() * 1000)))
@@ -802,19 +802,19 @@ def test_a_card_of_a_retired_kind_an_older_console_left_can_only_be_denied_and_i
     ids = []
     with contextlib.closing(fresh_db(db)) as conn:
         conn.execute("DROP TRIGGER approvals_retired_kinds")           # a database from before the trigger
-        for rule, trace in (("MCP:install", "mcp-install:echo"), ("PLUGIN:spec", "plugin-spec:time")):
+        for rule, trace in (("MCP:install", "mcp-install:echo"), ("PLUGIN:spec", "plugin-spec:time"), ("MODEL:delete", "model-delete:qwen")):
             ids.append(conn.execute(
                 "INSERT INTO approvals (trace_id, span_id, ns, tool, rule, reason, requested_at, input_digest, principal) "
                 "VALUES (?, 's', 'maintenance', 'x', ?, 'r', ?, ?, 'job:old')",
                 (trace, rule, int(time.time() * 1000), f"Connector time 1.0: [{'a' * 64}]")).lastrowid)
         conn.commit()
         from core.security import approvals as approvals_store
-        assert [approvals_store.card_view(conn, card)["verified"] for card in ids] == [False, False]
+        assert [approvals_store.card_view(conn, card)["verified"] for card in ids] == [False] * 3
     with TestClient(create_app(db)):
         pass
     with contextlib.closing(migrations.connect(db)) as conn:
         rows = [tuple(conn.execute("SELECT decision, decided_via, decided_reason FROM approvals WHERE id = ?", (card,)).fetchone()) for card in ids]
-    assert rows == [("expired", "withdrawn", supersede_mod.RETIRED)] * 2
+    assert rows == [("expired", "withdrawn", supersede_mod.RETIRED)] * 3
 
 
 def test_a_registry_card_is_not_accepted_when_the_vault_cannot_be_asked_what_it_keeps(api, world, sentinel, vault):

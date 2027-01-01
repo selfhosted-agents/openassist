@@ -584,7 +584,7 @@ export type Approval = {
   critic_reason?: string | null;
   critic_model?: string | null;
   /** What the card holds, for the queue's filters (`approval_kind.KINDS`): `plugin_tool` is the only kind that takes the scope `always`. */
-  kind?: "plugin_install" | "plugin_tool" | "task_run" | "task_create" | "endpoint" | "model_delete" | "private_data" | "other";
+  kind?: "plugin_install" | "plugin_tool" | "task_run" | "task_create" | "endpoint" | "private_data" | "other";
   /** The plugin a `plugin_tool` call is for, or the one a `plugin_install` card proposes; null for every other card. */
   plugin?: string | null;
   /** What a plugin tool does, as its accepted spec seals it (`core/api/v1/approvals._with_effects`): the only source of the card's
