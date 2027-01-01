@@ -234,10 +234,11 @@ jobs:
           # installer's health wait would drop out of the digest check below unseen. The two `volume-init-*` services run once and exit.
           services="$(docker compose config --services)"
           running="$(docker compose ps --status running --format '{{.Service}}')"
+          # A here-string, not a pipe: `grep -q` leaves at its match, and under pipefail the printf it cut off would fail the line.
           stopped=""
           for service in $services; do
             case "$service" in volume-init-*) continue ;; esac
-            printf '%s\n' "$running" | grep -qxF "$service" || stopped="$stopped $service"
+            grep -qxF "$service" <<< "$running" || stopped="$stopped $service"
           done
           if [ -n "$stopped" ]; then
             docker compose ps -a || true
@@ -246,7 +247,7 @@ jobs:
           for id in $(docker compose ps --status running -q); do
             have="$(docker inspect --format '{{.Name}} {{.Config.Image}}' "$id")"
             echo "$have"
-            printf '%s\n' "$want" | grep -qxF "${have#* }" || { echo "::error::${have%% *} is not running an image of this commit"; exit 1; }
+            grep -qxF "${have#* }" <<< "$want" || { echo "::error::${have%% *} is not running an image of this commit"; exit 1; }
           done
       - name: what was written is still there
         run: python3 deploy/upgrade_proof.py check --state "$RUNNER_TEMP/proof.json"
