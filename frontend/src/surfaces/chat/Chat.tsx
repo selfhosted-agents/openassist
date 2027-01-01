@@ -565,7 +565,7 @@ function ChatSurface() {
   );
   const transcript = (session: string) => (
     <Suspense fallback={<Mono dim>loading the transcript…</Mono>}>
-      <MemorySavedProvider settled={mine.filter((turn) => turn.state === "done").length}>
+      <MemorySavedProvider settled={mine.filter((turn) => turn.state !== "running" && turn.state !== "reconnecting").length}>
         <Transcript turns={shown} messages={messages} stored={stored}
           tree={detail?.tree} headId={detail?.head_id ?? null} cleanAfter={detail?.clean_after ?? null}
           onSend={submit} onSwitch={switchBranch} busy={busy} noImages={headTakesNone}

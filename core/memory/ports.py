@@ -22,7 +22,7 @@ from core.memory.domain.shapes import (
     PERSONA_FILE, DAILY_DIR, IMMUTABLE_KEYS, LINEAGE_OWN, LINEAGE_DERIVED, KEEPABLE_KINDS,
 )
 from core.memory.domain.cut import cut_on_line
-from core.memory.domain.asks import told as asks_told
+from core.memory.domain.asks import FORGET_WORDS_MAX, told as asks_told
 from core.memory.domain.changes import Edit as ChangeEdit, BY_HAND_SOURCE, IDLE_SOURCE, IDLE_TASK, by_of as change_by, run_by as change_run_by, parse as parse_change, run_sentence, sentence as change_sentence
 from core.memory.domain.claimview import ClaimPage, ClaimView, RosterEntry, Scope, Totals
 from core.memory.domain.claimid import claim_ids, normalise, pins_of
@@ -33,7 +33,7 @@ __all__ = [
     "fate", "claim_ids", "normalise", "pins_of", "parent_of", "MemoryServiceError", "OutsideFolder", "WriteConflict", "NotUTF8", "RevertRefused",
     "SensitiveClaimRefused", "MemoryFileRefused", "SnapshotFailed", "InvalidInput", "HeldNotLive",
     "HeldNoRoom", "ImportRefused", "BadClaimQuery", "ClaimPage", "ClaimView", "RosterEntry", "Scope", "Totals", "ChangeEdit", "BY_HAND_SOURCE", "IDLE_SOURCE", "IDLE_TASK", "change_by", "change_run_by", "parse_change",
-    "run_sentence", "change_sentence", "cut_on_line", "asks_told",
+    "run_sentence", "change_sentence", "cut_on_line", "asks_told", "FORGET_WORDS_MAX",
     "NoteHit", "ClaimHit", "Claim", "WriteReceipt", "Written",
     "Reverted", "ExtractionSummary", "CurationSummary", "HeldClaim", "HeldDecided",
     "Snapshot", "RestorePlan", "Restored", "ImportReport", "PrivateSpan", "Embedded", "NEW_FILE",
@@ -164,8 +164,14 @@ class MemoryService(Protocol):
     def today(self, now: datetime | None = None) -> str:
         """The owner's calendar day (`core.memory.adapters.folder.today`)."""
 
-    def find_claims(self, words: str, *, paths: list[str] | None = None) -> list[Claim]:
-        """Standing claims a "forget …" is about (`core.memory.adapters.folder.find_claims`)."""
+    def find_claims(self, words: str, *, paths: list[str] | None = None, every: bool = False) -> list[Claim]:
+        """Standing claims a "forget …" is about (`core.memory.adapters.folder.find_claims`); `InvalidInput` past `FORGET_WORDS_MAX` words."""
+
+    def record_forget(self, trace_id: str, outcome: str, *, what: str, session_id: str) -> None:
+        """Log what run `trace_id`'s own "forget …" came to (`core.memory.door.FORGET_TOOL`), so its receipt can say so (`core.agent.loop.presenter`)."""
+
+    def forgotten_before(self, what: str, *, session_id: str) -> bool:
+        """Whether this conversation already struck a line for the same words, and it was not undone: a retry is a new run."""
 
     def fact_in(self, text: str) -> str | None:
         """The fact in an explicit "remember …" (`core.memory.app.asked.fact_in`)."""
