@@ -6,7 +6,8 @@
  * says so and links to Memory's Changes instead of vanishing; a write already taken back reads as that. A reply that saved nothing has no chip. It never says anything
  * was replaced: a note is superseded overnight, by the tidy-up, not by this write.
  *
- * "Forgot: “…” · Undo" is the same line for the owner's own "forget …" (`by: you`, claims taken out and none put in). A forget that matched no claim changed nothing, so it has no
+ * "Forgot: “…” · Undo" is the same line for the owner's own "forget …" (`by: you`, claims taken out). A turn that
+ * also saved something says both, and its one Undo says it takes back both. A forget that matched no claim changed nothing, so it has no
  * row: the run's own record says it (`FORGOT_NOTHING`, one of the `did` lines), never a guess from the words of the question. */
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -41,9 +42,9 @@ export function withoutForgot(lines: readonly string[] | undefined, chip: boolea
   return chip ? lines?.filter((line) => line !== FORGOT_NOTHING) : lines;
 }
 
-/** What the owner's own forget took out of memory: none for a row that put something in, or that anyone else wrote. */
+/** What the owner's own forget took out of memory: none for a row anyone else wrote. The forget runs before the turn, so a row that also saved something is still `by: you`. */
 function forgotten(row: MemoryChange | undefined): string[] {
-  return row?.by === "you" && Array.isArray(row.added) && row.added.length === 0 && Array.isArray(row.removed) ? row.removed : [];
+  return row?.by === "you" && Array.isArray(row.added) && Array.isArray(row.removed) ? row.removed : [];
 }
 
 /** Whether this reply's run put something into memory or forgot something, taken back or not: a write happened, so a line that says nothing was changed would contradict the chip beside it (`NoToolRan`). */
@@ -63,20 +64,25 @@ export function useSaved(traceId?: string | null): { row: MemoryChange | undefin
 
 const STUCK = "A later change touched the same note, so this one cannot be taken back on its own.";
 
+const BOTH_UNDONE = "Both taken back: what was forgotten is in memory again, and what was saved is out.";
+const BOTH_REVERTED = "Forgot one thing and saved another, then both were taken back.";
+
 export function MemorySaved({ traceId, did }: { traceId?: string | null; did?: readonly string[] }) {
   const saved = useContext(Ctx);
   const [undone, setUndone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<string | null>(null);
   const row = traceId ? saved?.rows.find((candidate) => candidate.run === traceId) : undefined;
-  if (did?.includes(FORGOT_NOTHING)) return <p data-testid="memory-forgot-nothing" className="m-0 mt-1 text-meta text-fg-dimmer">{FORGOT_NOTHING}</p>;
+  const unmatched = did?.includes(FORGOT_NOTHING) ? <p data-testid="memory-forgot-nothing" className="m-0 mt-1 text-meta text-fg-dimmer">{FORGOT_NOTHING}</p> : null;
   const gone = forgotten(row);
   const forgot = gone.length > 0;
-  if (undone) return <p data-testid="memory-undone" role="status" className="m-0 mt-1 text-meta text-fg-dimmer">{forgot ? "Put back into memory." : "Taken back out of memory."}</p>;
   // A row whose `added` is not a list is as malformed as a reply that is not a list of rows: no chip, and the thread is not unmounted for it.
-  if (!saved || !row || !Array.isArray(row.added) || (row.added.length === 0 && !forgot)) return null;
-  const words = forgot ? gone : row.added;
-  if (row.reverted) return <p data-testid="memory-undone" className="m-0 mt-1 text-meta text-fg-dimmer" title={words.join("\n")}>{forgot ? "Forgotten, then put back into memory." : "Saved to memory, then taken back."}</p>;
+  const kept = Array.isArray(row?.added) ? row.added : [];
+  const both = forgot && kept.length > 0;
+  if (undone) return <>{unmatched}<p data-testid="memory-undone" role="status" className="m-0 mt-1 text-meta text-fg-dimmer">{both ? BOTH_UNDONE : forgot ? "Put back into memory." : "Taken back out of memory."}</p></>;
+  if (!saved || !row || (kept.length === 0 && !forgot)) return unmatched;
+  const title = [...gone, ...kept].join("\n");
+  if (row.reverted) return <>{unmatched}<p data-testid="memory-undone" className="m-0 mt-1 text-meta text-fg-dimmer" title={title}>{both ? BOTH_REVERTED : forgot ? "Forgotten, then put back into memory." : "Saved to memory, then taken back."}</p></>;
 
   async function undo() {
     setBusy(true);
@@ -94,16 +100,17 @@ export function MemorySaved({ traceId, did }: { traceId?: string | null; did?: r
 
   return (
     /* ONE SENTENCE THAT WRAPS AS TEXT: the quote, then its action held to the quote's last word, so a narrow screen never starts a line with the dot. */
-    <p data-testid={forgot ? "memory-forgot" : "memory-saved"} className="m-0 mt-1 text-meta text-fg-dimmer [overflow-wrap:anywhere]" title={words.join("\n")}>
-      {forgot ? "Forgot: " : "Saved to memory: "}<span data-testid="memory-saved-what" className="text-fg-dim">{savedWords(words)}</span>
+    <>{unmatched}<p data-testid={forgot ? "memory-forgot" : "memory-saved"} className="m-0 mt-1 text-meta text-fg-dimmer [overflow-wrap:anywhere]" title={title}>
+      {forgot ? <>Forgot: <span className="text-fg-dim">{savedWords(gone)}</span></> : null}{both ? " · " : null}
+      {kept.length > 0 ? <>Saved to memory: <span data-testid="memory-saved-what" className="text-fg-dim">{savedWords(kept)}</span></> : null}
       <span aria-hidden="true">{" ·"}</span>{" "}
       {row.revertible ? (
         <button type="button" onClick={() => void undo()} disabled={busy}
-          className="cursor-pointer border-0 bg-transparent p-0 text-meta text-fg-dim underline disabled:cursor-default disabled:no-underline">Undo</button>
+          className="cursor-pointer border-0 bg-transparent p-0 text-meta text-fg-dim underline disabled:cursor-default disabled:no-underline">{both ? "Undo both" : "Undo"}</button>
       ) : (
         <Link to="/memory/changes" title={STUCK} className="whitespace-nowrap text-meta text-fg-dim underline">Change it in Memory</Link>
       )}
       {trouble ? <span role="alert" className="ml-2 text-stop">{trouble}</span> : null}
-    </p>
+    </p></>
   );
 }

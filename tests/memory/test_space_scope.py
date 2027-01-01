@@ -124,31 +124,13 @@ def test_the_search_tool_and_the_read_tool_keep_a_sealed_area_shut(home):
     assert str(door.memory_read("memory/areas/./homelab.md", turn=elsewhere, posture=Seen())).startswith("Refused")
 
 
-def test_a_forget_strikes_a_sealed_line_and_never_quotes_it_to_the_turn(home):
+def test_a_forget_strikes_a_sealed_line_the_index_never_saw_and_never_quotes_it_to_the_turn(home):
     from core import chat as chat_mod
 
     conn, _ = home
-    write_note("memory/areas/homelab.md", f"## Claims\n- {NAS} — [own] you, chat, 2026-02-01")
-    write_note("memory/areas/work.md", f"## Claims\n- {PRINTER} — [own] you, chat, 2026-02-02")
-    index_mod.reindex(conn)
-    sealed = chat_mod._do_what_was_asked(conn, "Forget the nas01 backup", trace_id="t1")
-    assert "superseded 1 claim" in sealed and "02:40" not in sealed and "nightly" not in sealed
-    assert "second floor" in chat_mod._do_what_was_asked(conn, "Forget the office printer", trace_id="t2")
-
-
-def test_a_forget_still_strikes_and_quotes_nothing_when_the_seals_do_not_read(home, monkeypatch):
-    from core import chat as chat_mod
-
-    conn, _ = home
-    write_note("memory/areas/work.md", f"## Claims\n- {PRINTER} — [own] you, chat, 2026-02-02")
-    index_mod.reindex(conn)
-
-    def broken(_conn, _trace):
-        raise spacescope.ScopeUnreadable("no")
-
-    monkeypatch.setattr(spacescope, "sealed_from", broken)
-    said = chat_mod._do_what_was_asked(conn, "Forget the office printer", trace_id="t1")
-    assert "superseded 1 claim" in said and "second floor" not in said
+    write_note("memory/areas/homelab.md", f"## Claims\n- {NAS} — you, chat, 2026-02-01\n- The attic key is under the blue pot — [own] you, chat, 2026-02-01")
+    said = chat_mod._do_what_was_asked(conn, "Forget the attic key", trace_id="t1")
+    assert "superseded 1 claim" in said and "blue pot" not in said
 
 
 def test_a_sealed_area_cannot_be_moved_or_deleted_either_and_is_refused_before_any_card(home):

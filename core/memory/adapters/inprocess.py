@@ -191,17 +191,6 @@ class InProcessMemoryService:
         return [_cast(t.Claim, c) for c in folder_mod.find_claims(words, paths=paths)]
 
     @_translated()
-    def tellable(self, claims: list[t.Claim], *, trace_id: str) -> list[str]:
-        """Own words only: the line that quotes these is the system's, so a page's or an import's text never rides in it."""
-        conn = self._db()
-        try:
-            shut = spacescope_mod.sealed_from(conn, trace_id)
-            hidden = {path: index_mod.hidden_lines(conn, path, shut) for path in {c.path for c in claims}}
-        except sqlite3.Error:
-            return []           # which lines are sealed cannot be told: quote none, and let the forget go on
-        return [c.text for c in claims if c.line_no not in hidden[c.path] and lineage_mod.of(c.source) == lineage_mod.OWN]
-
-    @_translated()
     def record_forget(self, trace_id: str, *, matched: bool) -> None:
         access_mod.record(self._db(), run=trace_id, turn="", kind="search", tool=FORGET_TOOL, posture=None,
                           namespace="" if matched else NO_MATCH_ROW)

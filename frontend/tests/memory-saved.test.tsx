@@ -185,6 +185,26 @@ describe("Forgot", () => {
     expect(screen.getByRole("link", { name: "Change it in Memory" })).toBeTruthy();
   });
 
+  it("says both when the turn forgot one line and saved another, and the one tap says it takes back both", async () => {
+    serve([forgot({ added: ["Prefers 2026 files"] })]);
+    draw("t-1");
+
+    expect((await screen.findByTestId("memory-forgot")).textContent).toBe("Forgot: “I prefer short answers.” · Saved to memory: “Prefers 2026 files” · Undo both");
+    fireEvent.click(screen.getByRole("button", { name: "Undo both" }));
+    await waitFor(() => expect(screen.getByTestId("memory-undone").textContent).toBe("Both taken back: what was forgotten is in memory again, and what was saved is out."));
+    cleanup();
+    serve([forgot({ added: ["Prefers 2026 files"], reverted: true })]);
+    draw("t-1");
+    expect((await screen.findByTestId("memory-undone")).textContent).toBe("Forgot one thing and saved another, then both were taken back.");
+  });
+
+  it("still says what the turn saved when its forget matched nothing", async () => {
+    serve([change({})]);
+    render(<MemoryRouter><MemorySavedProvider settled={1}><MemorySaved traceId="t-1" did={[NOTHING]} /></MemorySavedProvider></MemoryRouter>);
+    expect((await screen.findByTestId("memory-saved")).textContent).toBe("Saved to memory: “Prefers 2026 files” · Undo");
+    expect(screen.getByTestId("memory-forgot-nothing").textContent).toBe(NOTHING);
+  });
+
   it("is drawn only for the owner's own forget, not for a claim another writer replaced", async () => {
     serve([forgot({ by: "assistant" })]);
     draw("t-1");

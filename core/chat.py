@@ -345,9 +345,6 @@ def default_answer_text(conn: sqlite3.Connection, outcome: "RunOutcome") -> str:
 #: The actor an owner's own "remember …" / "forget …" is written under — the owner, in chat.
 ASKED_BY_THE_OWNER = "owner:chat"
 
-#: How many struck claims a forget quotes to the turn; the rest are counted.
-FORGOTTEN_QUOTED = 3
-
 #: How the turn confirms what was kept or struck: the chat already shows the save, with its Undo, under the answer, so the answer says it once and
 #: names no file. A line that named the note and its line number was answered with a raw `[memory/….md]` citation and a second confirmation.
 SAY_ONCE = "Your answer confirms it once, in one short plain sentence; name no file or path."
@@ -390,21 +387,29 @@ def _remember_or_forget(conn: sqlite3.Connection, text: str, *, trace_id: str, s
         return ""
     try:
         found = memory.find_claims(what)
-        # Read before the strike: which lines this turn may be told of, by the seal as it stands.
-        tellable = memory.tellable(found, trace_id=trace_id)
-        struck = [memory.supersede(c.path, c.line_no, "the owner asked to forget it",
-                                 actor=ASKED_BY_THE_OWNER, trace_id=trace_id)
-                  for c in found]
     except Exception as exc:                                              # noqa: BLE001
         return f"(The system could not forget that: {type(exc).__name__}: {exc}. Say so.)"
-    memory.record_forget(trace_id, matched=bool(struck))
-    if not struck:
+    memory.record_forget(trace_id, matched=bool(found))
+    if not found:
         return (f"(Before this turn the system looked for a claim about {what!r} to supersede "
                 f"and found none. Say that nothing was forgotten.)")
-    quoted = ", ".join(f"“{text}”" for text in tellable[:FORGOTTEN_QUOTED])
-    named = f" ({quoted}{', among others' if len(struck) > min(len(tellable), FORGOTTEN_QUOTED) else ''})" if quoted else ""
-    return (f"(Before this turn the system superseded {len(struck)} claim(s) about {what!r}{named}. "
-            f"They are struck through, not deleted. {SAY_ONCE})")
+    struck, refused = 0, []
+    for c in found:
+        try:
+            done = memory.supersede(c.path, c.line_no, "the owner asked to forget it",
+                                    actor=ASKED_BY_THE_OWNER, trace_id=trace_id, expect=c.text)
+            struck += bool(done.audit_id)                                 # none: another forget struck it first
+        except Exception as exc:                                          # noqa: BLE001
+            refused.append(type(exc).__name__)
+    # COUNTS AND NEVER A LINE'S TEXT, a refusal's message included (it quotes the line): this rides in `RunRequest.framing`, which is not told to the sentinel
+    # as a found note is (`/turns/recalled`), and a line may be sealed from this chat. The chip under the answer quotes them to the owner.
+    failed = f"could not strike {len(refused)} ({', '.join(sorted(set(refused)))})" if refused else ""
+    if not struck:
+        return (f"(The system could not forget that: it {failed}. Say so.)" if refused else
+                f"(The claims about {what!r} were already struck by another message. {SAY_ONCE})")
+    return (f"(Before this turn the system superseded {struck} claim(s) about {what!r}"
+            f"{f', and {failed}, which still stand: say both' if refused else ''}. "
+            f"What it superseded is struck through, not deleted. {SAY_ONCE})")
 
 
 def _vouched(conn: sqlite3.Connection, session: "Session", asked: "Message", trace_id: str, typed: str, *, owner_typed: bool, via_api: bool = False,

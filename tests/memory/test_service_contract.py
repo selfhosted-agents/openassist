@@ -138,7 +138,6 @@ def test_append_claim_then_search_claims_then_find_claims_then_supersede(service
 
     found = service.find_claims("sky")
     assert any(c.path == written.path for c in found)
-    assert isinstance(service.tellable(found, trace_id="t1"), list)
     assert service.record_forget("t1", matched=True) is None
 
     struck = service.supersede(written.path, written.line_no, "no longer true",

@@ -50,8 +50,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ### Fixed
 - "Forget …" in chat shows what it did. Under the answer, "Forgot: “I prefer short answers.” · Undo" quotes the struck lines from
-  the record, and "Nothing matched; nothing was forgotten." says when there were none. The model is told which of your own
-  lines were struck, not only how many; a line from a sealed area, a page or an import is counted and never quoted to it.
+  the record, and "Nothing matched; nothing was forgotten." says when there were none. The model is
+  told how many lines were struck, never what they said.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC
