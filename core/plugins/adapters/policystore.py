@@ -7,19 +7,17 @@ mixed files are not a plugin. A missing, torn or mismatched file, an unparsable 
 posture or direction is off: `read` answers `None`, `names` still lists it, a reader never raises.
 
 A write names the settings hash it was built from (`Plugin.rev`); a moved file is `ConflictError`, so the
-owner's `off` cannot be undone by a stale write. Compare and rename run under a `flock` on `<root>/.lock`. The postures held before a switch Off are kept
+owner's `off` cannot be undone by a stale write. Compare and rename run under a lock on `<root>/.lock` (`core.util.jsonstate`). The postures held before a switch Off are kept
 beside the store, in `<policy dir>/switched-off/<name>.json` (`kept_postures`).
 """
 
 from __future__ import annotations
 
 import dataclasses
-import fcntl
 import json
 import re
 import shutil
-from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -32,8 +30,7 @@ from core.plugins.domain.settings import Posture, Settings
 from core.plugins.domain.stored import Plugin
 from core.plugins.domain.workload_spec import NAME, TOOL_PIN, FsMode, WorkloadSpec
 from core.plugins.ports import ClashError, ConflictError, SettingsRefused
-from core.util import shape
-from core.util.atomic import atomic_write_bytes
+from core.util import jsonstate
 from core.util.fingerprint import sha256_hex
 
 __all__ = ["ClashError", "ConflictError", "Plugin", "PolicyStore", "SettingsRefused", "files", "seal", "unseal"]
@@ -59,7 +56,10 @@ def seal(body: object) -> tuple[str, str]:
 def unseal(path: Path) -> tuple[Any, str] | None:
     """(body, hash) of a file that is whole, `None` for anything else. The pending sources are sealed the same way."""
     try:
-        raw = path.read_bytes().decode("utf-8")      # not `read_text`: it turns CRLF into LF, and the hash is over the bytes
+        held = jsonstate.raw(path)                   # bytes, not `read_text`: it turns CRLF into LF, and the hash is over the bytes. A `stat` unless the file moved.
+        if held is None:
+            return None
+        raw = held.decode("utf-8")
     except (OSError, ValueError):
         return None
     body, mid, tail = raw[len(_HEAD):].rpartition(_MID)
@@ -130,11 +130,8 @@ class PolicyStore:
     def _dir(self, name: str) -> Path:
         return self.root / check_name(name)
 
-    @contextmanager
-    def _writing(self) -> Iterator[None]:
-        with shape.open_lock(self.root / ".lock") as handle:
-            fcntl.flock(handle, fcntl.LOCK_EX)
-            yield
+    def _writing(self):
+        return jsonstate.file_lock(self.root / ".lock")
 
     def names(self) -> tuple[str, ...]:
         """Every plugin directory, off or on."""
@@ -217,7 +214,7 @@ class PolicyStore:
             if exclusive and (clash := self._clash(spec, rooms)):
                 raise ClashError(clash)
             for file, content in zip(_ORDER, (tools_text, spec_text, settings_text), strict=True):
-                atomic_write_bytes(folder / f"{file}.json", content.encode())
+                jsonstate.write_bytes(folder / f"{file}.json", content.encode())
 
     def remove(self, name: str) -> tuple[str, ...]:
         """Delete the plugin's directory, `settings.json` first so readers see it off at once; the files it held.
@@ -240,7 +237,7 @@ class PolicyStore:
     def keep_postures(self, name: str, postures: Mapping[str, Posture]) -> None:
         """Keep where each of `name`'s tools stood, to be put back when the owner switches it on again. `OSError` when it cannot be written."""
         body = {"version": _KEPT_VERSION, "postures": {tool: posture.value for tool, posture in sorted(postures.items())}}
-        atomic_write_bytes(self._kept_file(name), seal(body)[0].encode())
+        jsonstate.write_bytes(self._kept_file(name), seal(body)[0].encode())
 
     def kept_postures(self, name: str) -> dict[str, Posture] | None:
         """What `keep_postures` kept for `name`, or `None` for none and for anything that is not a whole copy."""
@@ -271,4 +268,4 @@ class PolicyStore:
                 raise ConflictError(f"{name}: the settings changed since they were read")
             _match(plugin.tools, settings)
             settings = _folders(plugin.spec, settings, writing=True)
-            atomic_write_bytes(folder / "settings.json", seal({**settings.to_dict(), "seals": seals})[0].encode())
+            jsonstate.write_bytes(folder / "settings.json", seal({**settings.to_dict(), "seals": seals})[0].encode())

@@ -16,6 +16,7 @@ import { criticWords } from "../../kernel/shell/words";
 
 import { stayed } from "./Timeline";
 import { usageMissing } from "./contextFacts";
+import { neverLeft } from "./receiptFacts";
 import { deciderWords } from "./words";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 
@@ -25,9 +26,9 @@ import type { TraceDial, TraceFilter, TraceRow } from "../../kernel/lib/tracesha
 
 /** Where a call ran, or `null` when the call recorded nothing about it (an older stored row, a call with no client behind it): an unplaced call is drawn in neither colour,
  *  as `receiptFacts` names it under neither Left nor Stayed. The provider's name says nothing of where it ran. */
-function placed(step: { local?: boolean }): "here" | "sent" | null {
+function placed(step: { local?: boolean; kind?: string; timings?: unknown }): "here" | "sent" | null {
   if (step.local == null) return null;
-  return stayed(step) ? "here" : "sent";
+  return stayed(step) ? "here" : neverLeft(step) ? null : "sent";
 }
 
 type CallStep = Extract<TraceStep, { kind: "model_call" | "model_skip" }>;

@@ -630,6 +630,18 @@ def test_the_models_route_names_the_docker_bridge_when_install_kept_it(client, f
     assert "Environment=OLLAMA_HOST=172.17.0.1:11434" in said and "usually" not in said and len(said) <= 600
 
 
+def test_the_test_button_says_the_proxy_is_down_and_never_that_the_provider_refused(client, fake_hostd):
+    """The model is not what failed: nothing was sent to it, so its refusal is never the line."""
+    from core.inference import proxy_refusal
+    from tests.provider_replies import refusal
+
+    fake_hostd.on("/v1/openai/ollama-local/chat/completions", refusal(502, {"detail": "ollama-local could not be reached."}, **{
+        "X-OA-Refused-By": "hostd", "X-OA-Not-Sent": "1", proxy_refusal.DOWN_HEADER: "1"}))
+    down = client.post("/api/v1/providers/ollama-local/test", json={"model": "qwen3.8"}, headers=_auth())
+    assert down.status_code == 503
+    assert down.json()["detail"] == proxy_refusal.down_says() and down.json().get("error") != "provider_refused"
+
+
 def test_the_test_message_is_not_chat_ready_when_ollama_holds_the_model_with_a_short_window(client, fake_hostd, monkeypatch):
     """Stock Ollama loads a model with 4,096 tokens: the probe answers."""
     from core.inference import daemon
@@ -867,7 +879,7 @@ def test_a_second_enrol_reads_the_waiting_card_before_saying_what_it_carries(cli
     assert same.status_code == 200, same.text
     assert same.json().get("approval") is None, "a second card was filed for one decision"
     note = same.json().get("note") or ""
-    assert "already waiting" in note, note
+    assert "Already waiting" in note, note
     assert "does not carry" not in note, 'the waiting card DOES carry the declaration, and the reply says otherwise'
 
     # AND THE OTHER DIRECTION, which is what the sentence was written for: a card filed

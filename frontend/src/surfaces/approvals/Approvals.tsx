@@ -52,8 +52,10 @@ export default function Approvals() {
   /* THE LINE UNDER THE TITLE SAYS THE BADGE'S NUMBER (`lib/needsyou`: the cards, the night's parked ones, a denied run still paused, a plan held for your yes and a plugin that waits on a token), so this page and the
      rail never disagree; the lists below it are each a part of it. Until that has answered, the cards this page holds. */
   const shared = useSharedNeedsYou();
+  /* "Nothing waits on you" is said only when neither the lists here nor the number above them holds anything: a list that could not be read is not an empty one. */
+  const more = stuck + missing > 0 || (!filtered && (shared ?? 0) > 0);
   return (
-    <Page title="Approvals" subtitle={rows.data ? waitingLine(filtered ? rows.data.length + stuck : (shared ?? rows.data.length + stuck), filtered ? (shared ?? (everything.data?.length ?? rows.data.length) + stuck) : undefined) : undefined}>
+    <Page title="Approvals" subtitle={rows.data ? waitingLine(filtered ? rows.data.length + stuck : (shared ?? rows.data.length + stuck + missing), filtered ? (shared ?? (everything.data?.length ?? rows.data.length) + stuck) : undefined) : undefined}>
       <div className="flex flex-col gap-6">
         {filtered ? (
           <p className="m-0 flex flex-wrap items-center gap-3 text-body text-fg-dim">
@@ -62,8 +64,7 @@ export default function Approvals() {
             <Button size="xs" onClick={clear}>Show all</Button>
           </p>
         ) : null}
-        {/* "Nothing waits on you" would contradict a run still waiting on a second Deny, so the empty queue steps aside for it. */}
-        {rows.data && rows.data.length === 0 && stuck + missing > 0 ? null : <Queue rows={rows} filtered={filtered} clear={clear} plugins={plugins} card={cardOf(params)} />}
+        {rows.data && rows.data.length === 0 && more ? null : <Queue rows={rows} filtered={filtered} clear={clear} plugins={plugins} card={cardOf(params)} />}
         <Paused paused={paused} plugins={plugins} />
         {filtered ? null : <Plans plans={plans} />}
         {filtered ? null : <Missing plugins={waiting} />}

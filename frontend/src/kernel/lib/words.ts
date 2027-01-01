@@ -161,7 +161,7 @@ export function standing(p: Standable, waits: boolean | null, asked?: "checking"
   }
   if (p.state === "needs-key") return { word: "Needs a key", tone: "signal" };
   if (waits === null) return null;
-  return { word: waits ? "Waiting for approval" : "Needs an approved host", tone: "signal" };
+  return { word: waits ? "Waiting for approval" : "Needs an address", tone: "signal" };
 }
 
 

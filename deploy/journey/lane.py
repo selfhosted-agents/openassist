@@ -34,7 +34,7 @@ def assert_enrolling_a_provider_files_a_card_and_reaches_nothing(bearer: str) ->
           code == 200 and len(twice) == 1 and (rows and twice[0].get("id") == rows[0]["id"]),
           f"HTTP {code}: {[r.get('id') for r in twice]}, note {again.get('note')!r}")
     J.say("and the second ask says a decision is already waiting",
-          "already waiting" in str(again.get("note") or ""), str(again.get("note"))[:160])
+          "already waiting" in str(again.get("note") or "").lower(), str(again.get("note"))[:160])
     # `openassist-auto` too: a picker that answered nothing also has no `custom/` row.
     J.say("no row for the provider is offered before the tap",
           "openassist-auto" in offered and not [r for r in offered if r.startswith("custom/")],

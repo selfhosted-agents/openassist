@@ -290,8 +290,25 @@ def strip_channel_markers(value):
     return _CHANNEL_MARKER.sub("", value).rstrip()
 
 
-#: Only a marker at the END of a string argument; `<|` in the middle (code, a regex) stays.
-_TRAILING_MARKER = re.compile(r"(?:<\|[A-Za-z0-9_]+\|>[ \t]*[A-Za-z0-9_]*)+\s*$")
+#: One marker with the word the model puts after it. A group holds no `<` past its first byte, so groups never overlap.
+_MARKER = re.compile(r"<\|[A-Za-z0-9_]+\|>[ \t]*[A-Za-z0-9_]*")
+
+
+def strip_trailing_markers(text: str) -> str:
+    """Cut the run of markers at the END of a string argument; `<|` in the middle (code, a regex) stays.
+
+    One forward scan, then a walk back over adjacent groups: linear in the length. The earlier single regex
+    `(?:group)+\\s*$` retried from every marker when the run did not reach the end, so 16,000 markers took 11 s.
+    """
+    groups = list(_MARKER.finditer(text))
+    if not groups or text[groups[-1].end():].strip():
+        return text.rstrip()
+    start = groups[-1].start()
+    for before, after in zip(reversed(groups[:-1]), reversed(groups)):
+        if before.end() != after.start():
+            break
+        start = before.start()
+    return text[:start].rstrip()
 
 
 _LOG = logging.getLogger(__name__)
@@ -304,7 +321,7 @@ def _clean_arguments(arguments):
     if isinstance(arguments, list):
         return [_clean_arguments(item) for item in arguments]
     if isinstance(arguments, str) and "<|" in arguments:
-        return _TRAILING_MARKER.sub("", arguments).rstrip()
+        return strip_trailing_markers(arguments)
     return arguments
 
 
@@ -324,7 +341,7 @@ def _parse_tool_calls(raw) -> tuple[ToolCall, ...]:
             continue
         arguments = function.get("arguments")
         if isinstance(arguments, str):
-            arguments = _TRAILING_MARKER.sub("", arguments).rstrip() if "<|" in arguments else arguments
+            arguments = strip_trailing_markers(arguments) if "<|" in arguments else arguments
             try:
                 arguments = json.loads(arguments)
             except json.JSONDecodeError:
