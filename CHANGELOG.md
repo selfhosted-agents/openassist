@@ -58,6 +58,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   says so, and still refuses. Its closing words and the manual now say that a note changed since the backup goes back whole, lines
   added to it included; only a file made since stays.
 - Allowing a custom model endpoint fills the model menu on the tap, and the console keeps answering while it asks.
+- Health names the right fix for a stopped scheduler (it runs in the console), and with the agent stopped it says the runner is not
+  known, not that it is down.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC
