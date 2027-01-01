@@ -15,7 +15,7 @@ import json
 import os
 from pathlib import Path
 
-# Top level: `manifest` imports only the standard library and `core.datadir`.
+# Top level: `manifest` imports only the standard library, `core.datadir` and the plugins' `domain.workload_spec`.
 from core import datadir
 from core.plugins.connectors.manifest import manifest_dir
 
