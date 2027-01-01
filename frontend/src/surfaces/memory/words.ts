@@ -34,10 +34,12 @@ export const STORED = {
   showMore: "Show more",
 } as const;
 
+/** Each row is a label KEY and what it means: `LabelTag` looks the shown word up by key
+ *  (`own`, `outside`, `tainted-derived`), so passing the shown words draws no tag at all. */
 export const LEGEND = [
-  ["yours", "you said it or it's in your files"],
-  ["from others", "someone else's words"],
-  ["from a page or the assistant", "built from a web page or other text you did not write, or the assistant's own words"],
+  ["own", "you said it or it's in your files"],
+  ["outside", "someone else's words"],
+  ["tainted-derived", "built from a web page or other text you did not write, or the assistant's own words"],
 ] as const;
 
 /** Whether a Changes row is a run with a page of its own: the overnight tidy-up, the extraction after a chat, or one the owner started by hand (it decided something or did not finish, which the owner's other rows never do). */

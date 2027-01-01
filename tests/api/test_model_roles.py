@@ -197,6 +197,20 @@ def test_a_model_the_endpoint_said_it_cannot_serve_is_a_row_with_the_reason_and_
     assert rows["custom/agnes-1"]["tags"] == ["not yet"]
 
 
+def test_the_model_list_marks_a_custom_endpoint_on_this_machine_local_and_a_remote_one_not(api):
+    """The menu reads `local` or the `local` tag (`modelchoice.groupOf`), so a remote model must have neither."""
+    from core.security import hoststore
+
+    modelcache.remember("custom", ["qwen3.8"])
+    said = []
+    for where in ("http://127.0.0.1:1234/v1", "https://models.example/v1"):
+        hoststore.grant("custom", where, approval_id=1, by="test", free=True)
+        rows = {r["id"]: r for r in api.get("/api/v1/models").json()["data"]}
+        said.append([(rows[name]["local"], rows[name]["tags"]) for name in ("custom/qwen3.8", "ollama-local/qwen3.8", "anthropic/claude-sonnet-5")])
+
+    assert said == [[(True, ["local"]), (True, ["local"]), (False, [])], [(False, []), (True, ["local"]), (False, [])]]
+
+
 def test_a_model_that_failed_as_a_pick_carries_what_the_chain_remembers_of_it(api, tmp_path):
     """A row names a model's health only when the chain has asked it: a 503 a minute ago reads as cooling."""
     from core.inference import chain as chain_mod

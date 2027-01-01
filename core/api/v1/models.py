@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+from urllib.parse import urlsplit
 
 from fastapi import Body, HTTPException, Request
 
@@ -13,18 +14,39 @@ from core.inference import autos as autos_mod
 from core.inference import chain as chain_mod
 from core.inference import chosen as chosen_mod
 from core.jobs import modelswatch
-from core.security import presenceacts
+from core.security import admission as admission_mod, presenceacts
 from core.tools import overlay as overlay_mod
 from core.views.reads import usage as usage_mod
 from core.settings import modelroles as modelroles_mod, roletable as roletable_mod
 
 
-def model_where(spec: dict) -> dict:
+def _place_of(slug: str) -> tuple[str, dict] | None:
+    """The address and catalog row of a provider that answers on this machine, else None: an address that cannot be read is called local
+    by nobody, and neither is one on the port a shipped router listens on, which sends what it is given on."""
+    try:
+        catalog = admission_mod.catalog()
+        row = next((r for r in catalog if r.get("slug") == slug), {})
+        endpoint = admission_mod.resolve_base_url(slug, row=row)
+        routers = {urlsplit(r["suggest_base_url"]).port for r in catalog if r.get("forwards") and r.get("suggest_base_url")}
+        if not endpoint or not admission_mod.on_machine_here(slug, endpoint, row) or urlsplit(endpoint).port in routers:
+            return None
+        return endpoint, row
+    except (admission_mod.NotAdmitted, ValueError):
+        return None
+
+
+def model_where(spec: dict, places: dict | None = None) -> dict:
     """Where a pick actually runs: a provider row names its own slug; Auto runs on
-    `models.chain`, which the turn resolves per model call."""
-    if spec.get("provider"):
-        return {"local": spec.get("group") == "local", "provider": spec["provider"]}
-    return {"local": False, "provider": "the chat chain"}
+    `models.chain`, which the turn resolves per model call.
+
+    `local` is the Models page's and a receipt's rule (`admission.model_on_machine_here`), never the row's `group`: a custom endpoint can be
+    on this machine, and `group` also decides a task's `allow_cloud` (`owner.set_task_model`), which a label must not move. `places` is
+    `_place_of` by slug, so a list reads each address once."""
+    slug = spec.get("provider")
+    if not slug:
+        return {"local": False, "provider": "the chat chain"}
+    place = places[slug] if places is not None else _place_of(slug)
+    return {"local": place is not None and admission_mod.model_on_machine_here(slug, spec.get("provider_model"), *place), "provider": slug}
 
 
 #: What a picker may show: a short `label` and at most two `tags` per entry, composed here and not
@@ -37,8 +59,8 @@ _LABELS = {
 }
 
 
-def model_words(name: str, spec: dict) -> dict:
-    """`label`, `tags` and `kind` for one catalog entry."""
+def model_words(name: str, spec: dict, local: bool) -> dict:
+    """`label`, `tags` and `kind` for one catalog entry; `local` is `model_where`'s, so the tag and the flag agree."""
     if name in _LABELS:
         label, tags = _LABELS[name]
         return {"label": label, "tags": list(tags), "kind": "class"}
@@ -46,7 +68,7 @@ def model_words(name: str, spec: dict) -> dict:
     # heading above it ("Ollama — ollama-local/qwen3.8" under a heading that says Local).
     if spec.get("provider") and "/" in name:
         _, _, model = name.partition("/")
-        tags = [spec.get("group")] if spec.get("group") == "local" else []
+        tags = ["local"] if local else []
         if not spec.get("available", True):
             # THE TAG SAYS IT TOO, not only the disabled attribute: a greyed row with no word on it
             # reads as broken.
@@ -77,9 +99,11 @@ def models(request: Request) -> dict:
         health = _health(c, [name for name, spec in catalog.items() if spec.get("provider") and "/" in name])
         typical = usage_mod.typical_first_word_ms(c)
     # `typical_ms` is the median first-word time from the usage ledger (`core/views/reads/usage.py`); null for a model nobody has watched answer, and for Auto, which is no one model.
+    places = {slug: _place_of(slug) for slug in {spec["provider"] for spec in catalog.values() if spec.get("provider")}}
+    where = {name: model_where(spec, places) for name, spec in catalog.items()}
     return {"object": "list", "data": [
         {"id": name, "object": "model", "owned_by": "openassist", **spec,
-         **model_where(spec), "why": model_why(spec), **model_words(name, spec), "typical_ms": typical.get(name),
+         **where[name], "why": model_why(spec), **model_words(name, spec, where[name]["local"]), "typical_ms": typical.get(name),
          **({"health": health[name]} if name in health else {})}
         for name, spec in catalog.items()]}
 
