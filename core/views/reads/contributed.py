@@ -62,7 +62,7 @@ CORE_REVISIONS = frozenset({
 })
 CORE_COUNTS = frozenset({
     "approvals", "proposals", "unapplied", "running", "operations", "failed", "jobs",
-    "runs", "permissions", "needs_you", "busy", "news",
+    "runs", "permissions", "tasks", "needs_you", "busy", "news",
 })
 
 

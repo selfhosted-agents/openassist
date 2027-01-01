@@ -38,6 +38,11 @@ from core.jobs.manifest import card_for
 _STAMPED_BY = {"curation": "job:curate"}
 
 
+def own_task_count() -> int:
+    """How many tasks the owner wrote, off their store alone: for the `counts` frame, which cannot afford `schedule_dict`. Raises when the store cannot be read."""
+    return authored_mod.count()
+
+
 def _writes_by_job(conn: sqlite3.Connection) -> dict[str, int]:
     """`actor -> notes changed in the last 7 days`, one query for every card.
 

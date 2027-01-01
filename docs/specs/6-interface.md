@@ -37,7 +37,8 @@ the trigger that would reopen it, is a row of `config/vendors.json`.
 approved with confidence.
 
 **The rail: one home per page.** Today · Chat · Memory · Tasks · Spaces · Plugins · Settings, with Advanced pinned at
-its foot (`RAIL_SECTIONS`, `ADVANCED_SLOT` in `frontend/src/contract/index.ts`). Installed spaces appear under Spaces
+its foot (`RAIL_SECTIONS`, `ADVANCED_SLOT` in `frontend/src/contract/index.ts`). Tasks and Spaces are left out
+(`LATER_SLOTS`, `kernel/shell/doors.ts`) until there is a task or a space, or the page is opened. Installed spaces appear under Spaces
 only while one is open. Models and the Vault are pages of Settings; System view (`/overview`), History, the Map and Trace
 are pages of Advanced. History (`/activity`) is the one page for every log. The agents are a section of How it works
 (`/security`). Approvals is not a door: its page lights Today, whose "Needs you" holds the cards and wears their count.
