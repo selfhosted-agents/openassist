@@ -57,6 +57,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   and the setup test line says whether the tool test passed before "Chat is ready."
 
 ### Fixed
+- A backup of a running stack (`make backup`) can no longer hold a damaged spend ledger. A call that opened and closed the ledger
+  while the backup read it could leave a copy with half of that call in it, reported as good, or stop the backup with "unable to
+  open database file". The copy is now checked and made again. If a backup was taken while the assistant was in use, take a new one.
 - "What's my sister's birthday, remember that" is a question even without its question mark, so it is not saved to memory. Nor is
   a "remember that" inside a pasted "> " line.
 - The quiet line under an answer that claims a write or a web search no tool did also reads a curly apostrophe ("I’ve created

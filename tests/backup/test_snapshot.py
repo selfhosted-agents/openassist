@@ -152,6 +152,54 @@ def test_a_database_no_process_holds_on_a_read_only_folder_is_copied_too(tmp_pat
         assert copy.execute("SELECT cents FROM spent").fetchall() == [(7,)]
 
 
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads a folder whatever its mode")
+@pytest.mark.parametrize("when", ["open", "backup"])
+def test_a_database_written_and_closed_while_it_is_read_is_copied_again_not_torn(tmp_path, monkeypatch, when):
+    """hostd opens `spend.db` for one call and closes it, so a running stack's database is often at rest when the backup looks. A call
+    that lands during the read leaves no `-wal` behind it, only other pages; one that is still open leaves the `-wal`."""
+    db = _tree(tmp_path / "v")
+    conn = _open_wal(db)
+    conn.execute("CREATE INDEX by_cents ON spent(cents)")
+    conn.executemany("INSERT INTO spent (cents, note) VALUES (1, ?)", [(os.urandom(1500),)] * 50)
+    conn.commit()
+    conn.close()
+    connect, calls = sqlite3.connect, []
+
+    def a_call(closes: bool) -> None:
+        calls.append(connect(db))
+        db.parent.chmod(0o755)
+        calls[-1].execute("UPDATE spent SET cents = 2")
+        calls[-1].execute("INSERT INTO spent (cents, note) VALUES (2, ?)", (os.urandom(90_000),))
+        calls[-1].commit()
+        if closes:
+            calls[-1].close()
+            db.parent.chmod(0o555)
+
+    class Reader(sqlite3.Connection):
+        def backup(self, target, **kwargs):  # noqa: ANN001, ANN003, ANN202
+            if when == "backup" and not calls:
+                a_call(closes=True)
+            super().backup(target, **kwargs)
+
+    def opened(target, *args, **kwargs):  # noqa: ANN001, ANN002, ANN003, ANN202
+        if when == "open" and "mode=ro" in str(target) and not calls:
+            a_call(closes=False)   # its `-wal` is there by the time the refusal of this open is looked at
+            raise sqlite3.OperationalError("unable to open database file")
+        return connect(target, *args, factory=Reader, **kwargs)
+
+    db.parent.chmod(0o555)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(snapshot.sqlite3, "connect", opened)
+            snapshot.copy_database(db, tmp_path / "copy.db")
+    finally:
+        db.parent.chmod(0o755)
+        calls[0].close()
+    with sqlite3.connect(tmp_path / "copy.db") as copy:
+        assert copy.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert copy.execute("SELECT cents, count(*) FROM spent GROUP BY cents").fetchall() == [(2, 51)]
+
+
 def test_a_restore_drops_the_old_journal_beside_a_database_it_put_back_and_no_other(tmp_path):
     root = tmp_path / "v"
     (root / "secrets").mkdir(parents=True)
