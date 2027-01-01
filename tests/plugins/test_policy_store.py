@@ -15,6 +15,7 @@ from core.plugins.adapters import policystore
 from core.plugins.adapters.policystore import ConflictError
 from core.plugins.domain.settings import Posture, Settings
 from core.plugins.domain.workload_spec import Direction, Runtime, Tier, WorkloadSpec
+from core.util import jsonstate
 from tests.plugins.widgets import SETTINGS, TOOLS, install, spec, spec_dict, tools_of
 
 TOOLS_TWICE = [*TOOLS, TOOLS[0]]
@@ -451,13 +452,13 @@ def test_many_writers_from_one_read_land_exactly_one_even_when_the_rename_is_slo
     """The compare and the rename are one step under the lock."""
     install(store)
     seen = store.read("widgets")
-    real = policystore.atomic_write_bytes
+    real = jsonstate.atomic_write_bytes
 
     def slow(target, data):
         time.sleep(0.05)
         real(target, data)
 
-    monkeypatch.setattr(policystore, "atomic_write_bytes", slow)
+    monkeypatch.setattr(jsonstate, "atomic_write_bytes", slow)
     outcomes = []
 
     def flip(i: int) -> None:      # each differs from what was read, so none is a no-op that leaves the file's hash alone

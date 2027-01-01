@@ -11,14 +11,11 @@ the last, else Manual.
 from __future__ import annotations
 
 import contextlib
-import fcntl
-import json
 from collections.abc import Iterator
 from pathlib import Path
 
 from core import datadir
-from core.util import shape
-from core.util.atomic import atomic_write_bytes
+from core.util import jsonstate
 
 __all__ = ["FILE", "path", "of", "every", "record", "forget"]
 
@@ -32,10 +29,14 @@ def path() -> Path:
     return datadir.policy_dir() / FILE
 
 
+_STATE = jsonstate.JsonState(lambda: path(), compact=True, sort_keys=True)
+
+
 def _read() -> dict[str, str]:
-    """The record; a file that is missing, does not read, or holds anything but the four modes is none at all."""
+    """The record, SHARED with every other reader (`_locked` copies it); a file that is missing, does not read, or holds anything but the four modes is none at all.
+    On the path of every turn's mint and every `GET /sessions`, and a mode is what lets an action run unasked: a `stat` per read, never a timer (`core.util.jsonstate`)."""
     try:
-        raw = json.loads(path().read_text(encoding="utf-8"))
+        raw = _STATE.view({})
     except (OSError, ValueError):
         return {}
     if not isinstance(raw, dict) or not all(isinstance(k, str) and v in _MODES for k, v in raw.items()):
@@ -49,21 +50,16 @@ def of(conversation_id: str | None) -> str:
 
 
 def every() -> dict[str, str]:
-    """The whole record, read once for a list of conversations."""
-    return _read()
+    """The whole record, read once for a list of conversations; a copy."""
+    return dict(_read())
 
 
 @contextlib.contextmanager
 def _locked() -> Iterator[dict[str, str]]:
-    where = path()
-    with shape.open_lock(where.with_suffix(".lock")) as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            found = _read()
-            yield found
-            atomic_write_bytes(where, json.dumps(found, separators=(",", ":"), sort_keys=True).encode())
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
+    with _STATE.locked():
+        found = dict(_read())
+        yield found
+        _STATE.write(found)
 
 
 def record(conversation_id: str, mode: str) -> None:

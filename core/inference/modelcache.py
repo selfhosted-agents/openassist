@@ -5,17 +5,11 @@ callable. `owner_windows` outranks a published window. Every write rewrites the 
 
 from __future__ import annotations
 
-import contextlib
-import fcntl
-import json
-import os
-import threading
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 from core import datadir
-from core.util import shape
+from core.util import jsonstate
 
 __all__ = ["path", "remember", "models_for", "all_models", "forget",
            "cache_the_listing", "refresh_models", "window_for", "remember_ceiling",
@@ -36,27 +30,29 @@ def path(data_root: Path | None = None) -> Path:
     return (data_root or datadir.data_root()) / "provider-models.json"
 
 
+def _state(data_root: Path | None = None) -> jsonstate.JsonState:
+    return jsonstate.JsonState(lambda: path(data_root), indent=2, newline=True)
+
+
+def _locked(data_root: Path | None = None):
+    """The file's one writer at a time, across threads and processes: a write is a read of the whole and a write of the whole, so two at once lose the first one's change."""
+    return _state(data_root).locked()
+
+
+def _write(data: dict, data_root: Path | None = None) -> None:
+    _state(data_root).write(data)
+
+
 def _read(data_root: Path | None = None) -> dict:
-    """An unreadable cache is an EMPTY cache: unlike `hoststore`, which gates where content goes and so
-    must refuse everything, the worst case here is a picker with fewer names."""
+    """The cache as the file holds it, SHARED with every other reader (a caller copies what it changes). An unreadable cache is an EMPTY cache:
+    unlike `hoststore`, which gates where content goes and so must refuse everything, the worst case here is a picker with fewer names."""
     try:
-        data = json.loads(path(data_root).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {"schema_version": SCHEMA_VERSION, "providers": {}}
+        data = jsonstate.view(path(data_root))
+    except (OSError, ValueError):
+        data = None
     if not isinstance(data, dict) or not isinstance(data.get("providers"), dict):
         return {"schema_version": SCHEMA_VERSION, "providers": {}}
     return data
-
-
-@contextlib.contextmanager
-def _locked(data_root: Path | None = None) -> Iterator[None]:
-    """The file's one writer at a time, across threads and processes: a write is a read of the whole and a write of the whole, so two at once lose the first one's change."""
-    with shape.open_lock(path(data_root).with_suffix(".lock")) as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def remember(slug: str, models: list[str] | tuple[str, ...],
@@ -221,16 +217,3 @@ def forget(slug: str, data_root: Path | None = None) -> bool:
         providers.pop(slug)
         _write({**data, "schema_version": SCHEMA_VERSION, "providers": providers}, data_root)
         return True
-
-
-def _write(data: dict, data_root: Path | None = None) -> None:
-    p = path(data_root)
-    shape.ensure_folder(p.parent)
-    # One temp name per writer: the boot refresh and the door write from different threads.
-    tmp = p.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
-    try:
-        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        os.replace(tmp, p)
-    finally:
-        with contextlib.suppress(OSError):
-            tmp.unlink(missing_ok=True)

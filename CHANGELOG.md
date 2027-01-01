@@ -81,6 +81,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   known, not that it is down.
 - The line under a chat's Private chip names what the chat read, such as "your notes or mail". It said "something from outside"
   even when the chat had read only your own notes.
+- A turn and an API request read each settings file once, not dozens of times (one scripted turn opened 247 files, now 15), and a model that echoes thousands of chat-template tokens into a tool argument no longer stalls the turn.
 - Deleting a task also forgets a schedule you changed on its page, so a new task with the same name runs when you said and not
   when the deleted one did.
 - A one-off task for a time that has gone is refused, earlier today included, when it is made and when a schedule is changed, and
