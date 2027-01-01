@@ -25,6 +25,7 @@ from core.jobs.scheduler.job import (  # noqa: F401
     WEEKDAYS, InvalidJob, Job, at_time, once_at, refuse_gone, schedule_path)
 from core.tools import overlay as overlay_mod
 from core.clients import hostd as hostd_client
+from core.types import now_ms
 
 __all__ = ["Job", "InvalidJob", "load_jobs", "refuse_broken_knobs", "running_jobs", "connected_slugs",
            "connections", "schedule_path", "next_after", "next_run", "previous_due", "occurrences_due", "ran_already", "born_at"]
@@ -97,7 +98,9 @@ def load_jobs(path: Path | str | None = None) -> list[Job]:
             ]
 
     jobs = [Job.from_dict(entry) for entry in entries]
-    jobs = [replace(job, edited_ms=edited[job.name]) if type(edited.get(job.name)) is int else job for job in jobs]
+    # A change stamped later than now was made on a clock since set back: it is not read, or the task would stop until that day.
+    now = now_ms()
+    jobs = [replace(job, edited_ms=at) if type(at := edited.get(job.name)) is int and at <= now else job for job in jobs]
 
     _refuse_unknown_handlers(jobs)
     _refuse_unknown_box_kinds(jobs)
@@ -144,11 +147,9 @@ def connected_slugs() -> frozenset[str]:
     once when credentials stops answering and once when it answers again; `connections()` puts the state
     on the schedule read.
     """
-    from core.types import now_ms as _now
-
     with _CONNECTIONS_LOCK:
         read = _CONNECTIONS["read_ms"]
-        if read is not None and _now() - read < CONNECTIONS_TTL_MS:
+        if read is not None and now_ms() - read < CONNECTIONS_TTL_MS:
             return _CONNECTIONS["slugs"]
     try:
 
@@ -161,7 +162,7 @@ def connected_slugs() -> frozenset[str]:
         reason = f"{type(exc).__name__}: {exc}"
     with _CONNECTIONS_LOCK:
         was = _CONNECTIONS["state"]
-        _CONNECTIONS.update(slugs=slugs, read_ms=_now(), state=state)
+        _CONNECTIONS.update(slugs=slugs, read_ms=now_ms(), state=state)
     if state != was:
         if state == "unreachable":
             _log.warning("schedule: credentials cannot say which connectors are connected "
@@ -293,11 +294,17 @@ def next_after(job: Job, now_ms_value: int) -> int | None:
     return None
 
 
+#: How far `next_run` looks past slots already taken: a weekly task whose next one is taken has another inside it.
+LOOK_AHEAD_MS = 31 * 86_400_000
+
+
 def next_run(job: Job, now_ms_value: int, newest_ms: int | None) -> int | None:
     """The next occurrence the clock will run: `next_after`, past any slot `ran_already` says is taken. `newest_ms` is
-    the newest the clock took (`jobledger.Claims.newest`)."""
+    the newest the clock took (`jobledger.Claims.newest`). None when every slot for `LOOK_AHEAD_MS` is taken: a clock that was far ahead took one there."""
     at = next_after(job, now_ms_value)
     while at is not None and ran_already(job, at, newest_ms):
+        if at > now_ms_value + LOOK_AHEAD_MS:
+            return None
         at = next_after(job, at)
     return at
 

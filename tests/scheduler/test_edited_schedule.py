@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from core.api import create_app
 from core.api.v1 import owner as owner_route
 from core.jobs.scheduler import authored, daemon
+from core.jobs.scheduler import schedule as schedule_mod
 from core.jobs.scheduler.schedule import load_jobs
 from core.settings import tz as tz_mod
 from core.tools import overlay as overlay_mod
@@ -49,7 +50,7 @@ class Clock:
 
     def now(self, iso: str, tz: str = LA) -> None:
         self.ms = at(iso, tz)
-        for module in (authored, owner_route, schedule_read):
+        for module in (authored, owner_route, schedule_read, schedule_mod):
             self.patch.setattr(module, "now_ms", lambda: self.ms)
 
     def owner_moves_to(self, zone: str) -> None:
@@ -113,6 +114,41 @@ def test_saving_the_schedule_it_already_has_is_not_a_change(clock):
     clock.now("2026-11-17T07:00:30")
     clock.edit(at="07:00")
     assert clock.tick("2026-11-17T07:01") == [at("2026-11-17T07:00")], "the run that was due is still owed"
+
+
+@pytest.mark.parametrize("fields", [{"every": "weekday"}, {"tz": LA}])
+def test_a_change_that_leaves_the_due_run_where_it_was_does_not_drop_it(clock, fields):
+    clock.now("2026-11-17T07:00:10")
+    clock.edit(**fields)
+    assert clock.tick("2026-11-17T07:01") == [at("2026-11-17T07:00")]
+    assert clock.page() == at("2026-11-18T07:00")
+    assert clock.tick("2026-11-17T07:02") == [], "once"
+
+
+def test_a_change_made_while_the_clock_was_ahead_does_not_stop_the_task(clock):
+    clock.now("2030-01-01T09:00")
+    clock.edit(at="08:00")
+    clock.now("2026-11-17T07:30")
+    assert clock.page() == at("2026-11-17T08:00")
+    assert clock.tick("2026-11-17T08:01") == [at("2026-11-17T08:00")]
+    clock.edit(at="08:00")
+    assert clock.tick("2026-11-18T08:01") == [at("2026-11-18T08:00")]
+
+
+def test_a_clock_set_back_an_hour_after_a_change_leaves_the_page_and_the_clock_agreed(clock):
+    clock.now("2026-11-17T10:00")
+    clock.edit(at="09:30")
+    clock.now("2026-11-17T09:20")
+    assert clock.page() == at("2026-11-17T09:30")
+    assert clock.tick("2026-11-17T09:31") == [at("2026-11-17T09:30")]
+    assert clock.tick("2026-11-17T10:01") == [], "once"
+
+
+def test_a_newest_run_years_ahead_ends_the_search_for_the_next(clock):
+    """A clock that was years ahead took a slot there: there is no next run to name, and no walk through every day to it."""
+    job = next(job for job in load_jobs() if job.name == "brief")
+    assert schedule_mod.next_run(job, clock.ms, 10**18) is None
+    assert schedule_mod.next_run(job, clock.ms, at("2030-01-01T07:00")) is None
 
 
 @pytest.mark.parametrize("edited", [False, True])

@@ -297,6 +297,18 @@ def _hhmm(raw: str) -> str:
         return str(raw or "")
 
 
+def _slot_moves(base: dict, name: str, new: schedule_mod.Job) -> bool:
+    """Whether the newest slot of `new` is another than that of the schedule the job has now. One that both share is the same
+    run, still owed until it is taken, so saving a schedule as it stands, or "weekdays" for "every day", stamps nothing."""
+    saved = (overlay_mod.nested(overlay_mod.read("schedule"), "cadence") or {}).get(name)
+    try:
+        was = schedule_mod.Job.from_dict({**base, **(saved if isinstance(saved, dict) else {})})
+    except schedule_mod.InvalidJob:                       # an override that does not load: the save puts it right
+        return True
+    moment = now_ms()
+    return schedule_mod.previous_due(was, moment) != schedule_mod.previous_due(new, moment)
+
+
 @guarded.put("/schedule/jobs/{name}", dependencies=[Depends(presence_always)])
 def set_job_cadence(request: Request, name: str, body: dict = Body(default={})) -> dict:
     """A job's cadence, validated by building the SAME `Job` the scheduler loads, not a second
@@ -322,8 +334,7 @@ def set_job_cadence(request: Request, name: str, body: dict = Body(default={})) 
               "tz": validated.tz}
     default_cadence = {"every": base.get("every", "day"), "on": base.get("on", "mon"),
                        "at": _hhmm(base.get("at", "07:00")), "tz": base.get("tz", "UTC")}
-    saved = overlay_mod.nested(overlay_mod.read("schedule"), "cadence") or {}
-    if cadence != (saved.get(name) or default_cadence):
+    if _slot_moves(base, name, validated):
         # WHEN IT WAS CHANGED, so the clock tells an edit from a zone that moved (`schedule.ran_already`). Written first: a pass between
         # the two writes never reads the new schedule without it.
         overlay_mod.write_key("schedule", name, now_ms(), nest="edited")
