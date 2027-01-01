@@ -17,7 +17,7 @@ PLAIN = "The ferry to Port Ellery leaves at 9:40 from the north pier, and you ca
     ("", 0),
     (" \n\t\n", 0),
     ("Four.", 1),
-    ("It costs 3.50 euros, e.g. at Milo's state-of-the-art shop.", 9),
+    ("It costs 3.50 euros, e.g. at Ada's state-of-the-art shop.", 9),
     ("See https://example.org/a/b?c=d&e=f for it.", 4),
     ("See [the harbour timetable](https://example.org/a?b=c).", 4),
     ("Run `npm run build --silent` now.", 3),
