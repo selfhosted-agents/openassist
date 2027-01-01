@@ -11,7 +11,7 @@ import { privateTitle } from "../shell/words";
 /** The kinds a card has (`approval_kind.KINDS`), as a card's own meta line says them. */
 export const KIND_WORDS: Record<string, string> = {
   plugin_tool: "a connector's tool call", plugin_install: "a connector install", task_run: "a task start", task_create: "a task switch-on",
-  endpoint: "a model endpoint", model_delete: "a model removal", private_data: "a private-data call", other: "another held call",
+  endpoint: "a model endpoint", private_data: "a private-data call", other: "another held call",
 };
 
 /** A task's key as words: `list_my_open_tasks` is "List my open tasks". */
@@ -69,7 +69,6 @@ export function askTitle(row: Approval, plugins: readonly Named[] = [], plain = 
     case "task_run": return row.run_title ? `Start ${row.run_title}` : "Start a task";
     case "task_create": return row.task ? `Turn on the task “${taskWords(row.task)}”` : "Turn on a task";
     case "endpoint": return "Add a model endpoint";
-    case "model_delete": return "Remove a model";
     default: return row.tool ? shortTool(row.tool, row.plugin) : KIND_WORDS[row.kind ?? ""] || "A held call";
   }
 }

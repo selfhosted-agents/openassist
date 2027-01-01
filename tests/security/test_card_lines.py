@@ -29,7 +29,7 @@ from tests.plugins.store_room import world  # noqa: F401  (the fixture)
 GATEWAY_ASKS = ("manual-asks", "irreversible-needs-approval", "effect-not-understood", "egress-unlisted-asks", "tainted-turn-asks", "fetch-url-not-issued",
                 "outbound-string-asks", "outside-span-asks", "recipient-from-outside-asks", "private-data", "path-outside-namespace-needs-grant",
                 "runs-fetched-code-asks", "approval-unverified")
-CONSOLE_ASKS = ("MODE:ask", "MODE:plan", "SPACE:elsewhere", "TASK:create", "TASK:run", "PROVIDER:endpoint", "MODEL:delete", "cloud-ask-needs-grant",
+CONSOLE_ASKS = ("MODE:ask", "MODE:plan", "SPACE:elsewhere", "TASK:create", "TASK:run", "PROVIDER:endpoint", "cloud-ask-needs-grant",
                 "sensitive-note-leaving-the-box")
 TOOLS = ("bash", "mcp__google-workspace__send_mail", "web_fetch", "web_search", "memory_write", "spawn", "Bash")
 RISKS = (None, "contained", "irreversible", "unread", "leaves-box")
