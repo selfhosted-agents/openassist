@@ -50,19 +50,6 @@ def test_hold_twice_with_the_same_args_reports_true_then_false(mem):
     assert len(held) == 1
 
 
-def test_place_does_not_count_an_already_held_claim_as_pending(mem):
-    from core.memory.app import areas as areas_mod
-    from core.memory.domain import lineage as lineage_mod
-    from core.memory.app.curate import Curated
-    report = Curated(day=DAY)
-    for _ in range(2):
-        areas_mod.place(mem, report, slug="money", claim="The mortgage is 410000", day=DAY,
-                        label=lineage_mod.OUTSIDE, source_path=folder.daily_path(DAY),
-                        trace_id="t1", attended=False)
-    assert report.pending == 1
-    assert report.diverged == 0
-
-
 @pytest.mark.parametrize("again", ["The mortgage \u2014 fixed \u2014 is 410000",
                                    "the MORTGAGE \u2014 fixed \u2014 is 410000"])
 def test_standing_matches_the_spelling_append_line_dedups_on(mem, again):

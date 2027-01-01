@@ -14,7 +14,7 @@ from core.memory.app import curate as curate_mod
 from core.memory.adapters import folder
 from core.memory.app import pending as pending_mod
 from core.memory.adapters import store
-from tests.doubles import scripted_asker, write_note
+from tests.doubles import scripted_asker, set_cap, write_note
 from tests.memory.test_curate import DAY, Scripted
 
 TOKEN = "areas-token"
@@ -175,7 +175,7 @@ def test_placing_the_same_claim_twice_books_an_already_present_decision(mem):
         areas_mod.place(mem, report, slug="money",
                         claim="The mortgage is 410000 at Crestline",
                         label=lineage_mod.OWN, day=DAY,
-                        source_path="2026-09-23.md", trace_id="t", attended=True)
+                        source_path="2026-09-23.md", trace_id="t")
 
     first = curate_mod.Curated(day=DAY)
     _place(first)
@@ -196,7 +196,7 @@ def test_an_attended_place_strikes_the_area_line_an_unattended_run_held(mem):
 
     report = curate_mod.Curated(day=DAY)
     areas_mod.place(mem, report, slug="money", claim=claim, label=lineage_mod.OWN, day=DAY,
-                    source_path=folder.daily_path(DAY), trace_id="t", attended=True)
+                    source_path=folder.daily_path(DAY), trace_id="t")
     pending = folder.claims(folder.PENDING_FILE)
     assert pending and all(c.struck for c in pending)
 
@@ -208,13 +208,55 @@ def test_an_attended_place_of_a_claim_already_standing_strikes_the_held_line(mem
     assert _file(mem, claim, "The mortgage is 410000", attended=False).pending == 1
     areas_mod.place(mem, curate_mod.Curated(day=DAY), slug="money", claim=claim,
                     label=lineage_mod.OWN, day=DAY, source_path=folder.daily_path(DAY),
-                    trace_id="t", attended=True)
+                    trace_id="t")
     # the claim now stands with as_of == day; hold again, then place: the already-present branch
     pending_mod.hold(mem, kind="area money", claim=claim, day=DAY,
                      source_path=folder.daily_path(DAY), trace_id="t")
     assert [c for c in folder.claims(folder.PENDING_FILE) if not c.struck]
     report = curate_mod.Curated(day=DAY)
     areas_mod.place(mem, report, slug="money", claim=claim, label=lineage_mod.OWN, day=DAY,
-                    source_path=folder.daily_path(DAY), trace_id="t", attended=True)
+                    source_path=folder.daily_path(DAY), trace_id="t")
     assert [d["decision"] for d in report.decisions] == ["area-already-present"]
     assert all(c.struck for c in folder.claims(folder.PENDING_FILE))
+
+
+def _plan(*items) -> Scripted:
+    """A plan filing each `(day line, area, claim)`; a bare claim is its own day line."""
+    return Scripted({"supersede": [], "promote": [{"from": f"D{n}", "claim": claim, "quote": claim, "area": area}
+                                                  for n, area, claim in items]})
+
+
+def _tidy(mem, model, **kw):
+    return curate_mod.curate(mem, trace_id="t", day=DAY, asker=scripted_asker(model), **kw)
+
+
+def test_a_second_tidy_files_the_facts_the_first_left_and_no_run_files_more_than_the_cap(mem, monkeypatch):
+    """#229: the facts already filed used up the run's places, so the ones after them were never reached."""
+    set_cap(monkeypatch, "ask_claims", 1000)
+    words = "ant bee cat dog elk fox gnu hen ibis jay koi lark mole newt owl pig quail rat seal toad".split()
+    facts = [f"{word.title()} {word}house {word}field costs {i}" for i, word in enumerate(words, start=10)]
+    _day(facts)
+    model = _plan(*((i, "money", fact) for i, fact in enumerate(facts, start=1)))
+    first, second, third = (_tidy(mem, model) for _ in range(3))
+    made = [sum(d["decision"] in areas_mod.LANDED for d in run.decisions) for run in (first, second, third)]
+    assert (made, [first.capped, second.capped, third.capped]) == ([12, 8, 0], [8, 0, 0])
+    assert sorted(c.text for c in folder.claims(MONEY) if not c.struck) == facts
+
+
+def test_a_fact_already_waiting_for_the_owner_takes_no_place_from_a_new_one(mem, monkeypatch):
+    set_cap(monkeypatch, "ask_claims", 1000)
+    set_cap(monkeypatch, "facts_per_day", 2)
+    numbers = [f"My account number is {i}7731904" for i in range(1, 6)]
+    _day(numbers)
+    model = _plan(*((i, "money", claim) for i, claim in enumerate(numbers, start=1)))
+    assert [(run.pending, run.capped) for run in (_tidy(mem, model) for _ in range(4))] == [(2, 3), (2, 1), (1, 0), (0, 0)]
+
+
+def test_two_lines_of_a_day_that_restate_each_other_do_not_take_turns_at_every_tidy(mem):
+    lines = ["The mortgage is 410000 at Crestline", "The mortgage is 395000 at Crestline"]
+    _day(lines)
+    model = _plan((1, "money", lines[0]), (2, "money", lines[1]))
+    _tidy(mem, model)
+    after = folder.read(MONEY)
+    assert [d["decision"] for d in _tidy(mem, model).decisions] == ["area-already-present"] * 2
+    assert folder.read(MONEY) == after and [c.text for c in folder.claims(MONEY) if not c.struck] == [lines[1]]

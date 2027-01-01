@@ -79,7 +79,7 @@ SENSITIVE_PLACEHOLDER = "[dropped: shaped like a credential]"
 REPEAT_PIN = fate_mod.REPEAT_PIN
 #: The kind a promotion carrying a private value (`candidates.private_value`) is held as: a `promote`, so the owner's Keep files it.
 PRIVATE_KIND = "promote (private value)"
-#: At most this many promotions per run; the rest each get a `dropped-beyond-cap` decision.
+#: At most this many facts newly filed or held per run; each new one past it gets a `dropped-beyond-cap` decision.
 #: `caps.caps()["facts_per_day"]` overrides it at `curate`'s read site.
 MAX_PROMOTIONS = 12
 
@@ -250,7 +250,7 @@ class Curated:
     held: int = 0
     #: Lines the consolidation pass changed, each a `consolidated` decision.
     consolidated: int = 0
-    #: Claims proposed past `MAX_PROMOTIONS`, each a `dropped-beyond-cap` decision.
+    #: New facts left past `MAX_PROMOTIONS`, each a `dropped-beyond-cap` decision.
     capped: int = 0
     #: Head changes an unattended run held in `folder.PENDING_FILE`, not made.
     pending: int = 0
@@ -434,8 +434,11 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
 
     # The echo is asked of each standing claim, never of the file (dates and struck lines add tokens).
     standing = [c.text for c in folder.claims(folder.MEMORY_FILE) if not c.struck]
-    max_promotions = caps_mod.caps()["facts_per_day"]
-    for item in promote_list[:max_promotions]:
+    # Only a fact newly filed or held takes one of the run's places, or the ones already filed would use them all up at every run.
+    places, made = caps_mod.caps()["facts_per_day"], _made(report)
+    for item in promote_list:
+        if (now := _made(report)) > made:
+            places, made = places - 1, now
         item = item if isinstance(item, dict) else {}
         quote = candidates_mod.quote_of(item)
         origin = candidates_mod.origin(by_day, str(item.get("from") or ""), quote)
@@ -464,25 +467,25 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
         # A private value is never filed as a plain fact: it waits for the owner's card.
         private = not derived and candidates_mod.private_value(claim)
         # A LINE THAT NAMES AN AREA (written from a chat in its space) IS FILED THERE, whatever the model chose: the head and the people are everyone's, and the seal is the area's.
-        if area := areas_mod.slug_of(claimedit_mod.area_of_source(origin.source), conn) or areas_mod.slug_of(item.get("area"), conn):
-            if private:
-                _hold_pending(conn, report, kind=f"area {area}", claim=claim, day=day,
-                              source_path=source_path, trace_id=trace_id)
-                continue
+        area = areas_mod.slug_of(claimedit_mod.area_of_source(origin.source), conn) or areas_mod.slug_of(item.get("area"), conn)
+        parent = day_ids.get(origin.line_no, "")
+        # A run that read outside content waits for the owner's card even when attended.
+        hold = derived or private or not (attended or origin.lineage == lineage_mod.OWN)
+        kind = f"area {area}" if area else "promote (tainted-derived)" if derived else PRIVATE_KIND if private else "promote"
+        if places <= 0 and not (pending_mod.standing(kind=kind, claim=claim) if hold else area and areas_mod.filed(area, claim, parent)):
+            report.capped += 1
+            report.decisions.append({"claim": claim, "decision": "dropped-beyond-cap", "audit_id": ""})
+            continue
+        if area and not hold:
             areas_mod.place(conn, report, slug=area, claim=claim, label=origin.lineage, day=day,
-                            source_path=source_path, trace_id=trace_id, attended=attended,
-                            parent=day_ids.get(origin.line_no, ""))
+                            source_path=source_path, trace_id=trace_id, parent=parent)
             continue            # an area note, never the head
         person = str(item.get("person") or "").strip()
         # Tokenised as `personfile.mentions()` counts; a tokenless name must not file.
         words = personfile_mod.person_words(person) if person else []
-        if derived or private or not (attended or origin.lineage == lineage_mod.OWN):
-            # Held with its head line. A run that read outside content waits for the owner's card
-            # even when attended.
-            _hold_pending(conn, report, kind="promote (tainted-derived)" if derived
-                          else PRIVATE_KIND if private else "promote", claim=claim, day=day,
-                          source_path=source_path, trace_id=trace_id)
-            if words and all(names.get(word, 0) >= 2 for word in words):
+        if hold:
+            _hold_pending(conn, report, kind=kind, claim=claim, day=day, source_path=source_path, trace_id=trace_id)
+            if not area and words and all(names.get(word, 0) >= 2 for word in words):
                 _hold_person(conn, report, person=person, claim=claim, day=day, trace_id=trace_id,
                              label=origin.lineage)
             continue
@@ -493,8 +496,7 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
                                      "audit_id": ""})
             continue
         written = _promote(conn, day, claim, source_path, trace_id, report, origin.lineage,
-                           "curation" if attended else pending_mod.UNATTENDED_ACTOR,
-                           day_ids.get(origin.line_no, ""))
+                           "curation" if attended else pending_mod.UNATTENDED_ACTOR, parent)
         if written is None:
             continue
         if attended and not report.preview:
@@ -508,17 +510,15 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
                 report.decisions.append({"claim": claim, "decision": "person-file", "audit_id": ""})
                 continue
             personfile_mod.file_under(conn, day, person, claim, source_path, trace_id, report,
-                        origin.lineage, day_ids.get(origin.line_no, ""))
-
-    for item in promote_list[max_promotions:]:
-        item = item if isinstance(item, dict) else {}
-        claim = _WS.sub(" ", str(item.get("claim") or "")).strip()
-        report.decisions.append({"claim": claim, "decision": "dropped-beyond-cap",
-                                 "audit_id": ""})
-        report.capped += 1
+                        origin.lineage, parent)
 
     _consolidate_or_block(conn, trace_id, report, attended=attended, asker=asker, head=head)
     return report
+
+
+def _made(report: Curated) -> int:
+    """How many facts this run has newly filed or held so far; one that already stood counts as none."""
+    return len(report.promoted) + report.pending + sum(d["decision"] in areas_mod.LANDED for d in report.decisions)
 
 
 def _strike_repeated_pins(conn, report: Curated, *, trace_id: str) -> None:

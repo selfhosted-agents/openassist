@@ -35,8 +35,8 @@ type Planned = { verb: keyof typeof TIDY.verb; claim: string };
 type Job = { job?: string; running?: boolean; elapsed_ms?: number };
 type Preview = Job & { preview?: boolean; plan?: string; day?: string; status?: string; what?: string; decisions?: MemoryDecision[] };
 type Applied = Job & { ran?: boolean; trace_id?: string; at?: number; status?: string; what?: string };
-type Done = { kind: "done"; ok: boolean; changes: number | null; why?: string; rows: MemoryChange[] };
-type State = { kind: "idle" } | { kind: "looking"; since: number } | { kind: "plan"; plan: string; lines: Planned[]; day: string } | { kind: "making"; since: number }
+type Done = { kind: "done"; ok: boolean; changes: number | null; why?: string; rows: MemoryChange[]; left?: number };
+type State = { kind: "idle" } | { kind: "looking"; since: number } | { kind: "plan"; plan: string; lines: Planned[]; day: string; left: number } | { kind: "making"; since: number }
   | Done | { kind: "failed"; why: string };
 
 /** How often a running step is read back, and how many reads in a row may fail (a blip) before it is told as failed. */
@@ -68,6 +68,8 @@ export const TIDY = {
     const said = dayWords(day);
     return `Nothing needs tidying in ${said === "Today" ? "today's" : said === "Yesterday" ? "yesterday's" : said ? `${said}'s` : "the"} notes.`;
   },
+  /** New facts past the most one run files: the next one takes them. */
+  left: (n: number) => (n ? ` ${n} more fact${n === 1 ? " is" : "s are"} left for the next tidy-up.` : ""),
   done: (n: number | null) => (n === null ? "Tidy-up finished." : n === 0 ? "Tidy-up finished. Nothing needed changing." : `Tidy-up finished. ${n} change${n === 1 ? "" : "s"}.`),
   ended: (why: string) => `The tidy-up did not finish${why ? `: ${why}` : "."}`,
   failed: (why: string) => `It did not start: ${why}`,
@@ -124,7 +126,7 @@ export function TidyNow({ changed, left = false }: { changed: () => void; left?:
     api<Preview>("/memory/curate", { method: "POST", body: { preview: true } })
       .then((started) => finished(started, "looking"))
       .then((got) => (got.status === "ok" && got.plan
-        ? set({ kind: "plan", plan: got.plan, lines: planned(got.decisions), day: got.day ?? "" })
+        ? set({ kind: "plan", plan: got.plan, lines: planned(got.decisions), day: got.day ?? "", left: (got.decisions ?? []).filter((d) => d.decision === "dropped-beyond-cap").length })
         : set({ kind: "done", ok: false, changes: null, why: firstLine(got.what), rows: [] })))
       .catch((e: unknown) => set({ kind: "failed", why: errorText(e) }));
   };
@@ -142,7 +144,7 @@ export function TidyNow({ changed, left = false }: { changed: () => void; left?:
   };
 
   /* THE CONFIRM MAKES THE PLAN SHOWN, then reads back the run's own rows for the one Undo. */
-  const make = (plan: string) => {
+  const make = (plan: string, left: number) => {
     setNow(Date.now());
     setState({ kind: "making", since: Date.now() });
     confirm(plan)
@@ -153,7 +155,7 @@ export function TidyNow({ changed, left = false }: { changed: () => void; left?:
           typeof got.at === "number" ? api<{ changes: number }>(`/memory/changes/summary?since=${got.at}`).then((s) => s.changes, () => null) : null,
           api<MemoryChange[]>(`/memory/changes?limit=${ROWS_READ}`).then((all) => (Array.isArray(all) ? all.filter((r) => r.run === got.trace_id && !r.reverted) : []), () => []),
         ]);
-        set({ kind: "done", ok, changes: count, why: ok ? undefined : firstLine(got.what), rows });
+        set({ kind: "done", ok, changes: count, why: ok ? undefined : firstLine(got.what), rows, left });
         changed();
       })
       .catch((e: unknown) => set({ kind: "failed", why: errorText(e) }));
@@ -181,18 +183,18 @@ export function TidyNow({ changed, left = false }: { changed: () => void; left?:
         {state.kind === "looking" ? TIDY.looking(now - state.since) : state.kind === "making" ? TIDY.making(now - state.since)
           : state.kind === "plan" && !state.lines.length ? TIDY.nothing(state.day)
           : state.kind === "plan" ? <span data-testid="tidy-plan">
-              {TIDY.plan(state.lines)}
+              {TIDY.plan(state.lines)}{TIDY.left(state.left)}
               <ul className="m-0 list-none p-0">
                 {state.lines.slice(0, PLAN_TOLD).map((l, i) => <li key={i} data-testid="tidy-line">{`${TIDY.verb[l.verb]}: ${l.claim}`}</li>)}
                 {state.lines.length > PLAN_TOLD ? <li>{TIDY.more(state.lines.length - PLAN_TOLD)}</li> : null}
               </ul>
               <span className="inline-flex gap-3">
-                <button type="button" className={link} onClick={() => make(state.plan)}>{TIDY.confirm}</button>
+                <button type="button" className={link} onClick={() => make(state.plan, state.left)}>{TIDY.confirm}</button>
                 <button type="button" className={link} onClick={() => setState({ kind: "idle" })}>{TIDY.cancel}</button>
               </span>
             </span>
           : state.kind === "done" ? <>
-              {state.ok ? TIDY.done(state.changes) : TIDY.ended(state.why ?? "")}
+              {state.ok ? TIDY.done(state.changes) + TIDY.left(state.left ?? 0) : TIDY.ended(state.why ?? "")}
               {told.map((row) => <span key={row.run} data-testid="tidy-what">{` ${row.what}.`}</span>)}
               {" "}{undoable ? <button type="button" disabled={undo.busy} onClick={() => void takeBack(state.rows)} className={link}>{TIDY.undo}</button> : null}
               {undoable ? " · " : null}<Link to={HISTORY}>{TIDY.see}</Link>

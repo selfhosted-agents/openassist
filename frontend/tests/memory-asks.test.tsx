@@ -166,6 +166,18 @@ describe("new controls", () => {
       expect((await screen.findByRole("status")).textContent).toBe("Nothing needs tidying in the notes.");
     });
 
+    it("says how many facts are left for the next tidy-up, before and after", async () => {
+      const decisions = [{ claim: "I keep a diary", decision: "promoted" }, { claim: "I row on Sundays", decision: "dropped-beyond-cap" }, { claim: "I own a kayak", decision: "dropped-beyond-cap" }];
+      world({ "GET /memory/persona": PERSONA, "GET /settings": { settings: [] },
+              "POST /memory/curate": (i?: Init) => ((i?.body as { plan?: string })?.plan ? { ran: true, trace_id: "c-1", at: 5, status: "ok" } : { preview: true, plan: "p-1", status: "ok", decisions }),
+              "GET /memory/changes/summary?since=5": { changes: 1 }, "GET /memory/changes?limit=20": [] });
+      at("/memory/persona");
+      fireEvent.click(await screen.findByRole("button", { name: "Tidy memory now" }));
+      expect((await screen.findByTestId("tidy-plan")).textContent).toContain("2 more facts are left for the next tidy-up.");
+      fireEvent.click(screen.getByRole("button", { name: "Tidy up" }));
+      await waitFor(() => expect(screen.getByText(/Tidy-up finished\. 1 change\. 2 more facts are left for the next tidy-up\./)).toBeTruthy());
+    });
+
     it("Not now leaves memory as it was", async () => {
       const posts: unknown[] = [];
       world({ "GET /memory/persona": PERSONA, "GET /settings": { settings: [] },
