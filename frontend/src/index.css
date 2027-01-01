@@ -319,6 +319,23 @@ body::before {
  * chrome moves and `vh` does not. */
 .scroll-y { overflow-y: auto; max-height: min(60dvh, 34rem); }
 
+/* A TEXT CONTROL: the box `Field` draws, and the one a bare input, select or textarea wears where a page draws its own label. In the components
+   layer, so a site's own utilities (a height, a width, a margin) always win over it. */
+@layer components {
+  .input {
+    border: 1px solid var(--line-ctl);
+    border-radius: var(--r-in);
+    background: var(--surface);
+    padding: 0.5rem 0.75rem;
+    color: var(--fg);
+    font-size: var(--t-ui-size);
+    line-height: var(--t-ui-lh);
+    letter-spacing: var(--t-ui-track);
+  }
+  .input::placeholder { color: var(--fg-dimmer); }
+  .input:focus-visible { border-color: var(--brand); }
+}
+
 /* ------------------------------------------------------------------ the card ----
    The kit's material. Hand-authored rather than utility-composed because the
    elevation ladder is a CONTRACT (elev-1 resting, elev-2 raised,
