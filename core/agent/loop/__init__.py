@@ -6,6 +6,6 @@ Import-free on purpose: consumers import submodules by full path.
 
 __all__ = [
     "bootstrap", "compacting", "contextpin", "executors", "frames", "hold", "mode", "nudge",
-    "nudge_receipt", "outcome", "presenter", "progress", "reap", "relay", "replay",
+    "nudge_receipt", "outcome", "presenter", "progress", "reap", "relay", "replay", "replyfigures",
     "resume", "resume_retry", "route_gate", "run", "runbus", "threadorigin", "toolflag",
 ]

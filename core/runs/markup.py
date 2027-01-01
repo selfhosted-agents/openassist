@@ -20,7 +20,7 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from itertools import islice
 
-__all__ = ["Cleaned", "Screen", "again", "clean", "for_display", "notice", "noticed", "unrun", "ask_again", "label"]
+__all__ = ["Cleaned", "Screen", "again", "clean", "for_display", "notice", "noticed", "unrun", "ask_again", "label", "without_code"]
 
 log = logging.getLogger(__name__)
 
@@ -517,6 +517,12 @@ def _mask(text: str) -> tuple[str, list[str]]:
         out.append(_CODE.sub(lambda m: hold(m.group(0)), lines[at]))
         at += 1
     return "\n".join(out), held
+
+
+def without_code(text: str, *, block: str, span: str) -> str:
+    """`text` with `block` on a line of its own for each fenced block and `span` for each inline code span."""
+    masked, held = _mask(text.replace(_HOLD, ""))
+    return _HELD.sub(lambda m: f"\n{block}\n" if _FENCE.match(held[int(m.group(1))].split("\n", 1)[0]) else span, masked)
 
 
 def _family(tag: re.Match) -> tuple[str, str, bool]:

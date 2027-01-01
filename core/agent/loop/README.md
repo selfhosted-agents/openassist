@@ -24,6 +24,7 @@ The run pipeline: execution and its lifecycle. Does not run the agent's own turn
 - `mode.py` — ask/plan/act: how much a turn may do before it asks
 - `plan.py` — plan mode's first leg: the model writes the plan the card shows
 - `toolflag.py` — the `tools` turn flag: `memory` is a chat turn on memory readers only, `without:<plugin>` a turn sent without one plugin's tools (the refusal's "Send without GitHub's tools", this turn only)
+- `replyfigures.py` — keeps a finished reply's figures (`core/runs/replycheck.py`) as the run's `reply_check` checkpoint
 - `opstatus.py` — the map from a run's decision to its operation row's status
 
 **Tests:** `tests/agent/test_loop.py` plus most of the suite (`core.loop` is the pipeline nearly
