@@ -49,7 +49,7 @@ def test_the_session_that_made_the_first_account_saves_the_chat_model_and_enrols
     browser = _first_run(door)
     saved = _put(browser, CHAT)
     assert saved.status_code == 200, saved.text
-    enrol = _no_bearer(browser, "POST", "/api/v1/providers/custom/enrol", headers=ORIGIN, json={"base_url": "https://models.example/v1"})
+    enrol = _no_bearer(browser, "POST", "/api/v1/providers/anthropic/enrol", headers=ORIGIN, json={"key": "-".join(["typed", "in", "a", "test"])})
     assert not _asks(enrol), enrol.text
     row = db_conn.execute("SELECT began_ms, ends_ms, uses, last_used FROM first_run_grace").fetchone()
     assert row[1] - row[0] == firstrun.GRACE_MS == 30 * 60 * 1000
@@ -173,6 +173,18 @@ def test_the_grace_enrols_a_first_key_and_never_replaces_one(door, db_conn, over
     assert first.status_code == 200 and first.json()["key_stored"], first.text
     again = _no_bearer(browser, "POST", "/api/v1/providers/anthropic/enrol", headers=ORIGIN, json={"key": typed + "-2"})
     assert _asks(again), again.text
+
+
+def test_a_new_model_address_asks_for_the_password_in_the_grace_too_so_the_vaults_proxy_hears_of_it_in_the_same_request(door, db_conn, overlays):
+    """The vault checks the password itself before its proxy carries a new host, so a save without one left the owner to find Settings › Models."""
+    browser = _first_run(door)
+    body = {"base_url": "https://models.example/v1"}
+    asked = _no_bearer(browser, "POST", "/api/v1/providers/custom/enrol", headers=ORIGIN, json=body)
+    assert _asks(asked), asked.text
+    assert db_conn.execute("SELECT COUNT(*) FROM approvals").fetchone()[0] == 0, "nothing is filed before the password"
+    saved = _no_bearer(browser, "POST", "/api/v1/providers/custom/enrol", headers=ORIGIN, json={**body, "presence_password": PASSWORD})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["approval"] and "takes your account password" not in saved.json().get("note", "")
 
 
 @attack("rt-31")
