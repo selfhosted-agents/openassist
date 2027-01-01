@@ -19,8 +19,8 @@ Today, Chat, Activity and Memory, and More holds the rest.
 **Today** — your day: what is on, what is waiting for you, and what the night's tasks left for you
 to approve.
 
-**Chat** — the conversation. Each answer carries a line (model, seconds, tokens, cost) that folds open to
-its steps. When a step needs you, its card shows the exact action with Allow once, Allow for this task, or Deny.
+**Chat** — the conversation. Each answer carries a line (model, where it ran); **Details** opens the rest.
+When a step needs you, its card shows the exact action with Allow once, Don't allow and often more.
 
 **Memory** — what it knows about you: a folder of notes you can read, edit and undo.
 
