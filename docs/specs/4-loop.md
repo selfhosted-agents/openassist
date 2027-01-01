@@ -131,7 +131,8 @@ rebuilt when the tap lands and the task runs only if it is the text the owner sa
 A reminder (`Job.kind == "reminder"`, `core/jobs/scheduler/reminder.py`) runs no agent: at its hour the
 clock writes one finished run whose output is the reminder's words, shown on Today. No model is
 asked, no capability is minted and nothing is spent, so it files no card and is born on. Only the
-owner's routes write a reminder; what the assistant files is always an agent task.
+owner's routes write a reminder; what the assistant files is always an agent task. The New task sheet
+reads "remind me to ..." as one (`sentence.reminder`), and offers the agent task beside it.
 
 When an unattended run reaches a call that needs a person, the owner's `unattended` lever decides:
 `park` (the default) records the exact call for a morning card and the run carries on without it;

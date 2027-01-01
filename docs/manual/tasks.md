@@ -21,8 +21,9 @@ catch-up runs when the machine wakes up.
 Shipped jobs are declared in `config/schedule.json`. A file that will not parse shows its parse error in red, never
 an empty list.
 
+A typed "remind me to …" is a reminder: it starts on, runs no model and shows its words in Today.
+
 ## when it looks wrong
 
 - **A job says "never run" but its time has passed** — check whether it is switched off.
 - **Every row is empty** — nothing has fired yet on this instance.
-- Approvals raised by these jobs appear in the approval sheet above the composer in Chat, not here.

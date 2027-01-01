@@ -55,6 +55,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   "until you revoke it" is readable on the blue button. Models opens by naming the model that answers chat and explains Auto. The Filesystem card says
   "You pick a folder next". Phone tab rows show whole tabs with a chevron where more wait. Persona counts only the tone and instructions and says so,
   and the setup test line says whether the tool test passed before "Chat is ready."
+- "Remind me to call mum tomorrow at 9am" in New task makes a reminder: it starts on with no card, runs no model and shows its words in
+  Today. The sheet says so before you save, and one press makes it an AI task instead. Where the words may need a model ("... and
+  summarise it") it stays an AI task.
 
 ### Fixed
 - "What's my sister's birthday, remember that" is a question even without its question mark, so it is not saved to memory. Nor is

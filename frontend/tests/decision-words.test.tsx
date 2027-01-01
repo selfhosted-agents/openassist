@@ -274,8 +274,8 @@ describe("small sentences held to what the product does", () => {
   });
 
   describe("New task says what Save does", () => {
-    it("says it is saved switched off, not that it is reviewed before it is saved", () => {
-      expect(NEW.sub).toBe("Say what and when. Check what it understood, then save: it is saved switched off, and runs only once you turn it on.");
+    it("says a task is saved switched off and a reminder on, not that it is reviewed before it is saved", () => {
+      expect(NEW.sub).toBe("Say what and when. Check what it understood, then save. A task is saved switched off, and runs only once you turn it on; a reminder starts on.");
       expect(NEW.sub).not.toContain("before it's saved");
     });
   });

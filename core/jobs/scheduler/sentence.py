@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 
 from core.settings import tz as tz_mod
 
-__all__ = ["Unclear", "Reading", "read", "slug", "names"]
+__all__ = ["Unclear", "Reading", "read", "reminder", "slug", "names"]
 
 WEEKDAYS = {"monday": "mon", "tuesday": "tue", "wednesday": "wed", "thursday": "thu", "friday": "fri", "saturday": "sat", "sunday": "sun",
             "mon": "mon", "tue": "tue", "tues": "tue", "wed": "wed", "thu": "thu", "thur": "thu", "thurs": "thu", "fri": "fri", "sat": "sat", "sun": "sun"}
@@ -373,3 +373,22 @@ def read(sentence: str, *, tz: str, now: datetime | None = None) -> Reading:
     if len(rest) < 3:
         raise Unclear(SAY_WHAT)
     return Reading(every=every, on=on, at=at, rest=rest[0].upper() + rest[1:])
+
+
+#: Only "to" says an act of the owner's: "remind me what is due" and "remind me about dinner" may want an answer.
+_REMIND = re.compile(r"remind me to (?=\S)", re.I)
+#: What showing the words may not do: weigh a condition, or take a second step a model would ("... and summarise it").
+_MORE_THAN_WORDS = re.compile(
+    r"\b(?:if|unless|when|whenever|whether|depending|based on)\b|[;?]|:(?!\d)|(?<!\bdr)(?<!\bmr)(?<!\bms)(?<!\bst)(?<!\bmrs)(?<!\bprof)[.!] "
+    r"|(?:,| and| then| &) (?:(?:then|also|please|just) )?(?:summari[sz]e|list|draft|write|tell|show|give|find|search|look up|check|explain|compare"
+    r"|include|suggest|report|read|translate|count)\b", re.I)
+
+
+def reminder(rest: str) -> tuple[str, bool] | None:
+    """What a "remind me to ..." instruction reminds of, and whether those words alone are plainly enough; None for anything else.
+    False is a doubt, and the caller keeps the AI task."""
+    m = _REMIND.match(rest)
+    if m is None:
+        return None
+    words = rest[m.end():]
+    return words[0].upper() + words[1:], _MORE_THAN_WORDS.search(words) is None
