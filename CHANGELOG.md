@@ -49,6 +49,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   and the setup test line says whether the tool test passed before "Chat is ready."
 
 ### Fixed
+- New task reads plain sentences as they are meant. It takes the schedule a sentence opens with and not one in what it asks for,
+  "every evening at 8" is 20:00, and a year is kept. Several days, several times or "every 2 weeks" are refused with what to say
+  instead, where half of it was dropped before, and the example date in a refusal is always ahead.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -34,6 +35,89 @@ def read(text: str) -> s.Reading:
 ])
 def test_a_sentence_is_read_as_its_cadence_its_time_and_its_instruction(text, every, on, at, rest):
     assert read(text) == s.Reading(every=every, on=on, at=at, rest=rest)
+
+
+@pytest.mark.parametrize("text, every, on, at, rest", [
+    # The schedule the sentence opens with, not one in what it asks for.
+    ("Every Monday at 9, summarise the hourly report", "week", "mon", "09:00", "Summarise the hourly report"),
+    ("summarise the daily report every Monday at 9", "week", "mon", "09:00", "Summarise the daily report"),
+    ("Daily standup notes every Monday at 9", "week", "mon", "09:00", "Daily standup notes"),
+    ("every Friday at 9 list what is due on Monday", "week", "fri", "09:00", "List what is due on Monday"),
+    ("remind me every day at 9 to check tomorrow's calendar", "day", "mon", "09:00", "Remind me to check tomorrow's calendar"),
+    ("list tomorrow's meetings every day at 18:00", "day", "mon", "18:00", "List tomorrow's meetings"),
+    # The time beside the schedule, before it or after it, not one in what it asks for.
+    ("At 9am every day, list meetings after 5pm", "day", "mon", "09:00", "List meetings after 5pm"),
+    ("at 9am check the mail every day", "day", "mon", "09:00", "Check the mail"),
+    ("list meetings after 5pm every day at 9", "day", "mon", "09:00", "List meetings after 5pm"),
+    # Evening, night and afternoon say which 8 o'clock.
+    ("Every evening at 8, remind me to take my pills", "day", "mon", "20:00", "Remind me to take my pills"),
+    ("every evening remind me at 8:30 to read", "day", "mon", "20:30", "Remind me to read"),
+    ("every night at 9 lock the door", "day", "mon", "21:00", "Lock the door"),
+    ("every night at 12 lock the door", "day", "mon", "00:00", "Lock the door"),
+    ("every afternoon at 3 stretch a bit", "day", "mon", "15:00", "Stretch a bit"),
+    ("every afternoon at 12 stretch a bit", "day", "mon", "12:00", "Stretch a bit"),
+    ("every Monday evening at 8, water the plants", "week", "mon", "20:00", "Water the plants"),
+    ("tomorrow evening at 8 water the plants", "once", "2026-11-07", "20:00", "Water the plants"),
+    ("every day at 8 in the evening water the plants", "day", "mon", "20:00", "Water the plants"),
+    ("at 8 every evening water the plants", "day", "mon", "20:00", "Water the plants"),
+    ("every evening at 20:00 read a page", "day", "mon", "20:00", "Read a page"),
+    ("every night at 11pm back up the notes", "day", "mon", "23:00", "Back up the notes"),
+    ("every night at 3, prune the logs", "day", "mon", "03:00", "Prune the logs"),
+    # Two phrases that are one schedule.
+    ("every morning at 7 on weekdays, brief me", "weekday", "mon", "07:00", "Brief me"),
+    ("every Monday to Friday at 9 open the blinds", "weekday", "mon", "09:00", "Open the blinds"),
+    # A year.
+    ("on Jan 5 2028 at 9:00 renew my passport", "once", "2028-01-05", "09:00", "Renew my passport"),
+    ("on February 29th, 2028 at 9:00 renew my passport", "once", "2028-02-29", "09:00", "Renew my passport"),
+    ("on January 5th at 9:00 renew my passport", "once", "2027-01-05", "09:00", "Renew my passport"),
+])
+def test_a_plain_sentence_is_read_as_a_person_means_it(text, every, on, at, rest):
+    assert read(text) == s.Reading(every=every, on=on, at=at, rest=rest)
+
+
+@pytest.mark.parametrize("text, rest", [
+    ("every day at 7, 5 things to know", "5 things to know"),
+    ("every day at 9am send the report to Bob and Ann", "Send the report to Bob and Ann"),
+    ("every day at 9 check the 8am and 10am slots", "Check the 8am and 10am slots"),
+    ("every Friday at 17:00 - Monday plan: write it", "Monday plan: write it"),
+    ("finish what is due Sunday, every Monday at 9", "Finish what is due Sunday"),
+    ("every Monday at 9 send the monthly report", "Send the monthly report"),
+    ("on Jan 5 at 9, 10 things to pack", "10 things to pack"),
+])
+def test_what_only_looks_like_a_second_schedule_stays_in_the_instruction(text, rest):
+    assert read(text).rest == rest
+
+
+@pytest.mark.parametrize("text, said", [
+    *((f"{when} at 9, water the plants", s.ONE_DAY) for when in (
+        "every Monday and Wednesday", "Mondays, Wednesdays and Fridays", "Monday, Wednesday and Fridays", "every Tuesday/Thursday",
+        "every Monday through Thursday", "every weekday and Saturday", "every day except Sunday", "tomorrow and Friday",
+        "on Jan 5 and Jan 6", "on Jan 5 and 6")),
+    ("every Monday at 9 and Wednesday at 10 water the plants", s.ONE_DAY),
+    ("every day at 8am and 8pm remind me to take my pills", s.ONE_TIME),
+    ("every day at 8 and 20 remind me to take my pills", s.ONE_TIME),
+    ("every day at 8, 12 and 18 remind me to take my pills", s.ONE_TIME),
+    ("At 8am and 8pm every day take my pills", s.ONE_TIME),
+    ("At 8am every day and 8pm take my pills", s.ONE_TIME),
+    ("every 2 hours on weekdays check the queue", s.ONE_SCHEDULE),
+    *((f"{when} water the plants", "is not a schedule a task can have. Say when it runs") for when in (
+        "every 2 weeks on Monday at 9", "every two weeks on Monday at 9", "every Monday at 9 every 2 weeks", "every other Monday at 9",
+        "biweekly on Monday at 9", "every 3 days at 9", "every month on Monday at 9", "twice a day at 9", "monthly at 9")),
+    ("every Friday night at 12 lock the door", "either of two days"),
+])
+def test_what_a_task_cannot_hold_is_refused_and_not_half_read(text, said):
+    with pytest.raises(s.Unclear) as refused:
+        read(text)
+    assert said in str(refused.value)
+
+
+@pytest.mark.parametrize("year", [2026, 2031])
+def test_the_example_date_in_a_refusal_can_be_copied(year):
+    now = datetime(year, 12, 30, 10, 0, tzinfo=ZoneInfo(TZ))
+    with pytest.raises(s.Unclear) as refused:
+        s.read("check the backup", tz=TZ, now=now)
+    example = re.findall("“(once on .*?)”", str(refused.value))[0]
+    assert s.read(f"{example}, check the backup", tz=TZ, now=now).on > now.strftime("%Y-%m-%d")
 
 
 def test_a_date_with_no_year_is_the_next_one_in_the_owners_zone():
