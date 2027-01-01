@@ -513,19 +513,17 @@ def test_the_detail_of_a_decided_edit_returns_the_verified_edit_redacted_and_nev
 
 def test_a_decided_rows_sentence_and_digest_lose_this_processs_own_bearers(conn, monkeypatch):
     """`sentence` and `input_digest` are columns' text, so they are not covered by the preview's redaction."""
-    from core.security.audit import ROUTE_GATE_SPAN
-
     monkeypatch.setenv("OPENASSIST_API_TOKEN", OWN)
-    digest = f"ollama rm qwen — frees 1.0 GB {OWN} download."
+    digest = f"curl https://example.org {OWN}"
     cur = conn.execute(
         "INSERT INTO approvals (trace_id, span_id, ns, tool, rule, reason, requested_at, input_digest, decided_at, decision) "
-        "VALUES ('model-delete:qwen', ?, 'maintenance', 'ollama', 'MODEL:delete', 'held', ?, ?, ?, 'approved')",
-        (ROUTE_GATE_SPAN, now_ms(), digest, now_ms()))
+        "VALUES ('t-words', 's-words', 'work', ?, 'tool-denied', 'held', ?, ?, ?, 'denied')",
+        (f"fetch {OWN}", now_ms(), digest, now_ms()))
     conn.commit()
     approval_id = int(cur.lastrowid)
     for row in (_history(conn, approval_id), _detail(conn, approval_id)):
         assert OWN not in row["sentence"] and OWN not in row["input_digest"]
-        assert "frees 1.0 GB" in row["input_digest"] and "qwen" in row["sentence"]
+        assert "curl" in row["input_digest"] and "fetch" in row["sentence"]
 
 
 def test_a_key_named_credentials_is_removed_from_a_returned_preview(conn, keyed):

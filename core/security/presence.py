@@ -29,7 +29,7 @@ park it filed, and a card with neither asks. A console-only rule never takes a p
     plugin tool's: every plugin tool at Ask is filed under that rule, `irreversible = asked`, so for a plugin tool it is the Ask hold),
     but for the loop's own `bash` in the runner on a line held ONLY for code the sentinel cannot read (its signed `unread`, so
     `modeverdict.ordinary`): that code reaches nothing but the runner's scratch, so its Allow once stays one tap;
-  * a model deleted, private data leaving, a new endpoint, a task turned on, a plugin installed or updated;
+  * private data leaving, a new endpoint, a task turned on, a plugin installed or updated;
   * a shell card unless the sentinel's verified verdict is ordinary (`modeverdict.ordinary`: the line is not irreversible, or for the loop's
     own `bash` in the runner is held only for code it cannot read) and the card's rule may name one tap (`ONE_TAP_RULES`; for the
     runner's `bash` also `effect-not-understood`, a write the sentinel could not place, and the unread hold): `rm` and `git push` ask,
@@ -49,13 +49,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from core.security.approvals import ALWAYS, PRIVATE_DATA_RULE
+from core.security.audit import RETIRED_RULES
 from core.security.rulewords import rule_name
 
 __all__ = ["CARD_RULES", "ONE_TAP_RULES", "PLUGIN_ONE_TAP_RULES", "MODE_RULES", "BUILTIN_READ_ONLY", "BUILTIN_UNSURE", "BUILTIN_BY_RULE", "SHELLS", "RUNNER_SHELL", "GRANT_SCOPES", "MODE_CONTROLLED_RULES", "CHAT_GRANT_RULES", "REAUTH_KEY", "REAUTH_LEVELS",
            "REAUTH_DEFAULT", "resolve_reauth", "card_asks", "mode_asks", "Gated", "Exempt", "ROUTES", "high_stakes", "password_for"]
 
 #: Cards that ask whatever else is true of them, matched on the raw rule.
-CARD_RULES = frozenset({"MODEL:delete", PRIVATE_DATA_RULE, "PROVIDER:endpoint", "TASK:create", "PLUGIN:install", "PLUGIN:update"})
+CARD_RULES = frozenset({PRIVATE_DATA_RULE, "PROVIDER:endpoint", "TASK:create", "PLUGIN:install", "PLUGIN:update", *RETIRED_RULES})
 
 #: The rules under which a BUILT-IN tool's card may be one tap: an ordinary read, send or write, asked about because of where its
 #: words came from or because a mode holds every call. A mode's card (`MODE:ask`, `MODE:plan`) is filed BEFORE the sentinel sees the

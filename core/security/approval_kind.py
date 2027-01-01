@@ -11,14 +11,14 @@ from collections.abc import Callable
 from core.plugins.adapters import policystore
 from core.plugins.domain.effects import sends
 from core.rooms.domain.ticket import plugin_of
-from core.security.audit import plugin_install_from
+from core.security.audit import RETIRED_RULES, plugin_install_from
 
 __all__ = ["CONVERSATIONS", "KINDS", "ONCE_ONLY_RULES", "PLUGIN_TOOL", "PRIVATE_DATA", "describe", "judged_kind", "kept_room", "held_at_ask", "kind_of", "scopes_of", "sealed_read", "wanted_by"]
 
 PLUGIN_TOOL = "plugin_tool"
 PRIVATE_DATA = "private_data"
-#: The act a card holds: the three that execute on a tap (a plugin's update is `plugin_install`, the same card for another pin), a model's deletion, a plugin's tool call, a call that carries the owner's private data, and every other held call.
-KINDS = ("plugin_install", PLUGIN_TOOL, "task_run", "task_create", "endpoint", "model_delete", PRIVATE_DATA, "other")
+#: The act a card holds: the three that execute on a tap (a plugin's update is `plugin_install`, the same card for another pin), a plugin's tool call, a call that carries the owner's private data, and every other held call.
+KINDS = ("plugin_install", PLUGIN_TOOL, "task_run", "task_create", "endpoint", PRIVATE_DATA, "other")
 CONVERSATIONS = ("any", "none")
 #: Cards a tap answers for that call alone: a send to an address the owner did not type (rt-10). The sentinel writes no grant for a tap
 #: on one whatever scope is signed (gateway/internal/policy/recipient.go), so the page offers Allow once and Deny only. So does another space's
@@ -26,7 +26,8 @@ CONVERSATIONS = ("any", "none")
 ONCE_ONLY_RULES = frozenset({"recipient-from-outside-asks", "SPACE:elsewhere"})
 #: The kinds that are a call a run holds, so a tap can reach the rest of that run; the others execute on the tap and leave nothing to scope.
 _HELD = (PLUGIN_TOOL, PRIVATE_DATA, "other")
-_BY_RULE = {"PLUGIN:install": "plugin_install", "PLUGIN:update": "plugin_install", "TASK:run": "task_run", "TASK:create": "task_create", "PROVIDER:endpoint": "endpoint", "MODEL:delete": "model_delete", "private-data": PRIVATE_DATA}
+_BY_RULE = {"PLUGIN:install": "plugin_install", "PLUGIN:update": "plugin_install", "TASK:run": "task_run", "TASK:create": "task_create", "PROVIDER:endpoint": "endpoint", "private-data": PRIVATE_DATA,
+            **dict.fromkeys(RETIRED_RULES, "other")}
 #: The rules only the console files, each for its own non-plugin tool column (`task`, `plugin`, `providers`): never a plugin tool's card.
 _CONSOLE_ONLY = frozenset(_BY_RULE) - {"private-data"}
 

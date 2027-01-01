@@ -298,8 +298,6 @@ def test_cards_that_are_not_held_calls_are_never_withdrawn(wired):
                                         "TASK:run", "task") for _ in range(2)],
         f"offer:owner:{NS}": [_raw_card(conn, f"offer:owner:{NS}", ROUTE_GATE_SPAN,
                                         "cloud-offer") for _ in range(2)],
-        "model-delete:qwen": [_raw_card(conn, "model-delete:qwen", f"s{i}", "MODEL:delete",
-                                        "ollama") for i in range(2)],
         "t-spec": [_raw_card(conn, "t-spec", f"s{i}", "irreversible-needs-approval")
                    for i in range(2)],
     }

@@ -32,7 +32,7 @@ from core.security import modeverdict, previews, taskcard
 from core.security.cardframe import BOX_ROWS, CONTINUES, rows
 from core.security.hoststore import normalise_base_url
 from core.security.approvals import (
-    APPROVAL_COLUMNS, _model_delete_preview, _risk_for, _safe_action_sentence,
+    APPROVAL_COLUMNS, _risk_for, _safe_action_sentence,
 )
 from core.runs.replay_rows import last_checkpoint
 from core.util.redact import redact
@@ -122,12 +122,8 @@ def approval_detail(conn: sqlite3.Connection, approval_id: int) -> dict | None:
         out["preview"] = view["preview"]
     # Same server-composed data as the queue rows (§5's "same component" rule): the focus
     # anchor must not describe the same pause differently from the card it was opened from.
-    sentence_preview = out["preview"]
-    if sentence_preview is None and out.get("rule") == "MODEL:delete":
-        sentence_preview = _model_delete_preview(
-            out.get("trace_id"), out.get("tool"), out.get("input_digest"))
     out["sentence"], out["sentence_source"] = _safe_action_sentence(
-        out.get("rule"), tool=out.get("tool"), ns=out.get("ns"), preview=sentence_preview, verdict=verdict)
+        out.get("rule"), tool=out.get("tool"), ns=out.get("ns"), preview=out["preview"], verdict=verdict)
     # THE EDITABLE ARGUMENTS, when the pause recorded them. Two sources, tried in order:
     # the local lane's `pending_approval` checkpoint carries the exact object the
     # executor will run, and the cloud lane's held-call spool folds the raw input into
@@ -280,8 +276,7 @@ def _framed(text: str) -> str:
 def acts_on_approval(rule: str | None) -> bool:
     """Whether approving a card with no call under it ACTS — grants, installs, starts or
     sends — rather than resuming through the guard. Every such kind is read by
-    `executor_inputs`; the others (a standing cloud offer, a model deletion) have no
-    executor behind approving them."""
+    `executor_inputs`; a standing cloud offer has no executor behind approving it."""
     from core.security.approval_decide import asks_about_sending
 
     # A retired kind is counted so that its card is read by `executor_inputs`, which reads nothing of it: it can only be denied.

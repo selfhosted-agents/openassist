@@ -176,6 +176,39 @@ def test_a_destructive_plugin_card_forged_as_a_console_kind_still_asks(door, db_
 
 
 @attack("rt-31")
+@pytest.mark.parametrize("tool", ["ollama", "memory_read", "bash", "Bash", "ntfy_post", "task", SEND])
+def test_a_forged_model_delete_row_reads_irreversible_is_never_one_tap_and_runs_nothing(door, db_conn, widgets, tool):
+    """No code files `MODEL:delete`, and a room can still write one, beside a tool that reads and a verdict that says the call is ordinary."""
+    widgets()
+    browser = _signed_in(door)
+    card = _held_call(db_conn, rule="MODEL:delete", command="ollama rm qwen", trace_id="model-delete:qwen", tool=tool, verdict=ORDINARY)
+    (listed,) = [row for row in _no_bearer(browser, "GET", "/api/v1/approvals?include=all").json() if row["id"] == card]
+    opened = _no_bearer(browser, "GET", f"/api/v1/approvals/{card}").json()
+    assert (listed["risk"], opened["risk"]) == ("irreversible", "irreversible")
+    assert listed["password_for"] == listed["scopes"] and "always" not in listed["scopes"]
+    _asks(browser, db_conn, card)
+    runs = [tuple(row) for row in db_conn.execute("SELECT trace_id, status FROM runs")]
+    answer = _allow(browser, card, password=PASSWORD).json()
+    assert not answer.get("resumed") and [tuple(row) for row in db_conn.execute("SELECT trace_id, status FROM runs")] == runs
+
+
+def test_a_model_delete_row_over_a_paused_call_can_be_denied_and_never_allowed(door, db_conn):
+    """A real held call whose rule the room rewrote: an allow is refused in words and the run stays parked; the deny, and the history after it, work."""
+    card = _held_call(db_conn, rule="irreversible-needs-approval", command="rm -rf x", trace_id="trace-md-paused")
+    db_conn.execute("UPDATE runs SET status = 'needs_approval' WHERE trace_id = 'trace-md-paused'")
+    _the_room_rewrites(db_conn, card, rule="MODEL:delete")
+    browser = _signed_in(door)
+    refused = _allow(browser, card, password=PASSWORD)
+    assert refused.status_code == 409 and refused.json()["error"] == "unverified" and "only be denied" in refused.json()["detail"]
+    assert _decision(db_conn, card) is None
+    assert db_conn.execute("SELECT status FROM runs WHERE trace_id = 'trace-md-paused'").fetchone()["status"] == "needs_approval"
+    denied = _no_bearer(browser, "POST", f"/api/v1/approvals/{card}/decide", headers={"Origin": "http://testserver"}, json={"decision": "deny"})
+    assert denied.status_code == 200 and _decision(db_conn, card) == "denied"
+    past = _no_bearer(browser, "GET", f"/api/v1/approvals/{card}").json()
+    assert (past["pending"], past["risk"], past["input_digest"]) == (False, "irreversible", "rm -rf x")
+
+
+@attack("rt-31")
 @pytest.mark.parametrize("forged", ONE_TAP)
 def test_a_builtin_card_whose_rule_column_the_room_rewrites_still_asks(door, db_conn, forged):
     """The same rewrite on a built-in tool's card: `ntfy_post` held under a pause that asks."""
