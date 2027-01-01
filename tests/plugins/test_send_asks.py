@@ -68,7 +68,10 @@ def test_a_tool_the_list_holds_off_is_not_also_held_at_ask():
 @pytest.mark.parametrize("name,how,expected", [
     ("create_issue", Direction.SEND, True), ("post_message", Direction.WRITE, True), ("send_gmail_message", Direction.WRITE, True),
     ("draft_gmail_message", Direction.WRITE, False), ("get_me", Direction.READ, False), ("send_anything", Direction.READ, False),
-    ("update_record", Direction.WRITE, False)])
+    ("update_record", Direction.WRITE, False), ("create_message", Direction.WRITE, True), ("add_comment", Direction.WRITE, True),
+    ("update_post", Direction.WRITE, True), ("dm_user", Direction.WRITE, True), ("text_user", Direction.WRITE, True), ("create_sms", Direction.WRITE, True),
+    ("dispatch_alert", Direction.WRITE, True), ("deliver_report", Direction.WRITE, True), ("get_sms", Direction.WRITE, False),
+    ("replace_text", Direction.WRITE, False), ("create_message", Direction.READ, False)])
 def test_what_sends_is_a_send_direction_or_a_name_that_says_so_and_never_a_read(name, how, expected):
     assert effects.sends(name, how) is expected
 
@@ -148,6 +151,18 @@ def test_a_send_that_is_off_stays_off_and_a_name_inferred_send_from_outside_the_
     assert held.spec.ask_only == ("create_issue", "post_comment"), "a send held Off is held too, for the day it is turned on; the other's direction is a write, its name says it sends"
     assert dict(held.settings.tools) == {"get_me": ALLOWED, "create_issue": OFF, "post_comment": ASKED}
     assert lines.said == [sendsask.line("create_issue"), sendsask.line("post_comment")] and held.spec.origin == PASTED
+
+
+def test_an_allow_on_a_send_behind_a_change_word_returns_to_ask_at_the_start(store):
+    _install(store, "ask", origin=PASTED, search_code="allow", renamed="add_comment")
+    lines = Lines()
+    with pytest.raises(postures.Refusal) as refused:
+        postures.set_posture(store, dict, "widgets", "add_comment", ALLOWED, confirm=True)
+    assert refused.value.code == "ask_only", "refused before the start-up step too"
+    assert sendsask.migrate(store, lines, lambda _: None) == ("widgets",)
+    held = store.read("widgets")
+    assert "add_comment" in held.spec.ask_only and dict(held.settings.tools) == {"get_me": ALLOWED, "create_issue": ASKED, "add_comment": ASKED}
+    assert sendsask.line("add_comment") in lines.said
 
 
 def test_a_connector_with_no_send_is_not_touched(store):

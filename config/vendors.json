@@ -20,8 +20,6 @@
     "IT DOES NOT REPLACE THE MEMOS. A row here is an index card; `recorded_at` points at the",
     "argument where one is written down. A decline compressed to one sentence is a decline that gets re-proposed."
   ],
-  "swept": "2026-08-17",
-  "sweep_interval_days": 30,
   "vendors": [
     {
       "id": "fastapi",
@@ -374,7 +372,7 @@
     },
     {
       "id": "memory-core-shape",
-      "name": "FTS5 + vector index over markdown, search-returns-pointers, get-reads-a-range (OpenClaw memory-core / Hermes MemoryProvider shape)",
+      "name": "FTS5 + vector index over markdown, search-returns-pointers, get-reads-a-range",
       "kind": "memory",
       "verdict": "pattern",
       "licence": "MIT (both upstreams); no code taken",

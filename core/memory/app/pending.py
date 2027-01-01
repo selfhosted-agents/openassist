@@ -14,7 +14,7 @@ from core.memory.adapters import folder
 from core.memory.domain import claimedit, claimid, claimtext, fate, lineage, memcap, shapes
 from core.memory.adapters import safe_write as sw
 
-__all__ = ["CURATION_POSTURE", "IMPORT_KIND", "PENDING_HELD", "PERSON_KIND", "UNATTENDED_ACTOR", "Held", "decide", "held", "hold",
+__all__ = ["CURATION_POSTURE", "HEADER", "IMPORT_KIND", "PENDING_HELD", "PERSON_KIND", "UNATTENDED_ACTOR", "Held", "decide", "held", "hold",
            "standing", "strike_held", "strike_one", "would_strike"]
 
 #: The decision a held candidate is recorded with: held, not refused.
@@ -29,6 +29,9 @@ IMPORT_KIND = "import "
 
 #: The posture word of a person write curation held (`person <stem> (curation)`), beside the door's session postures.
 CURATION_POSTURE = "curation"
+
+#: What the file opens with: no single cause (a nightly run, an import, a turn's write to a person all hold lines here).
+HEADER = "# Pending head changes\n\nHeld for you, not written to a note. Memory › Suggestions keeps, holds or drops each one."
 
 #: The actor of an unattended run's own `[own]` promotion: still `curation` before the colon.
 UNATTENDED_ACTOR = "curation:unattended"
@@ -61,9 +64,7 @@ def hold(conn, *, kind: str, claim: str, day: str, source_path: str, trace_id: s
     try:
         written = folder.append_line(
             conn, folder.PENDING_FILE, _line(kind, claim, by), f"{source}, {day}",
-            heading="# Pending head changes\n\nAn unattended curate held these rather than "
-                   f"writing MEMORY.md. Run `openassist memory curate {day}` to judge them "
-                   "for real.",
+            heading=HEADER,
             actor=actor, trace_id=trace_id, strikes=_waiting_for(claim, by) if kind == "supersede" else None)
     except sw.Diverged:
         return False

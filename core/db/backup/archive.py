@@ -2,7 +2,7 @@
 
 The console mounts `memory`, `memwrite` and `policy`, never `secrets`: the vault alone holds credentials, so a
 backup made here never holds a key. A `deploy/backup.sh` file also holds the vault and is checked like any
-other.
+other. `deploy/archive_members.py` loads this file on the host's own python3, so it keeps to Python 3.9.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import posixpath
 import re
 import tarfile
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 __all__ = ["KNOWN", "LAST", "NAME", "NEVER", "VOLUMES", "filename", "label_of", "member_ok", "stamp"]
 
@@ -40,7 +40,7 @@ def label_of(raw: str) -> str:
 
 
 def stamp(at: datetime) -> str:
-    return at.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    return at.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
 def filename(label: str, at: datetime) -> str:

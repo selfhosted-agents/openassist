@@ -292,9 +292,11 @@ func TestARunGrantAndAChatGrantSurviveAGatewayRestart(t *testing.T) {
 	if !grantedForRun(chat, classGrantName(CaseCommand)) {
 		t.Error("after a restart the chat's class grant was gone")
 	}
+	// The one tap wrote two grants, the exact call's and the host's. Only the host's answers a fetch, and the list's order does not tell
+	// them apart: two written in one millisecond sort by their random ids.
 	var host string
 	for _, g := range LiveGrants() {
-		if g.ApprovalID == "7" {
+		if g.ApprovalID == "7" && g.Target == "example.com" {
 			host = g.ID
 		}
 	}

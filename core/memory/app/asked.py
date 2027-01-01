@@ -51,6 +51,11 @@ _CLOSING_ASK = re.compile(
 #: A fact said first and kept on a closing "remember that" is one short paragraph: a longer one is a pasted text, and keeping it whole is the owner's to ask for.
 CLOSING_FACT_CHARS_MAX = 300
 
+#: A question people type with no "?" ("What's my sister's birthday, remember that"): a question word and its verb, or a verb and its pronoun. "What I like most is tea" is a fact.
+_QUESTION = re.compile(
+    r"(?:(?:what|where|who|when|why|how|which)(?:['’]s|\s{1,8}(?:is|are|was|were|do|does|did|can|could|would|will|should|has|have))"
+    r"|(?:is|are|am|was|were|do|does|did|can|could|would|will|should|has|have)\s{1,8}(?:i|you|he|she|it|we|they|there))\b", re.IGNORECASE)
+
 #: Shorter than this, the "fact" is a fragment of the instruction.
 MIN_FACT_CHARS = 12
 
@@ -68,12 +73,14 @@ def _sentence(fact: str) -> str:
 
 def _said_before_a_closing_ask(text: str) -> str | None:
     """The fact a message states before it closes with "Please remember that." (a sentence of its own, or a clause after a comma), or `None`: none, a pasted
-    text (`CLOSING_FACT_CHARS_MAX`, one paragraph), or nothing before the instruction."""
+    text (`CLOSING_FACT_CHARS_MAX`, one paragraph), an instruction inside a quoted line ("> ..."), a question, or nothing before the instruction."""
     body = text.rstrip().rstrip(".!").rstrip()
     tail = body[-_CLOSING_TAIL_CHARS:]
     if not (closing := _CLOSING_ASK.search(tail)):
         return None
     head = body[:len(body) - len(tail) + closing.start()].strip()
+    if body[body.rfind("\n") + 1:].lstrip().startswith(">") or _QUESTION.match(head):
+        return None
     return head if head and "\n" not in head and len(head) <= CLOSING_FACT_CHARS_MAX else None
 
 

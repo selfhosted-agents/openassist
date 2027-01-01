@@ -28,8 +28,11 @@ def _names(members) -> list[str]:
 
 
 def _setting(role: str, got: resolve_mod.Resolved) -> str:
-    return "auto" if got.rule in (resolve_mod.RULE_AUTO, resolve_mod.RULE_REFUSE) and got.auto_means else (
-        "set" if got.rule == resolve_mod.RULE_ROLE_CHAIN else got.rule)
+    """`auto`, `set` or `none`, never the resolver's rule: the page shows this word. A refusal says only that nobody answers, so who chose is read from the role: chat has
+    no default (`none`), a page reader refused without an auto is one the owner picked, and any other role nobody set is on auto."""
+    if got.rule == resolve_mod.RULE_REFUSE and not got.auto_means:
+        return {"chat": "none", "reader": "set"}.get(role, "auto")
+    return "set" if got.rule == resolve_mod.RULE_ROLE_CHAIN else "auto"
 
 
 def _row(role: str, chat: resolve_mod.Resolved) -> dict:

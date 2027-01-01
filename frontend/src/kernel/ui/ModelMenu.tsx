@@ -57,7 +57,7 @@ export function ModelMenu({ value, onChange, models, chain, label, title, open: 
       {bare ? null : (
         <button ref={trigger} type="button" role="combobox" aria-haspopup="dialog" aria-expanded={open} aria-label={name} disabled={disabled}
           title={title ?? `Model: ${words}`} onClick={() => set(!open)}
-          className={`inline-flex h-8 max-w-[14rem] max-nav:max-w-[9rem] min-w-0 cursor-pointer items-center gap-1.5 rounded-pill border border-line bg-surface-2 px-2.5
+          className={`inline-flex h-8 max-w-[14rem] max-nav:max-w-[9rem] min-w-0 overflow-hidden cursor-pointer items-center gap-1.5 rounded-pill border border-line bg-surface-2 px-2.5
                       text-meta text-fg-dim hover:text-fg active:bg-surface-3 disabled:cursor-default disabled:opacity-50 max-nav:h-11 pointer-coarse:h-11 ${className}`}>
           <Icon name="spark" size={14} className="shrink-0" />
           <span className="truncate">{words}</span>

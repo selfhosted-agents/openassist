@@ -17,13 +17,12 @@ import json
 import re
 import unicodedata
 from collections.abc import Iterator
-from datetime import datetime
 from typing import Any
 
 from core import datadir
 from core.jobs.scheduler import job as job_mod
 from core.jobs.scheduler.job import InvalidJob, Job, schedule_path
-from core.settings import tz as tz_mod
+from core.settings import tz as _tz  # noqa: F401  (installs the zone `tz: "owner"` is read in, `job.owner_zone`)
 from core.types import now_ms
 from core.util import jsonstate
 
@@ -110,9 +109,21 @@ def read() -> list[dict]:
     jobs too, so a broken store costs the authored tasks and nothing else.
     """
     try:
-        payload = json.loads(path().read_text(encoding="utf-8"))
+        return _stored()
     except (OSError, json.JSONDecodeError):
         return []
+
+
+def count() -> int:
+    """How many tasks the owner has. Raises on a store that cannot be read, where `read` says none: the rail hides Tasks on a zero."""
+    try:
+        return len(_stored())
+    except FileNotFoundError:
+        return 0
+
+
+def _stored() -> list[dict]:
+    payload = json.loads(path().read_text(encoding="utf-8"))
     found = payload.get("tasks") if isinstance(payload, dict) else payload
     return [t for t in (found or []) if isinstance(t, dict)]
 
@@ -241,15 +252,12 @@ def _clean(fields: dict[str, Any], *, existing: dict | None = None) -> dict:
         raise TaskRefused(f"the instructions are {len(str(entry['task']))} characters; the most is {MAX_TASK_CHARS}")
     _clean_about(entry)
     try:
-        Job.from_dict({**entry, "enabled": False})
+        job = Job.from_dict({**entry, "enabled": False})
+        # Only where the schedule is being written: a one-off that has run keeps its other fields editable.
+        if existing is None or {"every", "on", "at", "tz"} & set(fields):
+            job_mod.refuse_gone(job, now_ms())
     except InvalidJob as exc:
         raise TaskRefused(str(exc)) from None
-    if entry["every"] == "once":
-        # The past-date check is at write time, not in `from_dict`: the loader must keep reading a one-off
-        # that already fired. Compared against the patchable clock so tests pin today.
-        today = datetime.fromtimestamp(now_ms() / 1000, tz_mod.zone_of(entry["tz"])).strftime("%Y-%m-%d")
-        if entry["on"] < today:
-            raise TaskRefused(f"{name}: a one-off for {entry['on']} is in the past")
     return entry
 
 
