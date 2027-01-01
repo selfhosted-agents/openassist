@@ -3,7 +3,7 @@
  *
  *   You               the signed-in account, the way to the persona, the time zone (`assistant.tz`) and Sign out
  *   Appearance        the saved theme, text size and motion (`/ui/layout`), and the way to Brand
- *   Assistant         the model new chats start on (the model menu: the first of the chain), the mode they start in (`chat.mode`), background tasks at once (`subagents.slots`), Models and providers, Memory, the Proactivity dial (`assistant.proactivity`), Usage
+ *   Assistant         the model new chats start on (the model menu: the first of the chain), the mode they start in (`chat.mode`), background tasks at once (`subagents.slots`), Models and providers, Memory, Tasks, Spaces, the Proactivity dial (`assistant.proactivity`), Usage
  *   Safety            how it keeps you safe, the Vault, the things you've allowed, when to ask me, Limits, the model for the second safety check (`models.reviewer`, the model menu), the single-key switch (kept in this browser)
  *   Notifications     Push as a switch row (on while a topic is set), and the chat channels the owner talks to it from (`Channels.tsx`, Discord)
  *   Setup and data    the starter setup in force and Switch starter setup (`setup.preset`, `/spaces/presets`), Run setup again, the account and connected accounts, Data, and Use from other apps
@@ -324,6 +324,8 @@ function SettingsRoom() {
                     {byKey.get("subagents.slots") ? <SlotsItem row={byKey.get("subagents.slots")!} save={save} /> : null}
                     <LinkRow to="/models" icon="sliders" title="Models and providers" desc="Which models it can use, in what order, and the keys behind them" />
                     <LinkRow to="/memory" icon="memory" title="Memory" desc="What it knows, and what the overnight tidy-up changed" />
+                    <LinkRow to="/tasks" icon="tasks" title="Tasks" desc="What runs without you, and when" />
+                    <LinkRow to="/spaces" icon="spaces" title="Spaces" desc="A page for one part of your life, from the connectors you have" />
                     <LinkRow to="/activity/usage" icon="chart" title="Usage" desc="What it cost, and how much was reused from before" />
                   </Group>
                   {proactivity ? (
