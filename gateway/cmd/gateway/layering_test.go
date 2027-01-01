@@ -38,12 +38,14 @@ var allowedImports = map[string][]string{
 	"internal/hops": {},
 	// The MCP closure name alphabet is one list, so it is a leaf (standard library only).
 	"internal/mcpname": {},
-	"internal/shell":   {"internal/childenv"},
-	"internal/paths":   {},
-	"internal/egress":  {},
+	// vocabulary is words.json, the lists the console reads too: words, never an answer, and nothing to depend on.
+	"vocabulary":      {},
+	"internal/shell":  {"internal/childenv"},
+	"internal/paths":  {},
+	"internal/egress": {},
 	// digest is a leaf too: what a human is shown, and the fingerprint of what they
 	// approved.
-	"internal/digest": {},
+	"internal/digest": {"vocabulary"},
 	// effects turns a call into what it will DO. It sits between the contract and the
 	// engine and may not know what a policy is: it answers "what does this touch", never
 	// "may it". Putting the two together is how the tool table would start carrying
@@ -100,7 +102,7 @@ var allowedImports = map[string][]string{
 	"internal/broker": {"api/v1", "internal/egress"},
 	"internal/policy": {"api/v1", "internal/effects", "internal/shell", "internal/paths",
 		"internal/egress", "internal/digest", "internal/labels", "internal/mcpname",
-		"internal/ledgerfile", "internal/provenance"},
+		"internal/ledgerfile", "internal/provenance", "vocabulary"},
 	// audit no longer reaches for paths or egress: the DECISION carries what it was about,
 	// because a record that re-derives its own subject is a second reader of the same call
 	// and the two disagreed. `shell` is the one exception, and the narrowest one: whether a
