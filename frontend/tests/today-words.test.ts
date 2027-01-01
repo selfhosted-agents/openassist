@@ -29,6 +29,13 @@ describe("lede", () => {
     expect(lede(3, false, 3, [{ ...monday, n: 1 }, { ...yesterday, n: 1 }, { ...today, n: 1 }])).toBe("Three things need you: one since Monday, one from yesterday, one from today.");
     expect(lede(5, false, 3, [{ ...yesterday, n: 2 }, { ...today, n: 1 }])).toBe("Five things need you. Three are parked: two from yesterday, one from today.");
   });
+
+  it("with nothing connected says the clean start, unless something waits, and then says the count", () => {
+    expect(lede(null, true)).toBe("A clean start. Ask anything below.");
+    expect(lede(0, true)).toBe("A clean start. Ask anything below.");
+    expect(lede(1, true)).toBe("One thing needs you.");
+    expect(lede(3, true, 2, [{ day: "Today", ago: 0, n: 2 }])).toBe("Three things need you. Two are parked, both from today.");
+  });
 });
 
 describe("waited", () => {

@@ -871,7 +871,7 @@ describe("the card's face, Details and the chat grants", () => {
     reason: "this chat read a web page, so a change waits for you", plain: "This chat has read from outside, so a change waits for your yes.",
     requested_at: Date.now(), input_digest: MKDIR, preview: { kind: "tool_call", tool: "bash", action: MKDIR, arguments: JSON.stringify({ command: MKDIR }) },
     sentence: `Runs ${MKDIR} — stays in the sandbox.`, risk: "contained", actionable: true, decided_at: null, decision: null,
-    content_sha256: "c".repeat(64), preview_verified: true, session_id: "s-hermes",
+    content_sha256: "c".repeat(64), preview_verified: true, session_id: "s-notes",
     scopes: ["once", "run", "chat", "chat-prefix"], chat_offer: { class: "workspace-write", words: "workspace edits", prefixes: ["mkdir"] },
     recommendation: { text: "low risk", source: "guard" }, reviewer: null, ...over,
   }) as never;

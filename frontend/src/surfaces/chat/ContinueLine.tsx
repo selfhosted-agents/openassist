@@ -1,7 +1,7 @@
 /* WHAT THE CONVERSATION DRAWS OF A TURN THAT DID NOT END ON ITS OWN, AND WHAT IT LEAVES OUT.
  *
  * A turn that reached its step limit (`core/runs/capped.py`) did not stop mid-work: it said what is done and what is left, and the line under its answer offers Continue,
- * which is the owner's own next message and starts the step count again (Hermes's checkpoint-and-continue). Offered on the newest answer only, and only while nothing runs.
+ * which is the owner's own next message and starts the step count again. Offered on the newest answer only, and only while nothing runs.
  *
  * A helper's rows (`kind: "subagent"`: its report, or the bubble of a card it waits on) are not conversation: the helper is a line under the answer that started
  * it (`Helpers.tsx`), its card is in the sheet (`ApprovalSheet.tsx`), and the parent answers once. A follow-up turn's question (`kind: "followup"`) is the system's

@@ -55,17 +55,15 @@ describe("report()", () => {
     expect(body.component_stack).toHaveLength(4000);
   });
 
-  it("never throws, and never complains, when the server cannot be reached", () => {
-    // The request is fire-and-forget, so the only thing that keeps a failed one from becoming
-    // an unhandled rejection is the handler `report()` hangs on it. A spy cannot stand in for
-    // the promise here (it chains its own handler and would hide the rejection), so the
-    // returned value is a plain object that records what is attached.
-    const caught = vi.fn();
-    api.mockImplementation(() => ({ catch: caught }) as unknown as Promise<unknown>);
-    expect(() => report({ kind: "stream", message: "dropped" })).not.toThrow();
-    expect(caught).toHaveBeenCalledTimes(1);
-    const swallow = caught.mock.calls[0]![0] as (reason: unknown) => unknown;
-    expect(swallow(new Error("the server went away"))).toBeUndefined();
+  it("never throws, and never complains, when the server cannot be reached: the answer is that it was not reported", async () => {
+    // The request is fire-and-forget, so what keeps a failed one from becoming an unhandled rejection is that `report()` answers
+    // its own promise: false when the server did not take it, true when it did. It never rejects.
+    api.mockImplementation(() => Promise.reject(new Error("the server went away")));
+    let answer: Promise<boolean> | undefined;
+    expect(() => { answer = report({ kind: "stream", message: "dropped" }); }).not.toThrow();
+    await expect(answer).resolves.toBe(false);
+    api.mockImplementation(() => Promise.resolve({}));
+    await expect(report({ kind: "stream", message: "taken" })).resolves.toBe(true);
   });
 });
 

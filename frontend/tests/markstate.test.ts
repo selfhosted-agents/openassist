@@ -90,7 +90,11 @@ describe("a turn this tab sent", () => {
   it("is noted for 1.6 s after a memory write, once nothing above it holds", () => {
     const early = play([[0, frame("routed", { allowed: true })], [10, frame("span", { kind: "tool_call", tool: "memory_write", status: "ok", input_summary: "Theo starts at the library" })], [700, done()]]);
     expect(view(tick(early, 700), 700)).toMatchObject({ state: "noted", text: "Theo starts at the library" });
-    expect(at(early, 10 + RETURN_MS.noted)).toBe("done");
+    // its time runs from when it is drawn (700), not from the write (10)
+    expect(at(early, 700 + RETURN_MS.noted - 1)).toBe("noted");
+    // the done that came with it was held behind the note, not lost: it follows
+    expect(at(early, 700 + RETURN_MS.noted)).toBe("done");
+    expect(at(tick(early, 700 + RETURN_MS.noted), 700 + RETURN_MS.noted + RETURN_MS.done)).toBe("rest");
   });
 
   it("is not noted by a memory write that failed", () => {
@@ -101,6 +105,47 @@ describe("a turn this tab sent", () => {
 });
 
 describe("the brief states", () => {
+  it("show for their whole time from when they are drawn, not from the event, when the state before them is held for its dwell", () => {
+    // thinking is drawn at 0; the answer ends at 100; `done` waits out the dwell and is drawn at 600
+    const m = play([[0, frame("routed", { allowed: true })], [100, done()]]);
+    expect(view(m, 100).state).toBe("thinking");
+    expect(at(m, DWELL_MS)).toBe("done");
+    const drawn = tick(m, DWELL_MS);
+    expect(at(drawn, DWELL_MS + RETURN_MS.done - 1), "1.2 s of done, not the 0.7 s the dwell left").toBe("done");
+    expect(at(drawn, DWELL_MS + RETURN_MS.done)).toBe("rest");
+    expect(view(drawn, DWELL_MS).until).toBe(DWELL_MS + RETURN_MS.done);
+    // and a note held the same way
+    const noted = play([[0, frame("routed", { allowed: true })], [100, { on: "noted", text: "x" }], [150, done()]]);
+    expect(at(noted, DWELL_MS)).toBe("noted");
+    expect(at(tick(noted, DWELL_MS), DWELL_MS + RETURN_MS.noted - 1)).toBe("noted");
+  });
+
+  it("keep a done that came while a note shows, and show it for its whole time when the note ends", () => {
+    const m = play([[0, frame("routed", { allowed: true })], [100, { on: "noted", text: "x" }], [150, done()], [DWELL_MS, { on: "tick" }]]);
+    const noteEnds = DWELL_MS + RETURN_MS.noted;
+    expect(view(m, DWELL_MS).state).toBe("noted");
+    expect(at(m, noteEnds - 1), "the done is not lapsing behind the note").toBe("noted");
+    const after = tick(m, noteEnds);
+    expect(view(after, noteEnds).state).toBe("done");
+    expect(at(after, noteEnds + RETURN_MS.done - 1)).toBe("done");
+    expect(at(after, noteEnds + RETURN_MS.done)).toBe("rest");
+  });
+
+  it("keep a note written during a long answer until the answer is over, then show it for its whole time", () => {
+    const m = play([[0, frame("routed", { allowed: true })], [100, { on: "noted", text: "x" }], [10_000, frame("delta")], [30_000, done()]]);
+    expect(view(m, 30_000).state, "the note was written 30 s ago and is the first thing said once the answer ends").toBe("noted");
+    expect(at(m, 30_000 + RETURN_MS.noted - 1)).toBe("noted");
+    const next = tick(m, 30_000 + RETURN_MS.noted);
+    expect(view(next, 30_000 + RETURN_MS.noted).state, "the done follows it").toBe("done");
+    expect(at(next, 30_000 + RETURN_MS.noted + RETURN_MS.done)).toBe("rest");
+  });
+
+  it("show a later brief of the state already shown for its own whole time", () => {
+    const m = play([[0, { on: "noted", text: "a" }], [1_000, { on: "noted", text: "b" }]]);
+    expect(at(m, 1_000 + RETURN_MS.noted - 1)).toBe("noted");
+    expect(at(m, 1_000 + RETURN_MS.noted)).toBe("rest");
+  });
+
   it("return at 1.2, 1.6 and 4 s", () => {
     expect(RETURN_MS).toEqual({ done: 1200, noted: 1600, stopped: 4000 });
     const noted = play([[0, { on: "noted", text: "x" }]]);

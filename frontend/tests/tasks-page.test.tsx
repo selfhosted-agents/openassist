@@ -301,6 +301,15 @@ describe("a failed run on a row says what happened in plain words and offers the
     expect(by("too_big_unnamed").textContent).toContain("failed: The tools offered are too much for this model to read at once, so nothing was sent.");
   });
 
+  it("says all of a task held to this machine's guidance on its row, not the first sentence, and offers Fix", async () => {
+    const guide = "This task may only use a model on this machine. Pick one for it in Tasks, or let it use cloud models.";
+    serve({ jobs: [job("held_here", { last_status: "refused", last_reason: guide, last_code: "not_on_this_machine" })] });
+    await open();
+    const row = rows()[0]!;
+    expect(row.textContent).toContain(`failed: ${guide}`);
+    expect(within(row).getByRole("link", { name: /^Fix / }).getAttribute("href")).toBe("/tasks/held_here");
+  });
+
   it("says a refusal by the safety check as refused, and never as an outage that tries again", async () => {
     serve({ jobs: CAUTIOUS });
     await open();

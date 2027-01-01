@@ -922,7 +922,7 @@ services:
     # BOTH MOVED HERE FROM THE AGENT, which loses the first and never had the second
     # reason to want one: `/workspace` is where a command's own write lands now, and `/tmp`
     # is this container's scratch, same as every other service's. `/workspace` holds a repo
-    # `fetch_source` brought and its unpacked tree: NousResearch/hermes-agent is a 96 MB tarball
+    # `fetch_source` brought and its unpacked tree: a large repo is a ~100 MB tarball
     # that unpacks to 266 MB, so the folder is sized for a repo like it and the ceiling below
     # leaves room beside it (a tmpfs is charged to this container's memory as it fills).
     tmpfs: ["/tmp:mode=1777", "/workspace:size=1g,uid=65533,gid=65532,mode=0770"]

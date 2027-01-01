@@ -29,8 +29,12 @@ describe("the line, state by state", () => {
     expect(say({ view: v, turns: [turn({ busyWith: "Looking through your notes" })] })).toBe("Looking through your notes");
     expect(say({ view: v, turns: [turn({ waitingFor: "waiting 4 s for the model" })] })).toBe("waiting 4 s for the model");
     expect(say({ view: v, turns: [turn({ compacting: true })] })).toBe("Tidying the earlier messages");
-    expect(say({ view: v, turns: [turn({ writing: true })] })).toBe("Writing the answer");
-    expect(say({ view: v })).toBe("Thinking");
+    expect(say({ view: v, turns: [turn({ writing: true })] })).toBe("Writing your answer");
+    // the thread's own words before any tool has run (`mark-says.test.tsx` holds the two lines together), and "Thinking" once one has
+    expect(say({ view: v })).toBe("Getting ready");
+    expect(say({ view: v, turns: [turn({ model: "custom/m", caps: {} })] })).toBe("Reading your request");
+    expect(say({ view: v, turns: [turn({ model: "custom/m", stepCount: 1 })] })).toBe("Thinking");
+    expect(say({ view: v, turns: [turn({ waitingFor: "waiting 4 s for the model", busyWith: "Looking through your notes" })] })).toBe("waiting 4 s for the model");
   });
 
   it("names a run this tab has no frames for by its tray row", () => {
@@ -42,6 +46,16 @@ describe("the line, state by state", () => {
     const card = { id: 4, kind: "task_run", run_title: "Nightly check" } as Approval;
     expect(say({ view: view({ state: "waiting" }), cards: [card] })).toBe("Waiting for you: Start Nightly check");
     expect(say({ view: view({ state: "waiting" }) })).toBe("Waiting for you");
+  });
+
+  it("says the short question a card asks, as its approval sheet does, and never the mode's policy sentence a Manual-mode card carries", () => {
+    const policy = "Manual mode asks you before anything that is not a read: every command, file change and message waits for your yes, one at a time, until you pick another mode in Settings.";
+    const card = { id: 5, kind: "other", tool: "bash", rule: "mode-manual", sentence: policy } as Approval;
+    expect(say({ view: view({ state: "waiting" }), cards: [card] })).toBe("Waiting for you: Run a command?");
+    const plugin = { id: 6, kind: "plugin_tool", tool: "mcp__widgets__get_me", plugin: "widgets", effect: "read", sentence: policy } as Approval;
+    expect(say({ view: view({ state: "waiting" }), cards: [plugin] })).toBe("Waiting for you: widgets: read something?");
+    const secret = { id: 7, kind: "private_data", tool: "mcp__widgets__get_me", sentence: policy } as Approval;
+    expect(say({ view: view({ state: "waiting" }), cards: [secret] })).not.toContain("Manual mode");
   });
 
   it("says Done with the first line of the ask", () => {
