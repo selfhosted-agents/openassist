@@ -24,7 +24,7 @@ import { formatDuration, usd } from "../../kernel/lib/format";
 import { AnswerBar, type Pager } from "./AnswerBar";
 import Endpoint from "./Endpoint";
 import { Receipt } from "./Receipt";
-import { receiptOf, stayed, withStoredReach } from "./receiptFacts";
+import { neverLeft, receiptOf, stayed, withStoredReach } from "./receiptFacts";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 import { keepTap, keptTap } from "./detailsTaps";
 
@@ -64,8 +64,8 @@ function summarize(rows: Row[]): Summary {
     if (row.kind === "model_call" && !row.overhead && row.model) {
       model = row.model;
       provider = row.provider ?? null;
-      /* WHERE IT RAN IS ONLY WHAT THE CALL RECORDED: a call that recorded nothing is neither "stayed" nor "left" (`core/util/stayed.py`). */
-      local = row.local == null ? undefined : stayed(row);
+      /* WHERE IT RAN IS ONLY WHAT THE CALL RECORDED: a call that recorded nothing, or whose prompt never left, is neither "stayed" nor "left" (`core/util/stayed.py`). */
+      local = row.local == null || (!stayed(row) && neverLeft(row)) ? undefined : stayed(row);
     }
     if (row.ts) stamped.push(Number(row.ts) - Number(row.latency_ms || 0), Number(row.ts));
   }

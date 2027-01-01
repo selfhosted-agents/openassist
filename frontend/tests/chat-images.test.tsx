@@ -138,6 +138,38 @@ describe("images in the composer", () => {
     expect(screen.queryByTestId("thumbs")).toBeNull();
   });
 
+  describe("focus and an edit of a question", () => {
+    const PENCIL = { name: "change this question and try again" };
+    const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "your question, as you want to ask it" });
+    const start = async () => { fireEvent.click(await screen.findByRole("button", PENCIL)); return box(); };
+    beforeEach(() => {
+      stored = [{ id: 1, seq: 0, role: "user", content: "what is this?" }, { id: 2, seq: 1, role: "assistant", content: "a cat", status: "ok", trace_id: "t0" }];
+      open();
+    });
+
+    it("opens with the caret at the end of the question", async () => {
+      const at = await start();
+      expect(document.activeElement).toBe(at);
+      expect(at.selectionStart).toBe("what is this?".length);
+    });
+
+    it("gives focus back to the pencil when it is cancelled, by Escape or by its button", async () => {
+      fireEvent.keyDown(await start(), { key: "Escape" });
+      expect(document.activeElement).toBe(screen.getByRole("button", PENCIL));
+      await start();
+      fireEvent.click(screen.getByRole("button", { name: "keep what I asked" }));
+      expect(document.activeElement).toBe(screen.getByRole("button", PENCIL));
+    });
+
+    it("moves focus to the message box when it is sent, where the next thing is typed", async () => {
+      const at = await start();
+      fireEvent.change(at, { target: { value: "what kind?" } });
+      fireEvent.keyDown(at, { key: "Enter" });
+      await waitFor(() => expect(mocks.stream).toHaveBeenCalled());
+      expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "message" }));
+    });
+  });
+
   describe("an edit of a question with an image", () => {
     const withImage = () => {
       stored = [{ id: 1, seq: 0, role: "user", content: "what is this?", images: [{ id: 7, media_type: "image/png" }] },

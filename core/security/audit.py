@@ -1,4 +1,4 @@
-"""Folding the append-only gateway log into SQLite, plus the cloud-ask/model-delete filing verbs.
+"""Folding the append-only gateway log into SQLite, plus the cloud-ask filing verbs.
 
 The Go gateway appends JSONL (append-only, crash-safe); `core` owns the single SQLite write. The
 join needs no correlation table: the runner uses the CLI's `tool_use_id` as the tool span's
@@ -595,10 +595,10 @@ def file_provider_endpoint(conn: sqlite3.Connection, *, slug: str, base_url: str
     return int(cur.lastrowid or 0)
 
 
-#: The approval kinds that no longer exist: an install is one `PLUGIN:install` card from the Plugins page (`file_plugin_install`).
-#: Nothing files them, the database refuses a row of either (`119_retired_approval_kinds.sql`), a left-over one is withdrawn at start
-#: (`withdraw_retired_cards`), and `core.security.approval_card` shows one as deny-only.
-RETIRED_RULES = ("MCP:install", "PLUGIN:spec")
+#: The approval kinds that no longer exist. Nothing files them, but a room can write a row: one is irreversible (`approvals`), never one tap
+#: (`presence`) and deny-only (`approval_card`), and is withdrawn at start (`withdraw_retired_cards`). The database refuses to insert either of
+#: the first two (`119_retired_approval_kinds.sql`).
+RETIRED_RULES = ("MCP:install", "PLUGIN:spec", "MODEL:delete")
 
 
 def plugin_install_from(card: str | None) -> tuple[str, dict] | None:

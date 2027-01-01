@@ -298,7 +298,7 @@ describe("two facts", () => {
       for (const id of ["receipt-calls", "receipt-speed", "receipt-price"]) expect(shown(id)).toBe(true);
     });
 
-    it("says what was sent, by part, under Details (Hermes parity G4)", () => {
+    it("says what was sent, by part, under Details", () => {
       const sent = { persona: 812, memory: 0, system: 300, history: 40, results: 0, schemas: 1_904 };
       draw(FACTS({ context: { percent: 10, rebuilds: 0, misses: 0, sent } }), true);
       expect(screen.getByTestId("receipt-sent").textContent)

@@ -5,7 +5,8 @@ description = "A self-hosted assistant for one person, built on the assumption t
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.11"
+# The interpreter every workflow tests on and the image runs (tests/repo/test_python_pin.py), so the claim has proof behind it.
+requires-python = ">=3.13"
 # Runtime dependencies are adopted rather than written (`docs/decisions.md`, decision 2), each locked in `uv.lock`
 # and recorded in `config/vendors.json`.
 dependencies = [
@@ -202,6 +203,11 @@ extend-exclude = ["core/ui/static", "data", ".venv", "frontend"]
 # deletion PRs, so that its fixes do not collide with files still being removed.
 [tool.ruff.lint]
 select = ["F", "E9", "E722", "UP", "B", "C90", "N", "SIM"]
+# Raising `requires-python` to 3.13 moves ruff's target to py313, which asks for the newer typing syntax: PEP 695 type
+# parameters (UP046, UP047: a `Generic[T]` class or function becomes `class Package[T]`) and no default arguments on
+# `Generator[bytes, None, None]` (UP043). That is a style change to eight definitions in the strict packages, so it is
+# adopted by a pass of its own, which then deletes this line; it is not a side effect of an interpreter floor.
+ignore = ["UP043", "UP046", "UP047"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10

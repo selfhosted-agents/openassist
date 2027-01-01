@@ -70,3 +70,25 @@ def test_the_sql_columns_and_the_python_reader_agree(db):
         counts = db.execute(f"SELECT {stayed.COLUMNS} FROM events e WHERE e.trace_id = ?", (trace,)).fetchone()
         events = [dict(r) for r in db.execute("SELECT * FROM events WHERE trace_id = ?", (trace,))]
         assert stayed.stayed(counts) == stayed.of_events(events), trace
+
+
+@pytest.mark.parametrize(("before", "reads"), [([], None), ([("ollama-local", 1)], True)])
+def test_a_cloud_model_the_prompt_never_left_for_does_not_make_the_run_cloud(db, before, reads):
+    """The vault's proxy was down: the run's closing row names the cloud model it meant to ask and says `sent: false`, so nothing left."""
+    _run(db, "t-down", before)
+    db.execute("INSERT INTO events (trace_id, span_id, kind, ts, provider, model, status, on_machine, timings) "
+               "VALUES ('t-down', 'end', 'model_call', 9, 'openai', 'gpt-x', 'model_unavailable', 0, '{\"sent\": false}')")
+    db.commit()
+    assert _listed(db)["t-down"] is reads
+    assert run_tree(db, "t-down").get("calls_local") is reads
+
+
+def test_a_local_model_that_was_never_asked_still_reads_as_stayed_and_a_torn_timings_row_still_counts_as_left(db):
+    _run(db, "t-here", [])
+    _run(db, "t-torn", [])
+    for trace, on_machine, timings in (("t-here", 1, '{"sent": false}'), ("t-torn", 0, "{not json"), ("t-torn", 0, "[1]")):
+        db.execute("INSERT INTO events (trace_id, span_id, kind, ts, provider, model, status, on_machine, timings) "
+                   "VALUES (?, 'end', 'model_call', 9, 'p', 'm', 'model_unavailable', ?, ?)", (trace, on_machine, timings))
+    db.commit()
+    assert _listed(db) == {"t-here": True, "t-torn": False}
+    assert run_tree(db, "t-here")["calls_local"] is True and run_tree(db, "t-torn")["calls_local"] is False

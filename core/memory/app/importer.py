@@ -4,14 +4,14 @@ The folder is data. It may hold `MEMORY.md`, `memory/YYYY-MM-DD.md`, `memory/are
 `memory/people/*.md` and `questions.json`; anything else is skipped, symlinks are never followed, and
 `INDEX.md` is generated here.
 
-Refused whole before any write (`ImportRefused`, every reason named): no `MEMORY.md`; too many or too large
-notes; a head over `head_bytes`; any line shaped like a secret or an ID number (named `file:line`, never the
-line). A line shaped like an order (`domain.instruction`) is held (`pending.IMPORT_KIND`). A new note keeps only
-structural frontmatter; the rest of its words become `[imported]` claims.
+Refused whole before any write (`ImportRefused`, every reason named): no `MEMORY.md`; too many or too large notes; a head over
+`head_bytes`; a secret- or ID-shaped line (`file:line`, never the line); over `import_held` held lines. A line shaped like an
+order (`domain.instruction`), or a heading or `question` opening with a verb, is held (`pending.IMPORT_KIND`); a note named
+like an order is left out and listed. A new note keeps only structural frontmatter; the rest of its words become `[imported]` claims.
 
-Additive only: a standing claim is left, a restatement is added beside it as `- ⚠ <claim>`, anything else
-appended; nothing is struck or rewritten. Claims are labelled `[imported]` unless already weaker. A snapshot is taken
-first and every write is `owner:import <snapshot>` under one trace, so revert or restore undoes it. `apply=False` plans only.
+Additive only: a standing claim is left, a restatement is added beside it as `- ⚠ <claim>`, anything else appended;
+nothing is struck or rewritten. Claims are labelled `[imported]` unless already weaker. A snapshot is taken first and every
+write is `owner:import <snapshot>` under one trace, so revert or restore undoes it. `apply=False` plans only.
 """
 
 from __future__ import annotations
@@ -47,6 +47,8 @@ QUESTIONS_FILE = "questions.json"
 ACTOR = "owner:import"
 #: How much of a held line the report shows; the whole line is held.
 HELD_TEXT = 200
+#: What the preview says of a held line that was too long to read (`instruction.too_long`); the line is held cut.
+_LONG = "a line too long to check, held: "
 LAYERS = ("head", "areas", "people", "days")
 _NOTE_NAME = re.compile(r"[^/\\]+\.md\Z", re.IGNORECASE)
 #: What an area or person note may be called: its name is printed in the registry every turn reads.
@@ -63,7 +65,8 @@ _STRUCTURAL = ("as_of", "volatility", "aliases", "tags")
 _HEAD_STRUCTURAL = ("as_of", "volatility")
 _AS_OF = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
 _WORD = re.compile(r"[a-z]{1,12}\Z")
-_TAG = re.compile(r"\w[\w'. -]{0,29}\Z")
+#: A tag or alias: one word of letters and digits (the Hangul fillers look blank), with at most one inner hyphen or apostrophe.
+_TAG = re.compile(r"(?=.{1,30}\Z)[^\W_\u115f\u1160\u3164\uffa0]+(?:['-][^\W_\u115f\u1160\u3164\uffa0]+)?\Z")
 _SEQ_ITEM = re.compile(r"[ \t]*-[ \t]+(.*)\Z")
 #: ID numbers a note has no business holding: government ID shapes, card numbers, nine-plus digits.
 _ID_SHAPES = (
@@ -137,6 +140,7 @@ class _Plan:
     block: str                        # its frontmatter
     adds: list[tuple[str, str]] = field(default_factory=list)       # (text, source) to append
     held: list[tuple[int, str, str]] = field(default_factory=list)  # (line in the file, text, label) of an order-shaped line
+    long: set[int] = field(default_factory=set)                     # the lines of `held` that were too long to read: held cut
     present: int = 0
     conflicts: int = 0
     skipped: int = 0
@@ -186,8 +190,8 @@ def _read(source: Path, cap: dict[str, int]) -> tuple[list[_Note], list[str], li
             elif layer in ("areas", "people") and not _SLUG_NAME.match(name):
                 refusals.append(f"{rel}: a note's file name is lowercase letters, digits and hyphens (the registry "
                                 "prints it every turn); rename it")
-            elif layer in ("areas", "people") and instruction.shaped(name[:-3].replace("-", " ")):
-                refusals.append(f"{rel}: the file name reads like an instruction; rename it")
+            elif layer in ("areas", "people") and instruction.shaped(name[:-3].replace("-", " "), label=True):
+                skipped.append(f"{rel}: the file name reads like an instruction; rename it to bring it in")
             else:
                 try:
                     notes.append(_Note(rel, layer, _normalized(path.read_bytes().decode("utf-8"))))
@@ -228,15 +232,13 @@ def _group_value(lines: list[tuple[int, str]]) -> tuple[str, list[str]]:
     return key.strip().lower(), [v.strip().strip("\"'") for v in (inline or items)]
 
 
-def _structural_ok(key: str, values: list[str]) -> bool:
-    """Is a key's value the shape the registry or search reads, and no sentence? (`as_of` a date, `volatility` a word, a tag a few words)"""
-    if not values:
-        return False
+def _clean(key: str, values: list[str]) -> list[str]:
+    """The values of a structural key that may stay: a date, a word, or tags that are single words and read like no order."""
     if key == "as_of":
-        return len(values) == 1 and bool(_AS_OF.match(values[0]))
+        return values if len(values) == 1 and _AS_OF.match(values[0]) else []
     if key == "volatility":
-        return len(values) == 1 and bool(_WORD.match(values[0].lower()))
-    return all(_TAG.match(v) and not instruction.shaped(v) for v in values)
+        return values if len(values) == 1 and _WORD.match(values[0].lower()) else []
+    return [v for v in values if _TAG.match(v) and not instruction.shaped(re.sub(r"[-_.]", " ", v), label=True)]
 
 
 def _is_its_name(note: _Note, title: str) -> bool:
@@ -245,12 +247,14 @@ def _is_its_name(note: _Note, title: str) -> bool:
     return title.strip().strip("\"'").replace("-", " ").casefold() == stem
 
 
-def _frontmatter(note: _Note, block: str, plan: _Plan, report: ImportReport) -> str:
-    """A new note's frontmatter cut to its structural keys; `question` is held, every other key is listed as left out.
+def _frontmatter(note: _Note, block: str, report: ImportReport) -> tuple[str, list[tuple[int, str, str, bool]]]:
+    """`(frontmatter, questions)` of a new note: the block cut to its structural keys, and `(line, text, value, long)` of each
+    `question` (its words as written, and whether a raw line of it was too long to read).
 
     Nothing else may stay: the head carries the block whole and the registry prints a title and a question every turn.
     The head keeps only `as_of` and `volatility`, a date and one word: its tags and aliases would ride every turn as
-    written, so they are left out too."""
+    written, so they are left out too. Tags and aliases keep their values that are single words and read like no order;
+    a key or value left out is listed. A `question` becomes a claim, or is held when it reads like an order."""
     groups: list[list[tuple[int, str]]] = []
     for number, line in enumerate(block.split("\n"), start=1):
         if not line.strip() or line.strip() == "---":
@@ -260,45 +264,100 @@ def _frontmatter(note: _Note, block: str, plan: _Plan, report: ImportReport) -> 
         else:
             groups.append([(number, line)])
     kept: list[str] = []
+    questions: list[tuple[int, str, str, bool]] = []
     for group in groups:
         number = group[0][0]
         key, values = _group_value(group) if ":" in group[0][1] else ("line", [])
         if key == "question" and values:
-            plan.held.append((number, _fact(f"question: {', '.join(values)}"), lineage_mod.IMPORTED))
-        elif key in (_HEAD_STRUCTURAL if note.layer == "head" else _STRUCTURAL) and _structural_ok(key, values):
-            kept += [ln for _, ln in group]
+            long = any(instruction.too_long(ln) for _, ln in group)
+            said = f"question: {', '.join(values)}"
+            questions.append((number, said[:instruction.MAX_LINE] if long else said, ", ".join(values), long))
+        elif key in (_HEAD_STRUCTURAL if note.layer == "head" else _STRUCTURAL):
+            clean = _clean(key, values)
+            if clean:
+                kept += [ln for _, ln in group] if len(clean) == len(values) else [f"{key}: [{', '.join(clean)}]"]
+            if len(clean) < len(values) or not values:
+                report.skipped.append(f"{note.rel}:{number} {key}" + (f" ({len(values) - len(clean)} of {len(values)} values)" if clean else ""))
         elif not (key == "title" and _is_its_name(note, ", ".join(values))):
             report.skipped.append(f"{note.rel}:{number} {key}")
-    return f"---\n{chr(10).join(kept)}\n---\n" if kept else ""
+    return (f"---\n{chr(10).join(kept)}\n---\n" if kept else ""), questions
 
 
 def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportReport) -> _Plan:
     """The decisions for one note against what `live` (its current text, "" when absent) holds.
 
     A new note keeps the folder's own words nowhere but in claims tagged `[imported]`: its frontmatter is cut to the
-    structural keys (`question` is held), a title heading is left out (the registry names the note by its file name), the
+    structural keys, a title heading is left out (the registry names the note by its file name), a `question`, the
     other headings and every other line with words become claims, and a code fence's marks are dropped. A claim, or its
-    source, that reads like an order is held. The text of a note that already stands is not imported, only its claims."""
+    source, that reads like an order is held, and so is a heading or question that opens with an imperative verb. The
+    text of a note that already stands is not imported, only its claims; its other lines are listed as left out."""
     block, body = sw.split_frontmatter(note.text)
     standing = [(c.text, c.line_no) for c in folder.claims(note.rel, live) if not c.struck]
     plan = _Plan(note.rel, note.layer, "", block)
     fresh = not live.strip()        # the registry reads a new note's frontmatter, and every turn its head
     keep: list[str] = []
-    if fresh:
-        plan.block = _frontmatter(note, block, plan, report)
     default = f"export {note.rel}, {today}"
     first = block.count("\n") + 1
+    seen = {ln.strip() for ln in live.split("\n")}
+
+    def take(number: int, claim_text: str, source: str, ordered: bool = False, long: bool = False) -> None:
+        """One claim: left if it stands, held if it reads like an order (`ordered`: a heading or question's words did, `long`:
+        its raw line was too long to read, so `claim_text` is that line cut), else added."""
+        fact = _fact(claim_text)
+        if long:
+            plan.held.append((number, fact + "…", lineage_mod.IMPORTED))
+            plan.long.add(number)
+            return
+        said = lineage_mod.bare(source)
+        whole = _fact(f"{fact} — {said}")       # a held line whose source is the order is kept whole
+        same = {fact.casefold(), f"{MARK} {fact}".casefold(), whole.casefold()}
+        if any(text.casefold() in same for text, _ in standing):
+            plan.present += 1
+            return
+        label = lineage_mod.weakest([lineage_mod.of(source), lineage_mod.IMPORTED])
+        reads = instruction.shaped(claim_text)  # as written: `_fact` turns an em dash into a hyphen, which opens nothing
+        if ordered or reads or instruction.shaped(said):
+            plan.held.append((number, fact if ordered or reads else whole, label))
+            return
+        beside = [(t, n) for t, n in standing if claimtext.restates(t, fact, pct)]
+        text = f"{MARK} {fact}" if beside else fact
+        plan.adds.append((text, lineage_mod.stamp(source, label)))
+        standing.append((text, 0))
+        if beside:
+            plan.conflicts += 1
+            held, held_no = beside[0]
+            report.conflicts.append(f"{note.rel}: {MARK} {fact[:70]!r} beside "
+                                    f"{'line ' + str(held_no) + ' ' if held_no else ''}"
+                                    f"{held[:70]!r}")
+
+    if fresh:
+        plan.block, questions = _frontmatter(note, block, report)
+        for number, text, value, long in questions:
+            take(number, text, default, instruction.shaped(value, label=True), long)
     for number, line in enumerate(body.split("\n"), start=first):
         bare = line.strip()
         if folder.is_struck(bare):
             plan.skipped += 1
             continue
+        if instruction.too_long(line):          # the raw line, before the claim pattern or the whitespace collapse reads it
+            if not re.search(r"\w", bare):
+                continue                        # no words in it: nothing to carry, nothing to fear
+            if fresh or bare.startswith("- "):
+                words = bare[2:] if bare.startswith("- ") else _HEADING_MARK.sub("", bare, count=1) if _HEADING.match(bare) else bare
+                take(number, words[:instruction.MAX_LINE], default, long=True)
+            else:
+                _left_in_place(note, number, bare, seen, report, long=True)
+            continue
         found = folder.claims("", bare)
+        heading = False
         if found:
             claim_text, source = found[0].text, found[0].source
         elif bare.startswith("- ") and len(bare) > 2:
             claim_text, source = bare[2:], default
-        elif not fresh or _FENCE.match(bare):
+        elif not fresh:
+            _left_in_place(note, number, bare, seen, report)
+            continue
+        elif _FENCE.match(bare):
             continue
         elif not re.search(r"\w", bare):
             keep.append(line)                   # blank, a rule, a symbol: no words to carry
@@ -311,34 +370,31 @@ def _plan_note(note: _Note, live: str, today: str, pct: int, report: ImportRepor
                 if not _is_its_name(note, bare[2:]):
                     report.skipped.append(f"{note.rel}:{number} title")
                 continue
-            claim_text, source = _HEADING_MARK.sub("", bare, count=1), default
+            claim_text, source, heading = _HEADING_MARK.sub("", bare, count=1), default, True
         else:
             claim_text, source = _BULLET.sub("", bare, count=1), default
-        fact = _fact(claim_text)
-        said = lineage_mod.bare(source)
-        whole = _fact(f"{fact} — {said}")       # a held line whose source is the order is kept whole
-        same = {fact.casefold(), f"{MARK} {fact}".casefold(), whole.casefold()}
-        if any(text.casefold() in same for text, _ in standing):
-            plan.present += 1
-            continue
-        label = lineage_mod.weakest([lineage_mod.of(source), lineage_mod.IMPORTED])
-        if instruction.shaped(fact) or instruction.shaped(said):
-            plan.held.append((number, fact if instruction.shaped(fact) else whole, label))
-            continue
-        beside = [(t, n) for t, n in standing if claimtext.restates(t, fact, pct)]
-        text = f"{MARK} {fact}" if beside else fact
-        plan.adds.append((text, lineage_mod.stamp(source, label)))
-        standing.append((text, 0))
-        if beside:
-            plan.conflicts += 1
-            held, held_no = beside[0]
-            report.conflicts.append(f"{note.rel}: {MARK} {fact[:70]!r} beside "
-                                    f"{'line ' + str(held_no) + ' ' if held_no else ''}"
-                                    f"{held[:70]!r}")
+        take(number, claim_text, source, heading and instruction.shaped(claim_text, label=True))
     if fresh:
         plan.skeleton = "\n".join(keep).strip("\n")
         plan.skeleton = plan.skeleton + "\n" if plan.skeleton else ""
     return plan
+
+
+def _left_in_place(note: _Note, number: int, bare: str, seen: set[str], report: ImportReport, long: bool = False) -> None:
+    """List a line of words in a note that already exists: it is left out, and flagged when it reads like an order (`long`: a
+    raw line too long to read, said so)."""
+    heading = bool(_HEADING.match(bare))
+    if (not re.search(r"\w", bare) or _FENCE.match(bare) or bare in seen or bare == "## Claims"
+            or (heading and (bare == folder.MEMORY_HEADING or (bare.startswith("# ") and _is_its_name(note, bare[2:]))))):
+        return
+    words = _HEADING_MARK.sub("", bare, count=1) if heading else _BULLET.sub("", bare, count=1)
+    text = _fact(words[:instruction.MAX_LINE])
+    flag = ""
+    if long:
+        flag = f", and it is too long to check: {text[:HELD_TEXT]}"
+    elif instruction.shaped(words, label=heading):
+        flag = f", and it reads like an order: {text[:HELD_TEXT]}"
+    report.skipped.append(f"{note.rel}:{number}: text in a note that already exists{flag}")
 
 
 def _apply(conn: sqlite3.Connection, plan: _Plan, actor: str, trace_id: str,
@@ -435,6 +491,13 @@ def run(conn: sqlite3.Connection, source: Path, *, apply: bool = True,
                     f"{folder.MEMORY_FILE} already fills the {cap['head_bytes']}-byte window "
                     f"a turn reads, so the {n} new head claim(s) land past it: the prompt will "
                     f"not carry them until the head is curated down")
+    held = sum(len(plan.held) for plan in plans)
+    if held > cap["import_held"]:
+        files = sorted(((len(plan.held), plan.rel) for plan in plans if plan.held), reverse=True)
+        refusals.append(f"{held} lines read like orders; the most one import holds is {cap['import_held']}, so this folder "
+                        f"needs a look before it comes in (to raise the limit, set memory.caps.import_held in routing.json, "
+                        f"the overlay in the policy folder): "
+                        + ", ".join(f"{rel} {n}" for n, rel in files[:10]) + (f" and {len(files) - 10} more" if len(files) > 10 else ""))
     if refusals:
         raise ImportRefused(refusals)
     for plan in plans:
@@ -443,7 +506,8 @@ def run(conn: sqlite3.Connection, source: Path, *, apply: bool = True,
         row["files"] += 1
         row["added"] += len(plan.adds)
         row["held"] += len(plan.held)
-        report.held += [f"{plan.rel}:{number}: {text[:HELD_TEXT]}" for number, text, _label in plan.held]
+        report.held += [f"{plan.rel}:{number}: {_LONG if number in plan.long else ''}{text[:HELD_TEXT]}"
+                        for number, text, _label in plan.held]
         row["present"] += plan.present
         row["conflicts"] += plan.conflicts
         row["skipped"] += plan.skipped

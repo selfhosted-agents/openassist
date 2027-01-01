@@ -456,6 +456,26 @@ def test_the_switch_on_a_written_task_is_a_real_override(store: Path, monkeypatc
     assert not switched_on(), "and it must switch back off again"
 
 
+def test_a_deleted_tasks_schedule_does_not_come_back_on_a_new_task_of_the_same_name(store: Path, monkeypatch) -> None:
+    """Names come from the sentence, so typing a task again is enough to reuse one."""
+    from fastapi.testclient import TestClient
+
+    from core.api import create_app
+
+    db = store.parent / "openassist.db"
+    fresh_db(db).close()
+    monkeypatch.setenv("OPENASSIST_API_TOKEN", "deleted-token")
+    door = TestClient(create_app(db))
+    door.headers["Authorization"] = "Bearer deleted-token"
+    authored.create(**_task(every="day", at="07:00"))
+    assert door.put("/api/v1/schedule/jobs/weekly_roundup", json={"at": "03:00"}).status_code == 200
+    assert door.delete("/api/v1/schedule/tasks/weekly_roundup").status_code == 200
+
+    authored.create(**_task(every="mondays", at="09:00"))
+    job = next(j for j in load_jobs() if j.name == "weekly_roundup")
+    assert (job.every, job.on, job.at) == ("week", "mon", "09:00")
+
+
 def test_every_shipped_job_is_toggleable_and_its_cadence_editable(
         store: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Ruling 5: every scheduled job is toggleable AND its cadence editable, no silent always-on jobs."""
@@ -650,6 +670,45 @@ def test_a_one_off_dated_after_the_pinned_today_is_accepted(
     monkeypatch.setattr(authored, "now_ms", lambda: _ms("2026-10-01T00:00"))
     job = authored.create(**_task(name="pinned_once", every="once", on="2026-10-02", at="09:00"))
     assert (job.every, job.on) == ("once", "2026-10-02")
+
+
+def test_a_one_off_earlier_today_is_refused_as_the_task_is_made(store: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read as an instant in the task's own zone: 15:00 in New York has gone when it is 14:00 in Los Angeles."""
+    monkeypatch.setattr(authored, "now_ms", lambda: _ms("2026-10-21T14:00"))
+    for at, tz in (("09:00", "America/Los_Angeles"), ("14:00", "America/Los_Angeles"), ("15:00", "America/New_York")):
+        with pytest.raises(authored.TaskRefused, match="is in the past"):
+            authored.create(**_task(every="once", on="2026-10-21", at=at, tz=tz))
+    assert authored.create(**_task(every="once", on="2026-10-21", at="14:01")).at == "14:01"
+
+
+def test_a_one_off_that_has_run_still_loads_and_its_other_fields_still_change(store: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(authored, "now_ms", lambda: _ms("2026-10-21T08:00"))
+    authored.create(**_task(every="once", on="2026-10-21", at="09:00"))
+    monkeypatch.setattr(authored, "now_ms", lambda: _ms("2026-10-22T08:00"))
+    assert authored.update("weekly_roundup", task="Say it shorter.").task == "Say it shorter."
+    assert "weekly_roundup" in {j.name for j in load_jobs()}
+    with pytest.raises(authored.TaskRefused, match="is in the past"):
+        authored.update("weekly_roundup", at="10:00")
+
+
+def test_a_schedule_cannot_be_changed_to_a_one_off_that_has_gone(store: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi.testclient import TestClient
+
+    from core.api import create_app
+    from core.api.v1 import owner as owner_route
+
+    db = store.parent / "openassist.db"
+    fresh_db(db).close()
+    monkeypatch.setenv("OPENASSIST_API_TOKEN", "past-token")
+    door = TestClient(create_app(db))
+    door.headers["Authorization"] = "Bearer past-token"
+    authored.create(**_task(every="day", at="07:00"))
+    monkeypatch.setattr(owner_route, "now_ms", lambda: _ms("2026-10-21T14:00"))
+    for on, at in (("2020-01-01", "09:00"), ("2026-10-21", "09:00")):
+        refused = door.put("/api/v1/schedule/jobs/weekly_roundup", json={"every": "once", "on": on, "at": at})
+        assert refused.status_code == 400 and "is in the past" in refused.json()["detail"], refused.text
+    assert next(j for j in load_jobs() if j.name == "weekly_roundup").every == "day"
+    assert door.put("/api/v1/schedule/jobs/weekly_roundup", json={"every": "once", "on": "2026-10-21", "at": "15:00"}).status_code == 200
 
 
 def test_the_schedule_overlay_lives_on_the_policy_volume_and_a_file_on_state_is_not_read(tmp_path, monkeypatch):

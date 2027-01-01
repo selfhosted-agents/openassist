@@ -19,7 +19,7 @@ flowchart TB
     FILE --> PARK["the run parks"]
     PARK --> YOU{"only the owner decides"}
     YOU -->|Allow| GO["held call executes<br/>run resumes"]
-    YOU -->|Deny| CLOSE["the run closes<br/>the held act never runs"]
+    YOU -->|"Don't allow"| CLOSE["the run closes<br/>the held act never runs"]
     YOU -->|no answer in time| EXP["expired<br/>reads as a refusal"]
 ```
 
@@ -29,7 +29,7 @@ sheet above the composer.
 - **Allow once** runs that exact call and keeps nothing.
 - **Allow for this task** lets the same call repeat until the task ends. In a chat it ends sooner, when the answer it
   was given in ends.
-- **Deny** closes the run. The held act never runs.
+- **Don't allow** closes the run. The held act never runs.
 - **Only you clear a card:** in Chat, or `openassist approve`. A task does not inherit its parent's yes.
 - **The card cannot lie.** It carries a seal over exactly what would run; if what is shown and what would run differ,
   deciding is refused. An amendment you make is sealed too.

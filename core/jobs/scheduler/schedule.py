@@ -22,12 +22,13 @@ from core.jobs.manifest import JOB_NAMES
 from core.sandbox.contract import BoxKind
 from core.jobs.scheduler import authored as authored_mod
 from core.jobs.scheduler.job import (  # noqa: F401
-    WEEKDAYS, InvalidJob, Job, schedule_path)
+    WEEKDAYS, InvalidJob, Job, at_time, once_at, refuse_gone, schedule_path)
 from core.tools import overlay as overlay_mod
 from core.clients import hostd as hostd_client
+from core.types import now_ms
 
 __all__ = ["Job", "InvalidJob", "load_jobs", "refuse_broken_knobs", "running_jobs", "connected_slugs",
-           "connections", "schedule_path", "next_after", "previous_due", "occurrences_due", "ran_already", "born_at"]
+           "connections", "schedule_path", "next_after", "next_run", "previous_due", "occurrences_due", "ran_already", "born_at"]
 
 def _refuse_unknown_handlers(jobs: list[Job]) -> None:
     """A handler this build does not have is refused at LOAD, never at fire time.
@@ -60,7 +61,10 @@ def load_jobs(path: Path | str | None = None) -> list[Job]:
 
     # The ./data overlay, applied per job by name. `jobs` is `{"<name>": <bool>}`: a bare boolean, so the
     # shape forbids a second key. `cadence` (`{"<name>": {"every","on","at","tz"}}`) is a sibling bucket so
-    # the toggle and the cadence editor stay independent. The rest of a job is a rail reviewed in a diff.
+    # the toggle and the cadence editor stay independent. `edited` (`{"<name>": <epoch ms>}`) is when the cadence was
+    # last changed, apart from it because a cadence put back to the default is removed. The rest of a job is a rail
+    # reviewed in a diff.
+    edited: dict = {}
     if path is None:
 
         # The owner's own tasks join BEFORE the overlay: they arrive switched off and the overlay is the one
@@ -77,6 +81,9 @@ def load_jobs(path: Path | str | None = None) -> list[Job]:
                 for entry in entries
             ]
 
+        stamps = overlay.get("edited")
+        edited = stamps if isinstance(stamps, dict) else {}
+
         cadence = overlay.get("cadence") or {}
         if isinstance(cadence, dict) and cadence:
             for named, value in cadence.items():
@@ -91,6 +98,9 @@ def load_jobs(path: Path | str | None = None) -> list[Job]:
             ]
 
     jobs = [Job.from_dict(entry) for entry in entries]
+    # A change stamped later than now was made on a clock since set back: it is not read, or the task would stop until that day.
+    now = now_ms()
+    jobs = [replace(job, edited_ms=at) if type(at := edited.get(job.name)) is int and at <= now else job for job in jobs]
 
     _refuse_unknown_handlers(jobs)
     _refuse_unknown_box_kinds(jobs)
@@ -137,11 +147,9 @@ def connected_slugs() -> frozenset[str]:
     once when credentials stops answering and once when it answers again; `connections()` puts the state
     on the schedule read.
     """
-    from core.types import now_ms as _now
-
     with _CONNECTIONS_LOCK:
         read = _CONNECTIONS["read_ms"]
-        if read is not None and _now() - read < CONNECTIONS_TTL_MS:
+        if read is not None and now_ms() - read < CONNECTIONS_TTL_MS:
             return _CONNECTIONS["slugs"]
     try:
 
@@ -154,7 +162,7 @@ def connected_slugs() -> frozenset[str]:
         reason = f"{type(exc).__name__}: {exc}"
     with _CONNECTIONS_LOCK:
         was = _CONNECTIONS["state"]
-        _CONNECTIONS.update(slugs=slugs, read_ms=_now(), state=state)
+        _CONNECTIONS.update(slugs=slugs, read_ms=now_ms(), state=state)
     if state != was:
         if state == "unreachable":
             _log.warning("schedule: credentials cannot say which connectors are connected "
@@ -194,21 +202,6 @@ def _local(job: Job, moment_ms: int) -> datetime:
     return datetime.fromtimestamp(moment_ms / 1000, tz=job.zone)
 
 
-def _at_time(job: Job, day: datetime) -> datetime:
-    hour, minute = job.hour_minute
-    # `fold=0` picks the FIRST of an ambiguous wall time (fall-back), keeping "once a day" true. A
-    # nonexistent wall time (spring-forward) fires at the first instant after the gap.
-    wall = day.replace(hour=hour, minute=minute, second=0, microsecond=0, fold=0)
-    utc = timezone.utc
-    if wall.astimezone(utc).astimezone(job.zone).replace(tzinfo=None) == wall.replace(tzinfo=None):
-        return wall
-    probe = wall.replace(fold=1).astimezone(utc)    # before the gap closes
-    before = probe.astimezone(job.zone).utcoffset()
-    while probe.astimezone(job.zone).utcoffset() == before:
-        probe += timedelta(minutes=1)
-    return probe.astimezone(job.zone)
-
-
 def _matches_day(job: Job, day: datetime) -> bool:
     if job.every == "day":
         return True
@@ -217,11 +210,9 @@ def _matches_day(job: Job, day: datetime) -> bool:
     return day.weekday() == WEEKDAYS[job.on]
 
 
-def _once_at(job: Job) -> datetime:
-    """The single occurrence of a one-off, in the job's zone. `from_dict` proved `on` a real date, and a
-    one-off never scans the 8-day window: its date may sit months out."""
-    year, month, day = (int(part) for part in job.on.split("-"))
-    return _at_time(job, datetime(year, month, day, tzinfo=job.zone))
+def _since_ms(job: Job) -> int | None:
+    """When the schedule the job has now began: made, or last changed by the owner. Nothing is owed for a slot before it."""
+    return max((ms for ms in (job.created_ms, job.edited_ms) if ms is not None), default=None)
 
 
 def ran_already(job: Job, scheduled_for: int, newest_ms: int | None) -> bool:
@@ -229,8 +220,11 @@ def ran_already(job: Job, scheduled_for: int, newest_ms: int | None) -> bool:
 
     A job's zone can move (`tz: "owner"` follows Settings), and a slot in the new zone is a new instant. The
     rule: one clock run per day on the job's calendar as it stands now, and never a slot before the newest
-    one taken. A one-off is exempt. A zone change delays nothing beyond the day it happens on."""
+    one taken. A one-off is exempt. A zone change delays nothing beyond the day it happens on. An owner's edit is not a
+    zone that moved: a slot taken before it was the old schedule's, and takes nothing from the new one's day."""
     if job.every in ("once", "interval") or newest_ms is None or scheduled_for == newest_ms:
+        return False
+    if newest_ms < (_since_ms(job) or 0):
         return False
     if scheduled_for < newest_ms:
         return True
@@ -254,17 +248,17 @@ def born_at(jobs: list[Job], first_boot_ms: int | None, *, not_after: int) -> li
 def previous_due(job: Job, now_ms_value: int) -> int | None:
     """The most recent occurrence at or before `now`, as epoch ms.
 
-    One occurrence, not a list, and never one from before the job existed.
+    One occurrence, not a list, and never one from before the job existed or its schedule was last changed.
     """
+    since = _since_ms(job)
     if job.every == "interval":
         # A fixed grid from the epoch: a slot is never measured from when the last run ended, so nothing drifts.
         slot = now_ms_value - now_ms_value % job.interval_ms
-        return None if job.created_ms is not None and slot < job.created_ms else slot
+        return None if since is not None and slot < since else slot
     now = _local(job, now_ms_value)
-    born = (datetime.fromtimestamp(job.created_ms / 1000, tz=timezone.utc)
-            if job.created_ms is not None else None)
+    born = datetime.fromtimestamp(since / 1000, tz=timezone.utc) if since is not None else None
     if job.every == "once":
-        candidate = _once_at(job)
+        candidate = once_at(job)
         if candidate > now or (born is not None and candidate < born):
             return None
         return int(candidate.timestamp() * 1000)
@@ -273,7 +267,7 @@ def previous_due(job: Job, now_ms_value: int) -> int | None:
         day = now - timedelta(days=delta)
         if not _matches_day(job, day):
             continue
-        candidate = _at_time(job, day)
+        candidate = at_time(job, day)
         if candidate <= now:
             if born is not None and candidate < born:
                 # The most recent slot predates the job, and older ones more so: nothing is owed.
@@ -288,16 +282,31 @@ def next_after(job: Job, now_ms_value: int) -> int | None:
         return now_ms_value - now_ms_value % job.interval_ms + job.interval_ms
     now = _local(job, now_ms_value)
     if job.every == "once":
-        candidate = _once_at(job)
+        candidate = once_at(job)
         return int(candidate.timestamp() * 1000) if candidate > now else None
     for delta in range(0, 9):
         day = now + timedelta(days=delta)
         if not _matches_day(job, day):
             continue
-        candidate = _at_time(job, day)
+        candidate = at_time(job, day)
         if candidate > now:
             return int(candidate.timestamp() * 1000)
     return None
+
+
+#: How far `next_run` looks past slots already taken: a weekly task whose next one is taken has another inside it.
+LOOK_AHEAD_MS = 31 * 86_400_000
+
+
+def next_run(job: Job, now_ms_value: int, newest_ms: int | None) -> int | None:
+    """The next occurrence the clock will run: `next_after`, past any slot `ran_already` says is taken. `newest_ms` is
+    the newest the clock took (`jobledger.Claims.newest`). None when every slot for `LOOK_AHEAD_MS` is taken: a clock that was far ahead took one there."""
+    at = next_after(job, now_ms_value)
+    while at is not None and ran_already(job, at, newest_ms):
+        if at > now_ms_value + LOOK_AHEAD_MS:
+            return None
+        at = next_after(job, at)
+    return at
 
 
 @dataclass(frozen=True)

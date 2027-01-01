@@ -304,6 +304,45 @@ def test_approving_the_endpoint_fills_the_picker_too(client, monkeypatch,
         f"the sentence a person reads says {decided['output']!r}")
 
 
+def test_the_console_answers_while_an_approved_endpoint_lists_its_models(client, tmp_path, monkeypatch, credentials_process):
+    """The vault's proxy restarts to take a new host (`hostd.proxylist.SETTLE_S`), so the listing outwaits that, off the event loop and with no
+    write held open on the database."""
+    import asyncio
+    import contextlib
+    import sqlite3
+    import threading
+
+    import httpx
+
+    from hostd.proxylist import SETTLE_S
+
+    filed = client.post("/api/v1/providers/custom/enrol", json={"key": "sk-real", "base_url": URL}, headers=_auth()).json()
+    sha, asked, answered, waits = shown(client, filed["approval"]), threading.Event(), threading.Event(), []
+
+    def listing(slug, *, timeout):
+        waits.append(timeout)
+        asked.set()
+        return 3 if answered.wait(5) else None                            # None: the console said nothing until this gave up
+
+    monkeypatch.setattr(modelcache_mod, "refresh_models", listing)
+
+    async def tap_and_look():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=client.app), base_url="http://127.0.0.1", headers=_auth()) as door:
+            tap = asyncio.create_task(door.post(f"/api/v1/approvals/{filed['approval']}/decide", json={"content_sha256": sha, "decision": "approve"}))
+            await asyncio.to_thread(asked.wait, 5)
+            other = await door.get("/api/v1/approvals")
+            with contextlib.closing(sqlite3.connect(tmp_path / "openassist.db", timeout=0.2)) as writer:
+                writer.execute("BEGIN IMMEDIATE")
+                writer.rollback()
+            answered.set()
+            return other.status_code, (await tap).json()
+
+    status, decided = asyncio.run(tap_and_look())
+    assert status == 200 and decided["status"] == "granted"
+    assert "It lists 3 models, and they are in the pickers now." in decided["output"], "the page was held until the listing gave up"
+    assert waits[0] > SETTLE_S + 1, "the listing ends before the vault has sent it"
+
+
 def test_a_provider_that_will_not_answer_does_not_fail_the_approval(client, monkeypatch,
                                                                     credentials_process):
     """The grant is the person's decision and is already recorded."""
@@ -591,6 +630,18 @@ def test_the_models_route_names_the_docker_bridge_when_install_kept_it(client, f
     assert "Environment=OLLAMA_HOST=172.17.0.1:11434" in said and "usually" not in said and len(said) <= 600
 
 
+def test_the_test_button_says_the_proxy_is_down_and_never_that_the_provider_refused(client, fake_hostd):
+    """The model is not what failed: nothing was sent to it, so its refusal is never the line."""
+    from core.inference import proxy_refusal
+    from tests.provider_replies import refusal
+
+    fake_hostd.on("/v1/openai/ollama-local/chat/completions", refusal(502, {"detail": "ollama-local could not be reached."}, **{
+        "X-OA-Refused-By": "hostd", "X-OA-Not-Sent": "1", proxy_refusal.DOWN_HEADER: "1"}))
+    down = client.post("/api/v1/providers/ollama-local/test", json={"model": "qwen3.8"}, headers=_auth())
+    assert down.status_code == 503
+    assert down.json()["detail"] == proxy_refusal.down_says() and down.json().get("error") != "provider_refused"
+
+
 def test_the_test_message_is_not_chat_ready_when_ollama_holds_the_model_with_a_short_window(client, fake_hostd, monkeypatch):
     """Stock Ollama loads a model with 4,096 tokens: the probe answers."""
     from core.inference import daemon
@@ -828,7 +879,7 @@ def test_a_second_enrol_reads_the_waiting_card_before_saying_what_it_carries(cli
     assert same.status_code == 200, same.text
     assert same.json().get("approval") is None, "a second card was filed for one decision"
     note = same.json().get("note") or ""
-    assert "already waiting" in note, note
+    assert "Already waiting" in note, note
     assert "does not carry" not in note, 'the waiting card DOES carry the declaration, and the reply says otherwise'
 
     # AND THE OTHER DIRECTION, which is what the sentence was written for: a card filed

@@ -25,7 +25,7 @@ import { claimsChange, claimsSearch, claimsWrite, isReadCall, NO_SEARCH_RAN, NO_
 import { asksForAPage, NO_PAGE_OPENED, NoneRan, noPageLine } from "../src/surfaces/chat/NoneRan";
 import { Receipt } from "../src/surfaces/chat/Receipt";
 import { Timeline } from "../src/surfaces/chat/Timeline";
-import { priceWord, receiptOf } from "../src/surfaces/chat/receiptFacts";
+import { priceWord, ranHere, receiptOf } from "../src/surfaces/chat/receiptFacts";
 import { callsOf } from "../src/kernel/lib/calls";
 import { Steps } from "../src/surfaces/chat/Steps";
 import { TraceBlocks } from "../src/surfaces/chat/TraceBlocks";
@@ -242,6 +242,53 @@ describe("a turn that says it searched the web", () => {
   });
 });
 
+describe("a claim that is the assistant's own, about this turn", () => {
+  const read = tool("r1", "mcp__filesystem__read_text_file");
+
+  it.each([
+    ["I\u2019ve created todo.txt in your Projects folder.", NO_TOOL_RAN, ONLY_READS_RAN],
+    ["I\u2019ve searched the web for it.", NO_SEARCH_RAN, NO_SEARCH_RAN],
+    ["I've saved \"buy milk\" to `todo.txt`.", NO_TOOL_RAN, ONLY_READS_RAN],
+    ["I've created todo.txt. Let me know if I should add to it.", NO_TOOL_RAN, ONLY_READS_RAN],
+    ["I've created todo.txt with the three things below:", NO_TOOL_RAN, ONLY_READS_RAN],
+    ["Yesterday you asked for a list. I've created todo.txt.", NO_TOOL_RAN, ONLY_READS_RAN],
+  ])("is still caught: %s", (said, none, reads) => {
+    expect(noToolLine(said, [model()])).toBe(none);
+    expect(noToolLine(said, [model(), read])).toBe(reads);
+  });
+
+  it.each([
+    "The report says \"I've created a new team\".", "Ana wrote: \u201cI have moved the meeting\u201d.", "The note reads: `I have saved it`.", "> I have updated the plan\n\nThat is the note.",
+    "The page says \"I searched the web\".",
+    "Once I've created the file, I'll tell you.", "After I have saved it, open it.", "I would have created it.", "I wish I had created it.", "You asked whether I saved it; I did not.",
+    "Yesterday I created todo.txt for you.", "Last week I saved it to Projects.", "In the previous turn I created todo.txt.", "Yes, I created it earlier in this chat.", "I searched the web for that two days ago.",
+    "I've created a draft below.", "I've written a short poem for you:",
+  ])("is not read into a quotation, a hypothetical, an earlier event or a text in the answer itself: %s", (said) => {
+    expect(noToolLine(said, [model()])).toBeNull();
+    expect(noToolLine(said, [model(), read])).toBeNull();
+  });
+
+  it("is not a web search when it names the owner's own places, or when a connector's search ran and the web is not named", () => {
+    for (const said of ["I searched your Projects folder and found two files.", "I searched the directory and found 3 files."]) expect(noToolLine(said, [model(), read]), said).toBeNull();
+    const found = tool("s1", "mcp__filesystem__search_files");
+    expect(noToolLine("I searched for todo.txt and found nothing.", [model(), found])).toBeNull();
+    expect(noToolLine("I searched the web for todo.txt and found nothing.", [model(), found])).toBe(NO_SEARCH_RAN);
+    for (const name of ["tool_search", "memory_search"]) expect(noToolLine("I looked up the latest stable Python: 3.11.", [model(), tool("s2", name)]), name).toBe(NO_SEARCH_RAN);
+  });
+
+  it("is read in linear time: 20,000 hostile characters", () => {
+    const fill = (piece: string) => piece.repeat(Math.ceil(20_000 / piece.length));
+    for (const piece of ["I ", " ", "I have ", "if I ", "has been ", "`", "` ", "\"", "\" ", "\u201c", "> ", ">", "\n", "\n>", ". ", ".", "```sh\n", " /a", "I searched ", "I searched your ", "I've created a ", "would ", "a:", "a"]) {
+      for (const said of [fill(piece), `I${fill(piece)}`, `I searched your ${fill(piece)}`, `I've created${fill(piece)}below`]) {
+        const began = performance.now();
+        noToolLine(said, [model()]);
+        noToolLine(said, [model(), read]);
+        expect(performance.now() - began, JSON.stringify(piece)).toBeLessThan(250);
+      }
+    }
+  });
+});
+
 describe("a turn that made no call but printed the command as text", () => {
   const PRINTED = "Let me proceed with that.\n\n```bash\necho 'hello' > hello.txt\n```";
 
@@ -327,6 +374,46 @@ describe("a model call that recorded nothing about where it ran", () => {
 });
 
 /* ------------------------------------------------------------------------------------------------------ 3 */
+
+describe("a cloud model the prompt never left for", () => {
+  /* The closing row of a turn whose proxy was down: it names the model it meant to ask, and `sent: false` says nothing went. */
+  const down = model({ provider: "anthropic", model: "claude-haiku-4-5", local: false, status: "model_unavailable", tokens_in: 0, tokens_out: 0, timings: { sent: false } });
+
+  it("is under neither Left nor Stayed, in the receipt and in the blocks, and is not called unrecorded", () => {
+    render(<MemoryRouter><Receipt facts={receiptOf([down], null, null, false)} partial={false} /><TraceBlocks steps={[down]} /></MemoryRouter>);
+    for (const id of ["receipt-left", "receipt-stayed", "receipt-unrecorded", "trace-not-recorded"]) expect(screen.queryByTestId(id), id).toBeNull();
+    expect(screen.getByTestId("trace-blocks").textContent).toContain("No call is recorded as leaving this machine.");
+  });
+
+  it("is a row in no colour, and the collapsed line does not say it left", () => {
+    expect(traceRows([down], "normal").rows.map((row) => row.where)).toEqual([null]);
+    const { container } = render(<MemoryRouter><Timeline steps={[down]} traceId="t1" model="claude-haiku-4-5" /></MemoryRouter>);
+    expect(container.textContent).not.toMatch(/stayed on this machine|left this machine/);
+    expect(ranHere([down])).toBeUndefined();
+    expect(ranHere([model({ local: true }), down])).toBe(true);
+  });
+
+  it("still says Left for a call that went, beside one that did not", () => {
+    expect(receiptOf([model({ provider: "anthropic", local: false }), down], null, null, false).endpoints).toEqual([{ slug: "anthropic", left: true }]);
+  });
+
+  it("is left out of a background task's reach too", () => {
+    const spawn = tool("s1", "spawn", { unfinished: 0, reach: [down] });
+    expect(receiptOf([spawn], null, null, false).endpoints).toEqual([]);
+  });
+});
+
+describe("a connector under Stayed", () => {
+  it("is named by its title, not its slug", async () => {
+    const was = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation((path: string) => (path === "/plugins" ? Promise.resolve([{ name: "apple-notes", title: "Apple Notes" }]) : was(path)));
+    const rows = [tool("t1", "mcp__apple-notes__list", { hosts: [] })];
+    render(<MemoryRouter><Receipt facts={receiptOf(rows, null, null, false)} partial={false} /><TraceBlocks steps={rows} /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId("receipt-stayed").textContent).toBe("Stayed on this machine: Apple Notes"));
+    expect(screen.getByTestId("trace-blocks").textContent).toContain("Apple Notes");
+    expect(document.body.textContent).not.toContain("apple-notes");
+  });
+});
 
 describe("the blocks under a trace agree with the trace", () => {
   const recall = model({ local: true, overhead: true, purpose: "recall", says: "looking through your notes", span_id: "m0", seq: 1 });

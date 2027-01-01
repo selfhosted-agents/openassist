@@ -26,6 +26,7 @@ from core import runtime
 from core.config import routing as dial_mod
 from core.cost.metering import estimate_cost
 from core.security import hoststore, vault
+from core.util import jsonstate
 
 __all__ = [
     "NotAdmitted",
@@ -109,8 +110,11 @@ def catalog() -> tuple[dict, ...]:
     """The provider rows, read per call: the catalog is data a person edits."""
     path = catalog_path()
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        held = jsonstate.raw(path)               # a `stat` unless the file moved: this runs on every call a provider is asked
+        if held is None:
+            raise FileNotFoundError(2, "No such file or directory", str(path))
+        data = json.loads(held.decode("utf-8"))
+    except (OSError, ValueError) as exc:
         # A catalog that will not parse admits nothing; a built-in fallback would let a typo change
         # which endpoints this product talks to.
         raise NotAdmitted(
@@ -630,7 +634,7 @@ def needs_a_key(slug: str, base_url: str | None = None) -> bool:
 
 
 def _enrolled(slug: str) -> bool:
-    """Whether a key is held for this provider. Presence, never the value.
+    """Whether a key is held for this provider. Presence, never the value. Raises `NotAdmitted` for a store that cannot be read.
 
     `status()`, never `get()`: `status` is pinned to a metadata allowlist (`tests/security/test_vault.py`),
     and `tests/security/test_admission.py` asserts this module never calls `get`.
@@ -638,7 +642,8 @@ def _enrolled(slug: str) -> bool:
     try:
         store = vault.LocalEncryptedStore(who="core", because="admission:key-presence")
         return bool(store.status(PROVIDER_MOUNT, slug).get("present"))
-    except vault.VaultError:
-        # An unreadable store is not an enrolled provider. Refusing on an indeterminate
-        # answer is the same clause as the budget one above.
-        return False
+    except vault.VaultError as exc:
+        # Refusing on an indeterminate answer is the same clause as the budget one above, and it is not said as
+        # a missing key: the owner would be sent to enrol one that is there.
+        raise NotAdmitted(
+            f"whether a key is held for {slug!r} could not be read ({exc}), so this call is refused.") from None

@@ -1,5 +1,7 @@
 /* The chip by the composer that says why a chat is private: the sentinel's own words for what it read since Start clean (`GET /sessions/{id}/private`), the reason in its
  * tooltip, and Start clean one tap away. Nothing is drawn for a chat that read nothing private, or when the sentinel could not be asked. */
+import { readFileSync } from "node:fs";
+
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,7 +13,7 @@ vi.mock("../src/kernel/lib/stream", async (real) => {
   return { ...actual, useRevision: (kind: string) => (kind === "approvals" ? mocks.approvals.revision : actual.useRevision(kind)) };
 });
 
-import { PRIVATE_WHY, PrivateChip } from "../src/surfaces/chat/PrivateChip";
+import { PrivateChip } from "../src/surfaces/chat/PrivateChip";
 
 let reads: unknown[];
 beforeEach(() => {
@@ -42,12 +44,51 @@ describe("the private chip", () => {
     reads = [["your notes or mail"]];
     render(<PrivateChip session="s1" />);
     const why = await screen.findByTestId("private-why");
-    expect(why.textContent).toBe(PRIVATE_WHY);
-    expect(why.textContent).toMatch(/read something from outside/);
+    expect(why.textContent).toMatch(/^It read your notes or mail, so /);
+    expect(why.textContent, "the owner's own notes are not from outside").not.toMatch(/outside/);
     expect(why.textContent).toMatch(/asks before it writes or sends/);
     expect(why.textContent).toMatch(/Start clean drops that/);
     expect(why.getAttribute("title"), "the reason is not left to a tooltip").toBeNull();
     expect(why.closest("[data-testid=private-chip]")).toBeNull();
+  });
+
+  it("names everything it read in that line, in the sentinel's words", async () => {
+    reads = [["your notes or mail", "a shell's output", "the github connector"]];
+    render(<PrivateChip session="s1" />);
+    expect((await screen.findByTestId("private-why")).textContent).toMatch(/^It read your notes or mail, a shell's output and the github connector, so /);
+  });
+
+  it("says in plain words that a search found the owner's notes, alone or beside another read", async () => {
+    const recalled = "your notes a search found for it";
+    expect(readFileSync("../gateway/internal/policy/taint_session.go", "utf8"), "the sentinel still says it so").toContain(`out = append(out, "${recalled}")`);
+    reads = [[recalled]];
+    const view = render(<PrivateChip session="s1" />);
+    expect((await screen.findByTestId("private-why")).textContent).toMatch(/^It read notes of yours that a search found, so it asks /);
+    expect(screen.getByTestId("private-chip").getAttribute("title")).toMatch(/^Private: this chat read notes of yours that a search found\. /);
+    view.unmount();
+    reads = [[recalled, "a shell's output"]];
+    render(<PrivateChip session="s1" />);
+    expect((await screen.findByTestId("private-why")).textContent).toMatch(/^It read notes of yours that a search found and a shell's output, so /);
+  });
+
+  it("offers Start clean in words that hold for a chat that read only the owner's notes", async () => {
+    reads = [["your notes or mail"]];
+    render(<PrivateChip session="s1" />);
+    const tip = (await screen.findByRole("button", { name: "Start clean" })).getAttribute("title");
+    expect(tip).toMatch(/^Drops what this chat has read, /);
+    expect(tip).not.toMatch(/outside|pages/);
+  });
+
+  it("says it cannot tell what was read when the record of it is lost, and never that Start clean would drop that", async () => {
+    reads = [["the taint ledger could not be trusted"]];
+    render(<PrivateChip session="s1" />);
+    const why = (await screen.findByTestId("private-why")).textContent;
+    const tip = screen.getByTestId("private-chip").getAttribute("title");
+    for (const said of [why, tip]) {
+      expect(said).toMatch(/record of what this chat read could not be trusted/);
+      expect(said).toMatch(/until the gateway restarts/);
+      expect(said).not.toMatch(/taint ledger|Start clean/);
+    }
   });
 
   it("is read again when the approvals revision moves, so a Start clean from elsewhere clears it", async () => {

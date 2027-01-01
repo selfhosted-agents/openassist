@@ -10,6 +10,7 @@ import pytest
 from core.views.surfaces import activity as activity
 from core.views.surfaces.activity import feed as activity_feed
 from core.agent.loop import reap as reap_mod
+from core.jobs.scheduler import authored
 from core.proposals import proposals as proposals_mod
 from core.types import now_ms
 
@@ -1012,3 +1013,19 @@ def test_a_pending_proposal_row_leads_to_where_it_is_decided(db):
     assert item["state"] == "proposed"
     assert item["href"] == "/today#new-skills"
     assert item["next"]["href"] == "/today#new-skills"
+
+
+def test_the_counts_frame_says_how_many_tasks_the_owner_has_and_nothing_when_it_cannot_tell(db, tmp_path, monkeypatch):
+    """The rail hides Tasks from an owner with none, so a store that cannot be read must not be counted as none; a shipped job is not the owner's."""
+    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
+    store = authored.path()
+    assert activity.counts(db)["tasks"] == 0, "no store yet is no task, whatever jobs ship"
+    store.parent.mkdir(parents=True, exist_ok=True)
+    store.write_text(json.dumps({"tasks": [{"name": "weekly_roundup", "task": "sum up my week"}]}), encoding="utf-8")
+    counts = activity.counts(db)
+    assert counts["tasks"] == 1
+    assert counts["needs_you"] == counts["busy"] == 0, "a task the owner has is neither a question nor work in flight"
+    for broken in ("{not json", '{"tasks": 3}', "7"):
+        store.write_text(broken, encoding="utf-8")
+        counts = activity.counts(db)
+        assert "tasks" not in counts and "approvals" in counts, "the key is left out and the frame stands"

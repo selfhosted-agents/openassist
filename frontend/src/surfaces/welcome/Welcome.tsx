@@ -26,6 +26,8 @@ import { forgetStep, keepHere, keptHere, keptStep, keepStep, nextChain, setHereA
 import { modelWords, passwordRefusal, plainError, suggestModel, type Plain, type Trying } from "./Trial";
 
 const STEPS = 5;
+/** The single next step after Connect, while the address waits on its card: kept as long as the card waits, a reload included. */
+const ADDRESS_WAITS = "Next, read the card below and allow this address: nothing reaches it until you do, and then its models are listed here.";
 const CHECKED = "checked:";
 /** Until the owner picks one, nothing is: Start empty brings no spaces and suggests no plugins. */
 const EMPTY = "custom";
@@ -71,7 +73,7 @@ export default function Welcome() {
   const [got, setGot] = useState<Started>({ started: [], spaces: [], failed: [] });
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
-  /* A sentence that is news and not a failure (an address waiting on its card), drawn as a status, not in the red of an error. */
+  /* An address this press put on its card (`ADDRESS_WAITS`, and what the vault's proxy said if it was not told): news and not a failure, so it is never in the red of an error. */
   const [note, setNote] = useState<string | null>(null);
   /* The chat models these steps set this visit: a model tested later replaces them rather than leaving them behind as a fallback. */
   const [setHere, setSetHere] = useState<string[]>(keptHere);
@@ -110,7 +112,8 @@ export default function Welcome() {
   const chain = Array.isArray(chainRow?.value) ? (chainRow.value as unknown[]).map(String) : [];
   const chosen = rows.find((p) => p.slug === provider);
   /* THE PICKED PROVIDER'S ADDRESS WAITS ON ITS CARD, drawn in the step: nothing more to press until it is approved, and the step can go on without it. */
-  const cards = (Array.isArray(pending.data) ? pending.data : []).filter((card) => isHostCard(card) && chosen && slugOf(card) === chosen.slug);
+  const hostCards = (Array.isArray(pending.data) ? pending.data : []).filter(isHostCard);
+  const cards = hostCards.filter((card) => chosen && slugOf(card) === chosen.slug);
   const waiting = cards.length > 0;
   /* Once, when the settings are first read: the chain as it then stands. */
   useEffect(() => { if (before.current === null && settings.data) before.current = chain; }, [settings.data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -173,12 +176,21 @@ export default function Welcome() {
     setModel("");
     setTrying({ at: "idle" });
     setUrl("");
-    waitedOn.current = null;
+    waitedOn.current = hostCards.some((card) => slugOf(card) === slug) ? slug : null;
     const p = rows.find((r) => r.slug === slug);
     /* THE TICK STARTS AS THE OWNER LAST APPROVED IT, as Models' sheet does: an address granted as billing is not shown as free, and one never granted starts unticked. */
     setFree(Boolean(p?.granted?.free));
     if (p?.state === "ready") void listModels(p);
   };
+  /* A RELOAD WHILE AN ADDRESS WAITS comes back to its card: with nothing picked yet, the provider whose card waits is picked, once. */
+  const broughtBack = useRef(false);
+  useEffect(() => {
+    if (broughtBack.current || step !== 2 || !pending.data || !providers.data) return;
+    broughtBack.current = true;
+    const held = provider ? undefined : rows.find((p) => hostCards.some((card) => slugOf(card) === p.slug));
+    if (held) pickProvider(held.slug);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, pending.data, providers.data]);
   /* Something typed is something to enrol: a key, or a custom endpoint's address that is not the one it has, or the free tick moved off what its address was approved with (the address in
      force goes with it, through a card). Nothing typed on a provider that is not ready says what it waits for. */
   const enrol = () => {
@@ -191,7 +203,7 @@ export default function Welcome() {
       if (chosen.state === "ready") return listModels(chosen);
       return Promise.reject(new Error(chosen.needs_key ? "Paste the API key first, or choose another." : "Type the endpoint's address first, or choose another."));
     }
-    return api<{ approval?: unknown; note?: string }>(`/providers/${encodeURIComponent(chosen.slug)}/enrol`, { method: "POST", body })
+    return api<{ approval?: unknown; note?: string; proxy?: string }>(`/providers/${encodeURIComponent(chosen.slug)}/enrol`, { method: "POST", body })
       .then(async (r) => {
         setKey("");
         setUrl("");
@@ -203,8 +215,8 @@ export default function Welcome() {
           setIds(null);
           waitedOn.current = chosen.slug;
           pending.reload();
-          const said = (r.note ?? "the new address waits for your OK in Approvals").replace(/^./, (c) => c.toUpperCase());
-          setNote(`${said}. Its card is below: approve it there, and its models are listed here.`);
+          /* A card that was waiting already may not carry what was just asked (the free tick): the server says what it does carry. */
+          setNote(r.approval ? [ADDRESS_WAITS, r.proxy].filter(Boolean).join(" ") : r.note ?? ADDRESS_WAITS);
           return;
         }
         await listModels(chosen);
@@ -271,9 +283,9 @@ export default function Welcome() {
         {step === 1 ? <Chatty row={row} save={save} /> : null}
         {step === 2 ? (
           <Model rows={rows} picked={provider} pick={pickProvider} failed={failed} key_={key} setKey={setKey} url={url} setUrl={setUrl} chain={chain}
-            free={free} setFree={setFree} cards={cards} onDecided={(_verb, answered) => {
+            free={free} setFree={setFree} cards={cards} waits={note ?? (waiting ? ADDRESS_WAITS : null)} onDecided={(_verb, answered) => {
               /* THE CARD IS DECIDED WHEN THE SERVER SAYS SO, not when the tap's POST starts: reading the providers before then finds the address still unapproved. A POST that failed decided nothing, and the card says so. */
-              answered.then(() => { pending.reload(); providers.reload(); }, () => undefined);
+              answered.then(() => { setNote(null); pending.reload(); providers.reload(); }, () => undefined);
             }} ceiling={Number.isFinite(ceiling) ? ceiling : CEILING_DEFAULT}
             ids={ids} listing={listing} model={model} setModel={(id) => { setModel(id); setTrying({ at: "idle" }); }} trying={trying}
             skip={chosen && !answered && !later ? () => { setSaid(null); setNote(null); setStep(3); } : undefined} />
@@ -284,12 +296,12 @@ export default function Welcome() {
         ) : null}
         {step === 4 ? <Ready name={account.data?.username ?? ""} got={got} connected={connected} leave={leave} model={chain[0] ? modelWords(chain[0], rows) : ""} busy={busy}
           mode={String(settings.data?.settings.find((s) => s.key === "chat.mode")?.value ?? "accept_edits")} local={Boolean(chain[0] && rows.find((p) => p.slug === chain[0]!.slice(0, chain[0]!.indexOf("/")))?.on_machine)} /> : null}
-        <div className="text-center"><Said text={said} bad /><Said text={note} plain /></div>
+        <div className="text-center"><Said text={said} bad /></div>
         {step === 0 && zone ? <p data-testid="zone-line" className="m-0 mt-4 text-center text-body text-fg-dimmer">{`Times follow ${zone}, this browser's time zone. Change it in Settings › You.`}</p> : null}
         {/* THE STEP'S BUTTON STAYS IN VIEW AT EVERY WIDTH: the providers, a listed model and its test line push it below the fold of a phone and of a
             768px-high desktop alike, so the row sticks to the bottom (`e2e/first-run.spec.ts` measures it at 1366x768). */}
         <div data-testid="steps-foot" className="sticky bottom-0 z-10 -mx-4 mt-8 flex flex-wrap items-center justify-between gap-3 bg-bg px-4 py-3">
-          {step ? <Button ghost disabled={busy} title="working" onClick={() => { setSaid(null); setNote(null); setFailed(null); setStep(step - 1); }}>Back</Button> : <Button ghost disabled={busy} title="working" onClick={() => leave()}>Skip</Button>}
+          {step ? <Button ghost disabled={busy} title={busy ? "working" : undefined} onClick={() => { setSaid(null); setNote(null); setFailed(null); setStep(step - 1); }}>Back</Button> : <Button ghost disabled={busy} title={busy ? "working" : undefined} onClick={() => leave()}>Skip</Button>}
           <div aria-hidden="true" className="flex gap-1.5">
             {Array.from({ length: STEPS }, (_, i) => <i key={i} className={`block h-[0.4375rem] rounded-pill transition-[width,background-color] ${i === step ? "w-5 bg-brand" : "w-[0.4375rem] bg-line-hi"}`} />)}
           </div>

@@ -1,11 +1,11 @@
-"""The approval queue, its history, its per-class fatigue telemetry, and both
-`approvals_store.decide` routes: a subject of its own, apart from `owner.py`. Importing this module
+"""The approval queue, its history, and both `approvals_store.decide` routes: a subject of its own, apart from `owner.py`. Importing this module
 from `core/api/v1/__init__.py` is what registers its routes on the shared `router`/`guarded` (see
 that file's header).
 """
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import contextlib
 import functools
@@ -317,21 +317,26 @@ def _grant_the_endpoint(row, *, conn, db_path, approval_id: int, decided_by: str
                 "output": f"Approved, and recording the endpoint failed: {exc}. "
                           f"Nothing was granted; enrol it again to retry."}
     refusal_mod.clear(conn, slug, forget_answers=True)    # a new host is a new answer to the key
-    # AND THE PICKER FILLS ON THE TAP, because an endpoint still waiting for this card refuses to
-    # say what it serves, which is the point of the card. **THE DOOR IS HELD FOR IT**:
-    # `decide_approval` is async and calls this arm inline, so these seconds are ones in which this
-    # process answers nothing, streams included. Bounded deliberately, and kept because a tap is a
-    # deliberate act with a person waiting on its sentence.
-    cached = modelcache_mod.refresh_models(slug, timeout=2.0)
-    listed = "" if not cached else (
-        " It lists 1 model and it is in the pickers now." if cached == 1
-        else f" It lists {cached} models, and they are in the pickers now.")
     costs = (" You declared it free of charge, so nothing is counted against the monthly "
              "budget for it." if free else "")
     return {"status": "granted",
-            "output": (f"{slug} answers at {granted['base_url']} now.{costs}{listed} "
+            "output": (f"{slug} answers at {granted['base_url']} now.{costs} "
                        f"`openassist providers test {slug} --model <name>` makes one real call; "
                        f"`openassist providers forget {slug}` undoes this and asks nobody.")}
+
+
+#: How long the tap waits for the endpoint's model list: the vault's proxy restarts to take the new host before the question is sent
+#: (`hostd.proxylist.SETTLE_S`), and the page gives the whole answer 20 seconds.
+_LISTING_PATIENCE_S = 8.0
+
+
+async def _what_it_lists(slug: str) -> str:
+    """THE PICKER FILLS ON THE TAP, because an endpoint still waiting for its card refuses to say what it serves, which is the point of
+    the card. In a thread: `decide_approval` runs on the event loop, and a wait there is one in which this process answers nothing."""
+    cached = await asyncio.to_thread(modelcache_mod.refresh_models, slug, timeout=_LISTING_PATIENCE_S)
+    if not cached:
+        return ""
+    return " It lists 1 model and it is in the pickers now." if cached == 1 else f" It lists {cached} models, and they are in the pickers now."
 
 
 #: Said when a card's row cannot be read the one way its card was drawn from.
@@ -580,8 +585,6 @@ async def decide_approval(request: Request, approval_id: int,
             # Denial closes the run it paused — every kind of pause, not only the cloud
             # ask. The rule lives in `core.security.approvals` because there are two ways to
             # say no and a rule enforced on one of them is a rule with a hole in it.
-            # (A denied MODEL:delete needs nothing more: the card was the only thing
-            # that existed, and the model it named is exactly as installed as before.)
             closed = (approvals_store.close_denied_run(c, approval_id, reason=reason)
                      if decision == "denied" else None)
             # A DECLINED TASK:run has parked occurrences too, and they are the same rows the
@@ -623,6 +626,8 @@ async def decide_approval(request: Request, approval_id: int,
                                              **({"postures": postures} if executed is accept_the_install else {}))
             done = executed(row, conn=c, db_path=request.app.state.openassist_db,
                             approval_id=approval_id, decided_by=decided_by)
+            if executed is _grant_the_endpoint and done["status"] == "granted":
+                done["output"] += await _what_it_lists(approvals_store.executor_inputs(c, row)["slug"])
             return {"id": approval_id, "decision": decision, "resumed": False, **done,
                     **_decided_fields(c, approval_id)}
 

@@ -177,24 +177,11 @@ def test_expire_stale_closes_a_mixed_batch_correctly(conn):
 
 def test_expiring_uses_decide_neither_via_nor_by(conn):
     """`decide()` is the function that means "a human just tapped" — `by` is required and non-blank, `via` is restricted to `{'single', 'bulk'}`."""
-    from core.security import approval_telemetry as telem_mod
-
-    # One approval a human actually decided — same (rule, tool, ns) as the moot ones
-    # below, `_approval`'s fixed shape, so a leak puts them in the SAME telemetry class.
-    old = now_ms() - 3 * DAY
-    _run(conn, "decided-by-human", "ok", ended_ts=old)
-    human_id = _approval(conn, "decided-by-human", requested_at=old)
-    assert approvals_mod.decide(conn, human_id, "approved", by="owner", via="single")
-
-    # Three moot rows ten days back: the gap to the live rows is what makes the
-    # `approval_median_min` assertion below a guard rather than a coin flip.
     ancient = now_ms() - 10 * DAY
     for i in range(3):
         trace = f"moot-{i}"
         _run(conn, trace, "ok", ended_ts=ancient)
         _approval(conn, trace, requested_at=ancient)
-
-    before_telem = telem_mod.telemetry_classes(conn)
 
     closed = approvals_mod.expire_stale(conn)
     assert len(closed) == 3, "the three moot rows, and only those, close"
@@ -203,10 +190,6 @@ def test_expiring_uses_decide_neither_via_nor_by(conn):
                        (closed[0],)).fetchone()
     assert row["decided_via"] not in ("single", "bulk")
     assert row["decided_via"] == "expired"
-
-    after_telem = telem_mod.telemetry_classes(conn)
-
-    assert after_telem == before_telem, "expire_stale must be invisible to the fatigue telemetry end to end"
 
 
 def test_the_door_sweeps_at_boot(conn, monkeypatch):

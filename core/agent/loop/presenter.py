@@ -19,6 +19,14 @@ __all__ = ["Presented", "Chapter", "compose_run", "did_lines", "did_by_trace"]
 
 #: What the memory door writes in a digest row's namespace when the question was searched and nothing matched (`core.memory.door.NO_MATCH_ROW`; a test holds the two together).
 _NO_MATCH_ROW = "no-match"
+#: The tool of the row an owner's "forget …" leaves (`core.memory.door.FORGET_TOOL`, held together by the same test).
+_FORGET_TOOL = "forget"
+#: What the receipt says of one, by the word its row's outcome opens with and the count after it. The lines it struck are quoted by the chat, with their Undo.
+_REFUSED = "{lines} matched but could not be struck: the note changed meanwhile, or could not be written."
+_FORGOT = {_NO_MATCH_ROW: "Nothing matched; nothing was forgotten.", "already": "Already forgotten before this message; nothing more was struck.",
+           "left": "Forgotten earlier in this chat; {lines} with some of those words left alone. Name what it says to forget it.",
+           "unread": "Memory could not be read, so nothing was forgotten.", "too-long": "Nothing was forgotten: a forget can name at most {n} words.",
+           "struck": _REFUSED, "unstruck": _REFUSED}
 #: A run that ended without an answer: it says "sent ..." only when a call that left is on record (`stayed.LEFT`). A turn the vault refused before the
 #: request was built, or whose connection never opened, sent nothing, whatever its context held.
 _NO_ANSWER = ("error", "refused", "failed")
@@ -115,7 +123,21 @@ def did_by_trace(conn, traces: list[str]) -> dict[str, list[str]]:
             lines[searched] += ", nothing matched"
         else:
             lines.insert(1 if lines and lines[0].startswith("sent ") else 0, f"{DID['memory_search']}, nothing matched")
+    for trace, outcome in _forgets(conn, traces).items():
+        word, _, n = outcome.partition(" ")
+        if n != "0" and word in _FORGOT:
+            out.setdefault(trace, []).append(_FORGOT[word].format(n=n, lines="1 line" if n == "1" else f"{n} lines"))
     return out
+
+
+def _forgets(conn, traces: list[str]) -> dict[str, str]:
+    """What each run's own "forget …" came to, from the memory log, for the runs whose owner asked for one."""
+    marks = ",".join("?" * len(traces))
+    try:
+        return {run: namespace for run, namespace in conn.execute(
+            f"SELECT run, namespace FROM memory_access WHERE run IN ({marks}) AND tool = ?", (*traces, _FORGET_TOOL))}
+    except sqlite3.Error:
+        return {}
 
 
 def _left(conn, traces: list[str]) -> set[str]:
@@ -131,15 +153,17 @@ def _left(conn, traces: list[str]) -> set[str]:
 def _searched_for_nothing(conn, traces: list[str]) -> set[str]:
     """The runs that searched memory and were handed no note by any search, from the memory door's own log: the digest's row says its
     question matched nothing (`_NO_MATCH_ROW`), and a search the model made is empty only when the door marked it so (an answer holding no note at all).
-    A search that failed said nothing, so it never reads as "nothing matched"."""
+    A search that failed said nothing, so it never reads as "nothing matched". Nor does a "forget …": its turn searches after the strike, so finding
+    nothing is the forget's doing, and the forget has its own line."""
     marks = ",".join("?" * len(traces))
     try:
-        rows = conn.execute(f"SELECT run, kind, namespace, paths, bytes FROM memory_access WHERE run IN ({marks}) AND kind IN ('digest', 'search')",
-                            traces).fetchall()
+        rows = conn.execute(f"SELECT run, kind, namespace, paths, bytes FROM memory_access WHERE run IN ({marks}) AND kind IN ('digest', 'search') AND tool != ?",
+                            (*traces, _FORGET_TOOL)).fetchall()
     except sqlite3.Error:
         return set()
     searched: set[str] = set()
     unclear: set[str] = set()
+    forgot = _forgets(conn, traces)
     for run, kind, namespace, paths, size in rows:
         if kind == "digest":
             if namespace == _NO_MATCH_ROW:
@@ -148,7 +172,7 @@ def _searched_for_nothing(conn, traces: list[str]) -> set[str]:
             searched.add(run)
             if namespace != _NO_MATCH_ROW or paths or not size:
                 unclear.add(run)                              # only the door's own mark says a search found nothing
-    return searched - unclear
+    return searched - unclear - set(forgot)
 
 
 def _did_model(row: Any) -> str:

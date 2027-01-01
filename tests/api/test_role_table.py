@@ -95,3 +95,24 @@ def test_a_roles_thinking_round_trips_through_the_settings_write(api, tmp_path):
     assert api.put("/api/v1/settings", json={"values": {"models.effort.chat": "auto"}}).status_code == 200
     assert "effort" not in json.loads((tmp_path / "routing-overlay.json").read_text())["models"]
     assert api.put("/api/v1/settings", json={"values": {"models.effort.chat": "max"}}).status_code == 400
+
+
+def test_with_nothing_set_no_row_shows_a_rule_name(tmp_path, monkeypatch):
+    """A fresh install: no chat chain and no model on this machine. The setting is one of the words the page knows, never the resolver's own rule."""
+    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("OPENASSIST_ROUTING_OVERLAY", str(tmp_path / "routing-overlay.json"))
+    monkeypatch.delenv("OPENASSIST_REVIEWER_MODEL", raising=False)
+    fresh_db(tmp_path / "openassist.db").close()
+    rows = _table(TestClient(create_app(tmp_path / "openassist.db")))
+    assert {role: row["setting"] for role, row in rows.items()} == {
+        "chat": "none", "reader": "auto", "reviewer": "auto", "summariser": "auto", "background": "auto", "utility": "auto"}
+
+
+def test_a_page_reader_the_owner_pinned_is_set_even_when_it_cannot_answer(tmp_path, monkeypatch):
+    overlay = tmp_path / "routing-overlay.json"
+    overlay.write_text(json.dumps({"models": {"reader_class": "local"}}))
+    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("OPENASSIST_ROUTING_OVERLAY", str(overlay))
+    fresh_db(tmp_path / "openassist.db").close()
+    reader = _table(TestClient(create_app(tmp_path / "openassist.db")))["reader"]
+    assert reader["answers"] == [] and reader["setting"] == "set"

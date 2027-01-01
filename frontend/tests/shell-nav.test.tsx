@@ -28,7 +28,7 @@ const world = (path: string): unknown => (path === "/approvals" ? [{ id: 1 }, { 
 vi.mock("../src/kernel/lib/api", async (real) => ({ ...(await real<object>()), api: (await import("./kit")).mocks.api }));
 vi.mock("../src/kernel/lib/stream", async (real) => ({
   ...(await real<Record<string, unknown>>()),
-  useStream: () => ({ counts: { approvals: 3 }, identity: null, revisions: {} }),
+  useStream: () => ({ counts: { approvals: 3, tasks: 1 }, identity: null, revisions: {}, link: { state: "live" } }),
 }));
 
 beforeEach(() => { mocks.api.mockReset(); mocks.api.mockImplementation((path: string) => Promise.resolve(world(path))); });
@@ -50,8 +50,8 @@ describe("the rail", () => {
     expect(lit(rail())).toEqual([]);
   });
 
-  it("draws the seven doors, Today first, Memory after Chat, then Advanced pinned at the foot, and no Approvals, Models or Vault door: a waiting card is one step from Today", () => {
-    at("/today", <Rail views={VIEWS} />);
+  it("draws all seven doors for an owner with a task and a space, Today first, Memory after Chat, then Advanced pinned at the foot, and no Approvals, Models or Vault door: a waiting card is one step from Today", () => {
+    at("/today", <Rail views={VIEWS} spaces={SPACES} />);
     const rail = screen.getByRole("navigation", { name: "mission control views" });
     const links = within(rail).getAllByRole("link");
     const names = links.map((a) => a.getAttribute("href"));

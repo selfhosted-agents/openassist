@@ -25,9 +25,9 @@ with the reason, never with another model's answer.
 
 ## remember and forget
 
-Start a message with **Remember this:** and it is kept in today's note before the answer is written; start one with
-**Forget** and the claims that say it are struck through. The answer says what was done. A new conversation reads
-`MEMORY.md` and the lines that match its question ([memory](memory.md)).
+Start a message with **Remember this:** and it is in today's note before the answer is written; start one with
+**Forget** and the claims saying it are struck through. The line under the answer quotes them, with **Undo**. A new
+conversation reads `MEMORY.md` and the lines matching its question ([memory](memory.md)).
 
 ## reading a turn
 
@@ -49,7 +49,7 @@ Under each answer is a short trace, one line per thing that happened:
 ## when a turn pauses
 
 A **Paused:** line in the thread, where the pause happened, shows the actual command, never the tool's name. The card
-(Allow once, Allow for this task, Deny) opens in a sheet above the composer, and the run resumes from where it
+(Allow once, Don't allow, often more) opens in a sheet above the composer, and the run resumes from where it
 stopped once you decide. A waiting turn is not stuck. What a card seals, when it expires and how to ask more or less:
 [Approvals and tool settings](approvals.md).
 

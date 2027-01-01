@@ -3,6 +3,7 @@ is the one place to ask, and the answer is cached only briefly."""
 
 from __future__ import annotations
 
+from core import runtime
 from core.clients import hostd as hostd_client
 from core.types import now_ms
 
@@ -11,6 +12,12 @@ _ENROLLED_TTL_MS = 30_000
 #: How long a custodian that could not answer is left alone; shorter, because that is a fault, not a fact.
 _UNREACHABLE_TTL_MS = 5_000
 _enrolled_seen: dict[str, tuple[int, bool | None, str]] = {}
+
+
+def no_store_here() -> bool:
+    """Whether this process has no vault of its own to ask when the custodian does not answer: its local store is empty, and reading
+    it would say of every key that it is not there."""
+    return runtime.in_container() or bool(runtime.service_role())
 
 
 def _enrolled_through_credentials(slug: str) -> tuple[bool | None, str]:

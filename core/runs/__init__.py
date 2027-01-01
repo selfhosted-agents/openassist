@@ -6,7 +6,7 @@ sink; `markup` what a model wrote that is not its answer; `states` the run-state
 tool's credential or folder failure; `inflight`/`replay_rows`/`subagent_rows` row shapes for reads and
 surfaces; `toolrefused` the plain reason a refused tool call carries; `offered` the plugin
 tools a turn was offered; `refusal` why a turn was refused; `kept` a failed turn's words; `spacepin` a vouched
-run's space. Starting a run and the bus are `core.agent.loop`'s.
+run's space; `replycheck` the figures of a finished reply. Starting a run and the bus are `core.agent.loop`'s.
 """
 
-__all__ = ["cancel", "capped", "inbox", "inflight", "kept", "markup", "notices", "offered", "record", "refusal", "replay_rows", "spacepin", "states", "stopfacts", "stopwatch", "subagent_rows", "toolrefused"]
+__all__ = ["cancel", "capped", "inbox", "inflight", "kept", "markup", "notices", "offered", "record", "refusal", "replay_rows", "replycheck", "spacepin", "states", "stopfacts", "stopwatch", "subagent_rows", "toolrefused"]

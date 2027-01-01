@@ -16,7 +16,6 @@ The value is `oa_live_` and 32 random bytes, url-safe. Its last four characters 
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import hmac
 import json
 import secrets
@@ -25,9 +24,8 @@ from pathlib import Path
 from typing import Any
 
 from core import datadir
-from core.tools import overlay
 from core.types import now_ms
-from core.util import shape
+from core.util import jsonstate
 from core.util.fingerprint import sha256_hex
 
 __all__ = ["FILE", "PREFIX", "SCOPE", "MAX_LIVE", "MAX_NAME", "TooMany", "NameTaken", "BadName", "path", "mint", "live", "revoke", "check"]
@@ -60,6 +58,10 @@ def path() -> Path:
     return datadir.policy_dir() / FILE
 
 
+#: Written by `_locked` only; READ with `_read`, which opens the file on every call (an auth decision: see the first paragraph).
+_STATE = jsonstate.JsonState(lambda: path(), compact=True)
+
+
 _digest = sha256_hex
 
 
@@ -87,17 +89,12 @@ def _read() -> list[dict[str, Any]] | None:
 @contextlib.contextmanager
 def _locked() -> Iterator[list[dict[str, Any]]]:
     """The tokens under an exclusive lock (the console's request threads share this file), written back on leaving. A file that cannot be read is left as it is."""
-    where = path()
-    with shape.open_lock(where.with_suffix(".lock")) as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            rows = _read()
-            if rows is None:
-                raise OSError(f"{where} cannot be read; it is left as it is, because writing over it would bring back every revoked token")
-            yield rows
-            overlay.atomic_write_bytes(where, json.dumps({"tokens": rows}, separators=(",", ":")).encode())
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
+    with _STATE.locked():
+        rows = _read()
+        if rows is None:
+            raise OSError(f"{path()} cannot be read; it is left as it is, because writing over it would bring back every revoked token")
+        yield rows
+        _STATE.write({"tokens": rows})
 
 
 def mint(name: str) -> tuple[dict[str, Any], str]:

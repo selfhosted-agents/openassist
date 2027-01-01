@@ -28,9 +28,19 @@ def test_a_service_that_does_not_answer_is_a_fail_with_the_command_that_restarts
     assert ops.service_checks({"channels": False})[0]["name"] == "Chat channels service"
 
 
+def test_a_runner_behind_a_silent_agent_is_not_known_and_one_the_agent_says_is_down_is_a_fail():
+    """The runner is asked through the agent (`ready.boundary`), so a silent agent says nothing about it."""
+    agent, runner = ops.service_checks({"agent": False, "runner": False})
+    assert agent["state"] == "fail" and runner["state"] == "unknown"
+    assert "agent" in runner["sentence"] and "fix" not in runner, "the agent's row has the one command that helps"
+    down = ops.service_checks({"agent": True, "runner": False})[1]
+    assert down["state"] == "fail" and "docker compose up -d --wait runner" in down["fix"]
+
+
 def test_failed_ticks_are_a_fail_even_while_the_clock_beats():
     row = ops.scheduler_check({"alive": True, "detail": "the scheduler checked in 3s ago", "failed_ticks": 4, "tick_error": "OperationalError: locked"})
-    assert row["state"] == "fail" and "4 ticks failed" in row["sentence"] and "locked" in row["sentence"] and row["fix"]
+    assert row["state"] == "fail" and "4 ticks failed" in row["sentence"] and "locked" in row["sentence"]
+    assert "restart console" in row["fix"] and "agent" not in row["fix"], "the scheduler is the console's child process (docker-compose.yml)"
     assert ops.scheduler_check({"alive": None, "detail": "no pulse table"})["state"] == "unknown"
     assert ops.scheduler_check({"alive": False, "by_design": True, "detail": "off"})["state"] == "ok"
 
@@ -121,6 +131,32 @@ def test_the_route_answers_every_row_and_a_source_it_cannot_ask_is_unknown(tmp_p
     assert rows["model:unchosen"]["state"] == "warn" and "chat" in rows["model:unchosen"]["sentence"], "a fresh database has chosen no chat model"
     assert rows["model:refusing"]["state"] == "unknown", "a vault that cannot be asked is never a silent OK"
     assert all(row["state"] in ("ok", "warn", "fail", "unknown") for row in rows.values())
+
+
+def test_a_stopped_vault_is_one_models_row_that_is_not_known_and_no_row_says_a_key_is_missing(tmp_path, monkeypatch):
+    """Issue #216: five red rows said that a key was not enrolled while it was in the vault that did not answer."""
+    from core import runtime
+    from core.clients import hostd as hostd_client
+    from core.inference import enrolment
+
+    fresh_db(tmp_path / "h.db").close()
+    monkeypatch.setenv("OPENASSIST_API_TOKEN", "test-token-abc")
+
+    def away(**_kw):
+        raise HostdUnavailable("no socket")
+    monkeypatch.setattr(hostd_client, "providers_held", away)
+    monkeypatch.setattr(hostd_client, "models_chosen", away)
+    monkeypatch.setattr(runtime, "in_container", lambda: True)
+    monkeypatch.setattr(enrolment, "_enrolled_seen", {})
+    monkeypatch.setattr(ops.ready_mod, "boundary", lambda: {"sentinel": True, "vault": False})
+    monkeypatch.setattr(ops.modelswatch, "role_pairs", lambda: {
+        "chat": [("anthropic", "claude-sonnet-5")], "reader": [("openai", "gpt-4o")], "utility": [("ollama-local", "qwen")]})
+    client = TestClient(create_app(tmp_path / "h.db"))
+    client.headers.update({"Authorization": "Bearer test-token-abc"})
+    rows = [r for r in client.get("/api/v1/health/checks").json()["rows"] if r["id"].startswith(("model:", "service:vault"))]
+    assert [(r["id"], r["state"]) for r in rows] == [("service:vault", "fail"), ("model:utility", "unknown"), ("model:refusing", "unknown")]
+    assert "the vault" in rows[-1]["sentence"] and "Chat" in rows[-1]["sentence"] and "Page reader" in rows[-1]["sentence"]
+    assert not any("enrolled" in r["sentence"] for r in rows)
 
 
 def test_a_fresh_install_beside_an_ollama_with_models_pulled_has_no_failing_model_row(tmp_path, monkeypatch):

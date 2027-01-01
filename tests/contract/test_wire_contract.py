@@ -118,7 +118,8 @@ FS_ESCAPE = re.compile(
 #: string proving the reference is still the one named: the build's output directory, the
 #: buildinfo write beside it, the one frontend test that reads `core/ui/`'s static asset
 #: off disk, and the copy wall that holds the server's card words to the read-check promise, and the twin wall that holds the console's lookalike
-#: spelling to the gateway's shared fixture, and the wall that holds the Act sentences the wizard and composer draw to the fixture the sentinel test runs. A row that stops
+#: spelling to the gateway's shared fixture, and the wall that holds the Act sentences the wizard and composer draw to the fixture the sentinel test runs, and the
+#: wall that holds the Private chip's reworded phrase to the sentinel's own. A row that stops
 #: matching was fixed, and should shrink rather than approve a ghost.
 FS_ESCAPE_ALLOWLIST: dict[Path, list[str]] = {
     FRONTEND / "vite.config.ts": ["core"],
@@ -128,6 +129,7 @@ FS_ESCAPE_ALLOWLIST: dict[Path, list[str]] = {
     FRONTEND / "tests" / "approval-card.test.tsx": ["gateway"],
     FRONTEND / "tests" / "act-promise.test.ts": ["gateway"],
     FRONTEND / "tests" / "receipt-honesty.test.tsx": ["config"],
+    FRONTEND / "tests" / "private-chip.test.tsx": ["gateway"],
 }
 FS_ESCAPE_NEEDLE = {
     FRONTEND / "vite.config.ts": "outDir:",
@@ -137,6 +139,7 @@ FS_ESCAPE_NEEDLE = {
     FRONTEND / "tests" / "approval-card.test.tsx": "card-characters.json",
     FRONTEND / "tests" / "act-promise.test.ts": "act-promise.json",
     FRONTEND / "tests" / "receipt-honesty.test.tsx": "checked/browser.json",
+    FRONTEND / "tests" / "private-chip.test.tsx": "taint_session.go",
 }
 
 #: The types the wire may declare, read off `contract/wire.ts` so the list cannot drift.

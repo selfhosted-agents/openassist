@@ -45,10 +45,9 @@ function stateClasses(disabled: boolean, busy: boolean, pointer: string): string
           active:bg-surface active:border-line-hi`;
 }
 
-/** The shell of a text control, minus the state. `w-full`, not a width: the caller sizes the
- *  wrapper and the control fills it. */
-const CONTROL = `w-full rounded-in border border-line-ctl bg-surface px-3 py-2
-                 text-ui text-fg placeholder:text-fg-dimmer focus-visible:border-brand`;
+/** The shell of a text control (`.input`, index.css), minus the state. `w-full`, not a width: the
+ *  caller sizes the wrapper and the control fills it. The focused border is said again as a utility, or the hover one would win over it. */
+const CONTROL = "input w-full focus-visible:border-brand";
 
 type FieldOwn = {
   /** What this box is, as a person would say it. Required, and rendered as a real

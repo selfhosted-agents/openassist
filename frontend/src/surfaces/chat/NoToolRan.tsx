@@ -32,38 +32,61 @@ export function printsCommand(answer: string | null | undefined): boolean {
   return SHELL_FENCE.test(String(answer ?? ""));
 }
 
+/** Words in double quotes or a code span. Bounded, so an unclosed quote costs no more than its own line. */
+const QUOTED = /"([^"\n]{1,500})"|\u201c([^\u201c\u201d\n]{1,500})\u201d|`([^`\n]{1,500})`/g;
+/** "Once the file has been saved, ...": what is said of a condition is no claim; the clause after the comma may be. */
+const CONDITION = /^[\s*-]{0,8}(?:if|when|whether|unless|once|after|until|before|as soon as)\b[^,]{0,200},/i;
+/** A sentence about another time, or about what did not happen. */
+const ANOTHER_TIME = /\b(?:yesterday|earlier|previously|ago|last (?:time|night|week|month|year)|(?:previous|last) (?:turn|message|chat|conversation)|(?:would|could|should|might|may|must|will) have|I'd have|wish)\b/i;
+
+/** The sentences of an answer that can hold a claim about this turn, in the assistant's own voice: no code fence, block quote or quoted phrase, and none about another time. A quoted name of one
+ *  word (`todo.txt`) stays. Curly apostrophes read as straight ones. */
+function ownSentences(answer: string | null | undefined): string[] {
+  return String(answer ?? "").replace(/```[\s\S]*?```/g, " ").replace(/\u2019/g, "'").replace(/^[ \t]*>.*$/gm, "")
+    .replace(QUOTED, (whole, ...said) => (/\s/.test(said.slice(0, 3).find(Boolean) ?? "") ? " " : whole))
+    .split(/(?<=[.!?])\s+|\n/).filter((sentence) => !ANOTHER_TIME.test(sentence)).map((sentence) => sentence.replace(CONDITION, " "));
+}
+
+/** "I've written a short poem for you:", "I've updated the table below": a text made in the answer itself, where the sentence names no file or place outside it. */
+const IN_THE_ANSWER = /\b(?:below|above)\b|:\s{0,8}$/i;
+const A_PLACE = /\w\.[a-z]\w{0,4}\b|[~/]|\b(?:files?|folders?|director(?:y|ies)|notes?|documents?|disk|calendar|repo|repository)\b/i;
+const changeSentences = (answer: string | null | undefined): string[] =>
+  ownSentences(answer).filter((sentence) => !IN_THE_ANSWER.test(sentence) || A_PLACE.test(sentence));
+
 /** An absolute or home path of at least two parts: "/mnt/docs/a.txt", "~/notes/today.md". One segment ("/yes") is not a path. */
 const PATH = /(?:^|[\s"'`(])(?:~|\/[\w.-]+)(?:\/[\w.-]+)+/;
 
 /** A write said as done: a past-tense verb of changing something, after "I", "I have", "has been", "was", "successfully", "now" or "just" (so "I can't write", "to update it" and "an
  *  email I'd send" do not count). */
-const DONE = /\b(?:I(?:'ve| have)?|has been|have been|had been|was|were|is now|are now|successfully|now|just|already)\s+(?:\w+\s+){0,2}?(?:updated|saved|wrote|written|created|deleted|removed|sent|changed|edited|renamed|overwritten|appended)\b/i;
+const DONE = /(?<!\b(?:if|when|whether|unless|once|after|until|before|as soon as)\s+)\b(?:I(?:'ve| have)?|has been|have been|had been|was|were|is now|are now|successfully|now|just|already)\s+(?:\w+\s+){0,2}?(?:updated|saved|wrote|written|created|deleted|removed|sent|changed|edited|renamed|overwritten|appended)\b/i;
 
 /** Does this answer claim to have changed something? Code fences are skipped: a path in a sample is not a claim. */
 export function claimsChange(answer: string | null | undefined): boolean {
   const text = String(answer ?? "").replace(/```[\s\S]*?```/g, " ");
-  return PATH.test(text) || DONE.test(text);
+  return PATH.test(text) || changeSentences(answer).some((sentence) => DONE.test(sentence));
 }
 
 /** A write said as done by the assistant itself, for a turn that read: first person ("I've created todo.txt", "I successfully saved it"), or a file said to have been changed ("has been
  *  saved", "The line has been updated"). Not a bare path, and not "was updated": a turn that listed a folder names paths and says which file changed, and that is what it read. For the same
  *  reason "has been updated by Ana", "since Monday" and "in v2" are what a read reports, not a write. */
-const I_DID = /(?<!\b(?:if|when|whether|unless)\s+)\bI(?:'ve| have)?\s+(?:(?!never\b|not\b|no\b)\w+\s+){0,2}?(?:created|saved|wrote|written|updated|edited|deleted|removed|renamed|appended|moved|overwritten|changed)\b/i;
+const I_DID = /(?<!\b(?:if|when|whether|unless|once|after|until|before|as soon as)\s+)\bI(?:'ve| have)?\s+(?:(?!never\b|not\b|no\b)\w+\s+){0,2}?(?:created|saved|wrote|written|updated|edited|deleted|removed|renamed|appended|moved|overwritten|changed)\b/i;
 const BEEN_DONE = /\b(?:has|have)\s+been\s+(?:successfully\s+)?(?:created|saved|written|appended|updated|edited|changed|deleted|removed|renamed|moved|overwritten)\b(?!\s+(?:by|since|on|recently|last|yesterday|before|ago|in\s+(?:v?\d|version|release|the\s+(?:latest|next|last))))/i;
 
-/** Does this answer say the assistant wrote, saved or changed something itself? Code fences are skipped. */
+/** Does this answer say the assistant wrote, saved or changed something itself, in this turn? */
 export function claimsWrite(answer: string | null | undefined): boolean {
-  const text = String(answer ?? "").replace(/```[\s\S]*?```/g, " ");
-  return I_DID.test(text) || BEEN_DONE.test(text);
+  return changeSentences(answer).some((sentence) => I_DID.test(sentence) || BEEN_DONE.test(sentence));
 }
 
 /** "I searched", "I've looked it up", "I googled": the assistant says it looked something up. Not "I searched your notes" (a look at the owner's own places, which its own tools answer),
  *  and not a refusal ("I can't search", "I didn't search"). */
-const I_SEARCHED = /(?<!\b(?:if|when|whether|unless)\s+)\bI(?:'ve| have)?\s+(?:(?!never\b|not\b|no\b)\w+\s+){0,2}?(?:searched|looked\s+(?:it\s+|that\s+|this\s+)?up|googled)\b(?!\s+(?:through\s+|in\s+|inside\s+)?(?:your|my|the)\s+(?:notes?|files?|folders?|memory|inbox|emails?|documents?|repo|repository|code|vault|calendar|messages|drive)\b)/i;
+const I_SEARCHED = /(?<!\b(?:if|when|whether|unless|once|after|until|before|as soon as)\s+)\bI(?:'ve| have)?\s+(?:(?!never\b|not\b|no\b)\w+\s+){0,2}?(?:searched|looked\s+(?:it\s+|that\s+|this\s+)?up|googled)\b(?!\s+(?:through\s+|in\s+|inside\s+)?(?:your|my|the)\s+(?:\w+\s+)?(?:notes?|files?|folders?|director(?:y|ies)|memory|inbox|emails?|documents?|repo|repository|code|vault|calendar|messages|drive)\b)/i;
 
-/** Does this answer say the assistant searched or looked something up? Code fences are skipped. */
-export function claimsSearch(answer: string | null | undefined): boolean {
-  return I_SEARCHED.test(String(answer ?? "").replace(/```[\s\S]*?```/g, " "));
+/** Where a search says it went: the web, by name. */
+const THE_WEB = /\b(?:web|online|internet|googled)\b/i;
+
+/** Does this answer say the assistant searched or looked something up in this turn? With `elsewhere`, a connector's search ran, so only one that names the web is a claim it did not meet. */
+export function claimsSearch(answer: string | null | undefined, elsewhere = false): boolean {
+  return ownSentences(answer).some((sentence) => I_SEARCHED.test(sentence) && (!elsewhere || THE_WEB.test(sentence)));
 }
 
 type Row = { kind?: string; status?: string | null; outcome?: CallOutcome; tool?: string | null };
@@ -107,10 +130,17 @@ export const opensAPage = (tool: string | null | undefined): boolean => {
   return name === "web_search" || name === "web_fetch" || (name.startsWith(BROWSER) && BROWSER_PAGES.has(bareName(name)));
 };
 
+/** Does this call search a connector's own places (`search_files`, `search_gmail_messages`)? Not `memory_search`: a model that looked only in memory and says "I looked up the latest Python" is the
+ *  claim this line is for. */
+const searchesAConnector = (tool: string | null | undefined): boolean => {
+  const name = String(tool ?? "");
+  return name.startsWith("mcp__") && isReadCall(name) && /(?:^|_)(?:search|find|query)(?:_|$)/i.test(bareName(name));
+};
+
 /** What the line under this answer says, or null for none. The turn's calls are its `tool_call` rows that ran or were asked for (a row that only loaded its tool is none):
  *  - no call at all, and the answer prints a shell command (`NO_TOOL_CALLED`), or claims a change (`NO_TOOL_RAN`), or says it searched (`NO_SEARCH_RAN`);
  *  - calls that were all reads, and the answer says it wrote something (`ONLY_READS_RAN`);
- *  - calls with no `web_search`, `web_fetch` or page-loading browser call among them, and the answer says it searched (`NO_SEARCH_RAN`). */
+ *  - calls with no `web_search`, `web_fetch` or page-loading browser call among them, and the answer says it searched (`NO_SEARCH_RAN`), by naming the web when a connector's search ran. */
 export function noToolLine(answer: string | null | undefined, rows: readonly (SpanFrame | TraceStep)[] | undefined): string | null {
   const calls = ((rows ?? []) as Row[]).filter((row) => row.kind === "tool_call" && !isLoaded(row));
   if (calls.length === 0) {
@@ -118,7 +148,7 @@ export function noToolLine(answer: string | null | undefined, rows: readonly (Sp
     return claimsChange(answer) ? NO_TOOL_RAN : claimsSearch(answer) ? NO_SEARCH_RAN : null;
   }
   if (calls.every((row) => isReadCall(row.tool)) && claimsWrite(answer)) return ONLY_READS_RAN;
-  return claimsSearch(answer) && !calls.some((row) => reachesTheWeb(row.tool)) ? NO_SEARCH_RAN : null;
+  return !calls.some((row) => reachesTheWeb(row.tool)) && claimsSearch(answer, calls.some((row) => searchesAConnector(row.tool))) ? NO_SEARCH_RAN : null;
 }
 
 /** Should the line show. */

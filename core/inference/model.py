@@ -12,7 +12,6 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
-from core import runtime
 from core.clients import hostd as hostd_client
 from core.config import roles as roles_mod
 from core.config import wire
@@ -22,7 +21,7 @@ from core.util.redact import redact
 from core.inference import sdk, sdk_anthropic, sdk_openai
 from core.inference import refusal as refusal_mod
 from core.inference import resolve as resolve_mod
-from core.inference.enrolment import _enrolled_through_credentials
+from core.inference.enrolment import _enrolled_through_credentials, no_store_here
 
 #: What a caller that needs a model is told when nobody has picked one (invariant 6).
 NO_CHAT_MODEL = "no chat model is set — pick one in Settings → Models"
@@ -291,8 +290,25 @@ def strip_channel_markers(value):
     return _CHANNEL_MARKER.sub("", value).rstrip()
 
 
-#: Only a marker at the END of a string argument; `<|` in the middle (code, a regex) stays.
-_TRAILING_MARKER = re.compile(r"(?:<\|[A-Za-z0-9_]+\|>[ \t]*[A-Za-z0-9_]*)+\s*$")
+#: One marker with the word the model puts after it. A group holds no `<` past its first byte, so groups never overlap.
+_MARKER = re.compile(r"<\|[A-Za-z0-9_]+\|>[ \t]*[A-Za-z0-9_]*")
+
+
+def strip_trailing_markers(text: str) -> str:
+    """Cut the run of markers at the END of a string argument; `<|` in the middle (code, a regex) stays.
+
+    One forward scan, then a walk back over adjacent groups: linear in the length. The earlier single regex
+    `(?:group)+\\s*$` retried from every marker when the run did not reach the end, so 16,000 markers took 11 s.
+    """
+    groups = list(_MARKER.finditer(text))
+    if not groups or text[groups[-1].end():].strip():
+        return text.rstrip()
+    start = groups[-1].start()
+    for before, after in zip(reversed(groups[:-1]), reversed(groups)):
+        if before.end() != after.start():
+            break
+        start = before.start()
+    return text[:start].rstrip()
 
 
 _LOG = logging.getLogger(__name__)
@@ -305,7 +321,7 @@ def _clean_arguments(arguments):
     if isinstance(arguments, list):
         return [_clean_arguments(item) for item in arguments]
     if isinstance(arguments, str) and "<|" in arguments:
-        return _TRAILING_MARKER.sub("", arguments).rstrip()
+        return strip_trailing_markers(arguments)
     return arguments
 
 
@@ -325,7 +341,7 @@ def _parse_tool_calls(raw) -> tuple[ToolCall, ...]:
             continue
         arguments = function.get("arguments")
         if isinstance(arguments, str):
-            arguments = _TRAILING_MARKER.sub("", arguments).rstrip() if "<|" in arguments else arguments
+            arguments = strip_trailing_markers(arguments) if "<|" in arguments else arguments
             try:
                 arguments = json.loads(arguments)
             except json.JSONDecodeError:
@@ -552,7 +568,7 @@ def client_for(role: str = "chat", *, base_url: str | None = None,
     if not contained and enrolled is None and needs_a_key(provider, base_url):
         # Ask the custodian first: `enrolled=None` would read this process's own (empty in a container) vault.
         enrolled, reason = _enrolled_through_credentials(provider)
-        if enrolled is None and (runtime.in_container() or runtime.service_role()):
+        if enrolled is None and no_store_here():
             # A container has no local fallback: `reason` says why, not that the owner has no key.
             raise NotAdmitted(
                 f"{provider!r} cannot be admitted from here: {reason}, and this process "

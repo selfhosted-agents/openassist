@@ -82,6 +82,8 @@ beforeEach(() => {
 const Where = () => { const at = useLocation(); return <><output data-testid="where">{at.pathname}</output><output data-testid="carried">{JSON.stringify(at.state)}</output></>; };
 const open = () => render(
   <MemoryRouter initialEntries={["/welcome"]}><Routes><Route path="/welcome" element={<Welcome />} /><Route path="*" element={<Where />} /></Routes></MemoryRouter>);
+/* The one sentence after Connect: the single next step, and what holds until it is done. */
+const NEXT_STEP = "Next, read the card below and allow this address: nothing reaches it until you do, and then its models are listed here.";
 const calls = (method: string, prefix: string) => mocks.api.mock.calls.filter(([p, init]) => String(p).startsWith(prefix) && init?.method === method);
 /* The model step's button says Skip for now while no chat model is set and none is picked; every other step's says Continue. */
 /* WAIT FOR THE STEP, NOT FOR A BUTTON. The step lives in the address, and the router moves it in a transition (`MemoryRouter` wraps every navigation in
@@ -121,6 +123,13 @@ describe("what it is for", () => {
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
     expect(screen.getByText("Step 1 of 5")).toBeTruthy();
     expect(screen.getByText("You can run these steps again from Settings → Run setup.")).toBeTruthy();
+  });
+
+  it("gives Skip and Back no \"working\" tooltip while nothing is being saved", async () => {
+    open();
+    expect((await screen.findByRole("button", { name: "Skip" })).getAttribute("title")).toBeNull();
+    await next();
+    expect((await screen.findByRole("button", { name: "Back" })).getAttribute("title")).toBeNull();
   });
 
   it("holds the grid's place and Continue off until the use cases are drawn", async () => {
@@ -268,7 +277,7 @@ describe("the model", () => {
     expect(screen.getByLabelText("API key")).toBeTruthy();
     fireEvent.click(group.getByRole("radio", { name: /Custom endpoint/ }));
     expect(screen.queryByLabelText("API key")).toBeNull();
-    expect(screen.getByLabelText("Base URL"), "an endpoint you run is finished here: its address, as Models asks for it").toBeTruthy();
+    expect(screen.getByLabelText("Address"), "an endpoint you run is finished here: its address, as Models asks for it").toBeTruthy();
   });
 
   it("says Connected only for a provider that answers, as Models does: a ready one that failed every try says why, and a refused key says to replace it", async () => {
@@ -440,6 +449,26 @@ describe("the model", () => {
     expect(group.getByRole("radio", { name: /Ollama/ }).textContent).toContain("Not reachable");
   });
 
+  it.each([
+    ["The vault's proxy is not answering, so no connection could be made and nothing was sent. Run ./install.sh doctor on the computer OpenAssist runs on.", /^(The test message got no reply\. )?The vault's proxy is not answering/],
+    ["The vault's proxy refused host.docker.internal:11434: it is not on its list of model hosts.", /^(The test message got no reply\. )?The vault's proxy refused/],
+    ["hostd is not reachable at http://hostd:8300. The vault service (hostd) is not running — restart it.", /^(The test message got no reply\. )?OpenAssist's vault is not running, so no model was asked\./],
+  ])("blames the part that failed and never the model: %s", async (sentence, line) => {
+    listed = () => Promise.reject(new ApiError(503, sentence));
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /Ollama/ }));
+    const listing = (await screen.findByRole("alert")).querySelector("p")!.textContent!;
+    expect(listing).toMatch(line);
+    expect(listing).not.toMatch(/Ollama could not be reached|Check that it is running/);
+    listed = () => Promise.resolve({ models: [{ id: "llama3.2:3b" }] });
+    tested = () => Promise.reject(new ApiError(503, sentence));
+    await press("Check again");
+    await press("Send a test message");
+    const test = await screen.findByText(/The test message got no reply/);
+    expect(test.textContent).toMatch(line);
+    expect(test.textContent).not.toMatch(/Ollama could not be reached|Check that it is running/);
+  });
+
   it("does not say Chat is ready when Ollama holds the model with a window a chat turn would be refused for, and says the refusal's fix", async () => {
     const short = "Ollama has llama3.2:3b loaded with 4,096 tokens, less than `agent.local_window_tokens` (32,768): raise `OLLAMA_CONTEXT_LENGTH` to 32,768 or more and reload the model to use all of it.";
     tested = (_slug, body) => Promise.resolve({ ok: true, model: body.model, said: "ok", window_short: short });
@@ -545,7 +574,7 @@ describe("the model", () => {
       { slug: "custom", name: "Custom endpoint", group: "custom", on_machine: false, needs_key: false, state: "ready", base_url: "https://gw.example/v1" }] }) : was(path, init)));
     await toModel();
     fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
-    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://gw.example/v1/" } });
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "https://gw.example/v1/" } });
     expect(await screen.findByRole("button", { name: "Send a test message" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
@@ -558,17 +587,19 @@ describe("the model", () => {
       { slug: "custom", name: "Custom endpoint", group: "custom", on_machine: false, needs_key: false, state: "ready", base_url: "https://old.example/v1", ...over }] }) : was(path, init)));
   };
 
-  it("says a waiting address once, in the server's own note, as news and not in an error's red, and drops what the old address answered", async () => {
+  it("says a waiting address once, as the one next step, as news and not in an error's red, and drops what the old address answered", async () => {
     readyCustom();
     listed = () => Promise.reject(new ApiError(503, "custom could not be reached. If it runs on this machine, check that it is running."));
-    enrol = () => Promise.resolve({ approval: 7, note: "waiting in Approvals — the card shows gw.example, and nothing reaches it until you tap" });
+    enrol = () => Promise.resolve({ approval: 7, note: "Waiting in Approvals: the card shows gw.example, and nothing reaches it until you allow it." });
     await toModel();
     fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("could not be reached");
-    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://gw.example/v1" } });
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "https://gw.example/v1" } });
     await press("Connect");
-    await waitFor(() => expect(screen.getByText(/^Waiting in Approvals/).getAttribute("role")).toBe("status"));
-    expect(screen.getByText(/^Waiting in Approvals/).textContent).toBe("Waiting in Approvals — the card shows gw.example, and nothing reaches it until you tap. Its card is below: approve it there, and its models are listed here.");
+    const said = await screen.findByTestId("address-waits");
+    expect(said.getAttribute("role")).toBe("status");
+    expect(said.textContent).toBe(NEXT_STEP);
+    expect(document.body.textContent!.split("nothing reaches it").length, "said once").toBe(2);
     expect(screen.queryByRole("alert"), "the old address's error is gone").toBeNull();
   });
 
@@ -580,7 +611,7 @@ describe("the model", () => {
     enrol = () => Promise.reject(new ApiError(status, sentence));
     await toModel();
     fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
-    fireEvent.change(await screen.findByLabelText("Base URL"), { target: { value: "http://127.0.0.1:9999/v1" } });
+    fireEvent.change(await screen.findByLabelText("Address"), { target: { value: "http://127.0.0.1:9999/v1" } });
     await press("Connect");
     const alert = await screen.findByRole("alert");
     expect(alert.querySelector("p")!.textContent).toBe(`${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}`);
@@ -622,7 +653,7 @@ describe("the model", () => {
     expect(row.textContent).toContain("Needs an address");
     expect(row.textContent).not.toContain("Set up in Models");
     fireEvent.click(row);
-    expect(screen.getByLabelText("Base URL")).toBeTruthy();
+    expect(screen.getByLabelText("Address")).toBeTruthy();
     expect((screen.getByLabelText(/free — it costs nothing per call/) as HTMLInputElement).checked).toBe(false);
     expect(screen.queryByLabelText("API key") !== null).toBe(name === "FreeLLMAPI");
     expect(screen.queryByTestId("finish-in-models")).toBeNull();
@@ -642,18 +673,59 @@ describe("the model", () => {
     };
     await toModel();
     fireEvent.click(screen.getByRole("radio", { name: /FreeLLMAPI/ }));
-    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://freellm.example/v1" } });
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "https://freellm.example/v1" } });
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-synthetic-0003" } });
     fireEvent.click(screen.getByLabelText(/free — it costs nothing per call/));
     await press("Connect");
     await waitFor(() => expect(screen.getByTestId("approval-card")).toBeTruthy());
     expect(calls("POST", "/providers/freellmapi/enrol")[0]![1].body).toEqual({ base_url: "https://freellm.example/v1", free: true, key: "sk-synthetic-0003" });
     expect(screen.getByTestId("approval-card").textContent).toContain("freellm.example");
-    expect(screen.getByText(/Its card is below: approve it there/).getAttribute("role")).toBe("status");
+    const said = screen.getByTestId("address-waits");
+    expect(said.textContent).toBe(NEXT_STEP);
+    expect(said.compareDocumentPosition(screen.getByTestId("approval-card")) & Node.DOCUMENT_POSITION_FOLLOWING, "the card it points below at is below it").toBeTruthy();
     /* No dead end while it waits: the button goes on, and a second Skip is not drawn beside it. */
     expect(screen.getByRole("button", { name: "Skip for now" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Skip for now" }).length).toBe(1);
   });
+
+  it("adds the server's own words in whole sentences when the vault's proxy was not told", async () => {
+    readyCustom();
+    const proxy = "The vault's proxy was not told about this address (timed out). Save it again once the vault answers.";
+    enrol = () => Promise.resolve({ approval: 7, note: `Waiting in Approvals: the card shows gw.example, and nothing reaches it until you allow it. ${proxy}`, proxy });
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "https://gw.example/v1" } });
+    await press("Connect");
+    expect((await screen.findByTestId("address-waits")).textContent).toBe(`${NEXT_STEP} ${proxy}`);
+  });
+
+  it("says the server's own words when a card was waiting already and does not carry what was asked", async () => {
+    const note = "Already waiting for a decision on gw.example, and that card does not carry this declaration. Deny it and enrol again.";
+    const was = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/approvals" ? Promise.resolve([]) : was(path, init)));
+    enrol = () => Promise.resolve({ approval: null, note });
+    await toModel();
+    fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "https://gw.example/v1" } });
+    await press("Connect");
+    expect((await screen.findByTestId("address-waits")).textContent).toBe(note);
+  });
+
+  it("after a reload, while the card waits, draws the card and says the next step again, and takes both off when the address is denied", async () => {
+    let card: unknown[] = [{ id: 41, trace_id: "provider-endpoint:freellmapi", rule: "PROVIDER:endpoint", tool: "providers", reason: "let freellmapi answer at freellm.example", requested_at: 1_790_000_000_000,
+      input_digest: "base_url: https://freellm.example/v1", actionable: true, risk: "leaves-box" }];
+    const was = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation((path: string, init?: unknown) => {
+      if (path === "/approvals/41/decide") { card = []; return Promise.resolve({ id: 41, decision: "denied", resumed: false, status: "denied" }); }
+      return path === "/approvals" ? Promise.resolve(card) : was(path, init);
+    });
+    await toModel();
+    expect(await screen.findByTestId("approval-card")).toBeTruthy();
+    expect((screen.getByRole("radio", { name: /FreeLLMAPI/ })).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("address-waits").textContent).toBe(NEXT_STEP);
+    fireEvent.click(within(screen.getByTestId("approval-card")).getByRole("button", { name: /^Don't allow/ }));
+    await waitFor(() => expect(screen.queryByTestId("address-waits")).toBeNull(), { timeout: 8000 });
+  }, 12000);
 
   it("lists the models by itself once the address's card is approved and the provider answers", async () => {
     let state = "needs-endpoint";
@@ -671,7 +743,7 @@ describe("the model", () => {
     };
     await toModel();
     fireEvent.click(screen.getByRole("radio", { name: /FreeLLMAPI/ }));
-    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://freellm.example/v1" } });
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "https://freellm.example/v1" } });
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-synthetic-0003" } });
     await press("Connect");
     await screen.findByTestId("approval-card");
@@ -726,7 +798,7 @@ describe("the model", () => {
     };
     await toModel();
     fireEvent.click(screen.getByRole("radio", { name: /FreeLLMAPI/ }));
-    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://freellm.example/v1" } });
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "https://freellm.example/v1" } });
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-synthetic-0003" } });
     await press("Connect");
     const approve = await screen.findByTestId("approval-card");
@@ -760,7 +832,7 @@ describe("the model", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Custom endpoint/ }));
     await screen.findByLabelText("Model");
     expect(grant.listings(), "asked once, when it was picked").toBe(1);
-    fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://new.example/v1" } });
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "https://new.example/v1" } });
     await press("Connect");
     const card = await screen.findByTestId("approval-card");
     await act(async () => { await new Promise((r) => setTimeout(r, 30)); });

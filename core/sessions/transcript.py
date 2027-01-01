@@ -23,6 +23,7 @@ from core.runs.record import exit_of, parsed_tool_input
 from core.security import metered as metered_mod
 from core.tools import folders as folders_mod
 from core.types import SENT_STATUS
+from core.util import stayed
 
 __all__ = ["reasoning_by_trace", "work_by_trace", "reach_of_children", "unfinished_children"]
 
@@ -99,7 +100,8 @@ def reach_of_children(conn: sqlite3.Connection, parents: list[str]) -> dict[tupl
             # A MEMBER THE CHAIN SENT THE PROMPT TO AND THAT FAILED is a call that left, though the task's answer came from another (`SENT_STATUS`).
             if line["kind"] in ("model_call", "tool_call") or (line["kind"] == "model_skip" and line["status"] == SENT_STATUS):
                 out.setdefault((row["parent_trace_id"], row["parent_span_id"]), []).append(
-                    {key: line[key] for key in _REACH_KEYS if key in line})
+                    {**{key: line[key] for key in _REACH_KEYS if key in line},
+                     **({"timings": {stayed.SENT_KEY: False}} if line.get("timings", {}).get(stayed.SENT_KEY) is False else {})})
     return out
 
 
@@ -151,6 +153,9 @@ def _timing_facts(raw: str | None, counted: int = 0) -> dict[str, int | bool | d
         facts["thought_tokens"] = found["thought_tokens"]
     if found.get("context_assumed") is True:
         facts["context_assumed"] = True
+    # THE ROW THAT CLOSED A TURN WHOSE PROMPT NEVER LEFT (`core/util/stayed.py`): without it the receipt names a cloud model that was never reached under Left.
+    if found.get(stayed.SENT_KEY) is False:
+        facts[stayed.SENT_KEY] = False
     return facts
 
 

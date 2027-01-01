@@ -73,6 +73,17 @@ def test_a_save_that_carries_no_password_widens_nothing_and_says_how_to_fix_it(c
     assert _carried(tmp_path) == []
 
 
+@pytest.mark.parametrize("password, says", [
+    (PASSWORD, "Waiting in Approvals: the card shows llm.example.com, and nothing reaches it until you allow it."),
+    (None, "Waiting in Approvals: the card shows llm.example.com, and nothing reaches it until you allow it. The vault's proxy was not told about this address: ")])
+def test_the_note_is_whole_sentences_even_when_the_proxy_has_something_to_add(client, password, says):
+    """"…until you tap The vault's proxy was not told" ran two sentences into one."""
+    note = client.post("/api/v1/providers/custom/enrol", json={"base_url": URL}, headers=_headers(password)).json()["note"]
+    assert note.startswith(says) and ".." not in note and note.endswith(".")
+    again = client.post("/api/v1/providers/custom/enrol", json={"base_url": URL}, headers=_headers(password)).json()["note"]
+    assert again.startswith("Already waiting for a decision on llm.example.com.") and ".." not in again and again.endswith(".")
+
+
 def test_saving_the_approved_address_again_is_how_it_is_allowed(client, tmp_path):
     """The Models row's Allow: an endpoint approved before the vault was told (the bearer saved it, or an older build) is put on the proxy."""
     hoststore.grant("custom", URL, approval_id=1, by="test")

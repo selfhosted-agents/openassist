@@ -13,14 +13,14 @@ The [manual index](README.md) lists a page per screen. If a screen and a page di
 
 ## The screens
 
-The left rail lists Today, Chat, Memory, Tasks, Spaces, Connectors and Settings, with Advanced pinned at its foot. On a phone the tab bar holds
+The left rail lists Today, Chat, Memory, Connectors and Settings, Advanced at its foot; Tasks and Spaces join once used. On a phone the tab bar holds
 Today, Chat, Activity and Memory, and More holds the rest.
 
 **Today** — your day: what is on, what is waiting for you, and what the night's tasks left for you
 to approve.
 
-**Chat** — the conversation. Each answer carries a line (model, seconds, tokens, cost) that folds open to
-its steps. When a step needs you, its card shows the exact action with Allow once, Allow for this task, or Deny.
+**Chat** — the conversation. Each answer carries a line (model, where it ran); **Details** opens the rest.
+When a step needs you, its card shows the exact action with Allow once, Don't allow and often more.
 
 **Memory** — what it knows about you: a folder of notes you can read, edit and undo.
 

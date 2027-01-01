@@ -300,7 +300,7 @@ def test_the_verb_of_a_tool_card_is_the_tools_and_never_wrapped_in_backticks(too
     ("tainted-turn-asks", "mkdir -p itsdangerous-HEAD/notes", "Create folder notes in itsdangerous-HEAD"),
     ("effect-not-understood", "cd itsdangerous-HEAD && mkdir -p notes\n\nworking directory: /workspace", "Create folder notes in itsdangerous-HEAD"),
     ("tainted-turn-asks", "mkdir notes", "Create folder notes"),
-    ("tainted-turn-asks", "touch hermes-env/notes/home.md", "Create file home.md in hermes-env/notes"),
+    ("tainted-turn-asks", "touch agent-env/notes/home.md", "Create file home.md in agent-env/notes"),
     # A line not read whole keeps the rule's words or "Runs …": two paths, a flag that changes the result, a variable, a second command, a way up.
     ("irreversible-needs-approval", "mkdir -p a b", "Runs mkdir -p a b — can't be undone."),
     ("irreversible-needs-approval", "mkdir -m 777 x", "Runs mkdir -m 777 x — can't be undone."),
@@ -384,17 +384,6 @@ def test_cloud_ask_sentence_says_the_grant_is_standing():
         "the sentence must say approving here is a STANDING grant, not a one-time yes"
 
 
-def test_model_delete_routes_through_action_sentence_via_a_synthesized_preview():
-    from core.security.rulewords import action_sentence
-
-    said, source = action_sentence(
-        "MODEL:delete", tool="ollama", ns="maintenance",
-        preview={"kind": "tool_call", "tool": "ollama", "action": "ollama rm llama3:8b"})
-    assert source == "action"
-    assert "llama3:8b" in said
-    assert "MODEL:delete" not in said
-
-
 # ------------------------------------------------ fix-pass item 3: sentence honesty ----
 
 def test_fits_never_truncates_it_returns_none():
@@ -452,31 +441,6 @@ def test_diff_stat_anchors_on_the_real_header_not_a_bare_dash_prefix():
     # A removed SQL comment on line one, right after the headers, counts too.
     diff2 = "\n".join(["--- a/q.sql", "+++ b/q.sql", "--- a sql comment", "--- another"])
     assert _diff_stat(diff2) == "2 lines removed"
-
-
-def test_model_delete_prefers_the_rows_own_digest_over_the_generic_tail():
-    """Item 3(c). `file_model_delete` (core/security/audit.py) already writes `input_digest` as a full sentence carrying the real freed-byte figure."""
-    from core.security.approvals import _model_delete_preview
-    from core.security.rulewords import action_sentence
-
-    digest = ("ollama rm llama3:8b — frees 17.0 GB; getting it back is a 17.0 GB "
-              "download. Nothing that routed to it will break: the router re-reads "
-              "the installed list, and a missing model walks down to the next one.")
-    preview = _model_delete_preview("model-delete:llama3:8b", "ollama", digest)
-    assert preview["tail"] == "frees 17.0 GB; getting it back is a 17.0 GB download"
-
-    said, source = action_sentence("MODEL:delete", tool="ollama", preview=preview)
-    assert source == "action"
-    assert "17.0 GB" in said, "the real freed-byte figure must reach the card"
-    assert said == ("Runs ollama rm llama3:8b — frees 17.0 GB; getting it back is a "
-                    "17.0 GB download.")
-
-    # No digest, or a digest that fails to match the shape `file_model_delete` writes:
-    # falls back to the generic tail rather than raising or going blank.
-    no_digest = _model_delete_preview("model-delete:llama3:8b", "ollama", None)
-    assert "tail" not in no_digest
-    said_fallback, _ = action_sentence("MODEL:delete", tool="ollama", preview=no_digest)
-    assert "frees space" in said_fallback
 
 
 # ------------------------------------------- a flagged note stops before it leaves ----

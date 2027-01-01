@@ -70,7 +70,7 @@ describe("the list", () => {
     expect(rows()).toHaveLength(1);                          // the shipped job is not among the owner's tasks
     const row = rows()[0]!;
     expect(row.textContent).toContain("Morning brief");
-    expect(row.textContent).toContain("Every day at 07:00 · Today, for overnight runs · ");
+    expect(row.textContent).toContain("Every day at 07:00 · Today · ");
     expect(row.textContent).toMatch(/· finished/);
     expect(within(row).getByRole("link", { name: "work" }).getAttribute("href")).toBe("/spaces/work");
     expect(within(row).getByRole("link", { name: /Morning brief/ }).getAttribute("href")).toBe("/tasks/morning_brief");
@@ -265,7 +265,7 @@ describe("where a task shows up", () => {
     serve({ jobs: [job("fun_fact", { deliver: ["today"] }), job("quiet_one", { deliver: [] })] });
     await open("/tasks/fun_fact");
     const page = await screen.findByText("Shows up in");
-    expect(page.closest("div.flex")!.textContent, "Today draws only the night's runs").toBe("Shows up inToday, for overnight runs");
+    expect(page.closest("div.flex")!.textContent, "Today draws a run of any hour").toBe("Shows up inToday");
     expect(document.body.textContent).not.toMatch(/Delivers to|History only/);
     cleanup();
     await open("/tasks/quiet_one");
@@ -1093,6 +1093,19 @@ describe("schedule editor", () => {
       fireEvent.click(within(form).getByRole("button", { name: "Save" }));
       await waitFor(() => expect(puts()).toHaveLength(1));
       expect(puts()[0]![1]).toEqual({ method: "PUT", body: { every: "interval", on: "120", at: "07:00", tz: "owner" } });
+    });
+
+    it.each([
+      ["owner", Date.UTC(2026, 10, 15, 20, 0), "2026-11-16"],                   // 05:00 in Tokyo, the owner's zone
+      ["America/Los_Angeles", Date.UTC(2026, 10, 16, 4, 0), "2026-11-15"],      // 20:00 in Los Angeles
+    ])("switched to a one-off, a task on the zone %s starts on today there, not on the UTC date", async (tz, now, today) => {
+      vi.setSystemTime(now);
+      job = { ...BASE, tz };
+      serve();
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "Change when this task runs" }));
+      fireEvent.change(screen.getByRole("combobox", { name: "How often" }), { target: { value: "once" } });
+      expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe(today);
     });
 
     it("a one-off offers its date", async () => {

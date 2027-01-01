@@ -15,8 +15,7 @@ STATUS = "cancelled"
 #: The run statuses a run parks in (stopped to ask a person); `core/runs/inflight.PAUSED_STATUSES` is wider.
 PARKED = ("needs_approval", "needs_spec")
 
-#: `approvals.decided_via` on a card closed because its run was stopped; `approval_telemetry` leaves these out
-#: of the per-class numbers.
+#: `approvals.decided_via` on a card closed because its run was stopped.
 CARD_VIA = "stopped"
 
 #: The parked status that is a held plan (`core.agent.loop.hold`): it waits only on a yes or a no.

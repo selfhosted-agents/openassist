@@ -13,21 +13,18 @@ agent run of `task` through the full pipeline. It is a second file rather than a
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import json
 import re
 import unicodedata
 from collections.abc import Iterator
-from datetime import datetime
 from typing import Any
 
 from core import datadir
 from core.jobs.scheduler import job as job_mod
 from core.jobs.scheduler.job import InvalidJob, Job, schedule_path
-from core.settings import tz as tz_mod
-from core.tools import overlay as overlay_mod
+from core.settings import tz as _tz  # noqa: F401  (installs the zone `tz: "owner"` is read in, `job.owner_zone`)
 from core.types import now_ms
-from core.util import shape
+from core.util import jsonstate
 
 __all__ = [
     "TaskRefused", "STORE", "NAME_GRAMMAR", "as_name", "WRITABLE", "MAX_ATTEMPTS", "MAX_TASKS", "MAX_TASK_CHARS", "DELIVERS", "ABOUT",
@@ -94,16 +91,15 @@ def path():
     return datadir.policy_dir() / STORE
 
 
+_STATE = jsonstate.JsonState(lambda: path(), indent=2, sort_keys=True, newline=True)
+
+
 @contextlib.contextmanager
 def _locked() -> Iterator[None]:
     """The store under an exclusive lock: a create, an edit and a delete each read the file and write it back whole, and the room's door route and the owner's
     routes run on different request threads, so without it a POST racing an owner's delete could write the deleted task back."""
-    with shape.open_lock(path().with_suffix(".lock")) as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
+    with _STATE.locked():
+        yield
 
 
 def read() -> list[dict]:
@@ -113,9 +109,21 @@ def read() -> list[dict]:
     jobs too, so a broken store costs the authored tasks and nothing else.
     """
     try:
-        payload = json.loads(path().read_text(encoding="utf-8"))
+        return _stored()
     except (OSError, json.JSONDecodeError):
         return []
+
+
+def count() -> int:
+    """How many tasks the owner has. Raises on a store that cannot be read, where `read` says none: the rail hides Tasks on a zero."""
+    try:
+        return len(_stored())
+    except FileNotFoundError:
+        return 0
+
+
+def _stored() -> list[dict]:
+    payload = json.loads(path().read_text(encoding="utf-8"))
     found = payload.get("tasks") if isinstance(payload, dict) else payload
     return [t for t in (found or []) if isinstance(t, dict)]
 
@@ -244,15 +252,12 @@ def _clean(fields: dict[str, Any], *, existing: dict | None = None) -> dict:
         raise TaskRefused(f"the instructions are {len(str(entry['task']))} characters; the most is {MAX_TASK_CHARS}")
     _clean_about(entry)
     try:
-        Job.from_dict({**entry, "enabled": False})
+        job = Job.from_dict({**entry, "enabled": False})
+        # Only where the schedule is being written: a one-off that has run keeps its other fields editable.
+        if existing is None or {"every", "on", "at", "tz"} & set(fields):
+            job_mod.refuse_gone(job, now_ms())
     except InvalidJob as exc:
         raise TaskRefused(str(exc)) from None
-    if entry["every"] == "once":
-        # The past-date check is at write time, not in `from_dict`: the loader must keep reading a one-off
-        # that already fired. Compared against the patchable clock so tests pin today.
-        today = datetime.fromtimestamp(now_ms() / 1000, tz_mod.zone_of(entry["tz"])).strftime("%Y-%m-%d")
-        if entry["on"] < today:
-            raise TaskRefused(f"{name}: a one-off for {entry['on']} is in the past")
     return entry
 
 
@@ -327,7 +332,7 @@ def create(**fields: Any) -> Job:
             raise TaskRefused(f"you already have a task called {entry['name']!r}")
         if len(current) >= MAX_TASKS:
             raise TaskRefused(f"you have {len(current)} tasks, the most there can be; delete one you no longer use first")
-        overlay_mod.atomic_write(path(), {"tasks": [*current, entry]})
+        _STATE.write({"tasks": [*current, entry]})
     return Job.from_dict({**entry, "enabled": entry.get("kind") == "reminder"})
 
 
@@ -344,8 +349,7 @@ def update(name: str, **fields: Any) -> Job:
                 raise TaskRefused(f"{entry['name']!r} is one of the jobs this build ships.")
             if any(str(t.get("name")) == entry["name"] for t in current):
                 raise TaskRefused(f"you already have a task called {entry['name']!r}")
-        overlay_mod.atomic_write(path(), {
-            "tasks": [entry if str(t.get("name")) == name else t for t in current]})
+        _STATE.write({"tasks": [entry if str(t.get("name")) == name else t for t in current]})
     return Job.from_dict({**entry, "enabled": False})
 
 
@@ -356,5 +360,5 @@ def remove(name: str) -> bool:
         kept = [t for t in current if str(t.get("name")) != name]
         if len(kept) == len(current):
             return False
-        overlay_mod.atomic_write(path(), {"tasks": kept})
+        _STATE.write({"tasks": kept})
     return True

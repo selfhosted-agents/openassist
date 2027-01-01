@@ -21,7 +21,7 @@ from core.security.approval_card import card_view, executor_inputs, shown_privat
 from core.security.approval_decide import CARDLESS_RUN_SAYS, EXPIRED_RUN_SAYS, PLAN_EXPIRED_SAYS, close_paused_run
 from core.db.run_stop import HELD_PLAN
 from core.security.approvals import (
-    APPROVAL_COLUMNS, _APPROVAL_SELECT, _IN_FLIGHT, _MOOT, _model_delete_preview, _risk_for,
+    APPROVAL_COLUMNS, _APPROVAL_SELECT, _IN_FLIGHT, _MOOT, _risk_for,
     _safe_action_sentence, said_rule,
 )
 from core.security import audit as audit_mod
@@ -90,14 +90,8 @@ def _rows(conn: sqlite3.Connection, where: str, keep: Callable[[dict], bool] | N
         if offer and "run" in item["scopes"] and seen.get("session_id") and rule_name(row["rule"] or "") in presence.CHAT_GRANT_RULES:
             item["chat_offer"] = offer
             item["scopes"] = [*item["scopes"], "chat", *(["chat-prefix"] if offer["prefixes"] else [])]
-        # `MODEL:delete` has no `approval_previews` row, so a preview is synthesized in memory for
-        # `action_sentence`; `item["preview"]` is left alone for the digest fallback.
-        sentence_preview = item["preview"]
-        if sentence_preview is None and row["rule"] == "MODEL:delete":
-            sentence_preview = _model_delete_preview(
-                row["trace_id"], row["tool"], row["input_digest"])
         item["sentence"], item["sentence_source"] = _safe_action_sentence(
-            row["rule"], tool=row["tool"], ns=row["ns"], preview=sentence_preview, verdict=verdicts.get(int(row["id"])))
+            row["rule"], tool=row["tool"], ns=row["ns"], preview=item["preview"], verdict=verdicts.get(int(row["id"])))
         item["risk"] = _risk_for(row["rule"])
         # WHEN IT CLOSES UNANSWERED, on the clock `expire_stale` closes it by: the card says so, and a tap past it is refused (`expire_due`).
         # A card whose run is over is history, which no clock is shown for (it closes a day after its run ended).
@@ -368,9 +362,8 @@ def stale_approvals(conn: sqlite3.Connection, keep: Callable[[dict], bool] | Non
 #: history for a while (`stale_approvals`).
 #:
 #: An expired row has `decision = 'expired'` (and a withdrawn one, `core/security/supersede.py`,
-#: `decided_via = 'withdrawn'`). Readers that aggregate decisions must exclude it: the round-trip
-#: median excludes `decided_via = 'expired'`, and `approval_telemetry.telemetry_classes` excludes
-#: `decision = 'expired'`. The card (`ApprovalCard.tsx`) only renders it.
+#: `decided_via = 'withdrawn'`). A reader that counts decisions must exclude both, as
+#: `core/views/reads/conversation.py` does. The card (`ApprovalCard.tsx`) only renders it.
 EXPIRE_AFTER_MS = 24 * 3600 * 1000
 
 
@@ -723,12 +716,8 @@ def decided_approvals(conn: sqlite3.Connection, limit: int = 100, *, before: tup
             item.pop(column)
         # The sentence reads the preview the decision bound, never the stored row beside it; a withheld preview
         # leaves the per-rule sentence. Both lose this process's bearers.
-        sentence_preview = item["preview"]
-        if sentence_preview is None and item["rule"] == "MODEL:delete":
-            sentence_preview = _model_delete_preview(
-                item["trace_id"], item["tool"], item["input_digest"])
         sentence, item["sentence_source"] = _safe_action_sentence(
-            item["rule"], tool=item["tool"], ns=item["ns"], preview=sentence_preview, verdict=kept.get(int(item["id"])))
+            item["rule"], tool=item["tool"], ns=item["ns"], preview=item["preview"], verdict=kept.get(int(item["id"])))
         item["sentence"] = redact(sentence, bearers)
         if isinstance(item["input_digest"], str):
             item["input_digest"] = redact(item["input_digest"], bearers)
