@@ -18,15 +18,7 @@ import pytest
 
 from core.sandbox.runner import protocol
 from core.sandbox.runner import server as server_mod
-from core.sandbox.runner.protocol import MAX_OUTPUT_BYTES, WORKSPACE_ENV
-
-
-@pytest.fixture
-def workspace(tmp_path, monkeypatch):
-    root = tmp_path / "workspace"
-    root.mkdir()
-    monkeypatch.setenv(WORKSPACE_ENV, str(root))
-    return root
+from core.sandbox.runner.protocol import MAX_OUTPUT_BYTES
 
 
 def _decode(reply: dict) -> str:

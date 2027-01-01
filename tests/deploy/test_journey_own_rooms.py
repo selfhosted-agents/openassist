@@ -13,16 +13,10 @@ from types import SimpleNamespace
 import pytest
 
 from tests.deploy.test_journey_room_egress import HELD
-from tests.deploy import journey_view
 
 REPO = Path(__file__).resolve().parents[2]
 STALE = "a4fb11a1713b6092"
 MINE = "0f1e2d3c4b5a6978"
-
-
-@pytest.fixture()
-def journey():
-    return journey_view.load()
 
 
 class Engine:
