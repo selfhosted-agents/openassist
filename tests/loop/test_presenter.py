@@ -6,7 +6,7 @@ import json
 import pytest
 
 from core.agent.loop import presenter
-from core.memory.door import NO_MATCH_ROW
+from core.memory.door import FORGET_TOOL, NO_MATCH_ROW
 
 
 def test_composing_takes_no_client_and_can_take_none():
@@ -196,6 +196,7 @@ def _a_search(conn, trace_id: str) -> None:
 
 def test_the_receipt_reads_the_mark_the_memory_door_writes():
     assert presenter._NO_MATCH_ROW == NO_MATCH_ROW
+    assert presenter._FORGET_TOOL == FORGET_TOOL
 
 
 def test_an_answer_that_searched_memory_and_found_nothing_says_so(db):
@@ -203,6 +204,17 @@ def test_an_answer_that_searched_memory_and_found_nothing_says_so(db):
     _seed_memory_run(db, "t-miss", [])
     _seen_by_the_door(db, "t-miss", "digest", namespace="no-match")
     assert presenter.did_lines(db, "t-miss") == ["searched your memory, nothing matched"]
+
+
+@pytest.mark.parametrize("outcome, said", [("struck 0", []), ("no-match", ["Nothing matched; nothing was forgotten."])])
+def test_a_forget_is_never_answered_by_the_search_that_ran_after_the_strike(db, outcome, said):
+    """The struck line is gone by the time the turn searches: "nothing matched" under "Forgot: …" would deny it."""
+    from core.memory.factory import service
+
+    _seed_memory_run(db, "t-forget", [])
+    service(db).record_forget("t-forget", outcome, what="the boat", session_id="s1")
+    _seen_by_the_door(db, "t-forget", "digest", namespace="no-match")
+    assert presenter.did_lines(db, "t-forget") == said
 
 
 def test_nothing_matched_follows_what_was_sent_and_a_run_with_no_row_says_nothing(db):

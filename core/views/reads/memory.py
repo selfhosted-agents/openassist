@@ -191,6 +191,7 @@ def memory_changes(conn: sqlite3.Connection, memory: memory_types.MemoryService,
                     "what": memory_types.change_sentence(done["by"], edit, persona=done["persona"], notes=done["notes"]),
                     "run": trace, "status": "ok", "decisions": [], "by": done["by"],
                     "added": [t for t, _ in edit.added], "removed": [t for t, _ in edit.removed],
+                    "forgot": [t for t, why in edit.removed if why == memory_types.fate.FORGOT_IN_CHAT],
                     "revertible": done["revertible"], "reverted": done["reverted"]})
     out.sort(key=lambda row: row["when"] or 0, reverse=True)
     return out[:limit]

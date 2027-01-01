@@ -385,18 +385,50 @@ def _remember_or_forget(conn: sqlite3.Connection, text: str, *, trace_id: str, s
     what = memory.forget_in(text)
     if not what:
         return ""
+    return _forget(memory, what, trace_id=trace_id, session_id=session_id)
+
+
+def _forget(memory: memory_types.MemoryService, what: str, *, trace_id: str, session_id: str) -> str:
+    """Strike the claims `what` is about, record what came of it, and say it for the turn's prompt. The owner reads the same from the record, whatever the model writes.
+
+    COUNTS AND NEVER A LINE'S TEXT, NOR AN ERROR'S OWN WORDS (they quote the line or name its file): this rides in `RunRequest.framing`, which is not told to the
+    sentinel as a found note is (`/turns/recalled`), and a line may be sealed from this chat."""
+    def came_to(outcome: str, said: str) -> str:
+        memory.record_forget(trace_id, outcome, what=what, session_id=session_id)
+        return f"({said})"
+
+    already = ("already", f"What that names was already forgotten before this message, so the system struck nothing more. {SAY_ONCE}")
     try:
-        found = memory.find_claims(what)
-        struck = [memory.supersede(c.path, c.line_no, "the owner asked to forget it",
-                                 actor=ASKED_BY_THE_OWNER, trace_id=trace_id)
-                  for c in found]
+        # A RETRY STRIKES ONLY A LINE THAT HOLDS EVERY WORD: the best match is gone by then, and the next best is a line the owner never named, or a newer fact.
+        before = memory.forgotten_before(what, session_id=session_id)
+        found = memory.find_claims(what, every=before)
+        left = len(memory.find_claims(what)) if before and not found else 0
+    except memory_types.InvalidInput:
+        most = memory_types.FORGET_WORDS_MAX
+        return came_to(f"too-long {most}", f"The owner asked to forget something in more than {most} words, the most a forget can name, so nothing was forgotten. Say so.")
     except Exception as exc:                                              # noqa: BLE001
-        return f"(The system could not forget that: {type(exc).__name__}: {exc}. Say so.)"
-    if not struck:
-        return (f"(Before this turn the system looked for a claim about {what!r} to supersede "
-                f"and found none. Say that nothing was forgotten.)")
-    return (f"(Before this turn the system superseded {len(struck)} claim(s) about {what!r}. "
-            f"They are struck through, not deleted. {SAY_ONCE})")
+        return came_to("unread", f"The system could not read memory ({type(exc).__name__}), so nothing was forgotten. Say so.")
+    if left:
+        return came_to(f"left {left}", f"The system forgot what matched {what!r} earlier in this chat. Now it struck nothing: {left} line(s) with some of those "
+                                       "words left alone. Say both, and that the owner can name what a line says to forget it.")
+    if not found:
+        return came_to(*already) if before else came_to(
+            "no-match", f"Before this turn the system looked for a claim about {what!r} to supersede and found none. Say that nothing was forgotten.")
+    struck = refused = 0
+    for c in found:
+        try:
+            done = memory.supersede(c.path, c.line_no, memory_types.fate.FORGOT_IN_CHAT,
+                                    actor=ASKED_BY_THE_OWNER, trace_id=trace_id, expect=c.text)
+            struck += bool(done.audit_id)                                 # none: another forget struck it first
+        except Exception:                                                 # noqa: BLE001
+            refused += 1
+    if not struck and not refused:
+        return came_to(*already)
+    failed = f"could not strike {refused}, whose note changed meanwhile or could not be written" if refused else ""
+    return came_to(f"{'struck' if struck else 'unstruck'} {refused}",
+                   f"Before this turn the system superseded {struck} claim(s) about {what!r}{f', but {failed}: say both' if failed else ''}. "
+                   f"What it superseded is struck through, not deleted. {SAY_ONCE}" if struck else
+                   f"The system struck nothing about {what!r}: it {failed}. Say so.")
 
 
 def _vouched(conn: sqlite3.Connection, session: "Session", asked: "Message", trace_id: str, typed: str, *, owner_typed: bool, via_api: bool = False,
