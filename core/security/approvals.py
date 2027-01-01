@@ -8,8 +8,8 @@ what was held:
                                   Shown as history, not as a question.
 
 This module is the package's surface: it holds what the siblings share (the row shape, the
-per-rule sentence and risk label) and re-exports `approval_card.py`, `approval_decide.py`,
-`approval_queue.py` and `approval_telemetry.py` at the bottom, after its own definitions, so each
+per-rule sentence and risk label) and re-exports `approval_card.py`, `approval_decide.py`
+and `approval_queue.py` at the bottom, after its own definitions, so each
 sibling's top-level import finds them. `approval_card` and `approval_decide` call each other, so
 `approval_card` defers that one import into the two functions that need it.
 """
@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 import re
 
-from core.security.approval_telemetry import telemetry_classes
 from core.security.rulewords import action_sentence, plain_rule, rule_name
 from core.security.supersede import CHALLENGED_CALL
 
@@ -28,7 +27,7 @@ __all__ = [
     "close_denied_run", "close_paused_run", "PLAIN_RULES", "ALWAYS", "PRIVATE_DATA_RULE",
     "AmendmentRefused", "prepare_amendment", "ShownChanged", "CHANGED", "shown_sha256",
     "CardUnverified", "UNVERIFIED", "card_view", "executor_inputs",
-    "action_sentence", "plain_rule", "rule_name", "said_rule", "telemetry_classes",
+    "action_sentence", "plain_rule", "rule_name", "said_rule",
     "APPROVAL_CONTRACT",
 ]
 

@@ -368,9 +368,8 @@ def stale_approvals(conn: sqlite3.Connection, keep: Callable[[dict], bool] | Non
 #: history for a while (`stale_approvals`).
 #:
 #: An expired row has `decision = 'expired'` (and a withdrawn one, `core/security/supersede.py`,
-#: `decided_via = 'withdrawn'`). Readers that aggregate decisions must exclude it: the round-trip
-#: median excludes `decided_via = 'expired'`, and `approval_telemetry.telemetry_classes` excludes
-#: `decision = 'expired'`. The card (`ApprovalCard.tsx`) only renders it.
+#: `decided_via = 'withdrawn'`). A reader that counts decisions must exclude both, as
+#: `core/views/reads/conversation.py` does. The card (`ApprovalCard.tsx`) only renders it.
 EXPIRE_AFTER_MS = 24 * 3600 * 1000
 
 

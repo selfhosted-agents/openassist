@@ -5,7 +5,7 @@ The gateway is the store: a grant is written there only when a tagged `run` tap 
 (`gateway/internal/policy/rungrants.go`); core never writes one, so "the next call asks again" is
 true by construction. The `grants` table (migration 018) is a different store. Console-only routes
 use the standing bearer, never a turn's capability. A revoke is audited as an already-closed
-approvals row (`decided_via = 'revoked'`, untapped, no tag, left out of tap-time telemetry).
+approvals row (`decided_via = 'revoked'`, untapped, no tag).
 """
 from __future__ import annotations
 

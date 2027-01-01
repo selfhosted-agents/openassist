@@ -1,5 +1,4 @@
-"""The approval queue, its history, its per-class fatigue telemetry, and both
-`approvals_store.decide` routes: a subject of its own, apart from `owner.py`. Importing this module
+"""The approval queue, its history, and both `approvals_store.decide` routes: a subject of its own, apart from `owner.py`. Importing this module
 from `core/api/v1/__init__.py` is what registers its routes on the shared `router`/`guarded` (see
 that file's header).
 """

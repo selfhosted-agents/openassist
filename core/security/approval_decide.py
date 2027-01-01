@@ -145,8 +145,7 @@ def decide(conn: sqlite3.Connection, approval_id: int, decision: str, *, by: str
 
     `by` is required and keyword-only: pass the identity the caller can prove (`apiv1._decider`
     names the credential presented). A default would let every caller claim "owner".
-    `via` defaults to 'single'; NULL is reserved for rows older than the column. The fatigue
-    telemetry reads it. `reason` lands on this row (`decided_reason`); `close_denied_run` also
+    `via` defaults to 'single'; NULL is reserved for rows older than the column. `reason` lands on this row (`decided_reason`); `close_denied_run` also
     appends it to the run's `output`.
 
     `amendment` is `(amended_json, amended_sha256)` from `prepare_amendment`, recorded in the same
