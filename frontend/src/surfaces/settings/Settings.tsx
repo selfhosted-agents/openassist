@@ -288,7 +288,7 @@ function SettingsRoom() {
     <Page title="Settings">
       <div className="grid grid-cols-[12rem_minmax(0,1fr)] items-start gap-8 max-nav:grid-cols-1 max-nav:gap-5">
         <ScrollNav label="settings sections"
-          className="sticky top-6 grid gap-px max-nav:static max-nav:-my-1.5 max-nav:flex max-nav:gap-1 max-nav:overflow-x-auto">
+          className="sticky top-6 grid gap-px max-nav:static max-nav:-my-1.5 max-nav:flex max-nav:gap-1 max-nav:overflow-x-auto max-nav:overflow-y-hidden">
           {SECTIONS.map((s) => (
             <Link key={s.id} to={`/settings/${s.id}`} replace onClick={() => jump(s.id, true)}
               aria-current={s.id === section ? "true" : undefined}

@@ -57,6 +57,13 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   and the setup test line says whether the tool test passed before "Chat is ready."
 
 ### Fixed
+- "What's my sister's birthday, remember that" is a question even without its question mark, so it is not saved to memory. Nor is
+  a "remember that" inside a pasted "> " line.
+- The quiet line under an answer that claims a write or a web search no tool did also reads a curly apostrophe ("I’ve created
+  todo.txt"). It no longer shows for a quoted sentence, a condition, something done on another day, a poem or table written in
+  the answer, or a search of your own folders.
+- Editing a question or a fact keeps keyboard focus. The question's box opens with it; closing an edit gives it back to the button that
+  opened it, and sending an edited question moves it to the message box.
 - `restore.sh` runs with the python3 a Mac ships (3.9); it refused every backup there and blamed the file. A check that cannot run now
   says so, and still refuses. Its closing words and the manual now say that a note changed since the backup goes back whole, lines
   added to it included; only a file made since stays.
@@ -88,6 +95,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   follow; a time you set stays), Tasks says "your time zone", the footer counts what the card counts, a close hides only
   the lines it saw, area filings appear as Learned or Updated with Undo, and a held replacement asks "Replace … with …?"
   with a Keep. Run now on the curate task updates Memory › Changes; Today's card shows only the nightly run.
+- Time zone, a task's schedule, New task, the notes search and editor, the daily cap and the Activity and Models pickers have their border, padding
+  and background again.
 - A restore names the step that failed and prints its phases. A slow service no longer ends it as "the extraction failed" before the
   search index is rebuilt: the index is rebuilt whenever the files came back, and if it cannot be, the exact command is printed. An
   update that finds nothing newer no longer replaces the rollback target, and a rollback restores the images the update started from
@@ -96,6 +105,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   server down, the mark's panel says "Can't reach your OpenAssist; this opens when it is back", not an error screen that
   blames the browser. The mark no longer waits again on a card you just decided, and a task refused for a model off this machine
   says to pick one for it in Tasks.
+- Tab rows no longer show a stray grey scrollbar at their end or under them.
 - An answer no longer reads as success when its tools did not run. A turn whose calls were all refused or failed says "None of the steps ran: 5 refused, 1 failed" above the answer, and a request to open a page that opened none says "No page was opened in this turn". A Refused row gives its reason in plain words, a tool refused three times for the same reason is not offered again in that turn, and every refused call is listed under Activity › Refused.
 
 ## [0.2.1] - 2026-12-31

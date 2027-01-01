@@ -1,7 +1,7 @@
 /* What the owner can do to a claim on any page that lists claims: pin it, unpin it, reword it, forget it (a sheet that lists what goes with it), move it. Each verb is a
  * call to `/memory/claims/{id}/…`, told in one line (`say`, with the trace that undoes it when it wrote anything) and followed by `changed`, so the page reads again.
  * A refusal is told in its own sentence; a claim that moved or went since the page read it reads again. Memory's Stored page and a space's Memory tab share this. */
-import { Suspense, lazy, useState, type ReactNode } from "react";
+import { Suspense, lazy, useRef, useState, type ReactNode } from "react";
 
 import type { Claim, ClaimAnswer } from "../../../contract/wire";
 import { api, ApiError } from "../../lib/api";
@@ -26,6 +26,7 @@ export function refusal(error: unknown): string {
 export function useClaimActs(say: (told: Told) => void, changed: () => void): { acts: Acts; sheets: ReactNode } {
   const [forgetting, setForgetting] = useState<Claim | null>(null);
   const [moving, setMoving] = useState<Claim | null>(null);
+  const reworded = useRef<string | null>(null);
 
   async function verb(go: () => Promise<ClaimAnswer>, text: string | ((done: ClaimAnswer) => string)): Promise<boolean> {
     try {
@@ -42,9 +43,14 @@ export function useClaimActs(say: (told: Told) => void, changed: () => void): { 
   const acts: Acts = {
     pin: async (c) => { await verb(() => api<ClaimAnswer>(`/memory/claims/${c.id}/pin`, { method: "POST" }), SAID.pinned); },
     unpin: async (id) => { await verb(() => api<ClaimAnswer>(`/memory/claims/${id}/unpin`, { method: "POST" }), SAID.unpinned); },
-    reword: (c, text) => verb(() => api<ClaimAnswer>(`/memory/claims/${c.id}`, { method: "PATCH", body: { text, expect_sha256: c.sha256 } }), SAID.reworded),
+    reword: (c, text) => verb(async () => {
+      const done = await api<ClaimAnswer>(`/memory/claims/${c.id}`, { method: "PATCH", body: { text, expect_sha256: c.sha256 } });
+      reworded.current = done.claim.id;
+      return done;
+    }, SAID.reworded),
     forget: setForgetting,
     move: setMoving,
+    reworded,
   };
   const sheets = (
     <Suspense fallback={null}>
