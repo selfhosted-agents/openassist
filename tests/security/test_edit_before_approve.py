@@ -5,31 +5,17 @@ from __future__ import annotations
 import json
 
 import pytest
-from fastapi.testclient import TestClient
 
-from core.api import create_app
 from core.agent.loop import replay as replay_mod
 from core.agent.loop import run as run_mod
 from core.agent.loop.resume import _resume_prompt
 from core.security.approvals import approval_detail, decide
 from core.util.fingerprint import input_sha256
 from core.types import now_ms
-from tests.doubles import fresh_db, shown, wait_for_the_leg
+from tests.doubles import shown, wait_for_the_leg
+from tests.security.conftest import TOKEN
 
-TOKEN = "edit-test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
-
-
-@pytest.fixture
-def wired(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_DB", str(tmp_path / "openassist.db"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", TOKEN)
-    db_path = tmp_path / "openassist.db"
-    conn = fresh_db(db_path)
-    client = TestClient(create_app(db_path))
-    yield client, conn
-    conn.close()
 
 
 #: Where the paused run would run; the fingerprint covers namespace and working directory.

@@ -8,17 +8,10 @@ from __future__ import annotations
 
 import sqlite3
 
-import pytest
-from fastapi.testclient import TestClient
-
-from core.api import create_app
 # Imported from its own module, not through `core.security.approvals`'s compatibility re-export: this
 # file is the module's test, and the orphan-module measure counts what tests import.
 from core.security.approval_telemetry import telemetry_classes
 from core.types import now_ms
-from tests.doubles import fresh_db
-
-TOKEN = "telemetry-test-token"
 
 
 def _telemetry(conn) -> dict:
@@ -28,18 +21,6 @@ def _telemetry(conn) -> dict:
 RULE = "irreversible-needs-approval"
 TOOL = "Bash"
 NS = "work"
-
-
-@pytest.fixture
-def wired(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_DB", str(tmp_path / "openassist.db"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", TOKEN)
-    db_path = tmp_path / "openassist.db"
-    conn = fresh_db(db_path)
-    client = TestClient(create_app(db_path))
-    yield client, conn
-    conn.close()
 
 
 def _seed_class(conn: sqlite3.Connection, *, rule=RULE, tool=TOOL, ns=NS,

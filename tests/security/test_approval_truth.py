@@ -615,23 +615,8 @@ def _payload_of(adapter) -> dict:
 
 # ---------------------------------------------- one bad preview does not take down the queue ----
 
-from fastapi.testclient import TestClient
 from core.security import previews
-from core.api import create_app
 
-
-TOKEN = "composition-isolation-test-token"
-
-@pytest.fixture
-def wired(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_DB", str(tmp_path / "openassist.db"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", TOKEN)
-    db_path = tmp_path / "openassist.db"
-    conn = fresh_db(db_path)
-    client = TestClient(create_app(db_path))
-    yield client, conn
-    conn.close()
 
 def _queue_approval(conn, trace: str, *, span: str) -> int:
     conn.execute(
