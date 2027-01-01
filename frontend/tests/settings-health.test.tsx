@@ -1,4 +1,4 @@
-/* `/settings/health`: every row the server computed, its state in words and its one fix; an unknown row never reads as ok (Hermes parity G4). */
+/* `/settings/health`: every row the server computed, its state in words and its one fix; an unknown row never reads as ok. */
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";

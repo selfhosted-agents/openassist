@@ -28,7 +28,7 @@ CONNECT_GRACE_S = 10.0
 #: A short fixed deadline: the boot id is a few bytes, never worth a command's timeout.
 BOOT_ID_TIMEOUT_S = 5.0
 
-#: What unpacking a repo may take: a tarball the size of Hermes' (96 MB) is hundreds of megabytes of files on a tmpfs.
+#: What unpacking a repo may take: a large repo's tarball (about 100 MB) is hundreds of megabytes of files on a tmpfs.
 UNPACK_TIMEOUT_S = 300.0
 
 
