@@ -24,14 +24,12 @@ from core.memory.domain import lineage as lineage_mod
 from core.memory.app import pending as pending_mod
 from core.memory.adapters import safe_write as sw
 
-__all__ = ["AREAS_DIR", "DEFAULT_AREAS", "LANDED", "banner", "confirmed", "meta_of",
+__all__ = ["AREAS_DIR", "DEFAULT_AREAS", "banner", "confirmed", "meta_of",
            "new_body", "new_meta", "place", "slug_of", "slugs"]
 
 AREAS_DIR = folder.AREAS_DIR
 #: The shipped slug list, used when the routing file names none (`memory.areas`).
 DEFAULT_AREAS = ("person", "health", "money", "home", "work", "documents")
-#: The decisions of a claim `place` wrote into an area note.
-LANDED = ("area-file", "area-rewrite")
 #: Volatility of a note curation opens; the owner edits the frontmatter to change it.
 NEW_VOLATILITY = "slow"
 CLAIMS_HEADING = "## Claims"

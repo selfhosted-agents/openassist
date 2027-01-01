@@ -2,7 +2,7 @@
 
 Every figure is read from the index at the moment of asking, and a folder the plugin was given that the index has not listed yet is `waiting`, never absent or zero. A tool that
 is not a read at Allow, a listing that failed and a file that could not be read are each said in a sentence: an index that cannot do its work does not look done.
-Each item of `attention` carries one `cause` (`ATTENTION_CAUSES`), so the page can group the files one failure skipped.
+Each item of `attention` carries one `cause` (`tool_off`, `not_listed`, `too_large`, `unreadable`), so the page can group the files one failure skipped.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from core.fileindex.domain.exclude import DEFAULTS, MAX_OWN
 from core.fileindex.domain.model import LIST_TOOL, READ_TOOL, Kind
 from core.fileindex.ports import Files, Folders, Index
 
-__all__ = ["ATTENTION_CAUSES", "KINDS", "RECENT", "TOO_LARGE", "view"]
+__all__ = ["KINDS", "RECENT", "TOO_LARGE", "view"]
 
 RECENT = 8
 #: How a kind is told on the page, and in what order.
@@ -22,8 +22,6 @@ KINDS: tuple[tuple[str, str], ...] = ((Kind.PDF.value, "PDF"), (Kind.MARKDOWN.va
                                       (Kind.OFFICE.value, "Office"), (Kind.OTHER.value, "Other"))
 
 
-#: The cause of each thing that needs the owner: a tool not at Allow, a folder whose listing failed, a file over the size a read may answer, any other file.
-ATTENTION_CAUSES = ("tool_off", "not_listed", "too_large", "unreadable")
 TOO_LARGE = "This file was too large to read."
 #: The broker's words for an answer over the bridge's cap (`core/rooms/app/bridgewords.py`), now and as files skipped before it said them plainly keep them.
 _FLOOD = re.compile(r"answer was too large to read|sent more than it may")
