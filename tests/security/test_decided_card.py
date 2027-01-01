@@ -523,7 +523,7 @@ def test_a_decided_rows_sentence_and_digest_lose_this_processs_own_bearers(conn,
     approval_id = int(cur.lastrowid)
     for row in (_history(conn, approval_id), _detail(conn, approval_id)):
         assert OWN not in row["sentence"] and OWN not in row["input_digest"]
-        assert "example.org" in row["input_digest"] and "fetch" in row["sentence"]
+        assert "curl" in row["input_digest"] and "fetch" in row["sentence"]
 
 
 def test_a_key_named_credentials_is_removed_from_a_returned_preview(conn, keyed):
