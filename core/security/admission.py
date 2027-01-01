@@ -634,7 +634,7 @@ def needs_a_key(slug: str, base_url: str | None = None) -> bool:
 
 
 def _enrolled(slug: str) -> bool:
-    """Whether a key is held for this provider. Presence, never the value.
+    """Whether a key is held for this provider. Presence, never the value. Raises `NotAdmitted` for a store that cannot be read.
 
     `status()`, never `get()`: `status` is pinned to a metadata allowlist (`tests/security/test_vault.py`),
     and `tests/security/test_admission.py` asserts this module never calls `get`.
@@ -642,7 +642,8 @@ def _enrolled(slug: str) -> bool:
     try:
         store = vault.LocalEncryptedStore(who="core", because="admission:key-presence")
         return bool(store.status(PROVIDER_MOUNT, slug).get("present"))
-    except vault.VaultError:
-        # An unreadable store is not an enrolled provider. Refusing on an indeterminate
-        # answer is the same clause as the budget one above.
-        return False
+    except vault.VaultError as exc:
+        # Refusing on an indeterminate answer is the same clause as the budget one above, and it is not said as
+        # a missing key: the owner would be sent to enrol one that is there.
+        raise NotAdmitted(
+            f"whether a key is held for {slug!r} could not be read ({exc}), so this call is refused.") from None

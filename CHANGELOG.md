@@ -108,6 +108,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - Tab rows no longer show a stray grey scrollbar at their end or under them.
 - An answer no longer reads as success when its tools did not run. A turn whose calls were all refused or failed says "None of the steps ran: 5 refused, 1 failed" above the answer, and a request to open a page that opened none says "No page was opened in this turn". A Refused row gives its reason in plain words, a tool refused three times for the same reason is not offered again in that turn, and every refused call is listed under Activity › Refused.
 - A turn and an API request read each settings file once, not dozens of times (one scripted turn opened 247 files, now 15), and a model that echoes thousands of chat-template tokens into a tool argument no longer stalls the turn.
+- A second install keeps its project name in `.env`, so a plain `docker compose` in its folder reaches it and not the first install, and the
+  commands that Health and the doctor print name it. An install already running without the line keeps working as it did; to add it, run
+  `COMPOSE_PROJECT_NAME=<name> ./install.sh` in its folder again.
+- With the vault stopped, Health says so and lists the jobs waiting on it in one row. It no longer says that each provider's key is missing.
+- `./install.sh update` in a checkout that is on a tag says that, and how to move on, and blames local changes only when there are some.
 
 ## [0.2.1] - 2026-12-31
 
