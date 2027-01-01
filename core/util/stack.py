@@ -1,7 +1,7 @@
 """Which compose stack this process belongs to, for the commands a page tells the owner to run.
 
 The console is told its stack's project name by the compose file (`OPENASSIST_PROJECT`); outside a container, or on a stack that was not told, it is the
-default one. A hint that names `openassist` on the owner's second stack runs against the first, so every command a page prints builds on these two.
+default one. A hint that names `openassist`, or no project, on the owner's second stack runs against the first, so every command a page prints builds on these.
 """
 
 from __future__ import annotations
@@ -9,11 +9,13 @@ from __future__ import annotations
 import os
 import re
 
-__all__ = ["DEFAULT", "console_container", "project"]
+__all__ = ["DEFAULT", "console_container", "named", "project"]
 
 DEFAULT = "openassist"
 #: What compose accepts in a project name (lower-case letters, digits, dashes and underscores, starting with a letter or digit): anything else is not a name to print in a command.
 _NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
+#: A compose command that names no project yet.
+_COMPOSE = re.compile(r"docker compose (?!-p )")
 
 
 def project() -> str:
@@ -22,6 +24,12 @@ def project() -> str:
         if raw and _NAME.fullmatch(raw.strip()):
             return raw.strip()
     return DEFAULT
+
+
+def named(text: str) -> str:
+    """`text` with this stack's project in each `docker compose` command of it; unchanged on the default stack."""
+    name = project()
+    return text if name == DEFAULT else _COMPOSE.sub(f"docker compose -p {name} ", text)
 
 
 def console_container() -> str:

@@ -22,7 +22,7 @@
 # The steps are the install page's "On Windows" section.
 #
 # Runs under the bash macOS ships (3.2), so no associative arrays and no `mapfile`. A second stack on one machine is
-# COMPOSE_PROJECT_NAME=<name> OPENASSIST_PORT=<a free port> ./install.sh, and every later command names the project the same way.
+# COMPOSE_PROJECT_NAME=<name> OPENASSIST_PORT=<a free port> ./install.sh in a folder of its own; both are kept in its .env.
 set -euo pipefail
 
 # The console's published port: docker-compose.yml, this file and deploy/doctor.py each default it to this, and
@@ -514,6 +514,28 @@ settle_port() {
   [ "$PORT" = "$DEFAULT_PORT" ] || { append_line "OPENASSIST_PORT=$PORT" "$env_file"; say OK "OPENASSIST_PORT=$PORT written to .env"; }
 }
 
+# A project named in the environment goes into `.env` as the port does: without the line a plain `docker compose` in this folder is the DEFAULT project on this
+# stack's port and home. Never the default, nor a name compose would refuse. A folder that is already another project's, by its `.env` or by the
+# containers started from it, keeps its plain commands: the line would turn them on this stack.
+settle_project() {
+  local env_file="$1/.env" name="${COMPOSE_PROJECT_NAME:-}" have other
+  local ok=abcdefghijklmnopqrstuvwxyz0123456789_-   # spelled out: in some locales `a-z` takes capitals too
+  have="$(env_value "$env_file" COMPOSE_PROJECT_NAME)"
+  case "$name" in ""|[_-]*|*[!$ok]*) return 0 ;; esac
+  [ "$name" != "${have:-$DEFAULT_PROJECT}" ] || return 0
+  other="$have"
+  [ -n "$other" ] || other="$(docker ps -a --filter "label=com.docker.compose.project.working_dir=$1" \
+    --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null | grep -vxF -- "$name" | head -n 1 || true)"
+  if [ -n "$other" ]; then
+    warn "this folder is the project $other's, so .env was not changed to say $name" \
+      "give $name a folder of its own, or name it on every command: docker compose -p $name ..., COMPOSE_PROJECT_NAME=$name ./install.sh ..."
+    return 0
+  fi
+  if env_assigns "$env_file" COMPOSE_PROJECT_NAME; then drop_env_line "$env_file" COMPOSE_PROJECT_NAME || return 0; fi
+  append_line "COMPOSE_PROJECT_NAME=$name" "$env_file"
+  say OK "COMPOSE_PROJECT_NAME=$name written to .env"
+}
+
 # `OPENASSIST_HOME` belongs in `.env`, where compose and every later run read it. Exported to
 # mint-secrets.sh it would count as a one-off choice, and the exec public key would never be written.
 settle_home() {
@@ -870,6 +892,17 @@ update_wait_for_idle() {
   done
 }
 
+# A checkout on a tag or a bare commit has no branch to pull (`git symbolic-ref` exits 1 there and on nothing else). `set-branches` first, because a clone
+# made of one tag knows no branch to switch to.
+update_on_a_branch() {
+  local at rc=0
+  git symbolic-ref -q HEAD >/dev/null || rc=$?
+  [ "$rc" -eq 1 ] || return 0
+  at="$(git describe --tags --exact-match 2>/dev/null || true)"
+  die "this checkout is on ${at:-${UPDATE_FROM:0:12}}, not on a branch, so there is nothing to pull; nothing was changed" \
+    "for a newer release: back up, git fetch --tags, git checkout <tag>, then ./install.sh; or to follow master, which is not released yet: git remote set-branches --add origin master && git fetch origin && git switch master, then run this again"
+}
+
 # Puts the files of the version that was running back: the commit in a checkout, the previous release's files in a release's directory.
 update_files_back() {
   if [ "$UPDATE_RELEASE" -eq 1 ]; then
@@ -980,7 +1013,12 @@ update() {
     update_swap "$new" || die "could not put release $new's files in place; nothing was changed" "docker compose still runs $UPDATE_FROM"
   else
     echo "  fetching and building the new version (the stack keeps serving)"
-    git pull --ff-only || die "git pull --ff-only failed; nothing was changed" "commit or put aside local changes, then run this again"
+    update_on_a_branch
+    if ! git pull --ff-only; then
+      [ -z "$(git status --porcelain --untracked-files=no 2>/dev/null || true)" ] \
+        || die "git pull --ff-only failed; nothing was changed" "commit or put aside local changes, then run this again"
+      die "git pull --ff-only failed; nothing was changed" "git's lines above say why; once that is settled, run this again"
+    fi
     new="$(git rev-parse HEAD)"
     if [ "$new" = "$UPDATE_FROM" ]; then say OK "already at the newest commit"; return 0; fi
   fi
@@ -1077,6 +1115,7 @@ main() {
 
   echo "  minting the services' bearers (kept if they exist)"
   settle_port "$repo"
+  settle_project "$repo"
   settle_home "$repo"
   local minted=1
   mint first || minted=0

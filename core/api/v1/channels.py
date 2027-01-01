@@ -31,6 +31,7 @@ from core.channels.adapters.client import RemoteChannel, ServiceHost, deployed, 
 from core.channels.adapters.threads import SqliteThreads
 from core.channels.app.pump import Pump
 from core.channels.registry import CHANNELS, available
+from core.util import stack
 
 __all__ = ["channel_check", "channel_enrol", "channel_forget", "channel_pair", "channels", "owner_present", "pump_for"]
 
@@ -60,7 +61,7 @@ def _path(platform: str) -> str:
 def _ask(path: str, **kw: Any) -> dict:
     if not deployed():
         raise HTTPException(409, {"error": "not_deployed", "hint": NOT_DEPLOYED})
-    return _hostd(lambda: fetch(path, **kw), unreachable=_DOWN)
+    return _hostd(lambda: fetch(path, **kw), unreachable=stack.named(_DOWN))
 
 
 @guarded.get("/channels")

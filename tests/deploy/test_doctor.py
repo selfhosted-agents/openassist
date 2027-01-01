@@ -444,6 +444,23 @@ def test_no_orphan_is_ok_a_warning_line_is_no_service_and_an_unread_compose_says
     assert doctor.check_orphans(FakeProbe(answers={"config --services": (1, "no compose file")})) is None
 
 
+def test_every_fix_printed_for_a_second_stack_names_it_and_the_default_stacks_are_plain(monkeypatch):
+    monkeypatch.delenv("COMPOSE_PROJECT_NAME", raising=False)
+    rows = json.dumps([{"name": "Vault", "state": "fail", "sentence": "is not answering", "fix": "docker compose -p oa2 up -d --wait vault"}])
+
+    def fixes(project) -> list[str]:
+        probe, out = FakeProbe(health=None, answers={"ps": (0, ""), "doctor --json": (0, rows)}), io.StringIO()
+        probe.project = project
+        doctor.run(probe, out=out)
+        return [line for line in out.getvalue().splitlines() if "docker compose" in line or "./install.sh" in line]
+
+    assert any("fix: docker compose up -d --wait (or ./install.sh)" in line for line in fixes(None))
+    named = fixes("oa2")
+    assert any("fix: docker compose -p oa2 up -d --wait (or COMPOSE_PROJECT_NAME=oa2 ./install.sh)" in line for line in named)
+    assert all(line.count("docker compose") == line.count("docker compose -p oa2 ") for line in named), named
+    assert not any("-p oa2 -p oa2" in line for line in named), "a row the console already named is named once"
+
+
 def test_the_project_is_composes_own_name_when_none_is_given(monkeypatch):
     monkeypatch.delenv("COMPOSE_PROJECT_NAME", raising=False)
     assert doctor._project(doctor.Probe()) == "openassist"

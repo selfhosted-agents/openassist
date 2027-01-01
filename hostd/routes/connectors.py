@@ -291,7 +291,7 @@ def _manifest_list(slug: str, key: str) -> tuple[str, ...] | None:
     """One list of the consent manifest `slug`, read from the file as it is now, or None for a connector with no manifest, one that will not
     parse or one with no such list. Never cached: a release that changes the manifest has to show on the next poll."""
     try:
-        raw = json.loads((manifest_mod.manifest_dir() / f"{slug}.json").read_text(encoding="utf-8"))
+        raw = json.loads(manifest_mod.manifest_path(slug).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if not isinstance(raw, dict) or not isinstance(raw.get(key), list):
