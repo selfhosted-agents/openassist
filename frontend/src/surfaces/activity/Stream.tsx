@@ -16,7 +16,7 @@ import { api } from "../../kernel/lib/api";
 import { backgroundOf } from "../../kernel/lib/background";
 import { cachedShare, cost, num, usd } from "../../kernel/lib/format";
 import type { CallOutcome, Price } from "../../contract/wire";
-import { isRefusal, isWait } from "../../kernel/lib/calls";
+import { isFailure, isRefusal, isWait } from "../../kernel/lib/calls";
 import { isParked } from "../../kernel/lib/parked";
 import { useLink, useRevision } from "../../kernel/lib/stream";
 import { useResource } from "../../kernel/lib/useResource";
@@ -118,7 +118,7 @@ function runRow(run: Run): Row {
 }
 
 function toolRow(event: Event, plugins: readonly Named[]): Row {
-  const failed = event.outcome === "failed";
+  const failed = isFailure(event);
   return {
     key: `tool:${event.id}`, at: Number(event.ts || 0), kind: "tool",
     what: `${toolTitle(event.tool, plugins)}${event.input_summary ? ` · ${firstLine(summaryWords(event.input_summary), 72)}` : ""}`,

@@ -66,7 +66,7 @@ def work_by_trace(conn: sqlite3.Connection, traces: list[str]) -> dict[str, list
     for trace, lines in out.items():
         for line in lines:
             # NOT ON THE CARD THE SPAWN PAUSED ON: that row is the pause, and the call that ran is the one that started a task.
-            if line["tool"] == "spawn" and line["status"] != "needs_approval":
+            if line["tool"] == "spawn" and line["outcome"] != outcome_mod.Outcome.HELD:
                 if (trace, line["span_id"]) in reach:
                     line["reach"] = reach[(trace, line["span_id"])]
                 # THIS READ KNOWS HOW MANY OF THE TASKS ARE NOT OVER, even none: a spawn row with no such count is one the page has only watched.

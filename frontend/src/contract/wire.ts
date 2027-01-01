@@ -669,7 +669,7 @@ export type DecideResult = {
 
 export type HistoryPage = { items: Approval[]; total: number; limit: number; cursor: string | null };
 
-export type CallOutcome = "ran" | "failed" | "refused" | "sent_back" | "held" | "parked" | "skipped" | "loaded";
+export type CallOutcome = "ran" | "failed" | "not_run" | "refused" | "sent_back" | "held" | "parked" | "skipped" | "loaded";
 /** One step of a persisted or live trace. `core/reads/trace.py`'s `STEP_KINDS` names the same seven and their order. Data plus the
  *  sentences core composes: nothing here says how a surface draws a step. */
 export type TraceStepKind =
@@ -729,7 +729,7 @@ export type TraceStep =
       input: unknown;
       /** The tool's output, capped server-side; `""` when it belongs to a later row or was never captured. */
       says: string;
-      allowed: number | null; status: string; outcome: CallOutcome; latency_ms: number; step: number;
+      allowed: number | null; status: string; outcome: CallOutcome | null; latency_ms: number; step: number;
       input_summary?: string; /** As `SpanFrame.doing`, live and stored the same. */ doing?: string;
       /** Why the call failed, as `SpanFrame.reason` carried live (migration 096). */
       reason?: string; /** The wall that held or refused it and why, in its own words (`steps_of`: the card's row, or the policy's refusal); absent on a call no wall stopped. */ rule?: string; why?: string; ignored?: true;
@@ -1262,7 +1262,7 @@ export type OverviewSpan = {
   id: number; trace_id: string | null; span_id: string | null; parent_id: string | null; ts: number;
   kind: "model_call" | "tool_call"; provider: string | null; model: string | null; tool: string | null; origin: string | null;
   tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; latency_ms: number;
-  status: string | null; verdict: "allowed" | "held" | "denied"; purpose: string | null; rule: string | null; host: string | null; plain: string | null;
+  status: string | null; came_to: CallOutcome | null /* a tool call: what it came to (`core/outcome.py`), so a send-back reads as one */; verdict: "allowed" | "held" | "denied"; purpose: string | null; rule: string | null; host: string | null; plain: string | null;
   /** USD, on a model call; null on a tool call. 0 is no price unless `on_machine` is true (it stayed here): false it left for an endpoint declared free, null nobody recorded. */
   cost: number | null; on_machine: boolean | null;
   /** What the gateway's line for this verdict says, and the rest of that line: when the sentinel ruled (ms; not the owner's tap, which `OverviewDecided.decided_at` is), how long it took (microseconds),

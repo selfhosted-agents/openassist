@@ -59,6 +59,13 @@ def _the_reapers_word(trace_id: str, row) -> tuple[str, str | None]:
     return row["status"], row["output"]
 
 
+def fill_missing_outcomes(conn: sqlite3.Connection) -> int:
+    """Give every `tool_call` row that has no outcome the one `allowed` and `status` come to (`core.outcome.CASE_SQL`, the rule migration 169 ran), and say how many. A build from before
+    169 writes none to a migrated database and nothing re-runs the migration, so the door's boot does this; it changes nothing on a database where every row has one."""
+    with conn:
+        return conn.execute(f"UPDATE events SET outcome = {outcome_mod.CASE_SQL} WHERE kind = 'tool_call' AND outcome IS NULL").rowcount
+
+
 class SqliteEventSink:
     """SQLite-backed sink. Also owns the trace-level `runs` rows."""
 
@@ -73,8 +80,8 @@ class SqliteEventSink:
         # The model's words are kept whole in the run's output, so no durable row is needed here.
         if event.kind == "answer_text":
             return
-        if event.kind == "tool_call" and event.outcome is None:
-            raise ValueError(f"a tool_call row is written with an outcome (core.outcome): {event.span_id}")
+        if event.kind == "tool_call" and event.outcome != (said := outcome_mod.of(event.allowed, event.status)).value:
+            raise ValueError(f"a tool_call row is written with the outcome `allowed` and `status` come to, {said.value!r} (core.outcome), not {event.outcome!r}: {event.span_id}")
         columns, extra = _EVENT_COLUMNS, ()
         if event.kind == "tool_call":
             columns, extra = f"{columns}, {_OUTCOME}", (event.outcome,)

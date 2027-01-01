@@ -37,7 +37,7 @@ def verdict(conn: sqlite3.Connection, trace_id: str | None, output: str) -> str 
     # A `loaded` row is a held-back tool made callable, not a tool tried: the run did nothing with it. `declined` is the owner's Deny on the call's card (`approval_decide.decide`).
     calls = conn.execute(
         "SELECT e.outcome, EXISTS (SELECT 1 FROM approvals a WHERE a.trace_id = e.trace_id AND a.span_id = e.span_id AND a.decision = 'denied') AS declined "
-        f"FROM events e WHERE e.trace_id = ? AND e.kind = 'tool_call' AND NOT {outcome_mod.sql(outcome_mod.Outcome.LOADED, 'e')}", (trace_id,)).fetchall()
+        f"FROM events e WHERE e.trace_id = ? AND e.kind = 'tool_call' AND {outcome_mod.not_sql(outcome_mod.Outcome.LOADED, 'e')}", (trace_id,)).fetchall()
     tried = [c for c in calls if c["outcome"] not in outcome_mod.WAITS]
     if tried and not any(c["outcome"] == outcome_mod.Outcome.RAN for c in tried):
         if all(c["outcome"] in outcome_mod.REFUSALS for c in tried):
@@ -65,4 +65,4 @@ def tool_calls(conn: sqlite3.Connection, traces: list[str]) -> dict[str, int]:
         return {}
     marks = ",".join("?" * len(traces))
     return {str(r["trace_id"]): int(r["n"]) for r in conn.execute(
-        f"SELECT trace_id, COUNT(*) AS n FROM events WHERE kind = 'tool_call' AND NOT {outcome_mod.sql(outcome_mod.Outcome.LOADED)} AND trace_id IN ({marks}) GROUP BY trace_id", traces)}
+        f"SELECT trace_id, COUNT(*) AS n FROM events WHERE kind = 'tool_call' AND {outcome_mod.not_sql(outcome_mod.Outcome.LOADED)} AND trace_id IN ({marks}) GROUP BY trace_id", traces)}

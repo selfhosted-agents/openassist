@@ -196,9 +196,9 @@ def test_a_run_with_no_parked_bubble_still_gets_its_answer(wired):
 def _challenged(conn, trace: str, span: str) -> None:
     """The loop's record of a call its critic sent back: a `tool_call` span, `challenged`."""
     conn.execute(
-        "INSERT INTO events (trace_id, span_id, kind, ts, tool, allowed, status) "
-        "VALUES (?,?,?,?,?,?,?)", (trace, span, "tool_call", now_ms(), "web_search", 0,
-                                   "challenged"))
+        "INSERT INTO events (trace_id, span_id, kind, ts, tool, allowed, status, outcome) "
+        "VALUES (?,?,?,?,?,?,?,?)", (trace, span, "tool_call", now_ms(), "web_search", 0,
+                                     "challenged", "sent_back"))
     conn.commit()
 
 

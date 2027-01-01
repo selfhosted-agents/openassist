@@ -27,7 +27,7 @@ export const resetIds = (): void => { ids = 0; };
 
 export const span = (over: Partial<OverviewSpan> = {}): OverviewSpan => ({
   id: ++ids, trace_id: "t1", span_id: `s${ids}`, parent_id: null, ts: NOW - 60_000, kind: "tool_call", provider: null, model: null, tool: "mcp__gmail__search_threads", origin: "gmail",
-  tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0, latency_ms: 420, status: "ok", verdict: "allowed", purpose: null, rule: "plugin-read", host: null, plain: null,
+  tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0, latency_ms: 420, status: "ok", came_to: "ran", verdict: "allowed", purpose: null, rule: "plugin-read", host: null, plain: null,
   cost: null, reason: null, sentinel_at: null, sentinel_us: null, ticket: null, outcome: null, not_run: null, crossed: null, key: null, ...over,
 });
 

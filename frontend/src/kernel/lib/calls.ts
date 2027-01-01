@@ -29,14 +29,19 @@ export const isRefusal = (call: Said): boolean => REFUSALS.includes(call.outcome
 export const isWait = (call: Said): boolean => WAITS.includes(call.outcome as CallOutcome);
 export const isHeldCall = (call: Said): boolean => call.outcome === "held";
 export const isParkedCall = (call: Said): boolean => call.outcome === "parked";
+/** Did the call go wrong, reaching its tool or not (`failed`, or `not_run`: its tool's room was down)? */
+export const isFailure = (call: Said): boolean => call.outcome === "failed" || call.outcome === "not_run";
 /** Did the call reach its tool, ran or failed? */
 export const wasPerformed = (call: Said): boolean => call.outcome === "ran" || call.outcome === "failed";
+/** Was this step refused: a tool call by its outcome, a model call (it has none: only a tool call does) by the sentinel's own `allowed` 0. The one place `allowed` is read as a refusal. */
+export const wasRefused = (row: { kind?: string; outcome?: CallOutcome | null; allowed?: number | null }): boolean => (row.kind === "tool_call" ? isRefusal(row) : row.allowed === 0);
 
 /** THE ONE TABLE OF WORDS for an outcome: the Steps row's `word` and hue, and the trace table's `verdict` (a held call's, and a failed one's, are drawn from the card and the row's
  *  own reason). A parked step is no failure: it becomes a morning card. */
 export const OUTCOMES: Record<CallOutcome, { word: string; tone: Tone; verdict: string; note?: string }> = {
   ran: { word: "Ran", tone: "neutral", verdict: "allowed" },
   failed: { word: "Failed", tone: "stop", verdict: "failed" },
+  not_run: { word: "Not run", tone: "stop", verdict: "did not run" },
   refused: { word: "Refused", tone: "stop", verdict: "refused" },
   sent_back: { word: "Refused", tone: "stop", verdict: "refused" },
   held: { word: "Asked", tone: "neutral", verdict: "held for your tap" },
@@ -44,6 +49,14 @@ export const OUTCOMES: Record<CallOutcome, { word: string; tone: Tone; verdict: 
   skipped: { word: "Skipped", tone: "neutral", verdict: "skipped", note: "did not run" },
   loaded: { word: "Loaded, not run", tone: "neutral", verdict: "loaded, not run" },
 };
+
+/** What a row says when it carries no outcome, or one this build does not know (a newer server's word): neutral, and never that the call ran or was let. */
+export const NOT_RECORDED = { word: "Not recorded", tone: "neutral" as Tone, verdict: "not recorded" };
+/** Does the row carry an outcome this build knows? */
+export const isRecorded = (call: Said): boolean => !!call.outcome && Object.prototype.hasOwnProperty.call(OUTCOMES, call.outcome);
+/** The words for an outcome, or `NOT_RECORDED` for a missing or unknown one: a lookup that cannot throw, so no surface reads a call it cannot word as one that ran. */
+export const wordsOf = (outcome: string | null | undefined): { word: string; tone: Tone; verdict: string; note?: string } =>
+  isRecorded({ outcome: outcome as CallOutcome }) ? OUTCOMES[outcome as CallOutcome] : NOT_RECORDED;
 
 /** A plugin's call its service refused for its key (`core/runs/notices.py`'s reason): the row says so and offers the way to a new one, as the Plugins pages do. */
 const KEY_REFUSED_REASON = "credential_refused";
@@ -86,11 +99,14 @@ export function outcomeOf(call: Call, waiting = false): { word: string; tone: To
   if (isParkedCall(call)) return { word: OUTCOMES.parked.word, tone: OUTCOMES.parked.tone, note: OUTCOMES.parked.note };
   if (isRefusal(call)) return { word: OUTCOMES.refused.word, tone: OUTCOMES.refused.tone, note: reasonOf(call) ?? NOT_RUN };
   if (call.outcome === "skipped") return { word: OUTCOMES.skipped.word, tone: OUTCOMES.skipped.tone, note: NOT_RUN };
+  if (call.outcome === "loaded") return { word: OUTCOMES.loaded.word, tone: OUTCOMES.loaded.tone };
   const took = call.ran_ms != null ? { took: formatDuration(call.ran_ms) } : {};
   if (call.exit) return { word: OUTCOMES.failed.word, tone: OUTCOMES.failed.tone, note: `exit ${call.exit}`, ...took };
+  if (call.outcome === "not_run") return { word: OUTCOMES.not_run.word, tone: OUTCOMES.not_run.tone, ...(call.reason ? { note: call.reason.replace(/_/g, " ") } : {}) };
   if (call.outcome === "failed") {
     if (call.reason === KEY_REFUSED_REASON) return { word: KEY_REFUSED.tag, tone: "stop" };
     return { word: OUTCOMES.failed.word, tone: OUTCOMES.failed.tone, ...(call.reason ? { note: call.reason.replace(/_/g, " ") } : {}), ...took };
   }
+  if (call.outcome !== "ran") return { word: NOT_RECORDED.word, tone: NOT_RECORDED.tone };          // no word on the row, or one this build does not know: never "Allowed", never "Ran"
   return { word: call.allowed === 1 && !took.took ? "Allowed" : OUTCOMES.ran.word, tone: OUTCOMES.ran.tone, ...took };
 }

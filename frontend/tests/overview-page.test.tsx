@@ -541,7 +541,7 @@ describe("the one panel", () => {
     expect(panel().textContent).toContain("It did not run");
     cleanup();
     const m = multi(NOW);
-    serve([{ ...m, spans: [...m.spans, span({ trace_id: "r4", ts: NOW - 4000, tool: "bash", origin: "built-in", verdict: "denied", status: "challenged", latency_ms: 0, sentinel_at: NOW - 4000 })] }]);
+    serve([{ ...m, spans: [...m.spans, span({ trace_id: "r4", ts: NOW - 4000, tool: "bash", origin: "built-in", verdict: "denied", status: "challenged", came_to: "sent_back", latency_ms: 0, sentinel_at: NOW - 4000 })] }]);
     page();
     const again = await screen.findByTestId("map");
     fireEvent.click(within(again).getAllByRole("button", { name: /bash · sent back to the model/ })[0]!);
@@ -667,7 +667,7 @@ describe("the report's windows", () => {
 
   it("lists a call the critic sent back with the day's refusals, as the count says", async () => {
     const read = idle(NOW);
-    const sentBack = span({ trace_id: "r4", ts: NOW - 4000, tool: "bash", origin: "built-in", verdict: "denied", status: "challenged", latency_ms: 0, sentinel_at: NOW - 4000 });
+    const sentBack = span({ trace_id: "r4", ts: NOW - 4000, tool: "bash", origin: "built-in", verdict: "denied", status: "challenged", came_to: "sent_back", latency_ms: 0, sentinel_at: NOW - 4000 });
     const inPanel = await report({ ...read, spans: [...read.spans, sentBack], facts: { ...read.facts, today: { ...read.facts.today, refused: 2 } } }, viaToday);
     expect(inPanel.getByText("Refused · today")).toBeTruthy();
   });

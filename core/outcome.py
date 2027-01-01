@@ -1,8 +1,10 @@
 """What became of a tool call, said once: the `outcome` on every `tool_call` row of `events` (migration 169) and the one derivation and the one set of questions every reader asks it.
 
 `of` is the only place `allowed` and `status` are read together to say what a call came to; `Event` calls it when a call is recorded and the audit fold when it moves a row.
+`CASE_SQL` is the same rule for a row that has none (migration 169 holds a frozen copy, a test holds the two equal; the door's boot fills a row an older build left bare).
 A reader names the outcomes it means (`REFUSALS`, `WAITS`, `PERFORMED`) and filters with `sql`; none re-derives them from `allowed` or `status`
-(`tests/repo/test_one_outcome.py`). The browser holds the same eight words in `frontend/src/kernel/lib/calls.ts`.
+(`tests/repo/test_one_outcome.py`). A reader that keeps a call out of a taint or egress decision asks `performed`, which also keeps a row with no outcome.
+The browser holds the same nine words in `frontend/src/kernel/lib/calls.ts`.
 
 Beneath the database layer on purpose: `core.db` reads it too.
 """
@@ -11,7 +13,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-__all__ = ["Outcome", "REFUSALS", "WAITS", "PERFORMED", "of", "sql"]
+__all__ = ["Outcome", "REFUSALS", "WAITS", "PERFORMED", "FAILURES", "CASE_SQL", "of", "sql", "not_sql", "performed"]
 
 
 class Outcome(StrEnum):
@@ -21,6 +23,8 @@ class Outcome(StrEnum):
     RAN = "ran"
     #: It ran and went wrong: a tool error, a non-zero exit, a service that said no.
     FAILED = "failed"
+    #: It could not start: nobody decided it and its tool's room was down, so it never reached its tool.
+    NOT_RUN = "not_run"
     #: It did not run: the safety check, the console's own gate or the owner said no.
     REFUSED = "refused"
     #: It did not run: the critic returned it to the model before any card, and the same call sent again goes to the owner.
@@ -41,6 +45,8 @@ REFUSALS = (Outcome.REFUSED, Outcome.SENT_BACK)
 WAITS = (Outcome.HELD, Outcome.PARKED)
 #: Calls that reached their tool.
 PERFORMED = (Outcome.RAN, Outcome.FAILED)
+#: Calls that ended in an error, reached or not: what a connector's failure count says.
+FAILURES = (Outcome.FAILED, Outcome.NOT_RUN)
 
 #: The statuses the loop writes that name an outcome whatever `allowed` says (a held or parked call writes `allowed = 0` too).
 _BY_STATUS = {"loaded": Outcome.LOADED, "parked": Outcome.PARKED, "needs_approval": Outcome.HELD, "challenged": Outcome.SENT_BACK, "denied": Outcome.REFUSED,
@@ -53,10 +59,36 @@ def of(allowed: int | None, status: str | None) -> Outcome:
         return named
     if allowed == 0:
         return Outcome.REFUSED
-    return Outcome.FAILED if status == "error" else Outcome.RAN
+    if status == "error":
+        return Outcome.NOT_RUN if allowed is None else Outcome.FAILED
+    return Outcome.RAN
 
 
-def sql(outcomes: tuple[Outcome, ...] | Outcome, alias: str = "") -> str:
-    """The `outcome IN (...)` term for these outcomes, on the `events` table named `alias` (no alias: the table itself). These are this module's own words, never a request's."""
+def _case() -> str:
+    """`of` as SQL over an `events` row's `allowed` and `status`, built from the same table, for a row that has no outcome."""
+    named = "".join(f"\n  WHEN status = '{status}' THEN '{outcome.value}'" for status, outcome in _BY_STATUS.items())
+    return (f"CASE{named}\n  WHEN allowed = 0 THEN '{Outcome.REFUSED.value}'\n  WHEN status = 'error' AND allowed IS NULL THEN '{Outcome.NOT_RUN.value}'"
+            f"\n  WHEN status = 'error' THEN '{Outcome.FAILED.value}'\n  ELSE '{Outcome.RAN.value}' END")
+
+
+CASE_SQL = _case()
+
+
+def sql(outcomes: tuple[Outcome, ...] | Outcome, alias: str = "", *, unknown: bool = False) -> str:
+    """The `outcome IN (...)` term for these outcomes, on the `events` table named `alias` (no alias: the table itself). `unknown` also keeps a row whose outcome was never written
+    (for a reader that must not lose a call because nobody wrote its word). These are this module's own words, never a request's."""
     chosen = (outcomes,) if isinstance(outcomes, Outcome) else outcomes
-    return f"{alias + '.' if alias else ''}outcome IN ({', '.join(repr(str(o)) for o in chosen)})"
+    column = f"{alias + '.' if alias else ''}outcome"
+    term = f"{column} IN ({', '.join(repr(str(o)) for o in chosen)})"
+    return f"({column} IS NULL OR {term})" if unknown else term
+
+
+def not_sql(outcomes: tuple[Outcome, ...] | Outcome, alias: str = "") -> str:
+    """The term for a row that is none of these outcomes, a row with no outcome included (`NOT outcome IN (...)` is NULL for it, and drops the row)."""
+    chosen = (outcomes,) if isinstance(outcomes, Outcome) else outcomes
+    return f"COALESCE({alias + '.' if alias else ''}outcome, '') NOT IN ({', '.join(repr(str(o)) for o in chosen)})"
+
+
+def performed(alias: str = "") -> str:
+    """The calls that reached their tool, and a row with no outcome: what a taint or egress decision counts, since an outside read it lost would read as the model's own."""
+    return sql(PERFORMED, alias, unknown=True)

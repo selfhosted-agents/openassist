@@ -74,11 +74,11 @@ def by_plugin(conn: sqlite3.Connection, since_ms: int, until_ms: int) -> list[di
     """`[{plugin, calls, failed, refused, tokens_back}]`, the one that put the most back first. `tokens_back` is an estimate (`CHARS_PER_TOKEN`). A call that only loaded its
     tool (`Outcome.LOADED`) ran nothing and is no call here."""
     rows = conn.execute(
-        f"SELECT e.tool AS tool, COUNT(*) AS calls, COALESCE(SUM({outcome_mod.sql(outcome_mod.Outcome.FAILED, 'e')}), 0) AS failed, "
+        f"SELECT e.tool AS tool, COUNT(*) AS calls, COALESCE(SUM({outcome_mod.sql(outcome_mod.FAILURES, 'e')}), 0) AS failed, "
         f"COALESCE(SUM({outcome_mod.sql(outcome_mod.REFUSALS, 'e')}), 0) AS refused, "
         "COALESCE(SUM(LENGTH(o.output)), 0) AS chars "
         "FROM events e LEFT JOIN tool_outputs o ON o.event_id = e.id "
-        f"WHERE e.ts >= ? AND e.ts <= ? AND e.kind = 'tool_call' AND NOT {outcome_mod.sql(outcome_mod.Outcome.LOADED, 'e')} AND e.tool LIKE 'mcp\\_\\_%' ESCAPE '\\' GROUP BY e.tool",
+        f"WHERE e.ts >= ? AND e.ts <= ? AND e.kind = 'tool_call' AND {outcome_mod.not_sql(outcome_mod.Outcome.LOADED, 'e')} AND e.tool LIKE 'mcp\\_\\_%' ESCAPE '\\' GROUP BY e.tool",
         (since_ms, until_ms)).fetchall()
     out: dict[str, dict] = {}
     for r in rows:

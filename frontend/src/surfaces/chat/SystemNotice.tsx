@@ -26,7 +26,7 @@ import { declined, errorText, notSaved } from "../../kernel/ui/feedback";
 import { Icon } from "../../kernel/ui/Icon";
 import { Shown } from "../../kernel/ui/Shown";
 import { titleOf } from "../../kernel/lib/pluginName";
-import { isRefusal, isWait } from "../../kernel/lib/calls";
+import { isFailure, isRefusal, isWait } from "../../kernel/lib/calls";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 
 type Row = { kind?: string; tool?: string; outcome?: CallOutcome; says?: string; reason?: string; notice?: Notice };
@@ -69,7 +69,7 @@ export function noticesOf(rows: readonly (SpanFrame | TraceStep)[] | undefined):
         ...(tried ? { tried: { tool: tried.tool, ...(tried.file ? { file: tried.file } : {}) } } : {}) });
       continue;
     }
-    if (!row.tool?.startsWith("mcp__") || row.outcome !== "failed") continue;
+    if (!row.tool?.startsWith("mcp__") || !isFailure(row)) continue;
     /* A FOLDER GIVEN UNDER ANOTHER NAME (`~/Downloads` for `/mnt/downloads`, `core/runs/notices.granted_at`): the server told the model the path; nothing to add. */
     if (row.reason === "folder_elsewhere") continue;
     const text = `${row.says ?? ""}\n${row.reason ?? ""}`;

@@ -35,6 +35,7 @@ from core.security.bind import (  # noqa: F401
 from core.security import presence
 from core.types import now_ms
 from core import datadir
+from core.db import events as events_db
 from core.db import migrate as migrate_mod
 from core.db import otlp_mirror
 from core.plugins.adapters.bundles import StagedBundles
@@ -411,6 +412,17 @@ def create_app(db: Path | str | None = None, *,
         if closed:
             print(f"approvals: {len(closed)} card(s) nothing can act on withdrawn", flush=True)
 
+    def _fill_tool_outcomes(db) -> None:
+        """A tool call an older build wrote after migration 169 has no outcome, and a reader that asks for one would not see it. Filled at boot from what `allowed` and `status` say (`events_db.fill_missing_outcomes`)."""
+        try:
+            with closing(migrate_mod.connect(db)) as conn:
+                filled = events_db.fill_missing_outcomes(conn)
+        except Exception as exc:                                                    # noqa: BLE001
+            print(f"events: filling the outcomes an older build left out failed: {type(exc).__name__}: {exc}", flush=True)
+            return
+        if filled:
+            print(f"events: {filled} tool call(s) an older build wrote had no outcome; filled", flush=True)
+
     def _clear_staged_sources() -> None:
         """The sources of install rooms a console that is gone left staged (`pending.py`), and the skills of a package it left staged. Installs live in a console's memory, so none of
         them belongs to an install any more, and a source that stood would admit a room nobody is listing for."""
@@ -494,6 +506,7 @@ def create_app(db: Path | str | None = None, *,
         await asyncio.to_thread(_adopt_legacy_drafts, _app.state.openassist_db)
         # A skill added before the grant store gets the record its pin implies, so its switch works (`core/skills/backfill.py`).
         await asyncio.to_thread(skill_backfill.run, lambda: migrate_mod.connect(_app.state.openassist_db), lambda line: print(line, flush=True))
+        await asyncio.to_thread(_fill_tool_outcomes, _app.state.openassist_db)
         await asyncio.to_thread(_withdraw_dead_cards, _app.state.openassist_db)
         await asyncio.to_thread(_seed_filings, _app.state.openassist_db)
         sweeping = asyncio.get_running_loop().create_task(_expire_approvals(_app))

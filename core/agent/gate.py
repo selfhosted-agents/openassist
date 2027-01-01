@@ -164,7 +164,7 @@ class _OnFolders(_RefusedOutright):
 OUTSIDE_SOURCES = frozenset({"web_fetch", "WebFetch", "fetch_source", "web_search", "WebSearch", "recall_output", "bash", "Bash", "load_skill", "memory_read", "memory_search"})
 
 #: The run's own calls that ran.
-_RAN = f"SELECT DISTINCT tool FROM events WHERE trace_id = ? AND kind = 'tool_call' AND {outcome_mod.sql(outcome_mod.PERFORMED)} AND tool IS NOT NULL"
+_RAN = f"SELECT DISTINCT tool FROM events WHERE trace_id = ? AND kind = 'tool_call' AND {outcome_mod.performed()} AND tool IS NOT NULL"
 
 
 #: The sentinel's other sources (`thread_origin.go`): an in-run `join`, even one with no report. Thread rows

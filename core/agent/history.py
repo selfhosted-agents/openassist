@@ -36,7 +36,7 @@ MAX_CHARS = 4000
 
 _ENDED = {"ok": "ran", "failed": "failed", "refused": "refused", "waiting": "waited for you", "cancelled": "stopped", "running": "still going", "unknown": "unrecorded"}
 #: A call's outcome, in words.
-_CALL = {Outcome.RAN: "ran", Outcome.FAILED: "failed", Outcome.REFUSED: "refused", Outcome.SENT_BACK: "refused", Outcome.HELD: "asked you", Outcome.PARKED: "waited for you",
+_CALL = {Outcome.RAN: "ran", Outcome.FAILED: "failed", Outcome.NOT_RUN: "failed", Outcome.REFUSED: "refused", Outcome.SENT_BACK: "refused", Outcome.HELD: "asked you", Outcome.PARKED: "waited for you",
          Outcome.LOADED: "loaded", Outcome.SKIPPED: "not run"}
 _DECIDED = {"approved": "allowed", "denied": "declined", "expired": "expired", "withdrawn": "withdrawn"}
 

@@ -34,7 +34,7 @@ import { usageMissing } from "./contextFacts";
 import { deciderWords } from "./words";
 import { statusWords } from "./subagentwords";
 import { isLoaded } from "../../kernel/lib/loadedCall";
-import { isHeldCall, isParkedCall, isRefusal, OUTCOMES } from "../../kernel/lib/calls";
+import { isHeldCall, isParkedCall, isRecorded, NOT_RECORDED, OUTCOMES, wasRefused } from "../../kernel/lib/calls";
 import { pieces, type Piece } from "./fenced";
 import { PAGE_HELD } from "./traceRows";
 
@@ -97,11 +97,12 @@ function verdictOf(step: CallStep | ToolStep): { word: string; tone: string } {
   // A TASK'S STEP KEPT FOR THE MORNING also carries `allowed: 0`: it waits on the owner, and is neither refused nor failed.
   if (step.kind === "tool_call" && isParkedCall(step)) return { word: OUTCOMES.parked.verdict, tone: "text-signal" };
   if (step.kind === "tool_call" && isLoaded(step)) return { word: OUTCOMES.loaded.verdict, tone: "text-fg-dimmer" };
-  if (step.kind === "tool_call" ? isRefusal(step) : step.allowed === 0) return { word: "refused", tone: "text-stop" };
+  if (wasRefused(step)) return { word: "refused", tone: "text-stop" };
   if (step.status && step.status !== "ok" && step.status !== "running") {
     return { word: step.status.replace(/_/g, " "), tone: "text-stop" };
   }
   if (step.kind === "tool_call") {
+    if (!isRecorded(step)) return { word: NOT_RECORDED.verdict, tone: "text-fg-dimmer" };
     return step.allowed === 1 ? { word: "allowed", tone: "text-fg-dim" }
       : { word: "no gate decision", tone: "text-fg-dimmer" };
   }

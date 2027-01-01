@@ -180,7 +180,7 @@ FROM events e
 LEFT JOIN tool_outputs o ON o.trace_id = e.trace_id AND o.event_id = e.id
 LEFT JOIN tool_inputs i ON i.trace_id = e.trace_id AND i.event_id = e.id
 WHERE e.trace_id IN (SELECT t FROM up UNION SELECT t FROM down)
-  AND e.kind = 'tool_call' AND {outcome_mod.sql(outcome_mod.PERFORMED, 'e')}
+  AND e.kind = 'tool_call' AND {outcome_mod.performed('e')}
 """
 
 _TREE_USED = _TREE_CTE + """

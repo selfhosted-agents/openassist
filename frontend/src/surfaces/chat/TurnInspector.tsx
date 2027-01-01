@@ -10,7 +10,7 @@ import { usd } from "../../kernel/lib/format";
 import { compact } from "../../kernel/ui/metrics";
 import { DecisionRecords, decidedAs } from "../../kernel/shell/decisionRecords";
 import { ranHere } from "./receiptFacts";
-import { isHeldCall, OUTCOMES } from "../../kernel/lib/calls";
+import { isFailure, isHeldCall, isRecorded, NOT_RECORDED, OUTCOMES } from "../../kernel/lib/calls";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 import { seconds } from "./Timeline";
 import { firstLine } from "./fenced";
@@ -98,8 +98,9 @@ function toolPill(step: ToolStep): { text: string; tone?: "signal" | "stop" } {
   }
   if (isLoaded(step)) return { text: OUTCOMES.loaded.verdict };
   if (step.outcome === "parked") return { text: OUTCOMES.parked.verdict };
-  if (step.outcome === "failed") {
-    return { text: `failed · ${(step.reason || "no reason recorded").replace(/_/g, " ")}`,
+  if (!isRecorded(step)) return { text: NOT_RECORDED.verdict };
+  if (isFailure(step)) {
+    return { text: `${step.outcome === "not_run" ? "did not run" : "failed"} · ${(step.reason || "no reason recorded").replace(/_/g, " ")}`,
              tone: "stop" };
   }
   const when = typeof step.latency_ms === "number" ? ` · ${seconds(step.latency_ms)}` : "";

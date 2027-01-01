@@ -8,6 +8,8 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Collection
 
+from core.outcome import Outcome
+
 STATUS = "cancelled"
 
 #: The run statuses a run parks in (stopped to ask a person); `core/runs/inflight.PAUSED_STATUSES` is wider.
@@ -32,8 +34,8 @@ CHALLENGED = "withdrawn: the reviewer challenged this call"
 RUN_ENDED = "withdrawn: the run ended without waiting on this call"
 #: SQL, for a query that names `approvals` as `a`: the reviewer sent the card's call back, so nothing waits on it. The call's newest
 #: `tool_call` row decides, so a call id the model reused that later pauses is a card again. Re-exported by `core.security.supersede`.
-CHALLENGED_CALL = ("COALESCE((SELECT e.status FROM events e WHERE e.trace_id = a.trace_id AND e.span_id = a.span_id AND e.kind = 'tool_call' "
-                   "ORDER BY e.id DESC LIMIT 1), '') = 'challenged'")
+CHALLENGED_CALL = ("COALESCE((SELECT e.outcome FROM events e WHERE e.trace_id = a.trace_id AND e.span_id = a.span_id AND e.kind = 'tool_call' "
+                   f"ORDER BY e.id DESC LIMIT 1), '') = '{Outcome.SENT_BACK.value}'")
 
 __all__ = ["STATUS", "PARKED", "CARD_VIA", "WITHDRAWN", "CHALLENGED", "CHALLENGED_CALL", "RUN_ENDED",
            "HELD_PLAN", "PLAN_REJECTED", "PLAN_REJECTED_SAYS",

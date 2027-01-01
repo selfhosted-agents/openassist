@@ -53,7 +53,7 @@ const oneLine = (text: string | undefined, cut = 48): string | null => {
 };
 
 /** How a call ended, as the parent's rows say it (`Steps.outcomeOf`): "Failed: exit 1 · 0.4s", "Refused: did not run". */
-const endOf = (step: Call) => outcomeOf({ tool: step.tool, outcome: step.outcome, reason: step.reason, exit: step.exit, ran_ms: step.ran_ms });
+const endOf = (step: Call) => outcomeOf({ tool: step.tool, outcome: step.outcome ?? undefined, reason: step.reason, exit: step.exit, ran_ms: step.ran_ms });
 
 /** What a call's result looks like in one line: its end when it did not work, else the tool's own first words. */
 const resultOf = (step: Call): string => {

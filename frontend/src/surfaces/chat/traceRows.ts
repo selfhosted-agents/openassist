@@ -18,7 +18,7 @@ import { stayed } from "./Timeline";
 import { usageMissing } from "./contextFacts";
 import { deciderWords } from "./words";
 import { isLoaded } from "../../kernel/lib/loadedCall";
-import { isHeldCall, isParkedCall, isRefusal, OUTCOMES } from "../../kernel/lib/calls";
+import { isFailure, isHeldCall, isParkedCall, isRecorded, isRefusal, NOT_RECORDED, OUTCOMES, wasRefused } from "../../kernel/lib/calls";
 
 import type { Approval, TraceStep } from "../../contract/wire";
 import { sideCallLabel, sideCallSetting } from "../../kernel/lib/sidecalls";
@@ -56,10 +56,11 @@ function toolVerdict(step: ToolStep): Pick<TraceRow, "verdict" | "stop" | "needs
   if (isRefusal(step)) return { verdict: OUTCOMES.refused.verdict, stop: true, needs: false };
   // A TASK'S STEP THE SENTINEL KEPT FOR THE MORNING waits on the owner: it is not a failure, so it is not drawn as one.
   if (isParkedCall(step)) return { verdict: OUTCOMES.parked.verdict, stop: false, needs: true };
-  if (step.outcome === "failed" || step.outcome === "skipped") {
+  if (isFailure(step) || step.outcome === "skipped") {
     const why = step.reason ? ` · ${words(step.reason)}` : "";
     return { verdict: `${words(step.status)}${why}`, stop: true, needs: true };
   }
+  if (!isRecorded(step)) return { verdict: NOT_RECORDED.verdict, stop: false, needs: false };
   return { verdict: step.allowed === 1 ? OUTCOMES.ran.verdict : "no gate decision", stop: false,
            needs: false };
 }
@@ -133,14 +134,14 @@ export function traceRows(steps: TraceStep[], dial: TraceDial,
       const role = skip ? "skipped" : next?.kind === "tool_call" ? "plan" : settled ? "answer" : "";
       /* EVERYTHING THE CALL READ AND WROTE: `tokens_in` is only the part not from the cache, so the cached part is added back, as the blocks under the trace count it. */
       const tokens = step.tokens_in + (step.cache_read || 0) + step.tokens_out;
-      const bad = step.allowed === 0 || (!!step.status && !["ok", "running", "resumed"]
+      const bad = wasRefused(step) || (!!step.status && !["ok", "running", "resumed"]
         .includes(step.status) && !skip);
       rows.push({
         key: `s${step.seq}`, kind: "chat", line: "chat", sub: false, held: false, child: false,
         /* A SIDE CALL LEADS WITH ITS JOB ("safety check · qwen2.5:7b"), so it never reads as the chat model's step. */
         name: side ? `${side} · ${step.model || "a model"}` : `${step.model || "a model"}${role ? ` · ${role}` : ""}`,
         where: skip ? null : placed(step),
-        verdict: skip ? "skipped" : bad ? (step.allowed === 0 ? "refused" : words(step.status))
+        verdict: skip ? "skipped" : bad ? (wasRefused(step) ? "refused" : words(step.status))
           : step.allowed === 1 ? "allowed" : "—",
         stop: bad, needs: bad, atMs: at(step), durMs: step.latency_ms || 0,
         tokens: tokens || null, out: skip ? undefined : callOut(step), step,
