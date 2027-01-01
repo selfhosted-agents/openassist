@@ -59,8 +59,6 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - The quiet line under an answer that claims a write or a web search no tool did also reads a curly apostrophe ("I’ve created
   todo.txt"). It no longer shows for a quoted sentence, a condition, something done on another day, a poem or table written in
   the answer, or a search of your own folders.
-- The line under a chat's Private chip names what the chat read, such as "your notes or mail". It said "something from outside"
-  even when the chat had read only your own notes.
 - Editing a question or a fact keeps keyboard focus. The question's box opens with it; closing an edit gives it back to the button that
   opened it, and sending an edited question moves it to the message box.
 - `restore.sh` runs with the python3 a Mac ships (3.9); it refused every backup there and blamed the file. A check that cannot run now
