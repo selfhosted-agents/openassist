@@ -15,6 +15,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   stopped or offline. Beside it a line says what, such as "Reading a web page · 2 so far". It is always on screen, on the
   phone too. Tap it for this turn's steps, and a step opens that moment in the run. A connector can give each of its tools a
   plain-words verb.
+- Each finished chat reply is measured by fixed rules, with no model call: its words, whether it opens with a greeting or other
+  wind-up, whether it ends in an offer, and its question marks. Only the figures are kept, with the run, and never the
+  reply's text. No screen shows them yet.
 - The install page has a Windows section, community-tested: `wsl --install`, Docker Engine (or Docker Desktop's WSL
   integration) in Ubuntu, the one-liner in the Ubuntu terminal, the `.wslconfig` setting that keeps an idle distro
   running, and where Ollama must run for the containers to reach it. `install.sh` under WSL prints a note

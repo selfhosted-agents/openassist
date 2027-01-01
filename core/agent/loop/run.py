@@ -29,6 +29,7 @@ from core.agent.context.context import (  # noqa: F401
     _assembled_context, _context_stage, _retrieval_depth
 )
 from core.agent.loop import mode as mode_mod
+from core.agent.loop import replyfigures
 from core.agent.loop import threadorigin as threadorigin_mod
 from core.agent.loop import toolflag
 from core.security import provenance as provenance_mod
@@ -229,6 +230,7 @@ async def _execute_task(
         report_slug = ""
 
     status, output = sink.finish_run(ctx.trace_id, status, now_ms(), output)
+    replyfigures.record(conn, ctx.trace_id, status, output)
 
     return RunOutcome(ctx.trace_id, status, output, n_events, spec=spec, route=route,
                       report=report_slug)
