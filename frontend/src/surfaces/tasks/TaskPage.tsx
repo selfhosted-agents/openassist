@@ -84,6 +84,8 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
   /* A run that finished with steps parked says so, from the sentinel's own list: the dot is amber while one still waits for the owner. */
   const night = nightOf(useParked().parked.data);
   const partsOf = (run: Occurrence) => parkedOfRun(night, run.trace_id);
+  /* A reminder shows its words and runs nothing (`core/jobs/scheduler/reminder.py`), so no row about a model, its spend or its approvals is drawn. */
+  const reminds = job.kind === "reminder";
   const said = job.said || (job.kind === "script" ? "" : job.instructions) || "";
   /* The zone a task on `owner` follows, named on its schedule row (Settings › You). */
   const levers = useResource<{ settings?: { key: string; value?: unknown }[] }>(() => api("/settings"), []);
@@ -111,8 +113,8 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
             <ScheduleRows job={job} ownerZone={ownerZone} reread={tasks.schedule.reload} Row={Row} />
             {job.authored ? <Row label={TASK.delivers}><Shown text={deliverWords(job)} /></Row> : null}
             {job.kind === "script" ? <Row label={TASK.script}><pre className="m-0 whitespace-pre-wrap text-left font-mono text-meta [overflow-wrap:anywhere]"><Shown text={job.instructions || "—"} /></pre></Row>
-              : job.authored ? <Row label={TASK.instructions}><Shown text={job.instructions || "—"} /></Row> : null}
-            {job.authored && job.kind !== "script" ? <ModelRow job={job} tasks={tasks} /> : null}
+              : job.authored ? <Row label={reminds ? TASK.shows : TASK.instructions}><Shown text={job.instructions || "—"} /></Row> : null}
+            {job.authored && job.kind !== "script" && !reminds ? <ModelRow job={job} tasks={tasks} /> : null}
             {budgeted ? (
               <Row label={TASK.budget} hint={editing ? (shown ? TASK.budgetOn : TASK.budgetOff) : undefined}>
                 {editing ? (
@@ -134,10 +136,10 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
                 )}
               </Row>
             ) : null}
-            <Row label={TASK.cloud}>{job.allow_cloud ? TASK.cloudOn : TASK.cloudOff}</Row>
-            {job.authored ? <Row label={TASK.asks}>{job.manual_approve ? TASK.asksOn : TASK.asksOff}</Row> : null}
+            {reminds ? null : <Row label={TASK.cloud}>{job.allow_cloud ? TASK.cloudOn : TASK.cloudOff}</Row>}
+            {job.authored && !reminds ? <Row label={TASK.asks}>{job.manual_approve ? TASK.asksOn : TASK.asksOff}</Row> : null}
           </div>
-          {job.authored ? (
+          {job.authored && !reminds ? (
             <ul aria-label={TASK.rules} className="m-0 mt-2.5 grid list-none gap-0.5 p-0 pl-4 text-meta text-fg-dimmer">
               {TASK.rule.map((line) => <li key={line} className="list-disc">{line}</li>)}
             </ul>

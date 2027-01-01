@@ -63,6 +63,8 @@ export function Cap({ value, saved }: { value: number; saved: () => void }) {
             onKeyDown={(e) => { if (e.key === "Enter" && draft !== null) write(draft); }} />
         </span>
       </div>
+      {/* hostd holds its own cap, from its environment (`hostd/spend.py`), and the lower of the two stops a call. */}
+      <p className="m-0 mt-1 text-body text-fg-dimmer">It can lower the vault's own daily cap, never raise it.</p>
       {today.error ? <Said text={`today's spend did not load: ${today.error}`} bad /> : (
         <div className="mt-3">
           <ProgressBar label={`${usd(spent)} spent today against a cap of ${usd(value)}`} tone={value <= spent ? "stop" : "neutral"}

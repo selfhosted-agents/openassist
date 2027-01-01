@@ -55,6 +55,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   "until you revoke it" is readable on the blue button. Models opens by naming the model that answers chat and explains Auto. The Filesystem card says
   "You pick a folder next". Phone tab rows show whole tabs with a chevron where more wait. Persona counts only the tone and instructions and says so,
   and the setup test line says whether the tool test passed before "Chat is ready."
+- "Remind me to call mum tomorrow at 9am" in New task makes a reminder: it starts on with no card, runs no model and shows its words in
+  Today. The sheet says so before you save, and one press makes it an AI task instead. Where the words may need a model ("... and
+  summarise it") it stays an AI task.
 
 ### Fixed
 - "Forget …" in chat shows what it did. Under the answer, "Forgot: “I prefer short answers.” · Undo" quotes the struck lines from
@@ -131,6 +134,13 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   says to pick one for it in Tasks.
 - Tab rows no longer show a stray grey scrollbar at their end or under them.
 - An answer no longer reads as success when its tools did not run. A turn whose calls were all refused or failed says "None of the steps ran: 5 refused, 1 failed" above the answer, and a request to open a page that opened none says "No page was opened in this turn". A Refused row gives its reason in plain words, a tool refused three times for the same reason is not offered again in that turn, and every refused call is listed under Activity › Refused.
+- `deploy/reset.sh` and its docs say that your tasks stay, that one switched on stays on, and how to remove one. They said a reset drops them.
+- The daily cap says it can lower the vault's own cap and never raise it, and Configuration says how to raise both. Raising it on the page
+  alone let nothing more through.
+- An answer that says "I've updated my record" (or notes, or memory) when nothing was kept says so underneath. The last setup step's
+  "Remember ..." example is a fact the next chat can use, not a preference that waits for the night.
+- The Usage table no longer counts a connector call waiting for you as refused, nor one you were asked about and allowed as two. The
+  nightly analyst's summary counts the same way.
 - A second install keeps its project name in `.env`, so a plain `docker compose` in its folder reaches it and not the first install, and the
   commands that Health and the doctor print name it. An install already running without the line keeps working as it did; to add it, run
   `COMPOSE_PROJECT_NAME=<name> ./install.sh` in its folder again.

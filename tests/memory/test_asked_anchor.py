@@ -7,6 +7,7 @@ import time
 import pytest
 
 from core.memory.app.asked import FACTS_MAX, fact_in, facts_in, forget_in
+from tests.memory.test_memory import DAY, mem  # noqa: F401  (the fixture those tests run on)
 
 
 def test_asked_anchor_is_message_start():
@@ -154,3 +155,16 @@ def test_a_single_sentence_and_what_cannot_be_cut_safely_is_kept_whole_as_before
 @pytest.mark.parametrize("said", ["Remember this.", "Do you remember my dentist?", "Please update the document."])
 def test_no_ask_has_no_facts(said):
     assert facts_in(said) == []
+
+
+def test_the_setup_steps_own_remember_example_is_found_from_the_next_chat(mem):
+    """The example is kept as the owner's words at once and a question finds it, dated. A preference ("I prefer short answers") waits for the night's pass."""
+    import re
+    from pathlib import Path
+
+    from core.memory.adapters import folder, index
+    steps = (Path(__file__).resolve().parents[2] / "frontend/src/surfaces/welcome/Steps.tsx").read_text(encoding="utf-8")
+    (said,) = re.findall(r'"(Remember [^"]+)"', re.search(r"^const TRY = .*$", steps, re.M).group(0))
+    folder.append_claim(mem, DAY, fact_in(said), "you, chat one", actor="you", trace_id="t-one", lineage="own")
+    hits = index.search_claims(mem, "When did I set up OpenAssist?", rare_pct=5)
+    assert [(h.text, h.day) for h in hits] == [("I set up OpenAssist today.", DAY)]

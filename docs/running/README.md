@@ -39,9 +39,9 @@ claims rest on these four properties.
 ## Reset
 
 `OPENASSIST_PROJECT=openassist bash deploy/reset.sh` (`make reset` in a source checkout) drops conversations,
-approvals, cost history, the search index, tasks you wrote, installed skills, reports and the decision ledger. It keeps
-the vault (with its spend ledger), your notes and their undo history, the rules you approved and the index of your
-folders. **Proof:** tests on a throwaway stack.
+approvals, cost history, the search index, installed skills, reports and the decision ledger. It keeps the vault (with
+its spend ledger), your notes and their undo history, the rules you approved, your folder index and your tasks, still
+switched on: delete one on its page. **Proof:** throwaway-stack tests.
 
 ## Forgotten password
 

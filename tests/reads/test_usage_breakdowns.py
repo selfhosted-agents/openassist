@@ -74,3 +74,18 @@ def test_the_ledger_read_carries_both(db):
     from core.views.reads.charts import ledger_dict
     data = ledger_dict(db, 0, now_ms() + 1000)
     assert data["by_agent"] == [] and data["by_plugin"] == []
+
+
+def test_a_call_that_waits_is_neither_a_call_nor_a_refusal_and_one_asked_then_answered_counts_once(db):
+    """The ask and its answer are two rows of one call (`core.types.WAITS`), and a wait writes `allowed = 0` too."""
+    _run(db, "t")
+    _tool(db, "t", "mcp__github__create_issue", allowed=0, status="needs_approval", said="")
+    _tool(db, "t", "mcp__github__create_issue", said="y" * 400)
+    got = usage.by_plugin(db, 0, now_ms() + 1000)
+    assert got == [{"plugin": "github", "calls": 1, "failed": 0, "refused": 0, "tokens_back": 100}]
+    _tool(db, "t", "mcp__github__create_issue", allowed=0, status="needs_approval", said="")
+    _tool(db, "t", "mcp__github__create_issue", allowed=0, status="denied", said="")           # asked, and the owner said no: one refused call
+    _tool(db, "t", "mcp__gmail__send", allowed=0, status="needs_approval", said="")
+    _tool(db, "t", "mcp__gmail__send", allowed=0, status="parked", said="Parked for the morning.")
+    got = usage.by_plugin(db, 0, now_ms() + 1000)
+    assert got == [{"plugin": "github", "calls": 2, "failed": 0, "refused": 1, "tokens_back": 100}]
