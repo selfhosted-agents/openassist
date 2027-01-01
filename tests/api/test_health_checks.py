@@ -27,9 +27,19 @@ def test_a_service_that_does_not_answer_is_a_fail_with_the_command_that_restarts
     assert ops.service_checks({"channels": False})[0]["name"] == "Chat channels service"
 
 
+def test_a_runner_behind_a_silent_agent_is_not_known_and_one_the_agent_says_is_down_is_a_fail():
+    """The runner is asked through the agent (`ready.boundary`), so a silent agent says nothing about it."""
+    agent, runner = ops.service_checks({"agent": False, "runner": False})
+    assert agent["state"] == "fail" and runner["state"] == "unknown"
+    assert "agent" in runner["sentence"] and "fix" not in runner, "the agent's row has the one command that helps"
+    down = ops.service_checks({"agent": True, "runner": False})[1]
+    assert down["state"] == "fail" and "docker compose up -d --wait runner" in down["fix"]
+
+
 def test_failed_ticks_are_a_fail_even_while_the_clock_beats():
     row = ops.scheduler_check({"alive": True, "detail": "the scheduler checked in 3s ago", "failed_ticks": 4, "tick_error": "OperationalError: locked"})
-    assert row["state"] == "fail" and "4 ticks failed" in row["sentence"] and "locked" in row["sentence"] and row["fix"]
+    assert row["state"] == "fail" and "4 ticks failed" in row["sentence"] and "locked" in row["sentence"]
+    assert "restart console" in row["fix"] and "agent" not in row["fix"], "the scheduler is the console's child process (docker-compose.yml)"
     assert ops.scheduler_check({"alive": None, "detail": "no pulse table"})["state"] == "unknown"
     assert ops.scheduler_check({"alive": False, "by_design": True, "detail": "off"})["state"] == "ok"
 
