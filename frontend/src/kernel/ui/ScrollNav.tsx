@@ -16,8 +16,9 @@ const REACH = 36;
 export const MORE_TABS = "More tabs";
 export const EARLIER_TABS = "Earlier tabs";
 
-/** The strip as every page's tabs draw it: one line under the head, a rule beneath, scrolling sideways. */
-export const STRIP = "mb-5 flex gap-1 overflow-x-auto border-b border-line";
+/** The strip as every page's tabs draw it: one line under the head, a rule beneath, scrolling sideways. `overflow-y-hidden`, because a tab's own rule laps the strip's by a pixel
+ *  and the strip would scroll down by it. */
+export const STRIP = "mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line";
 
 /** A chevron sits over the strip's edge and takes no room in it: its width and the strip's gap are given back (`-m`), so showing or hiding one never moves a tab. */
 const CHEVRON = "z-10 grid w-9 shrink-0 cursor-pointer place-items-center self-stretch border-0 bg-transparent p-0 text-fg-dim hover:text-fg";
@@ -102,7 +103,7 @@ export function ScrollNav({ label, className = STRIP, children }: { label: strin
   };
   return (
     <nav ref={nav} aria-label={label} data-cut={cut.before && cut.after ? "both" : cut.before ? "before" : cut.after ? "after" : undefined}
-      className={`[scrollbar-width:none] snap-x snap-proximity scroll-px-9 [&>:not([data-more])]:snap-start [&>[data-cut-off]]:pointer-events-none [&>[data-cut-off]]:opacity-0
+      className={`[scrollbar-width:none] [&::-webkit-scrollbar]:hidden snap-x snap-proximity scroll-px-9 [&>:not([data-more])]:snap-start [&>[data-cut-off]]:pointer-events-none [&>[data-cut-off]]:opacity-0
                   [&>[data-cut-off]:focus-visible]:opacity-100 ${className}`}>
       {cut.before ? (
         <button type="button" data-more="" onClick={() => step(-1)} aria-label={EARLIER_TABS} title={EARLIER_TABS} className={`sticky left-0 -mr-10 ${CHEVRON}`}>

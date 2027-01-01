@@ -270,7 +270,8 @@ body::before {
   --scrollbar-track: transparent;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
-* { scrollbar-width: thin; }
+/* IN THE BASE LAYER, because an unlayered rule beats every utility: a strip that asks for no bar (`[scrollbar-width:none]`, `ScrollNav`) still drew one. */
+@layer base { * { scrollbar-width: thin; } }
 
 /* THE THUMB LIFTS WHILE THE POINTER IS IN THE PANE, and it is scoped to the two named
    scrollers on purpose. The standard property colours a scrollbar from its CONTAINER, so
