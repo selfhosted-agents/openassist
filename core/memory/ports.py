@@ -171,7 +171,7 @@ class MemoryService(Protocol):
         """Log what run `trace_id`'s own "forget …" came to (`core.memory.door.FORGET_TOOL`), so its receipt can say so (`core.agent.loop.presenter`)."""
 
     def forgotten_before(self, what: str, *, session_id: str) -> bool:
-        """Whether this conversation already struck all that the same words matched, and it was not undone: a retry is a new run."""
+        """Whether this conversation already struck a line for the same words, and it was not undone: a retry is a new run."""
 
     def fact_in(self, text: str) -> str | None:
         """The fact in an explicit "remember …" (`core.memory.app.asked.fact_in`)."""

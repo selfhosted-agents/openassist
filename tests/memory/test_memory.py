@@ -120,6 +120,8 @@ def test_forget_finds_the_claims_that_carry_its_words(mem):
     (["私は猫アレルギーです。", "私は東京に住んでいます。"], "猫アレルギー", ["私は猫アレルギーです。"]),
     (["मुझे बिल्ली से एलर्जी है।"], "बिल्ली से एलर्जी", ["मुझे बिल्ली से एलर्जी है।"]),
     (["나는 차가 있다.", "나는 서울에 산다."], "나는 차 있다", ["나는 차가 있다."]),
+    (["물고기를 세 마리 키운다.", "고기를 안 먹는다."], "고기", ["고기를 안 먹는다."]),       # a particle follows a word; another word may stand before it
+    (["ကျွန်တော်ကြောင်နဲ့မတည့်ဘူး"], "ကြောင်", ["ကျွန်တော်ကြောင်နဲ့မတည့်ဘူး"]),
     (["ฉันแพ้แมว", "ฉันแพ้ถั่ว"], "แพ้แมว", ["ฉันแพ้แมว"]),
     (["Dogs…cats are both allergies.", "The shed is green."], "cats", ["Dogs…cats are both allergies."]),
     # No stopword list covers these words, so every one must be on the line: "I", "have", "name" and "is" strike nothing by themselves.
@@ -156,6 +158,10 @@ def test_a_forget_of_too_many_words_matches_nothing_and_says_the_limit(mem):
     assert str(most) in said and "nothing was forgotten" in said and "w001" not in said
     assert presenter.did_lines(mem, "t1") == [f"Nothing was forgotten: a forget can name at most {most} words."]
     assert [c.struck for c in folder.claims(f"memory/{DAY}.md")] == [False]
+
+
+REFUSED = "{} matched but could not be struck: the note changed meanwhile, or could not be written."
+LEFT = "Forgotten earlier in this chat; {} with some of those words left alone. Name what it says to forget it."
 
 
 def test_the_tree_lists_memory_then_days_then_people_and_never_sources(mem):
@@ -1067,7 +1073,7 @@ def test_a_forget_that_struck_only_some_says_both_numbers_and_is_recorded(mem, m
     assert "superseded 1 claim" in said and "could not strike 1" in said
     assert "Falcon" not in said and "Heron" not in said and "memory/" not in said
     assert [c.struck for c in folder.claims(f"memory/{DAY}.md")] == [refused != "Falcon", refused != "Heron"]
-    assert presenter.did_lines(mem, "t1") == ["1 matching line could not be struck and still stands."]
+    assert presenter.did_lines(mem, "t1") == [REFUSED.format("1 line")]
 
 
 def test_a_forget_that_was_refused_outright_is_not_called_unmatched(mem, monkeypatch):
@@ -1077,37 +1083,21 @@ def test_a_forget_that_was_refused_outright_is_not_called_unmatched(mem, monkeyp
     _two_boats(mem, monkeypatch, {"Falcon", "Heron"})
     said = chat_mod._do_what_was_asked(mem, "Forget the boat", trace_id="t1")
     assert "could not strike 2" in said and "superseded" not in said and "Falcon" not in said
-    assert presenter.did_lines(mem, "t1") == ["2 matching lines could not be struck and still stand."]
+    assert presenter.did_lines(mem, "t1") == [REFUSED.format("2 lines")]
 
 
-def test_a_line_another_forget_struck_while_the_note_moved_is_not_said_to_stand(mem, monkeypatch):
+@pytest.mark.parametrize("meanwhile", ["- ~~The boat is blue — you, 2026-09-20~~ superseded 2026-09-21", "- The boat is navy blue — you, 2026-09-20"])
+def test_a_line_that_changed_under_the_forget_is_neither_forgotten_nor_said_to_stand(mem, monkeypatch, meanwhile):
     from core import chat as chat_mod
     from core.agent.loop import presenter
 
-    done = folder.append_claim(mem, DAY, "The boat is called Falcon", "you, chat", actor="owner:chat", trace_id="k", lineage="own")
+    write_note("MEMORY.md", "# MEMORY\n- The boat is blue — you, 2026-09-20\n")
     found = folder.find_claims("the boat")
-    folder.supersede(mem, done.path, done.line_no, actor="owner:chat", trace_id="other")
-    write_note(done.path, folder.read(done.path).replace(f"# {DAY}\n", f"# {DAY}\n\nmoved\n"))
+    write_note("MEMORY.md", f"# MEMORY\n\nmoved\n{meanwhile}\n")
     monkeypatch.setattr(folder, "find_claims", lambda words, **_: found)
     said = chat_mod._do_what_was_asked(mem, "Forget the boat", trace_id="t1")
-    assert "already" in said and "stand" not in said and "could not" not in said
-    assert presenter.did_lines(mem, "t1") == ["Already forgotten before this message; nothing more was struck."]
-
-
-def test_a_matched_line_that_cannot_be_read_again_is_not_said_to_stand(mem, monkeypatch):
-    from core import chat as chat_mod
-    from core.agent.loop import presenter
-
-    _two_boats(mem, monkeypatch, {"Falcon", "Heron"})
-    found = folder.find_claims("the boat")
-    monkeypatch.setattr(folder, "find_claims", lambda words, **_: found)
-
-    def unreadable(path, text=None):
-        raise PermissionError(13, "Permission denied", path)
-    monkeypatch.setattr(folder, "supersede", lambda *_a, **_k: unreadable("memory/x.md"))
-    monkeypatch.setattr(folder, "claims", unreadable)
-    assert "still stand" not in chat_mod._do_what_was_asked(mem, "Forget the boat", trace_id="t1")
-    assert presenter.did_lines(mem, "t1") == ["2 matching lines could not be struck or read again."]
+    assert "struck nothing" in said and "could not strike 1" in said and "already" not in said and "stand" not in said
+    assert presenter.did_lines(mem, "t1") == [REFUSED.format("1 line")]
 
 
 def test_a_note_that_cannot_be_read_is_not_named_to_the_turn(mem, monkeypatch):
@@ -1134,9 +1124,22 @@ def test_a_retried_forget_says_it_was_already_done_and_strikes_nothing_more(mem)
     asked_ = "Forget that my sister is allergic to cats"
     assert "superseded 1 claim" in chat_mod._do_what_was_asked(mem, asked_, trace_id="t1", session_id="s1")
     said = chat_mod._do_what_was_asked(mem, asked_, trace_id="t2", session_id="s1")
-    assert "already" in said and "found none" not in said
-    assert presenter.did_lines(mem, "t2") == ["Already forgotten before this message; nothing more was struck."]
+    assert "earlier in this chat" in said and "1 line" in said and "found none" not in said and "peanuts" not in said
+    assert presenter.did_lines(mem, "t2") == [LEFT.format("1 line")]
     assert [c.struck for c in folder.claims(f"memory/{DAY}.md")] == [True, False]
+
+
+@pytest.mark.parametrize("old, what, new", [("I live in Berlin", "where I live", "I live in Paris"), ("I live in Berlin", "where I live", "I live in Berlin"),
+                                            ("my phone number is 555 1234", "my old phone number", "my phone number is 777 9999")])
+def test_a_forget_said_again_never_hides_a_live_line_the_words_fit(mem, old, what, new):
+    from core import chat as chat_mod
+    from core.agent.loop import presenter
+
+    for n, text in enumerate((f"Remember that {old}", f"Forget {what}", f"Remember that {new}", f"Forget {what}")):
+        said = chat_mod._do_what_was_asked(mem, text, trace_id=f"t{n}", session_id="s1")
+    assert "1 line" in said and new.split()[-1] not in said
+    assert presenter.did_lines(mem, "t3") == [LEFT.format("1 line")]
+    assert [c.struck for c in folder.claims(f"memory/{folder.today()}.md")] == [True, False]
 
 
 def test_a_forget_said_again_strikes_a_new_line_and_one_undone_or_said_elsewhere_is_not_already_forgotten(mem):

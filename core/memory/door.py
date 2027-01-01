@@ -33,7 +33,7 @@ __all__ = ["MemoryDoor", "Digest", "Turn", "Posture", "Persona", "TOOLS", "TEXT_
 NO_MATCH_ROW = "no-match"
 
 #: The `tool` of the row an owner's own "forget …" leaves, its outcome in the namespace (`core.chat._forget` writes it): `no-match` (`NO_MATCH_ROW`'s word), `already`, `unread`,
-#: `too-long <limit>`, or `struck <n> standing <n> unread <n>`. The receipt says it to the owner.
+#: `too-long <limit>`, `left <lines>`, or `struck` or `unstruck` and how many lines refused. The receipt says it to the owner.
 FORGET_TOOL = "forget"
 
 #: The answer to a memory write whose text is not a string: a list could carry a planted line past the sentinel.

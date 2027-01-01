@@ -475,8 +475,8 @@ _STOPWORDS = frozenset(
 
 #: A letter of a script `_STOPWORDS` has no words for. "I have" and "name" count there as much as the word that matters, so every asked word must be on the line.
 _UNLISTED = re.compile(r"[^\W\d_\u0000-\u024f\u1e00-\u1eff]")
-#: Scripts that put no space between words, or (Hangul) join particles to them, so a word of one is looked for inside a claim's run and not as a word of its own.
-_UNSPACED = re.compile(r"[\u0e00-\u0eff\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]")
+#: Scripts that put no space between words, or (Hangul) join particles after them, so a word of one is looked for inside a claim's run, a Hangul one at a word's start.
+_UNSPACED = re.compile(r"[\u1000-\u109f\u0e00-\u0eff\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]")
 
 
 def _said(text: str) -> set[str]:
@@ -498,7 +498,7 @@ def find_claims(words: str, *, paths: list[str] | None = None, every: bool = Fal
     wanted = telling | unlisted
     if len(wanted) > FORGET_WORDS_MAX:
         raise ValueError(f"a forget can name at most {FORGET_WORDS_MAX} words")
-    inside = {w for w in wanted if _UNSPACED.search(w)}
+    inside = {w: f" {w}" if "\uac00" <= w[0] <= "\ud7a3" else w for w in wanted if _UNSPACED.search(w)}
     least = 1.0 if every or unlisted else 0.5
     scored: list[tuple[float, Claim]] = []
     for entry in (paths or [e["path"] for e in tree()]):
@@ -506,8 +506,8 @@ def find_claims(words: str, *, paths: list[str] | None = None, every: bool = Fal
             if claim.struck:
                 continue
             said = _said(claim.text)
-            runs = " ".join(said) if inside else ""
-            share = len((wanted & said) | {w for w in inside if w in runs}) / len(wanted)
+            runs = " " + " ".join(said) if inside else ""
+            share = len((wanted & said) | {w for w, run in inside.items() if run in runs}) / len(wanted)
             if share >= least:
                 scored.append((share, claim))
     if not scored:

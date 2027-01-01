@@ -20,9 +20,12 @@ __all__ = ["Presented", "Chapter", "compose_run", "did_lines", "did_by_trace"]
 _NO_MATCH_ROW = "no-match"
 #: The tool of the row an owner's "forget …" leaves (`core.memory.door.FORGET_TOOL`, held together by the same test).
 _FORGET_TOOL = "forget"
-#: What the receipt says of one that struck nothing, by the outcome in its row.
+#: What the receipt says of one, by the word its row's outcome opens with and the count after it. The lines it struck are quoted by the chat, with their Undo.
+_REFUSED = "{lines} matched but could not be struck: the note changed meanwhile, or could not be written."
 _FORGOT = {_NO_MATCH_ROW: "Nothing matched; nothing was forgotten.", "already": "Already forgotten before this message; nothing more was struck.",
-           "unread": "Memory could not be read, so nothing was forgotten."}
+           "left": "Forgotten earlier in this chat; {lines} with some of those words left alone. Name what it says to forget it.",
+           "unread": "Memory could not be read, so nothing was forgotten.", "too-long": "Nothing was forgotten: a forget can name at most {n} words.",
+           "struck": _REFUSED, "unstruck": _REFUSED}
 #: A run that ended without an answer: it says "sent ..." only when a call that left is on record (`stayed.LEFT`). A turn the vault refused before the
 #: request was built, or whose connection never opened, sent nothing, whatever its context held.
 _NO_ANSWER = ("error", "refused", "failed")
@@ -120,21 +123,10 @@ def did_by_trace(conn, traces: list[str]) -> dict[str, list[str]]:
         else:
             lines.insert(1 if lines and lines[0].startswith("sent ") else 0, f"{DID['memory_search']}, nothing matched")
     for trace, outcome in _forgets(conn, traces).items():
-        if said := _forget_lines(outcome):
-            out.setdefault(trace, []).extend(said)
+        word, _, n = outcome.partition(" ")
+        if n != "0" and word in _FORGOT:
+            out.setdefault(trace, []).append(_FORGOT[word].format(n=n, lines="1 line" if n == "1" else f"{n} lines"))
     return out
-
-
-def _forget_lines(outcome: str) -> list[str]:
-    """What the owner is told of a "forget …" besides the lines it struck, which the chat quotes with their Undo."""
-    word, _, rest = outcome.partition(" ")
-    if word == "too-long":
-        return [f"Nothing was forgotten: a forget can name at most {rest} words."]
-    if word != "struck":
-        return [_FORGOT[word]] if word in _FORGOT else []
-    _struck, _, standing, _, unread = rest.split()
-    return [f"{n} matching line{'' if n == '1' else 's'} could not be struck {end}" for n, end in (
-        (standing, "and still stands." if standing == "1" else "and still stand."), (unread, "or read again.")) if n != "0"]
 
 
 def _forgets(conn, traces: list[str]) -> dict[str, str]:

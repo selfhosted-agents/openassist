@@ -97,11 +97,11 @@ def record(conn: sqlite3.Connection, *, run: str, turn: str, kind: str, tool: st
 
 
 def struck_before(conn: sqlite3.Connection, tool: str, text: str) -> bool:
-    """Did a run recorded under `tool` and this `text` strike all it matched, with a strike of its own not undone since?"""
+    """Did a run recorded under `tool` and this `text` strike a line, with a write of its own not undone since?"""
     try:
         return conn.execute(
             "SELECT 1 FROM memory_access a JOIN memory_writes w ON w.trace_id = a.run WHERE a.tool = ? AND a.text_hash = ? "
-            "AND a.namespace LIKE 'struck % standing 0 unread 0' AND w.committed_ms IS NOT NULL AND w.reverts_audit_id IS NULL "
+            "AND a.namespace LIKE 'struck %' AND w.committed_ms IS NOT NULL AND w.reverts_audit_id IS NULL "
             "AND NOT EXISTS (SELECT 1 FROM memory_writes u WHERE u.reverts_audit_id = w.audit_id AND u.committed_ms IS NOT NULL) LIMIT 1",
             (tool, sha256_hex(text)[:16])).fetchone() is not None
     except sqlite3.Error:
