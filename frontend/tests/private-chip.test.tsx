@@ -1,5 +1,7 @@
 /* The chip by the composer that says why a chat is private: the sentinel's own words for what it read since Start clean (`GET /sessions/{id}/private`), the reason in its
  * tooltip, and Start clean one tap away. Nothing is drawn for a chat that read nothing private, or when the sentinel could not be asked. */
+import { readFileSync } from "node:fs";
+
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -54,6 +56,27 @@ describe("the private chip", () => {
     reads = [["your notes or mail", "a shell's output", "the github connector"]];
     render(<PrivateChip session="s1" />);
     expect((await screen.findByTestId("private-why")).textContent).toMatch(/^It read your notes or mail, a shell's output and the github connector, so /);
+  });
+
+  it("says in plain words that a search found the owner's notes, alone or beside another read", async () => {
+    const recalled = "your notes a search found for it";
+    expect(readFileSync("../gateway/internal/policy/taint_session.go", "utf8"), "the sentinel still says it so").toContain(`out = append(out, "${recalled}")`);
+    reads = [[recalled]];
+    const view = render(<PrivateChip session="s1" />);
+    expect((await screen.findByTestId("private-why")).textContent).toMatch(/^It read notes of yours that a search found, so it asks /);
+    expect(screen.getByTestId("private-chip").getAttribute("title")).toMatch(/^Private: this chat read notes of yours that a search found\. /);
+    view.unmount();
+    reads = [[recalled, "a shell's output"]];
+    render(<PrivateChip session="s1" />);
+    expect((await screen.findByTestId("private-why")).textContent).toMatch(/^It read notes of yours that a search found and a shell's output, so /);
+  });
+
+  it("offers Start clean in words that hold for a chat that read only the owner's notes", async () => {
+    reads = [["your notes or mail"]];
+    render(<PrivateChip session="s1" />);
+    const tip = (await screen.findByRole("button", { name: "Start clean" })).getAttribute("title");
+    expect(tip).toMatch(/^Drops what this chat has read, /);
+    expect(tip).not.toMatch(/outside|pages/);
   });
 
   it("says it cannot tell what was read when the record of it is lost, and never that Start clean would drop that", async () => {
