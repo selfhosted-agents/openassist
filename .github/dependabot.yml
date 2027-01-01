@@ -1,20 +1,24 @@
 # Dependabot, scoped deliberately. AGENTS.md ("How we build", adopt before build) and
 # docs/decisions.md (decision 2) state the stance on runtime dependencies: ADOPTED, PINNED to a
-# version, CVE-watched — pins move after review, never on a schedule. So Dependabot here does NOT
-# open version-bump PRs for Python, npm or Go:
+# version, CVE-watched — pins move after review, never unseen. Dependabot opens the PR; a maintainer reviews it.
 #
 #   * Python is locked in `uv.lock` with hashes; npm in `frontend/package-lock.json`;
 #     Go has one third-party require, the shell parser `mvdan.cc/sh/v3`, pinned in `gateway/go.mod` and hashed in `gateway/go.sum`.
-#     A weekly "bump fastapi 0.115 -> 0.116" PR against an exact lock is churn the
-#     reuse policy is written to refuse.
+#     A weekly "bump fastapi 0.115 -> 0.116" PR against an exact lock is churn the reuse policy is written to refuse, and
+#     no version update at all lets the pins drift until a security fix forces a jump across several majors. So each of
+#     the three gets ONE PR a MONTH, grouped, MINOR and PATCH only: one reviewable change per ecosystem, `check` and
+#     `deps-scan` run on it like any PR, and `dependency-review` reads its licences and advisories. A MAJOR is never
+#     proposed here: it is a deliberate PR (the `ignore` lines below), as a runtime major is for the images.
 #   * The thing that MUST NOT go stale is a KNOWN VULNERABILITY in one of those pins.
 #     `.github/workflows/deps-scan.yml` watches that (weekly, and on a PR that changes a lockfile), and
-#     GitHub's own security-updates (Dependabot alerts) are the CVE channel; this file is only the routine one.
+#     GitHub's own security-updates (Dependabot alerts) are the CVE channel; they bypass the monthly schedule and the `ignore`.
+#   * `cooldown` holds a release back until it is days old (14 for the locked dependencies, 7 for Actions and images): a release
+#     from the last few days is the one a hijacked maintainer account ships. It is the same rule as `exclude-newer-package`
+#     in pyproject.toml (docs/maintainers/README.md, "Dependencies"), and it applies to version updates, not security updates.
 #
-# What DOES go stale with no lock file is the GitHub Actions the workflows use. Each is pinned
+# GitHub Actions are on a schedule too. Each is pinned
 # by full commit SHA with its tag in a comment (`actions/checkout@<sha> # v7`), so a moved or
-# compromised tag changes nothing, and nothing moves the pins but a reviewed PR. So Actions IS
-# on a schedule here, grouped so it is one reviewable PR, not five.
+# compromised tag changes nothing, and nothing moves the pins but a reviewed PR. Grouped, so it is one reviewable PR, not five.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -27,6 +31,8 @@ updates:
       github-actions:
         patterns:
           - "*"
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "ci"
 
@@ -51,5 +57,67 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "python"
         update-types: ["version-update:semver-minor"]
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "deploy"
+
+  # The three lockfiles: one grouped PR a month each, minor and patch only (see the top of this file). A new Python, npm or Go
+  # manifest outside these directories needs its line, as a new Dockerfile does above.
+  #
+  # `uv` reads `pyproject.toml` and `uv.lock`, the dev group and the optional extras too. The dates in `exclude-newer-package`
+  # cap the few packages they name; a bump of one of those is its own PR that moves the date on purpose (docs/maintainers/README.md,
+  # "Dependencies"), so a grouped PR that moves one past its date is closed and the package left out.
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    groups:
+      python:
+        patterns:
+          - "*"
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: "deps"
+
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    groups:
+      npm:
+        patterns:
+          - "*"
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: "deps"
+
+  - package-ecosystem: "gomod"
+    directory: "/gateway"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    groups:
+      go:
+        patterns:
+          - "*"
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: "deps"

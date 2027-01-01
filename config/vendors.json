@@ -20,8 +20,6 @@
     "IT DOES NOT REPLACE THE MEMOS. A row here is an index card; `recorded_at` points at the",
     "argument where one is written down. A decline compressed to one sentence is a decline that gets re-proposed."
   ],
-  "swept": "2026-08-17",
-  "sweep_interval_days": 30,
   "vendors": [
     {
       "id": "fastapi",
