@@ -470,21 +470,20 @@ def scan() -> list[str]:
     return hits
 
 
-#: The only trailers a commit message or a PR body may carry: a GitHub handle (one word) at its noreply address, a bot at
-#: its noreply address, or the coding model at its provider's. A name with a space in it is a person's real name, which a
-#: squash merge would publish in the history for good.
-TRAILER = re.compile(r"^\s*(co-authored-by|signed-off-by)\s*:\s*(.*)$", re.IGNORECASE | re.MULTILINE)
-ALLOWED_TRAILER = re.compile(r"^(?:[A-Za-z0-9-]+(?:\[bot\])? <(?:\d+\+)?[A-Za-z0-9-]+(?:\[bot\])?@users\.noreply\.github\.com>"
-                             r"|Claude[A-Za-z0-9 .()-]* <noreply@anthropic\.com>"
-                             r"|dependabot\[bot\] <support@github\.com>)\s*$")
+#: A co-author or sign-off line: how its author chose to be named, which is theirs to choose (any name, any address). Only
+#: the private list is applied to it, so the maintainer's own terms never ride in on one.
+TRAILER = re.compile(r"^[ \t]*(co-authored-by|signed-off-by)[ \t]*:[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
+#: What a trailer is held to: the private list's names, hosts and subnets, with the same word boundaries as everywhere else.
+PRIVATE_LIST = (DENIED, HOST, SUBNET)
 #: What a message is swept as: the shipped-code rules, so a private address is refused there too.
 MESSAGE = "<commit message or PR text>"
 
 
 def message_hits(text: str) -> list[str]:
-    """Every hit in a commit message, PR title or PR body: its trailers, then the tree's own rules, never the value."""
-    hits = [f"  trailer line {text.count(chr(10), 0, m.start()) + 1}  a co-author or sign-off that is not a handle, a bot or the model"
-            for m in TRAILER.finditer(text) if not ALLOWED_TRAILER.match(m.group(2).strip())]
+    """Every hit in a commit message, PR title or PR body, never the value: the private list in its trailers, then the tree's own rules
+    in the rest."""
+    hits = [f"  trailer line {text.count(chr(10), 0, m.start()) + 1}  {what.split(' (column')[0]}"
+            for m in TRAILER.finditer(text) for _line, what in _life_hits(MESSAGE, m.group(0)) if what.startswith(PRIVATE_LIST)]
     body = TRAILER.sub("", text)
     accounts = _own_accounts()
     for lineno, line in enumerate(body.splitlines(), 1):

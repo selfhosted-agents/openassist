@@ -28,15 +28,22 @@ import { useTurnStore } from "../lib/TurnStore";
 import {
   doneRows, openRows, tallies, type Occurrence, type Row, type RunRow, type Tree,
 } from "../lib/trayitems";
+import { OPENS_WHEN_BACK, RELOAD } from "../lib/offline";
 import { DockPill } from "../ui/DockPill";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Kbd } from "../ui/Kbd";
 import { Mark } from "../ui/Mark";
 import { NowLine } from "../ui/NowLine";
+import { PANEL_PLACE, TrayPanel } from "../ui/TrayPanel";
 import { chordLabel } from "./chordLabel";
 import { MarkLive } from "./MarkLive";
 import { useHotkey } from "./hotkeys";
 
-const TrayDialog = lazy(() => import("./TrayDialog"));
+/** How the panel's chunk is fetched: one door, so the tests can make the import reject as a browser does while the server is down. */
+export const panelChunk = { load: () => import("./TrayDialog") };
+const loadDialog = () => panelChunk.load();
+/** The panel's chunk is asked for when the browser is idle, so the first tap finds it and a server that went away since the page loaded cannot take it from the owner. */
+const IDLE_PRELOAD_MS = 2_000;
 
 type Runs = { items: RunRow[] };
 
@@ -142,6 +149,18 @@ export default function Tray() {
   const [open, setOpen] = useState(false);
   const toggle = useCallback(() => setOpen((was) => !was), []);
   const close = useCallback(() => setOpen(false), []);
+  /* A `lazy()` that failed stays failed for good (React keeps the rejection), so a chunk that could not load is followed by a fresh one for the next open. */
+  const [Dialog, setDialog] = useState(() => lazy(loadDialog));
+  const askAgain = useCallback(() => setDialog(() => lazy(loadDialog)), []);
+  useEffect(() => {
+    const preload = () => { void loadDialog().catch(() => undefined); };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(preload);
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(preload, IDLE_PRELOAD_MS);
+    return () => window.clearTimeout(id);
+  }, []);
   useHotkey("mod+j", "the working tray", toggle);
   const { pathname } = useLocation();
   const dock = useRef<HTMLDivElement>(null);
@@ -217,7 +236,15 @@ export default function Tray() {
           </div>
         )}
       <MarkLive state={mark.state} said={said} onChat={onChat} />
-      {open ? <Suspense fallback={null}><TrayDialog rows={rows} others={others} running={running} held={held} view={mark} line={line} cards={cards} onClose={close} /></Suspense> : null}
+      {open ? (
+        <ErrorBoundary where="tray-panel" onChunkFailed={askAgain}
+          offline={<div className={PANEL_PLACE}><TrayPanel title="Now" onClose={close}><li role="status" className="text-fg-dim">
+            {OPENS_WHEN_BACK}. {/* The browser may keep the address that failed, so asking again can fail once the server is back: a fresh page cannot. */}
+            <button type="button" className="ml-1 cursor-pointer border-0 bg-transparent p-0 text-fg underline" onClick={() => { window.location.reload(); }}>{RELOAD}</button>
+          </li></TrayPanel></div>}>
+          <Suspense fallback={null}><Dialog rows={rows} others={others} running={running} held={held} view={mark} line={line} cards={cards} onClose={close} /></Suspense>
+        </ErrorBoundary>
+      ) : null}
     </>
   );
 }

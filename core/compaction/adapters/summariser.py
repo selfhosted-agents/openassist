@@ -35,7 +35,7 @@ class ModelSummariser:
     of the run's own clock. A provider off this machine keeps the owner's number: it streams promptly or it is not going to, and its first-word deadline is the one that fails it.
 
     A PASS THE OWNER WAITS ON HAS A HARD BUDGET (`budget_s`, the owner's `max_compaction_summary_seconds` for a pass inside a turn): the call is cut there, first word or not, and
-    `summarise` raises `SummaryLateError`, so the engine writes the checkpoint without the model and the turn goes on (Hermes's cheap fallback). The cut closes the connection, so a model on
+    `summarise` raises `SummaryLateError`, so the engine writes the checkpoint without the model and the turn goes on. The cut closes the connection, so a model on
     this machine stops reading the request and the turn's own call is not queued behind it. The pass after an answer and `/compact` have none: no turn waits on them."""
 
     def __init__(self, client: Any, model: str, *, ns: str, trace_id: str, tools: list[dict[str, Any]], think: bool | None, timeout_s: float, thinking: int,

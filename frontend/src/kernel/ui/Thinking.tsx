@@ -30,8 +30,8 @@ export function Reading({ children, size = 16 }: { children: string; size?: numb
  *  itself, because a component that counts its own mount time reports how long it has been
  *  on screen rather than how long the run has been going.
  *
- *  Not a live region: tenths of a second announced every 100ms would be unusable, and the
- *  label beside the figure is held still. */
+ *  Not a live region, and hidden from the accessibility tree: the thread is a `role="log"` that reads text changes, and a figure rewritten ten times a second would be read
+ *  ten times a second. The label beside it is held still, and is what a screen reader says. */
 export function Elapsed({ startedAt }: { startedAt: number }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -43,7 +43,7 @@ export function Elapsed({ startedAt }: { startedAt: number }) {
   }, []);
   const s = Math.max(0, (now - startedAt) / 1000);
   return (
-    <span className="tnum">
+    <span className="tnum" aria-hidden="true">
       {formatDuration(s * 1000)}
     </span>
   );

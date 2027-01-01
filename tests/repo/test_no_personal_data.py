@@ -179,15 +179,30 @@ def test_a_tracked_denylist_is_itself_a_hit(tmp_path, monkeypatch):
     assert len(hits) == 1 and "the local denylist itself" in hits[0] and "Brackenmoor" not in hits[0]
 
 
-def test_a_message_refuses_a_real_name_trailer_and_keeps_a_handle_a_bot_and_the_model():
+def test_a_co_author_or_sign_off_names_its_author_as_they_chose():
+    script = _script(name="zinnia unrelated", host=None)
+    lines = ("Co-authored-by: someone-1 <42+someone-1@users.noreply.github.com>",
+             "Co-authored-by: Quintessa Vale <quintessa@example-mail.test>", "Signed-off-by: Q V <q@v.example>",
+             "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>", "Signed-off-by: dependabot[bot] <support@github.com>")
+    assert script.message_hits("[fix] x\n\n" + "\n".join(lines) + "\n") == []
+
+
+def test_a_trailer_still_meets_the_private_list():
+    script = _script(name="quintessa vale", host=None)
+    assert script.message_hits("[fix] x\n\nSigned-off-by: Quintessa Vale <qv@example.org>\n")
+    assert script.message_hits("[fix] x\n\nSigned-off-by: Bob Ray <bob@example.org>\n") == []
+    assert script.message_hits("[fix] x\n\nSigned-off-by: Valerie Quint <vq@example.org>\n") == []
+
+
+def test_a_trailer_meets_the_private_hosts():
+    script = _script(host="tallowmere")
+    assert script.message_hits("[fix] x\n\nCo-authored-by: bot <bot@tallowmere.example>\n")
+
+
+def test_an_empty_trailer_does_not_swallow_the_lines_after_it():
     script = _script(host=None)
-    ok = ("[docs] A sentence\n\nCo-authored-by: someone-1 <42+someone-1@users.noreply.github.com>\n"
-          "Co-authored-by: helper[bot] <7+helper[bot]@users.noreply.github.com>\n"
-          "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nSigned-off-by: dependabot[bot] <support@github.com>\n")
-    assert script.message_hits(ok) == []
-    for trailer in ("Co-authored-by: Quintessa Vale <42+someone-1@users.noreply.github.com>",
-                    "Co-authored-by: someone-1 <someone@example.org>", "Signed-off-by: Q V <q@v.example>"):
-        assert script.message_hits(f"[fix] x\n\n{trailer}\n"), trailer
+    assert script.message_hits(f"[fix] x\n\nContact {MAILBOX}\n")
+    assert script.message_hits(f"[fix] x\n\nSigned-off-by:\n\nContact {MAILBOX}\n")
 
 
 def test_a_message_is_swept_like_shipped_code_and_never_repeats_the_value():
