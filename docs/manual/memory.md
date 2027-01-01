@@ -37,7 +37,7 @@ flowchart LR
 
 - **"Remember this: …"** or **"Also remember …"** opening a message, or a fact closing with **"Please remember that."**, is
   kept in today's note, word for word, before the answer is written; the answer says where it went.
-- **"Forget …"** strikes the claims that say it, in every file, and the answer says which.
+- **"Forget …"** strikes the claims that say it, in every file; the line under the answer quotes them.
 - **keep this** under an answer keeps that answer as a claim in today's note.
 - The model may keep a durable fact itself as a claim in
   today's note, never in `MEMORY.md`, which is curation's and yours. The nightly extractor
