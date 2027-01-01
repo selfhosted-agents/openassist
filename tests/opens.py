@@ -10,8 +10,11 @@ import collections
 import contextlib
 import os
 import sys
+import time
+import types
 from collections.abc import Iterator
-from pathlib import Path
+
+from core.util import jsonstate
 
 _meters: list[collections.Counter] = []
 _CODE = (".py", ".pyc", ".so", ".pth")
@@ -44,14 +47,10 @@ def counting_opens() -> Iterator[collections.Counter]:
         _meters.remove(meter)
 
 
-def aged(root, seconds: float = 60.0) -> None:
-    """Make every `.json` and `.lock` file under `root` look untouched for a while, as a config file is in a running instance: `jsonstate` reads
-    a file younger than `RACY_NS` every time, so a test that wrote its setup a moment ago would otherwise count a state no instance lives in."""
-    import time
-    then = time.time_ns() - int(seconds * 1e9)
-    for path in Path(root).rglob("*"):
-        if path.is_file() and path.suffix in (".json", ".lock"):
-            os.utime(path, ns=(then, then))
+def aged(monkeypatch, seconds: float = 60.0) -> None:
+    """Make every file written so far look untouched for a while to `jsonstate`, as a config file is in a running instance: it reads a file younger
+    than `RACY_NS` every time. Its clock moves on, not the files' times: no one can set a ctime."""
+    monkeypatch.setattr(jsonstate, "time", types.SimpleNamespace(time_ns=lambda: time.time_ns() + int(seconds * 1e9)))
 
 
 def assert_under(meter: collections.Counter, *, total: int, per_file: int) -> None:

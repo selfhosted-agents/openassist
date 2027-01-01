@@ -90,7 +90,7 @@ def raw(path: Path) -> bytes | None:
     except FileNotFoundError:
         forget(path)
         return None
-    trusted = began - stamp[0] > RACY_NS
+    trusted = began - max(stamp[0], stamp[1]) > RACY_NS        # both: a tool can put an old mtime back, and only the ctime is then young
     with _guard:
         prior = _entries.get(key)
         # The same bytes read again keep their object and what was parsed from it.

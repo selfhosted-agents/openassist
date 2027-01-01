@@ -13,15 +13,9 @@ import pytest
 
 from core.util import jsonstate
 from core.util.jsonstate import JsonState, file_lock
-from tests.opens import counting_opens
+from tests.opens import aged, counting_opens
 
 ROOT = Path(__file__).resolve().parents[2]
-
-
-def aged(path: Path, seconds: float = 60.0) -> None:
-    """Make `path` look untouched for a while, as a config file is: a file younger than `RACY_NS` is read every time."""
-    then = time.time_ns() - int(seconds * 1e9)
-    os.utime(path, ns=(then, then))
 
 
 @pytest.fixture
@@ -36,9 +30,9 @@ def test_a_missing_file_is_the_default(state):
     assert state.delete() is False
 
 
-def test_a_file_untouched_for_a_while_is_opened_once_however_often_it_is_read(state):
+def test_a_file_untouched_for_a_while_is_opened_once_however_often_it_is_read(state, monkeypatch):
     state.write({"a": 1})
-    aged(state.path())
+    aged(monkeypatch)
     with counting_opens() as opened:
         for _ in range(50):
             assert state.read() == {"a": 1}
@@ -69,10 +63,10 @@ def test_a_rewrite_in_place_of_the_same_size_inside_one_tick_is_still_seen(state
         assert state.view() == {"a": letter}
 
 
-def test_a_replace_of_the_same_size_and_the_same_mtime_by_another_writer_is_seen_by_its_inode(state):
+def test_a_replace_of_the_same_size_and_the_same_mtime_by_another_writer_is_seen_by_its_inode(state, monkeypatch):
     state.write({"a": "x"})
     path = state.path()
-    aged(path)
+    aged(monkeypatch)
     assert state.view() == {"a": "x"}
     stamp = path.stat().st_mtime_ns
     other = path.with_name("other")
@@ -82,11 +76,11 @@ def test_a_replace_of_the_same_size_and_the_same_mtime_by_another_writer_is_seen
     assert state.view() == {"a": "y"}
 
 
-def test_a_rewrite_in_place_that_puts_the_old_mtime_back_is_still_seen(state):
+def test_a_rewrite_in_place_that_puts_the_old_mtime_back_is_still_seen(state, monkeypatch):
     """`cp -p` or `touch -r` over a file cached long ago: same size, inode and mtime; only the kernel's ctime moves."""
     state.write({"send": "ask"})
     path = state.path()
-    aged(path)
+    aged(monkeypatch)
     assert state.view() == {"send": "ask"}
     assert state.view() == {"send": "ask"}                 # trusted now: the file is old
     old = path.stat()
@@ -98,6 +92,29 @@ def test_a_rewrite_in_place_that_puts_the_old_mtime_back_is_still_seen(state):
     assert state.view() == {"send": "off"}
 
 
+def test_a_second_rewrite_in_one_coarse_tick_that_puts_the_old_mtime_back_is_still_seen(state, monkeypatch):
+    """Where the filesystem's clock is coarse, two such rewrites leave the whole stat key alike, so a copy is trusted only once the ctime is old too."""
+    class Coarse:
+        def __init__(self, seen):
+            self._seen = seen
+
+        def __getattr__(self, name):
+            return getattr(self._seen, name)
+
+        st_ctime_ns = 1 + time.time_ns()                   # one tick for every stat below
+
+    real = os.stat
+    state.write({"send": "ask"})
+    path = state.path()
+    old = time.time_ns() - 60_000_000_000
+    monkeypatch.setattr(jsonstate.os, "stat", lambda *a, **k: Coarse(real(*a, **k)))
+    for word in ("yes", "off"):
+        with open(path, "r+b") as handle:
+            handle.write(path.read_bytes().replace(b"ask", word.encode()).replace(b"yes", word.encode()))
+        os.utime(path, ns=(old, old))
+        assert state.view() == {"send": word}
+
+
 def test_a_write_by_this_process_is_never_older_than_the_read_after_it(state):
     for n in range(300):
         state.write({"n": n % 10})                    # always the same size
@@ -105,9 +122,9 @@ def test_a_write_by_this_process_is_never_older_than_the_read_after_it(state):
         assert state.read() == {"n": n % 10}
 
 
-def test_a_write_in_another_process_is_seen(state):
+def test_a_write_in_another_process_is_seen(state, monkeypatch):
     state.write({"a": 1})
-    aged(state.path())
+    aged(monkeypatch)
     assert state.view() == {"a": 1}
     code = ("import sys; from pathlib import Path; from core.util.jsonstate import JsonState; "
             "JsonState(lambda: Path(sys.argv[1]), indent=2, sort_keys=True, newline=True).write({'a': 2})")
@@ -115,9 +132,9 @@ def test_a_write_in_another_process_is_seen(state):
     assert state.view() == {"a": 2}
 
 
-def test_view_is_shared_and_read_is_a_copy(state):
+def test_view_is_shared_and_read_is_a_copy(state, monkeypatch):
     state.write({"a": [1]})
-    aged(state.path())
+    aged(monkeypatch)
     assert state.view() is state.view()
     mine = state.read()
     mine["a"].append(2)
@@ -134,17 +151,17 @@ def test_a_file_that_is_not_json_raises_value_error_and_its_bytes_still_come_bac
     assert state.raw() == b"not json"
 
 
-def test_a_file_that_goes_missing_is_the_default_again(state):
+def test_a_file_that_goes_missing_is_the_default_again(state, monkeypatch):
     state.write({"a": 1})
-    aged(state.path())
+    aged(monkeypatch)
     assert state.view() == {"a": 1}
     state.path().unlink()
     assert state.view("gone") == "gone"
 
 
-def test_delete_removes_the_file_and_forgets_it(state):
+def test_delete_removes_the_file_and_forgets_it(state, monkeypatch):
     state.write({"a": 1})
-    aged(state.path())
+    aged(monkeypatch)
     state.view()
     assert state.delete() is True
     assert not state.path().exists()

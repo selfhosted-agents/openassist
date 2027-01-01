@@ -26,7 +26,7 @@ def test_a_scripted_turn_opens_each_config_file_once_and_stays_under_the_ceiling
     monkeypatch.setattr("core.agent.turn.authorize", allow_all)
     client = ScriptedClient(turn("", ("call_1", "memory_search", {"query": "tyre pressure"})), turn("Your tyre pressure was 62 psi."))
     adapter = AgentLoop(brain, client=client)
-    aged(tmp_path)
+    aged(monkeypatch)
     jsonstate.forget_all()
 
     with counting_opens() as opened:

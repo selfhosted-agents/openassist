@@ -35,7 +35,7 @@ def instance(tmp_path, monkeypatch):
     settings_mod.set_value(conn, "chat.mode", "plan")
     conn.commit()
     first = client.post("/api/v1/sessions", json={"mode": "auto"}).json()
-    aged(tmp_path)
+    aged(monkeypatch)
     jsonstate.forget_all()
     yield client, first["id"]
     conn.close()
