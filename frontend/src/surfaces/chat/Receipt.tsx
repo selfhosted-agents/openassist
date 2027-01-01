@@ -11,6 +11,8 @@ import { useState } from "react";
 
 import { Icon } from "../../kernel/ui/Icon";
 import { usd } from "../../kernel/lib/format";
+import { pluginName } from "../../kernel/lib/pluginName";
+import { usePluginNames } from "../../kernel/lib/pluginNames";
 
 import { EndpointHost } from "./Endpoint";
 
@@ -77,6 +79,7 @@ export const UNRECORDED = {
 export function Receipt({ facts, partial, detailed = false }: { facts: Facts; partial: boolean;
   /** The bar's Details is open: the figures behind the two facts are drawn too. */
   detailed?: boolean }) {
+  const plugins = usePluginNames();
   const [explained, setExplained] = useState(false);
   const [unknownWhy, setUnknownWhy] = useState(false);
   const away = facts.endpoints.filter((e) => e.left);
@@ -98,7 +101,7 @@ export function Receipt({ facts, partial, detailed = false }: { facts: Facts; pa
     facts.waiting ? `${facts.waiting} waiting` : null,
     facts.refused ? `${facts.refused} refused` : null].filter(Boolean).join(" · ");
   const leftsAny = leftNames.length > 0 || away.length > 0;
-  const stayedLine = <Where icon="home" label="Stayed on this machine" id="stayed" tone={detailed ? "text-here" : `text-here ${PHONE_FOLDS}`} names={facts.stayed} endpoints={home} models={facts.models} />;
+  const stayedLine = <Where icon="home" label="Stayed on this machine" id="stayed" tone={detailed ? "text-here" : `text-here ${PHONE_FOLDS}`} names={facts.stayed.map((name) => pluginName(name, plugins))} endpoints={home} models={facts.models} />;
   return (
     <div data-testid="receipt"
       className="ml-1.5 flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-meta tnum text-fg-dimmer

@@ -18,16 +18,14 @@ writes, so a broken file costs a press, never a duplicate run.
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 from core import datadir
-from core.tools import overlay
 from core.types import now_ms
-from core.util import shape
+from core.util import jsonstate
 
 __all__ = ["FILE", "KEEP_MS", "Claims", "press", "unpress", "pressed", "spend", "claim", "claimed", "read_claims"]
 
@@ -37,6 +35,9 @@ KEEP_MS = 3 * 86_400_000
 
 def path() -> Path:
     return datadir.policy_dir() / FILE
+
+
+_STATE = jsonstate.JsonState(lambda: path(), compact=True)
 
 
 def _key(job: str, scheduled_for: int) -> str:
@@ -63,22 +64,17 @@ def _read() -> dict | None:
 @contextlib.contextmanager
 def _locked() -> Iterator[dict]:
     """The ledger under an exclusive lock (the console's request threads and the scheduler's process both write it), written back on leaving."""
-    where = path()
-    with shape.open_lock(where.with_suffix(".lock")) as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            ledger = _read()
-            if ledger is None:
-                raise OSError(f"{where} cannot be read; it is left as it is, because writing over it would forget what the clock has taken")
-            yield ledger
-            cutoff = now_ms() - KEEP_MS
-            ledger["presses"] = {k: v for k, v in ledger["presses"].items() if int(v.get("at", 0)) >= cutoff}
-            ledger["claims"] = _pruned(ledger["claims"], cutoff)
-            ledger["runs"] = {k: v for k, v in ledger["runs"].items() if k in ledger["claims"]}
-            ledger["spent"] = {k: v for k, v in ledger["spent"].items() if isinstance(v, dict) and int(v.get("at", 0)) >= cutoff}
-            overlay.atomic_write_bytes(where, json.dumps(ledger, separators=(",", ":")).encode())
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
+    with _STATE.locked():
+        ledger = _read()
+        if ledger is None:
+            raise OSError(f"{path()} cannot be read; it is left as it is, because writing over it would forget what the clock has taken")
+        yield ledger
+        cutoff = now_ms() - KEEP_MS
+        ledger["presses"] = {k: v for k, v in ledger["presses"].items() if int(v.get("at", 0)) >= cutoff}
+        ledger["claims"] = _pruned(ledger["claims"], cutoff)
+        ledger["runs"] = {k: v for k, v in ledger["runs"].items() if k in ledger["claims"]}
+        ledger["spent"] = {k: v for k, v in ledger["spent"].items() if isinstance(v, dict) and int(v.get("at", 0)) >= cutoff}
+        _STATE.write(ledger)
 
 
 def _parsed(key: str) -> tuple[str | None, int]:

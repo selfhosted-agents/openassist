@@ -124,12 +124,15 @@ function Status({ p, heard }: { p: Provider; heard?: Heard }) {
   return now ? <Pill tone={now.tone}>{now.word}</Pill> : <Pill tone={p.on_machine ? "here" : "sent"}>{p.on_machine ? "Local" : "Cloud"}</Pill>;
 }
 
-export function Model({ rows, picked, pick, key_, setKey, url, setUrl, free, setFree, cards, onDecided, ceiling, chain, ids, listing, model, setModel, trying, skip, failed = null }: {
+export function Model({ rows, picked, pick, key_, setKey, url, setUrl, free, setFree, cards, waits, onDecided, ceiling, chain, ids, listing, model, setModel, trying, skip, failed = null }: {
   rows: Provider[]; picked: string; pick: (slug: string) => void; key_: string; setKey: (v: string) => void; url: string; setUrl: (v: string) => void;
   /** An endpoint you run costs nothing per call (ticked), or may bill: what Models' sheet asks of the same endpoint. */
   free: boolean; setFree: (v: boolean) => void;
   /** The cards that approve the picked provider's new address, drawn here as Models draws them on its row: the address is approved where it was typed. */
-  cards: Approval[]; onDecided: (verb: Verb, answered: Promise<DecideResult>) => void;
+  cards: Approval[];
+  /** The one next step while that address waits, said over its card. */
+  waits: string | null;
+  onDecided: (verb: Verb, answered: Promise<DecideResult>) => void;
   /** The daily ceiling in dollars on models that bill you (`caps.metered_budget_usd_per_day`), said before a cloud model is saved. */
   ceiling: number;
   /** The chat chain in force: its first member answers a new chat. */
@@ -166,7 +169,7 @@ export function Model({ rows, picked, pick, key_, setKey, url, setUrl, free, set
       </div>
       <div className="mx-auto mt-4 flex max-w-[35rem] flex-col gap-3">
         {row?.needs_key ? <Field label="API key" type="password" mono autoComplete="off" value={key_} placeholder={row.has_key ? "a key is stored — type one to replace it" : "Paste key"} onChange={(e) => setKey(e.target.value)} /> : null}
-        {custom ? <Field label="Base URL" mono value={url} placeholder={row?.base_url || "https://…/v1"} onChange={(e) => setUrl(e.target.value)} /> : null}
+        {custom ? <Field label="Address" mono value={url} placeholder={row?.base_url || "https://…/v1"} onChange={(e) => setUrl(e.target.value)} /> : null}
         {custom ? (
           <label className="flex items-center gap-2 text-meta text-fg-dim">
             <input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} />
@@ -174,6 +177,7 @@ export function Model({ rows, picked, pick, key_, setKey, url, setUrl, free, set
           </label>
         ) : null}
         {/* THE NEW ADDRESS'S CARD, as Models draws it on the row: approving it here finishes the endpoint without leaving the steps. */}
+        {waits ? <p role="status" data-testid="address-waits" className="m-0 text-body text-fg"><Shown text={waits} /></p> : null}
         {cards.map((card) => <ApprovalCard key={card.id} row={card} onDecided={onDecided} />)}
         {bills ? <p data-testid="spend-ceiling" className="m-0 text-body text-fg-dim">{spendWords(ceiling)}</p> : null}
         {failed ? <PlainError error={failed} /> : null}

@@ -20,6 +20,7 @@ vi.mock("../src/kernel/lib/stream", async (real) => ({
 }));
 
 import { ApiError } from "../src/kernel/lib/api";
+import { NeedsYouProvider } from "../src/kernel/lib/needsyou";
 import { setSingleKeys } from "../src/kernel/lib/singlekeys";
 import { ApprovalCard } from "../src/kernel/shell/ApprovalCard";
 import Approvals from "../src/surfaces/approvals/Approvals";
@@ -610,6 +611,28 @@ describe("a connector that waits on you is a row of the body, so the line over t
     expect(within(folder!).getByRole("link", { name: MISSING.open }).getAttribute("href")).toBe("/plugins/filesystem?pick=folder");
     expect(screen.queryByText("Nothing waits on you.")).toBeNull();
     expect(screen.queryByText("Gadgets")).toBeNull();
+  });
+
+  it("says their number over them, never All clear", async () => {
+    serve({ plugins: waits() });
+    open();
+    expect(await screen.findByText("2 waiting on you")).toBeTruthy();
+    expect(screen.queryByText("All clear")).toBeNull();
+  });
+
+  it("does not say nothing waits under a number that says something does, when the list of it could not be read", async () => {
+    serve();
+    const was = mocks.api.getMockImplementation()!;
+    /* The page reads the connectors before the shell's number does (a child's effects run first): its own read fails and the number's answers. */
+    let reads = 0;
+    mocks.api.mockImplementation((path: string, init?: Init) => {
+      if (path !== "/plugins") return path === "/waiting/plans" ? Promise.resolve([]) : was(path, init);
+      reads += 1;
+      return reads <= 2 ? Promise.reject(new ApiError(503, "the connectors could not be read")) : Promise.resolve(waits());
+    });
+    render(<MemoryRouter initialEntries={["/approvals"]}><NeedsYouProvider><Approvals /></NeedsYouProvider></MemoryRouter>);
+    expect(await screen.findByText("2 waiting on you")).toBeTruthy();
+    expect(screen.queryByText("Nothing waits on you.")).toBeNull();
   });
 
   it("counts a connector that waits on a token once, and draws nothing when none waits", async () => {
