@@ -580,6 +580,30 @@ def test_a_port_named_in_the_environment_is_kept_in_env_for_every_later_command(
     assert settle("OPENASSIST_PORT=8123 # a second stack\n", OPENASSIST_PORT="8123") == "OPENASSIST_PORT=8123 # a second stack\n", "already what was asked"
 
 
+def test_a_project_named_in_the_environment_is_kept_in_env_so_a_plain_compose_command_reaches_it(tmp_path):
+    """Written once; never for the default, never over another project's line, and never in a folder another project already runs from."""
+    def settle(env: str, runs: str = "", **extra: str) -> tuple[str, str]:
+        ps = f'case "$*" in "ps -a --filter label=com.docker.compose.project.working_dir={tmp_path}/repo "*) printf "%s" "{runs}" ;; *) exit 99 ;; esac'
+        done, dot_env = _sourced(tmp_path, 'settle_project "$1"', env, {"docker": ps}, **extra)
+        assert done.returncode == 0, done.stderr
+        return dot_env.read_text(encoding="utf-8"), done.stderr
+
+    line = "COMPOSE_PROJECT_NAME=oa2\n"
+    assert settle("A=1", COMPOSE_PROJECT_NAME="oa2") == (f"A=1\n{line}", "")
+    assert settle(line, COMPOSE_PROJECT_NAME="oa2") == (line, "")
+    assert settle("COMPOSE_PROJECT_NAME=\nA=1\n", COMPOSE_PROJECT_NAME="oa2") == (f"A=1\n{line}", "")
+    assert settle("A=1\n", runs="oa2\noa2\n", COMPOSE_PROJECT_NAME="oa2") == (f"A=1\n{line}", ""), "its own containers, from before the line was kept"
+    for env, extra in (("A=1\n", {}), (line, {}), ("A=1\n", {"COMPOSE_PROJECT_NAME": "openassist"})):
+        assert settle(env, **extra) == (env, ""), "nothing was asked, or the default was: the file is as it was"
+    for bad in ("Not A Name", "x$(id)", "oa2\nOPENASSIST_PORT=1"):
+        assert settle("A=1\n", COMPOSE_PROJECT_NAME=bad) == ("A=1\n", ""), "compose refuses the name itself"
+    # The plain commands of whoever installed here first must keep reaching their stack.
+    kept, said = settle("A=1\n", runs="openassist\nopenassist\n", COMPOSE_PROJECT_NAME="oa2")
+    assert kept == "A=1\n" and "the project openassist" in said and "docker compose -p oa2" in said
+    kept, said = settle(line, COMPOSE_PROJECT_NAME="oa3")
+    assert kept == line and "the project oa2" in said and "docker compose -p oa3" in said
+
+
 _BUSY = 'port_in_use() { case "$1" in 8080|8081|8082) return 0 ;; *) return 1 ;; esac; }; PORT=8080; check_port'
 
 

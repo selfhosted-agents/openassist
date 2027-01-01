@@ -132,6 +132,32 @@ def test_the_route_answers_every_row_and_a_source_it_cannot_ask_is_unknown(tmp_p
     assert all(row["state"] in ("ok", "warn", "fail", "unknown") for row in rows.values())
 
 
+def test_a_stopped_vault_is_one_models_row_that_is_not_known_and_no_row_says_a_key_is_missing(tmp_path, monkeypatch):
+    """Issue #216: five red rows said that a key was not enrolled while it was in the vault that did not answer."""
+    from core import runtime
+    from core.clients import hostd as hostd_client
+    from core.inference import enrolment
+
+    fresh_db(tmp_path / "h.db").close()
+    monkeypatch.setenv("OPENASSIST_API_TOKEN", "test-token-abc")
+
+    def away(**_kw):
+        raise HostdUnavailable("no socket")
+    monkeypatch.setattr(hostd_client, "providers_held", away)
+    monkeypatch.setattr(hostd_client, "models_chosen", away)
+    monkeypatch.setattr(runtime, "in_container", lambda: True)
+    monkeypatch.setattr(enrolment, "_enrolled_seen", {})
+    monkeypatch.setattr(ops.ready_mod, "boundary", lambda: {"sentinel": True, "vault": False})
+    monkeypatch.setattr(ops.modelswatch, "role_pairs", lambda: {
+        "chat": [("anthropic", "claude-sonnet-5")], "reader": [("openai", "gpt-4o")], "utility": [("ollama-local", "qwen")]})
+    client = TestClient(create_app(tmp_path / "h.db"))
+    client.headers.update({"Authorization": "Bearer test-token-abc"})
+    rows = [r for r in client.get("/api/v1/health/checks").json()["rows"] if r["id"].startswith(("model:", "service:vault"))]
+    assert [(r["id"], r["state"]) for r in rows] == [("service:vault", "fail"), ("model:utility", "unknown"), ("model:refusing", "unknown")]
+    assert "the vault" in rows[-1]["sentence"] and "Chat" in rows[-1]["sentence"] and "Page reader" in rows[-1]["sentence"]
+    assert not any("enrolled" in r["sentence"] for r in rows)
+
+
 def test_a_fresh_install_beside_an_ollama_with_models_pulled_has_no_failing_model_row(tmp_path, monkeypatch):
     """First run: the host's Ollama lists models nobody chose and the vault refuses any model not chosen (rt-75). No job may answer
     from a listed model the vault would refuse, so the rows say only that choosing is the next step."""

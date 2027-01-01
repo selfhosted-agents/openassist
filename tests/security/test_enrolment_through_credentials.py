@@ -220,6 +220,27 @@ def test_a_container_that_claimed_no_role_still_does_not_read_its_own_store(monk
     assert "credentials process is not answering" in str(refusal.value)
 
 
+@pytest.mark.parametrize("contained", [True, False], ids=["in a container", "on the host lane"])
+def test_the_chains_health_says_a_silent_vault_and_never_a_missing_key(monkeypatch, contained):
+    """The console's own store is empty, so reading it would tell the owner that a key the vault holds is not there."""
+    from core.inference import chain as chain_mod
+
+    def down(**_kw):
+        raise hostd_client.HostdUnavailable("credentials is not answering")
+
+    monkeypatch.setattr(hostd_client, "providers_held", down)
+    monkeypatch.setattr(runtime, "in_container", lambda: contained)
+    refusal = chain_mod._endpoint_refusal(chain_mod.Member("anthropic", PRICED))
+    assert refusal, "a member whose key nobody can confirm is never available"
+    assert (refusal == chain_mod.KEY_NOT_KNOWN) is contained and ("none is enrolled" in refusal) is not contained, (
+        "a host lane has its own store to ask, and there an absent key is a fact")
+    assert chain_mod._endpoint_refusal(chain_mod.Member("ollama-local", "qwen")) is None, "a model on this machine needs no key"
+
+    enrolment_mod._enrolled_seen.clear()
+    _credentials_say(monkeypatch, {})
+    assert "none is enrolled" in chain_mod._endpoint_refusal(chain_mod.Member("anthropic", PRICED))
+
+
 def test_a_custodian_that_cannot_answer_is_asked_once_and_asked_quickly(monkeypatch):
     """A wedged custodian costs the whole timeout, and without a cached failure every metered call pays it again."""
     asked: list[float | None] = []
