@@ -8,6 +8,7 @@ wheel for (3.15 against pydantic-core) breaks a build no PR check runs. Dependab
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,3 +35,10 @@ def test_the_lock_has_a_linux_wheel_for_the_images_python():
     block = lock[start : end if end != -1 else len(lock)]
     for arch in ("x86_64", "aarch64"):
         assert re.search(rf"{tag}-{tag}-manylinux[^\"]*{arch}\.whl", block), f"uv.lock has no pydantic-core {tag} wheel for {arch}"
+
+
+def test_requires_python_is_the_series_ci_tests_and_the_lock_agrees():
+    """`>=3.11` was a claim no run proved: every workflow and the image use one series, so the floor is that series."""
+    declared = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["requires-python"]
+    assert declared == f">={_image_series()}"
+    assert tomllib.loads((ROOT / "uv.lock").read_text())["requires-python"] == declared, "run `uv lock`"

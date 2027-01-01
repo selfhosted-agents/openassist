@@ -49,7 +49,7 @@ Under each answer is a short trace, one line per thing that happened:
 ## when a turn pauses
 
 A **Paused:** line in the thread, where the pause happened, shows the actual command, never the tool's name. The card
-(Allow once, Allow for this task, Deny) opens in a sheet above the composer, and the run resumes from where it
+(Allow once, Don't allow, often more) opens in a sheet above the composer, and the run resumes from where it
 stopped once you decide. A waiting turn is not stuck. What a card seals, when it expires and how to ask more or less:
 [Approvals and tool settings](approvals.md).
 
