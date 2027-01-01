@@ -54,6 +54,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   and the setup test line says whether the tool test passed before "Chat is ready."
 
 ### Fixed
+- "What's my sister's birthday, remember that" is a question even without its question mark, so it is not saved to memory. Nor is
+  a "remember that" inside a pasted "> " line.
+- The quiet line under an answer that claims a write or a web search no tool did also reads a curly apostrophe ("I’ve created
+  todo.txt"). It no longer shows for a quoted sentence, a condition, something done on another day, a poem or table written in
+  the answer, or a search of your own folders.
 - The line under a chat's Private chip names what the chat read, such as "your notes or mail". It said "something from outside"
   even when the chat had read only your own notes.
 - Editing a question or a fact keeps keyboard focus. The question's box opens with it; closing an edit gives it back to the button that

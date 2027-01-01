@@ -73,6 +73,29 @@ def test_a_closing_remember_may_carry_its_asides_and_odd_spacing(said, kept):
     assert fact_in(said) == kept
 
 
+@pytest.mark.parametrize("said", [
+    "What is the capital of France, please remember that",
+    "What's my sister's birthday, remember that",
+    "Can you check what I owe Ana. Remember that.",
+    "Do you remember that I live in Oslo",
+    "I live in Oslo now. Remember this?",
+    "> I live in Oslo now. Please remember that.",
+    "Ana wrote:\n> I live in Oslo now. Please remember that.",
+])
+def test_a_question_with_no_question_mark_and_an_instruction_inside_a_quoted_line_keep_nothing(said):
+    """#115: people leave the "?" out, and a pasted "> ... remember that." is somebody else's instruction."""
+    assert fact_in(said) is None
+
+
+@pytest.mark.parametrize(("said", "kept"), [
+    ("What I like most is green tea. Remember that.", "What I like most is green tea."),
+    ("When I am in Oslo I stay with Ana. Please remember that.", "When I am in Oslo I stay with Ana."),
+    ("Will is my brother in Oslo, remember that", "Will is my brother in Oslo."),
+])
+def test_a_fact_that_opens_like_a_question_is_still_kept(said, kept):
+    assert fact_in(said) == kept
+
+
 @pytest.mark.parametrize("build", [
     lambda gap: gap,
     lambda gap: "x" + gap,
