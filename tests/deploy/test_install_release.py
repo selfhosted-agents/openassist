@@ -555,6 +555,7 @@ def test_the_closing_box_of_a_second_stack_carries_its_project_name(tmp_path):
                  "docker compose -p oa2 down", "COMPOSE_PROJECT_NAME=oa2 ./install.sh update"):
         assert line in done.stdout, done.stdout
     assert "docker compose down" not in done.stdout
+    assert "COMPOSE_PROJECT_NAME=oa2\n" in (box.dir / ".env").read_text(encoding="utf-8")
 
 
 def test_the_closing_box_of_the_default_stack_lists_logs_beside_check_and_stop_with_no_project(tmp_path):
@@ -565,6 +566,7 @@ def test_the_closing_box_of_the_default_stack_lists_logs_beside_check_and_stop_w
     assert "Check it any time:  ./install.sh doctor\n" in box_text and "Watch its logs:     ./install.sh logs [service]" in box_text
     assert "Stop it:            docker compose down  " in box_text and "COMPOSE_PROJECT_NAME" not in box_text and " -p " not in box_text
     assert box_text.index("Check it any time") < box_text.index("Watch its logs") < box_text.index("Stop it")
+    assert "COMPOSE_PROJECT_NAME" not in (box.dir / ".env").read_text(encoding="utf-8")
 
 
 def test_logs_follows_the_stack_with_the_last_hundred_lines_and_names_the_project(tmp_path):

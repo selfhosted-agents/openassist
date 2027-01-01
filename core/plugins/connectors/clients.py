@@ -15,9 +15,9 @@ import json
 import os
 from pathlib import Path
 
-# Top level: `manifest` imports only the standard library and `core.datadir`.
+# Top level: `manifest` imports only the standard library, `core.datadir` and the plugins' `domain.workload_spec`.
 from core import datadir
-from core.plugins.connectors.manifest import manifest_dir
+from core.plugins.connectors.manifest import manifest_dir, manifest_path
 
 __all__ = ["env_names", "recommended", "shipped", "resolve", "vendor_of", "siblings_of", "Client"]
 
@@ -54,8 +54,8 @@ def vendor_of(slug: str) -> str:
     custody on the same answer.
     """
     try:
-        raw = json.loads((manifest_dir() / f"{slug}.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        raw = json.loads(manifest_path(slug).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return ""
     return str(raw.get("vendor") or "").strip()
 

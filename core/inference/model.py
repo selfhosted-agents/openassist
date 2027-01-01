@@ -12,7 +12,6 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
-from core import runtime
 from core.clients import hostd as hostd_client
 from core.config import roles as roles_mod
 from core.config import wire
@@ -22,7 +21,7 @@ from core.util.redact import redact
 from core.inference import sdk, sdk_anthropic, sdk_openai
 from core.inference import refusal as refusal_mod
 from core.inference import resolve as resolve_mod
-from core.inference.enrolment import _enrolled_through_credentials
+from core.inference.enrolment import _enrolled_through_credentials, no_store_here
 
 #: What a caller that needs a model is told when nobody has picked one (invariant 6).
 NO_CHAT_MODEL = "no chat model is set — pick one in Settings → Models"
@@ -552,7 +551,7 @@ def client_for(role: str = "chat", *, base_url: str | None = None,
     if not contained and enrolled is None and needs_a_key(provider, base_url):
         # Ask the custodian first: `enrolled=None` would read this process's own (empty in a container) vault.
         enrolled, reason = _enrolled_through_credentials(provider)
-        if enrolled is None and (runtime.in_container() or runtime.service_role()):
+        if enrolled is None and no_store_here():
             # A container has no local fallback: `reason` says why, not that the owner has no key.
             raise NotAdmitted(
                 f"{provider!r} cannot be admitted from here: {reason}, and this process "
