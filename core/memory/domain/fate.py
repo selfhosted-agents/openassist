@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-__all__ = ["SUPERSEDED", "GONE", "FORGOT", "UNDONE", "WRONG", "STRUCK_IN", "REPEAT_PIN", "of", "forgot", "owner_word",
+__all__ = ["SUPERSEDED", "GONE", "FORGOT", "FORGOT_IN_CHAT", "UNDONE", "WRONG", "STRUCK_IN", "REPEAT_PIN", "of", "forgot", "owner_word",
            "superseded_by", "superseded_reason", "routine"]
 
 #: A strike that replaced the claim with another: what a `Before` question and `memory_search(history=true)` may show, with its successor.
@@ -39,6 +39,8 @@ def of(why: str) -> str:
 #: them `GONE` and the Changes sentence says "You removed a fact" with no reader of its own, and `agreement._reason` sorts `wrong` where it always has.
 FORGOT = "forgotten by the owner"
 UNDONE, WRONG = "undone", "wrong"
+#: The reason of a strike a chat's own "forget …" made (`core.chat`): the line under that answer quotes the strikes that carry it, and no other.
+FORGOT_IN_CHAT = "the owner asked to forget it"
 
 _OWNER_WORD = re.compile(rf"^{FORGOT}: (?P<word>{UNDONE}|{WRONG})$")
 _SUPERSEDED_BY = re.compile(r"^superseded by \S+\.md, claim (?P<id>[0-9a-f]{16})$")
