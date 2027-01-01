@@ -31,6 +31,11 @@ from tests.memory.test_memory import DAY, mem  # noqa: F401  (the fixture those 
     "I've noted that down.",
     "I've written down your favourite colour.",
     "I added your favourite colour to the notes.",
+    "I've updated my record.",
+    "Got it. I've updated my records: your dentist is now Dr. Park.",
+    "Thanks, I have updated my notes.",
+    "I've now updated my memory with that.",
+    "I updated my notes to say so.",
 ])
 def test_an_answer_that_says_it_kept_something_is_a_claim(answer):
     assert saidsaved.claims_saved(answer)
@@ -53,6 +58,14 @@ def test_an_answer_that_says_it_kept_something_is_a_claim(answer):
     "I've written down the steps below:",
     "I added the exports to the notes folder.",
     "Noted, the API returns 404.",
+    "I've updated your records.",
+    "I've updated the record in the CRM.",
+    "I'll keep that in mind.",
+    "I've updated my notes.md with the steps.",
+    "I've updated my notes file.",
+    "As I've updated my record, the port is 8080.",
+    "I haven't updated my record.",
+    "Would you like it if I updated my notes?",
     "",
 ])
 def test_an_answer_that_says_nothing_of_keeping_is_not(answer):

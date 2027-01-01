@@ -113,6 +113,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - `deploy/reset.sh` and its docs say that your tasks stay, that one switched on stays on, and how to remove one. They said a reset drops them.
 - The daily cap says it can lower the vault's own cap and never raise it, and Configuration says how to raise both. Raising it on the page
   alone let nothing more through.
+- An answer that says "I've updated my record" (or notes, or memory) when nothing was kept says so underneath. The last setup step's
+  "Remember ..." example is a fact the next chat can use, not a preference that waits for the night.
 
 ## [0.2.1] - 2026-12-31
 

@@ -1000,9 +1000,9 @@ describe("leaving", () => {
     chainNow = ["ollama-local/qwen2.5:7b-instruct"];
     open();
     await next(); await next(); await next("Continue"); await next("Continue with nothing");
-    fireEvent.click(await screen.findByRole("button", { name: "Remember that I prefer short answers" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remember that I set up OpenAssist today" }));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/chat"));
-    expect(JSON.parse(screen.getByTestId("carried").textContent!)).toEqual({ send: "Remember that I prefer short answers" });
+    expect(JSON.parse(screen.getByTestId("carried").textContent!)).toEqual({ send: "Remember that I set up OpenAssist today" });
     expect(calls("PUT", "/settings").map(([, init]) => init.body)).toEqual([{ values: { "setup.preset": "custom" } }, { values: { "setup.state": "done" } }]);
   });
 

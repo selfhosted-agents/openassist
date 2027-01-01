@@ -235,7 +235,8 @@ function Tick({ on }: { on: boolean }) {
   );
 }
 
-const TRY = ["What can you help me with here?", "Search the web for today’s top technology news", "Remember that I prefer short answers"];
+/* ONE TAP SENDS EACH, so the fact is one that is true of everybody here, and one the next chat can use: a preference waits for the night's pass (`core/memory/app/prefs.py`). */
+const TRY = ["What can you help me with here?", "Search the web for today’s top technology news", "Remember that I set up OpenAssist today"];
 
 /** "Filesystem is connected." / "Filesystem and GitHub are connected.": what the owner already holds, so the last step never says nothing is connected over a plugin that is. */
 const connectedWords = (titles: string[]): string => `${titles.length > 1 ? `${titles.slice(0, -1).join(", ")} and ${titles[titles.length - 1]} are` : `${titles[0]} is`} connected.`;
