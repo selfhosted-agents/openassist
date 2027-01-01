@@ -402,6 +402,16 @@ describe("a task's page", () => {
     expect(will.textContent).toContain("Every weekday at 8am, remind me to stretch");
   });
 
+  it("draws a reminder as its words and when, with no model, budget or approval it does not have", async () => {
+    serve({ jobs: [job("call_mum", { kind: "reminder", instructions: "Call mum", said: "remind me to call mum tomorrow at 9am", budget_usd: undefined })],
+      history: [{ id: 1, job: "call_mum", status: "ok", started_ts: NOON, trace_id: "t1", cost_usd: null }] });
+    await open("/tasks/call_mum");
+    const how = screen.getByRole("region", { name: "How it runs" });
+    expect(how.textContent).toContain("What it showsCall mum");
+    expect(how.textContent).not.toMatch(/Model|Budget|Cloud models|Before each run|OK in the morning/);
+    expect(screen.getByTestId("run").textContent).toContain("local · $0.00");
+  });
+
   it("says the state beside its switch: On when it is on, Off when it is off (it said On beside a switch that was off)", async () => {
     serve({ jobs: [job("off_one", { enabled: false }), job("on_one", { enabled: true })] });
     await open("/tasks/off_one");
@@ -614,6 +624,59 @@ describe("the new-task sheet", () => {
     expect(body).not.toHaveProperty("enabled");
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/tasks/list_my_open_tasks"));
     expect(await screen.findByText(/One card is waiting for your tap to turn it on/)).toBeTruthy();
+  });
+
+  describe("a typed reminder", () => {
+    const TASKED = { ...FIELDS, name: "remind_me_to_call_mum", task: "Remind me to call mum", every: "once", on: "2026-11-06", at: "09:00" };
+    const REMINDS = { ...TASKED, name: "call_mum", task: "Call mum", kind: "reminder" };
+    const reads = (plain: boolean) => () => ({ fields: TASKED, when: "once on 2026-11-06 at 09:00 UTC", budget_usd: 0.5, pre_allows: [],
+      reminder: { fields: REMINDS, when: "once on 2026-11-06 at 09:00 UTC", plain } });
+    const block = () => screen.findByRole("region", { name: "Understood as" }, { timeout: 3000 });
+
+    it("is said as a reminder with no model before it is saved, and saved as one that is on", async () => {
+      vi.useRealTimers();
+      serve({}, { "POST /schedule/tasks/understand": reads(true), "POST /schedule/tasks": () => ({ name: "call_mum", enabled: true, approval: null }) });
+      await open();
+      await say("remind me to call mum tomorrow at 9am");
+      const text = (await block()).textContent!;
+      expect(text).toContain("A reminder. Today shows these words; no model runs, and it costs nothing.");
+      expect(text).toContain("Call mum");
+      expect(text).toContain("On, as soon as you save it");
+      expect(text).not.toMatch(/per run|Pre-allowed|approve its card/);
+      fireEvent.click(screen.getByRole("button", { name: "Save reminder" }));
+      await waitFor(() => expect(exact("POST", "/schedule/tasks")).toHaveLength(1));
+      expect(exact("POST", "/schedule/tasks")[0]!.options!.body).toMatchObject(REMINDS);
+      await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/tasks/call_mum"));
+      expect(await screen.findByText("Call mum is saved, and on. Its words show in Today at that time.")).toBeTruthy();
+      expect(screen.queryByText(/waiting for your tap/)).toBeNull();
+    });
+
+    it("can be made an AI task instead, and back", async () => {
+      vi.useRealTimers();
+      serve({}, { "POST /schedule/tasks/understand": reads(true), "POST /schedule/tasks": () => ({ name: TASKED.name, enabled: false, approval: 41 }) });
+      await open();
+      await say("remind me to call mum tomorrow at 9am");
+      await block();
+      fireEvent.click(screen.getByRole("button", { name: "Make it an AI task instead" }));
+      expect((await block()).textContent).toContain("Off, until you approve its card");
+      fireEvent.click(screen.getByRole("button", { name: "Make it a reminder instead" }));
+      expect((await block()).textContent).toContain("no model runs");
+      fireEvent.click(screen.getByRole("button", { name: "Make it an AI task instead" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save task" }));
+      await waitFor(() => expect(exact("POST", "/schedule/tasks")).toHaveLength(1));
+      const body = exact("POST", "/schedule/tasks")[0]!.options!.body as Record<string, unknown>;
+      expect(body).toMatchObject(TASKED);
+      expect(body).not.toHaveProperty("kind");
+    });
+
+    it("stays an AI task when its words may need a model, with the reminder offered", async () => {
+      vi.useRealTimers();
+      serve({}, { "POST /schedule/tasks/understand": reads(false) });
+      await open();
+      await say("remind me to check my mail and summarise it tomorrow at 9am");
+      expect((await block()).textContent).toContain("Off, until you approve its card");
+      expect(screen.getByRole("button", { name: "Make it a reminder instead" })).toBeTruthy();
+    });
   });
 
   it("says what to say instead when it cannot read the sentence, and keeps Save off", async () => {

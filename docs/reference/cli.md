@@ -39,7 +39,7 @@ A release has no `make`; a checkout has a target for each script. They refuse un
 |---|---|---|
 | `bash deploy/backup.sh` | `make backup` | one encrypted file of the four volumes into `$OPENASSIST_HOME/backups`; passphrase on standard input. [Backup and restore](../running/backup-restore.md) |
 | `bash deploy/restore.sh <file>` | `make restore FILE=<path>` | puts a backup back over the four volumes; passphrase on standard input. |
-| `bash deploy/reset.sh` | `make reset` | drops conversations, approvals, cost history, the search index, tasks you wrote, skills, reports and the decision ledger; keeps the vault, notes, rules and folder index. |
+| `bash deploy/reset.sh` | `make reset` | drops conversations, approvals, cost history, the search index, skills, reports and the decision ledger; keeps the vault, notes, rules, tasks (still on) and folder index. |
 
 `make doctor` is `./install.sh doctor`; the other targets are for [contributors](../project/contributing.md).
 

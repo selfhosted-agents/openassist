@@ -354,3 +354,52 @@ def test_a_name_another_task_has_is_told_apart_by_what_the_instruction_goes_on_t
     assert again[:2] == ["write_the_file", "write_the_file_2"], "the same instruction filed again is a second copy, so it is numbered"
     assert s.names("list the open parity pull requests for me")[1] == "list_the_open_parity_pull_requests_2", "no longer name exists, so the number is all there is"
     assert all(authored.NAME_GRAMMAR.match(n) and len(n) <= 40 for n in other)
+
+
+@pytest.mark.parametrize("rest, words, plain", [
+    ("Remind me to call mum", "Call mum", True),
+    ("remind me to renew the passport, it is in the drawer", "Renew the passport, it is in the drawer", True),
+    ("Remind me to buy milk and eggs", "Buy milk and eggs", True),
+    ("Remind me to call Dr. Park", "Call Dr. Park", True),
+    ("Remind me to check my mail and summarise it", "Check my mail and summarise it", False),
+    ("Remind me to leave, then tell me the weather", "Leave, then tell me the weather", False),
+    ("Remind me to take an umbrella if it rains", "Take an umbrella if it rains", False),
+    ("Remind me to pay the rent. List what else is due", "Pay the rent. List what else is due", False),
+])
+def test_remind_me_to_is_a_reminder_and_says_whether_the_words_alone_are_enough(rest, words, plain):
+    assert s.reminder(rest) == (words, plain)
+
+
+@pytest.mark.parametrize("rest", [
+    "Remind me what is due and summarise it", "Remind me about dinner", "Remind me of the rent", "Remind me to", "List my open tasks",
+    "Tell me to remind me to call mum", "Remind Dana to call mum",
+])
+def test_anything_else_is_no_reminder(rest):
+    assert s.reminder(rest) is None
+
+
+def _understood(api, sentence):
+    got = api.post("/api/v1/schedule/tasks/understand", json={"sentence": sentence, "tz": TZ})
+    assert got.status_code == 200, got.text
+    return got.json()
+
+
+def test_the_route_reads_a_typed_reminder_beside_the_ai_task_and_a_save_starts_it_with_no_card(tmp_path, monkeypatch):
+    api = _api(tmp_path, monkeypatch)
+    body = _understood(api, "remind me to call mum tomorrow at 9am")
+    assert body["fields"]["task"] == "Remind me to call mum" and "kind" not in body["fields"], "the AI task is still there to choose"
+    reminder = body["reminder"]
+    assert reminder["plain"] is True and reminder["when"] == body["when"]
+    assert reminder["fields"] == {**body["fields"], "name": "call_mum", "task": "Call mum", "kind": "reminder"}
+    assert not (tmp_path / authored.STORE).exists()
+    made = api.post("/api/v1/schedule/tasks", json=reminder["fields"])
+    assert made.status_code == 201 and made.json()["enabled"] is True and made.json()["approval"] is None
+    job = next(j for j in api.get("/api/v1/schedule").json()["jobs"] if j["name"] == "call_mum")
+    assert job["enabled"] is True and job["kind"] == "reminder" and "budget_usd" not in job, "it calls no model, so it has no budget to show"
+    assert _understood(api, "remind me to call mum tomorrow at 9am")["reminder"]["fields"]["name"] == "call_mum_2"
+
+
+def test_the_route_keeps_the_ai_task_when_the_words_alone_may_not_be_enough(tmp_path, monkeypatch):
+    api = _api(tmp_path, monkeypatch)
+    assert "reminder" not in _understood(api, "every day at 8, remind me what is due and summarise it")
+    assert _understood(api, "every day at 8, remind me to check my mail and summarise it")["reminder"]["plain"] is False

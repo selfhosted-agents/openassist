@@ -7,6 +7,7 @@ import time
 import pytest
 
 from core.memory.app.asked import fact_in, forget_in
+from tests.memory.test_memory import DAY, mem  # noqa: F401  (the fixture those tests run on)
 
 
 def test_asked_anchor_is_message_start():
@@ -115,3 +116,16 @@ def test_a_long_run_of_spaces_never_makes_the_instruction_readers_crawl(build):
     fact_in(text)
     forget_in(text)
     assert time.perf_counter() - began < 1.0
+
+
+def test_the_setup_steps_own_remember_example_is_found_from_the_next_chat(mem):
+    """The example is kept as the owner's words at once and a question finds it, dated. A preference ("I prefer short answers") waits for the night's pass."""
+    import re
+    from pathlib import Path
+
+    from core.memory.adapters import folder, index
+    steps = (Path(__file__).resolve().parents[2] / "frontend/src/surfaces/welcome/Steps.tsx").read_text(encoding="utf-8")
+    (said,) = re.findall(r'"(Remember [^"]+)"', re.search(r"^const TRY = .*$", steps, re.M).group(0))
+    folder.append_claim(mem, DAY, fact_in(said), "you, chat one", actor="you", trace_id="t-one", lineage="own")
+    hits = index.search_claims(mem, "When did I set up OpenAssist?", rare_pct=5)
+    assert [(h.text, h.day) for h in hits] == [("I set up OpenAssist today.", DAY)]
