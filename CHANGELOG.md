@@ -69,6 +69,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   blames the browser. The mark no longer waits again on a card you just decided, and a task refused for a model off this machine
   says to pick one for it in Tasks.
 - An answer no longer reads as success when its tools did not run. A turn whose calls were all refused or failed says "None of the steps ran: 5 refused, 1 failed" above the answer, and a request to open a page that opened none says "No page was opened in this turn". A Refused row gives its reason in plain words, a tool refused three times for the same reason is not offered again in that turn, and every refused call is listed under Activity › Refused.
+- A second install keeps its project name in `.env`, so a plain `docker compose` in its folder reaches it and not the first install, and the
+  commands that Health and the doctor print name it. An install already running without the line keeps working as it did; to add it, run
+  `COMPOSE_PROJECT_NAME=<name> ./install.sh` in its folder again.
 
 ## [0.2.1] - 2026-12-31
 

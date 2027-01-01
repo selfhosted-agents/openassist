@@ -86,8 +86,9 @@ _OFF = {"files_not_whole": "a file of it is missing or not whole", "spec_refused
 
 
 def _check(id_: str, name: str, state: str, sentence: str, fix: str = "", to: str = "") -> dict:
-    """A row. `to` is where the Health page opens the fix, an address in the app (`/models#memory-search`); the CLI prints `fix` alone."""
-    return {"id": id_, "name": name, "state": state, "sentence": sentence, **({"fix": fix, **({"to": to} if to else {})} if fix and state != OK else {})}
+    """A row. `to` is where the Health page opens the fix, an address in the app (`/models#memory-search`); the CLI prints `fix` alone.
+    Every command in `fix` names this stack (`stack.named`), so a check writes a plain `docker compose`."""
+    return {"id": id_, "name": name, "state": state, "sentence": sentence, **({"fix": stack.named(fix), **({"to": to} if to else {})} if fix and state != OK else {})}
 
 
 def _read(id_: str, name: str, read) -> list[dict]:

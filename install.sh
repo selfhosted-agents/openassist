@@ -22,7 +22,7 @@
 # The steps are the install page's "On Windows" section.
 #
 # Runs under the bash macOS ships (3.2), so no associative arrays and no `mapfile`. A second stack on one machine is
-# COMPOSE_PROJECT_NAME=<name> OPENASSIST_PORT=<a free port> ./install.sh, and every later command names the project the same way.
+# COMPOSE_PROJECT_NAME=<name> OPENASSIST_PORT=<a free port> ./install.sh in a folder of its own; both are kept in its .env.
 set -euo pipefail
 
 # The console's published port: docker-compose.yml, this file and deploy/doctor.py each default it to this, and
@@ -512,6 +512,28 @@ settle_port() {
     drop_env_line "$env_file" OPENASSIST_PORT || die "could not replace OPENASSIST_PORT in .env" "edit .env to say OPENASSIST_PORT=$PORT, then run this again"
   fi
   [ "$PORT" = "$DEFAULT_PORT" ] || { append_line "OPENASSIST_PORT=$PORT" "$env_file"; say OK "OPENASSIST_PORT=$PORT written to .env"; }
+}
+
+# A project named in the environment goes into `.env` as the port does: without the line a plain `docker compose` in this folder is the DEFAULT project on this
+# stack's port and home. Never the default, nor a name compose would refuse. A folder that is already another project's, by its `.env` or by the
+# containers started from it, keeps its plain commands: the line would turn them on this stack.
+settle_project() {
+  local env_file="$1/.env" name="${COMPOSE_PROJECT_NAME:-}" have other
+  local ok=abcdefghijklmnopqrstuvwxyz0123456789_-   # spelled out: in some locales `a-z` takes capitals too
+  have="$(env_value "$env_file" COMPOSE_PROJECT_NAME)"
+  case "$name" in ""|[_-]*|*[!$ok]*) return 0 ;; esac
+  [ "$name" != "${have:-$DEFAULT_PROJECT}" ] || return 0
+  other="$have"
+  [ -n "$other" ] || other="$(docker ps -a --filter "label=com.docker.compose.project.working_dir=$1" \
+    --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null | grep -vxF -- "$name" | head -n 1 || true)"
+  if [ -n "$other" ]; then
+    warn "this folder is the project $other's, so .env was not changed to say $name" \
+      "give $name a folder of its own, or name it on every command: docker compose -p $name ..., COMPOSE_PROJECT_NAME=$name ./install.sh ..."
+    return 0
+  fi
+  if env_assigns "$env_file" COMPOSE_PROJECT_NAME; then drop_env_line "$env_file" COMPOSE_PROJECT_NAME || return 0; fi
+  append_line "COMPOSE_PROJECT_NAME=$name" "$env_file"
+  say OK "COMPOSE_PROJECT_NAME=$name written to .env"
 }
 
 # `OPENASSIST_HOME` belongs in `.env`, where compose and every later run read it. Exported to
@@ -1077,6 +1099,7 @@ main() {
 
   echo "  minting the services' bearers (kept if they exist)"
   settle_port "$repo"
+  settle_project "$repo"
   settle_home "$repo"
   local minted=1
   mint first || minted=0
