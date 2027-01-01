@@ -456,6 +456,26 @@ def test_the_switch_on_a_written_task_is_a_real_override(store: Path, monkeypatc
     assert not switched_on(), "and it must switch back off again"
 
 
+def test_a_deleted_tasks_schedule_does_not_come_back_on_a_new_task_of_the_same_name(store: Path, monkeypatch) -> None:
+    """Names come from the sentence, so typing a task again is enough to reuse one."""
+    from fastapi.testclient import TestClient
+
+    from core.api import create_app
+
+    db = store.parent / "openassist.db"
+    fresh_db(db).close()
+    monkeypatch.setenv("OPENASSIST_API_TOKEN", "deleted-token")
+    door = TestClient(create_app(db))
+    door.headers["Authorization"] = "Bearer deleted-token"
+    authored.create(**_task(every="day", at="07:00"))
+    assert door.put("/api/v1/schedule/jobs/weekly_roundup", json={"at": "03:00"}).status_code == 200
+    assert door.delete("/api/v1/schedule/tasks/weekly_roundup").status_code == 200
+
+    authored.create(**_task(every="mondays", at="09:00"))
+    job = next(j for j in load_jobs() if j.name == "weekly_roundup")
+    assert (job.every, job.on, job.at) == ("week", "mon", "09:00")
+
+
 def test_every_shipped_job_is_toggleable_and_its_cadence_editable(
         store: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Ruling 5: every scheduled job is toggleable AND its cadence editable, no silent always-on jobs."""
