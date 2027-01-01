@@ -57,6 +57,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - "Forget …" in chat shows what it did. Under the answer, "Forgot: “I prefer short answers.” · Undo" quotes the struck lines from
   the record, and "Nothing matched; nothing was forgotten." says when there were none. The model is
   told how many lines were struck, never what they said.
+- "Forget …" strikes the line you named. "Forget that my sister is allergic to cats" also struck "allergic to peanuts", and "Forget about
+  penicillin" found nothing, because a full stop counted as part of a word. It now finds lines in any script, too.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC

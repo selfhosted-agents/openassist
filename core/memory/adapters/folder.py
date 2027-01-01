@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -469,13 +470,26 @@ def _settle_delete(conn: sqlite3.Connection | None, path: str) -> None:
 
 _STOPWORDS = frozenset(
     "the and are was were for from has have that this with about into what who its his her "
-    "their my our your you".split())
+    "their my our your you all any everything anything".split())
+
+
+#: Scripts that put no space between words, so a word of one is looked for inside a claim's run and not as a word of its own.
+_UNSPACED = re.compile(r"[\u0e00-\u0eff\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]")
+
+
+def _said(text: str) -> set[str]:
+    """`text`'s words in any script, case folded, without the punctuation around them: "cats." is "cats", and "10.0.0.1" and "sister's" stay whole."""
+    plain = unicodedata.normalize("NFKC", text or "").casefold().replace("’", "'")
+    # A mark (M) is part of its word: a Hindi vowel sign is no letter to `\w`, which would cut the word at it.
+    kept = "".join(ch if unicodedata.category(ch)[0] in "LNM" or ch in ".'-" else " " for ch in plain)
+    return {word for raw in kept.split() if (word := raw.strip(".'-"))}
 
 
 def find_claims(words: str, *, paths: list[str] | None = None) -> list[Claim]:
     """The standing claims a "forget …" is about: those with the largest share (at least half) of its content words."""
-    wanted = {w for w in re.findall(r"[a-z0-9][a-z0-9.'-]*", (words or "").casefold())
-              if len(w) >= 3 and w not in _STOPWORDS}
+    asked = {w for w in _said(words) if w not in _STOPWORDS}
+    inside = {w for w in asked if len(w) >= 2 and _UNSPACED.search(w)}
+    wanted = inside | {w for w in asked if len(w) >= 3}
     if not wanted:
         return []
     scored: list[tuple[float, Claim]] = []
@@ -483,8 +497,9 @@ def find_claims(words: str, *, paths: list[str] | None = None) -> list[Claim]:
         for claim in claims(entry):
             if claim.struck:
                 continue
-            said = set(re.findall(r"[a-z0-9][a-z0-9.'-]*", claim.text.casefold()))
-            share = len(wanted & said) / len(wanted)
+            said = _said(claim.text)
+            hits = (wanted & said) | {w for w in inside if any(w in run for run in said)}
+            share = len(hits) / len(wanted)
             if share >= 0.5:
                 scored.append((share, claim))
     if not scored:

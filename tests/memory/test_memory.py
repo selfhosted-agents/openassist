@@ -111,6 +111,28 @@ def test_forget_finds_the_claims_that_carry_its_words(mem):
     assert folder.find_claims("the weather") == []
 
 
+@pytest.mark.parametrize("kept, what, struck", [
+    (["My sister is allergic to peanuts.", "My sister is allergic to cats."], "my sister is allergic to cats", ["My sister is allergic to cats."]),
+    (["I'm allergic to penicillin."], "penicillin", ["I'm allergic to penicillin."]),
+    (["Her dog’s name is “Biscuit”!"], "her dog's name", ["Her dog’s name is “Biscuit”!"]),
+    (["The router is at 10.0.0.1.", "The printer is at 10.0.0.11."], "10.0.0.1", ["The router is at 10.0.0.1."]),
+    (["У меня аллергия на кошек.", "У меня аллергия на орехи."], "аллергия на кошек", ["У меня аллергия на кошек."]),
+    (["私は猫アレルギーです。", "私は東京に住んでいます。"], "猫アレルギー", ["私は猫アレルギーです。"]),
+    (["मुझे बिल्ली से एलर्जी है।"], "बिल्ली से एलर्जी", ["मुझे बिल्ली से एलर्जी है।"]),
+])
+def test_forget_matches_whole_words_whatever_the_punctuation_or_the_script(mem, kept, what, struck):
+    for text in kept:
+        folder.append_claim(mem, DAY, text, "you, chat", actor="owner:chat", trace_id="t1")
+    assert [c.text for c in folder.find_claims(what)] == struck
+
+
+@pytest.mark.parametrize("what", ["it", "all of it", "everything", "the...", "???", "на", "は"])
+def test_a_forget_that_names_nothing_matches_nothing(mem, what):
+    for text in ("It is all in the blue folder.", "Everything is backed up.", "Я живу на даче.", "私は東京に住んでいます。"):
+        folder.append_claim(mem, DAY, text, "you, chat", actor="owner:chat", trace_id="t1")
+    assert folder.find_claims(what) == []
+
+
 def test_the_tree_lists_memory_then_days_then_people_and_never_sources(mem):
     write_note("MEMORY.md", "# MEMORY\n- one — you, chat, 2026-09-20")
     write_note("memory/2026-09-22.md", "# 2026-09-22")
