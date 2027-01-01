@@ -1,7 +1,7 @@
 /* The small pieces every Memory tab draws: a claim's label, a space chip, the list plate, a row's icon button and the line a refusal is told in.
  * Colour is a token name only. A label is quiet on purpose: `own` takes the brand tint (it is yours); `outside` and `tainted-derived` stay
  * neutral, and `tainted-derived` is told apart by a rule and the heavier ink, since amber is only ever "waiting on you" and red only "refused or failed". */
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { Icon, type IconName } from "../Icon";
 
@@ -48,11 +48,11 @@ export function PlateRow({ children, nested, label }: { children: ReactNode; nes
 }
 
 /** A row's icon button: 32px at a desk, 44px under the phone line. */
-export function IconBtn({ icon, label, hint, onClick, disabled, on }: {
-  icon: IconName; label: string; hint?: string; onClick: () => void; disabled?: boolean; on?: boolean;
+export function IconBtn({ icon, label, hint, onClick, disabled, on, ref }: {
+  icon: IconName; label: string; hint?: string; onClick: () => void; disabled?: boolean; on?: boolean; ref?: Ref<HTMLButtonElement>;
 }) {
   return (
-    <button type="button" aria-label={label} title={hint ?? label} onClick={onClick} disabled={disabled} aria-pressed={on}
+    <button ref={ref} type="button" aria-label={label} title={hint ?? label} onClick={onClick} disabled={disabled} aria-pressed={on}
       className={`inline-grid size-8 shrink-0 cursor-pointer place-items-center rounded-sm border-0 bg-transparent
                   hover:bg-surface-3 hover:text-fg disabled:cursor-default disabled:opacity-40 max-nav:size-11
                   ${on ? "text-brand" : "text-fg-dim"}`}>

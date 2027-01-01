@@ -3,7 +3,7 @@
  * tap further: the first screen carries the three the prototype draws.
  *
  * The controls fade in on hover and focus at a desk and are always drawn on a phone. They are faded, never removed, so they stay in the tab order. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { Claim } from "../../../contract/wire";
@@ -21,6 +21,8 @@ export type Acts = {
   reword: (claim: Claim, text: string) => Promise<boolean>;
   forget: (claim: Claim) => void;
   move: (claim: Claim) => void;
+  /** The id the last reworded claim came back with: new words are a new claim, whose row is a new one. */
+  reworded: { current: string | null };
 };
 
 /** A space's title by its name, for the chip. */
@@ -32,6 +34,17 @@ export function ClaimRow({ claim, acts, spaces, nested }: {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(claim.text);
   const [busy, setBusy] = useState(false);
+  /* FOCUS GOES BACK TO EDIT when the edit closes: its button is not drawn while the box is, so it takes focus as it is drawn again. After a Save the list is read again and the row
+     that held it is gone, so the new claim's row takes it, unless the owner has put focus somewhere else by then. */
+  const closed = useRef(false);
+  const pen = (el: HTMLButtonElement | null) => {
+    if (!el) return;
+    const renamed = acts.reworded.current === claim.id;
+    if (closed.current || (renamed && document.activeElement === document.body)) el.focus();
+    closed.current = false;
+    if (renamed) acts.reworded.current = null;
+  };
+  const close = () => { closed.current = true; setEditing(false); };
   const source = sourceLine(claim);
   const day = dayWords(claim.day);
   const named = (verb: string) => `${verb} “${claim.text}”`;
@@ -42,7 +55,7 @@ export function ClaimRow({ claim, acts, spaces, nested }: {
     setBusy(true);
     const saved = await acts.reword(claim, draft.trim());
     setBusy(false);
-    if (saved) setEditing(false);
+    if (saved) close();
   }
   async function togglePin() {
     setBusy(true);
@@ -62,12 +75,12 @@ export function ClaimRow({ claim, acts, spaces, nested }: {
           {editing ? (
             <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (changed) void save(); }}>
               <input value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Edit fact" autoFocus
-                onKeyDown={(e) => { if (e.key === "Escape") setEditing(false); }}
+                onKeyDown={(e) => { if (e.key === "Escape") close(); }}
                 className="h-10 min-w-48 flex-1 rounded-sm border border-line bg-surface-2 px-3 text-lead text-fg focus:border-brand" />
               <Button primary size="xs" type="submit" busy={busy} disabled={!changed}
                 title={draft.trim() ? "Change the words first" : "A fact needs words"}>Save</Button>
-              <Button ghost size="xs" onClick={() => setEditing(false)}>Cancel</Button>
-              <Button ghost size="xs" label={named("Move")} onClick={() => { setEditing(false); acts.move(claim); }}>Move to an area or a person</Button>
+              <Button ghost size="xs" onClick={close}>Cancel</Button>
+              <Button ghost size="xs" label={named("Move")} onClick={() => { close(); acts.move(claim); }}>Move to an area or a person</Button>
             </form>
           ) : (
             <p className={`m-0 break-words ${nested ? "text-ui text-fg-dim" : "text-lead text-fg"}`}>{claim.text}</p>
@@ -92,7 +105,7 @@ export function ClaimRow({ claim, acts, spaces, nested }: {
         {!editing ? (
           <div className="flex shrink-0 gap-0.5 opacity-60 hover:opacity-100 focus-within:opacity-100 max-nav:w-full max-nav:justify-end max-nav:opacity-100">
             <IconBtn icon="pin" on={pinned} label={named(pinned ? "Unpin" : "Pin")} hint={pinned ? "Unpin" : "Pin"} disabled={busy} onClick={() => void togglePin()} />
-            <IconBtn icon="pen" label={named("Edit")} hint="Edit" onClick={() => { setDraft(claim.text); setEditing(true); }} />
+            <IconBtn ref={pen} icon="pen" label={named("Edit")} hint="Edit" onClick={() => { setDraft(claim.text); setEditing(true); }} />
             <IconBtn icon="trash" label={named("Forget")} hint="Forget" onClick={() => acts.forget(claim)} />
           </div>
         ) : null}
