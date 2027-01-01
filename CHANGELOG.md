@@ -60,6 +60,12 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - A backup of a running stack (`make backup`) can no longer hold a damaged spend ledger. A call that opened and closed the ledger
   while the backup read it could leave a copy with half of that call in it, reported as good, or stop the backup with "unable to
   open database file". The copy is now checked and made again. If a backup was taken while the assistant was in use, take a new one.
+- "Forget …" in chat shows what it did. Under the answer, "Forgot: “I prefer short answers.” · Undo" quotes the struck lines from
+  the record, under a stopped, failed or waiting turn too. The line of what the turn did says when nothing matched, when this
+  chat had already forgotten it, and when a matching line was left or could not be struck. The model is told how many lines were struck, never what they said.
+- "Forget …" strikes the line you named. "Forget that my sister is allergic to cats" also struck "allergic to peanuts", and "Forget about
+  penicillin" found nothing, because a full stop counted as part of a word. It now finds lines in other
+  scripts too, when every word you named is on the line. A forget can name at most 50 words; a longer one strikes nothing and says so.
 - "What's my sister's birthday, remember that" is a question even without its question mark, so it is not saved to memory. Nor is
   a "remember that" inside a pasted "> " line.
 - The quiet line under an answer that claims a write or a web search no tool did also reads a curly apostrophe ("I’ve created
