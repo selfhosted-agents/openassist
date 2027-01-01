@@ -50,7 +50,10 @@ GIT = r"""#!/bin/sh
 echo "git $*" >> "$FAKE_LOG"
 case "$1" in
   rev-parse) cat "$FAKE_STATE/head" ;;
-  pull) echo "$FAKE_NEW" > "$FAKE_STATE/head" ;;
+  symbolic-ref) [ -z "${FAKE_TAG-}" ] || exit 1 ;;
+  describe) echo "$FAKE_TAG" ;;
+  status) printf '%s' "${FAKE_DIRTY-}" ;;
+  pull) [ -z "${FAKE_PULL_FAILS-}" ] || exit 1; echo "$FAKE_NEW" > "$FAKE_STATE/head" ;;
   reset) echo "$4" > "$FAKE_STATE/head" ;;
   *) exit 99 ;;
 esac
@@ -62,7 +65,7 @@ IMAGES = ("openassist", "openassist-gateway", "openassist-smokescreen")
 
 def _update(tmp_path: Path, *args: str, busy: str = "0", up: str = "0", build_rc: int = 0, new: str = NEW,
             volumes: str | None = None, record: str | None = None, project: str | None = None,
-            ids_gone: bool = False, containers: str = "") -> tuple[subprocess.CompletedProcess, list[str]]:
+            ids_gone: bool = False, containers: str = "", **git: str) -> tuple[subprocess.CompletedProcess, list[str]]:
     fakes, state, repo = tmp_path / "bin", tmp_path / "state", tmp_path / "repo"
     for folder in (fakes, state, repo / "deploy"):
         folder.mkdir(parents=True, exist_ok=True)
@@ -85,7 +88,7 @@ def _update(tmp_path: Path, *args: str, busy: str = "0", up: str = "0", build_rc
     env = {"PATH": f"{fakes}:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(tmp_path), "FAKE_LOG": str(log), "FAKE_STATE": str(state),
            "FAKE_NEW": new, "FAKE_DIGEST": DIGEST, "FAKE_BUILD_RC": str(build_rc),
            "FAKE_VOLUMES": volumes if volumes is not None else " ".join(sorted(set().union(*known.values())))}
-    env["FAKE_CONTAINERS"] = containers
+    env |= {"FAKE_CONTAINERS": containers, **git}
     if project:
         env["COMPOSE_PROJECT_NAME"] = project
     if ids_gone:
@@ -115,6 +118,42 @@ def test_the_steps_run_in_the_specs_order(tmp_path):
     assert log[_at(log, "docker compose stop agent") + 1] == "docker compose stop", "the agent drains first, then the rest stops"
     assert not any(line.startswith("git reset") for line in log)
     assert f"updated {OLD[:12]} -> {NEW[:12]}" in done.stdout
+
+
+def test_a_checkout_on_a_tag_is_told_so_and_how_to_follow_the_branch(tmp_path):
+    """There is no branch to pull there, so "put aside local changes" names a change nobody made."""
+    done, log = _update(tmp_path, FAKE_TAG="v0.2.1")
+    assert done.returncode == 1 and "on v0.2.1, not on a branch" in done.stderr and "nothing was changed" in done.stderr
+    assert "git switch master" in done.stderr and "git checkout <tag>" in done.stderr and "local changes" not in done.stderr
+    assert not any(line.startswith(("git pull", "docker compose build", "docker compose stop")) for line in log), log
+
+
+def test_a_pull_that_fails_names_local_changes_only_when_there_are_some(tmp_path):
+    dirty, _ = _update(tmp_path, FAKE_PULL_FAILS="1", FAKE_DIRTY=" M install.sh")
+    assert dirty.returncode == 1 and "commit or put aside local changes" in dirty.stderr
+    clean, _ = _update(tmp_path, FAKE_PULL_FAILS="1")
+    assert clean.returncode == 1 and "git's lines above" in clean.stderr and "local changes" not in clean.stderr
+
+
+def test_the_commands_a_checkout_on_a_tag_is_given_work_in_a_clone_of_that_tag_alone(tmp_path):
+    """`git clone --depth 1 --branch v1` knows no branch at all, so a bare `git switch master` fails there. Real git, no network."""
+    def git(where: Path, *args: str) -> str:
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-C", str(where), *args],
+                              capture_output=True, text=True, check=True).stdout.strip()
+
+    origin, clone = tmp_path / "origin", tmp_path / "clone"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "master")
+    git(origin, "commit", "-q", "--allow-empty", "-m", "one")
+    git(origin, "tag", "v1")
+    git(origin, "commit", "-q", "--allow-empty", "-m", "two")
+    git(tmp_path, "clone", "-q", "--depth", "1", "--branch", "v1", f"file://{origin}", str(clone))
+    script = (REPO / "install.sh").read_text(encoding="utf-8")
+    command = re.search(r"git remote set-branches [^;]*?git switch master", script).group(0)
+    subprocess.run(["sh", "-c", command], cwd=clone, check=True, capture_output=True)
+    git(origin, "commit", "-q", "--allow-empty", "-m", "three")
+    git(clone, "pull", "-q", "--ff-only")
+    assert git(clone, "rev-parse", "HEAD") == git(origin, "rev-parse", "HEAD")
 
 
 def test_every_image_the_build_makes_is_kept_by_id_beside_the_install_and_never_as_an_engine_wide_tag(tmp_path):

@@ -185,12 +185,18 @@ def _state(reason: str, until: int | None, now: int) -> str:
     return f"{reason}, retry in {_wait(until - now)}" if until and until > now else reason
 
 
+#: A member's reason while the vault does not answer: not available, and not a missing key. `core/api/v1/ops.py` reads it.
+KEY_NOT_KNOWN = "the vault could not say whether it holds this provider's key"
+
+
 def _endpoint_refusal(member: Member) -> str | None:
     """Why the turn would skip this member before asking it, or None. The loop's `client_for` gate minus the
     money conditions, which a health snapshot cannot know. `local_only` is the chat surface's default."""
-    from core.inference.enrolment import _enrolled_through_credentials
-    from core.security.admission import NotAdmitted, assert_endpoint_admitted
+    from core.inference.enrolment import _enrolled_through_credentials, no_store_here
+    from core.security.admission import NotAdmitted, assert_endpoint_admitted, needs_a_key
     enrolled, _why = _enrolled_through_credentials(member.slug)
+    if enrolled is None and no_store_here() and needs_a_key(member.slug):
+        return KEY_NOT_KNOWN
     try:
         assert_endpoint_admitted(member.slug, local_only=False, enrolled=enrolled)
     except NotAdmitted as exc:

@@ -44,6 +44,17 @@ def test_the_backup_fix_on_the_health_page_names_this_stacks_project(monkeypatch
     assert "OPENASSIST_PROJECT=openassist bash deploy/backup.sh" in ops.backup_check(None, 1_000_000.0)["fix"]
 
 
+def test_every_compose_command_a_health_row_prints_names_this_stack(monkeypatch):
+    def fixes() -> list[str]:
+        return [ops.service_checks({"vault": False})[0]["fix"], ops.scheduler_check({"alive": False, "detail": "stopped"})["fix"]]
+
+    plain = fixes()
+    assert all("docker compose" in fix and " -p " not in fix for fix in plain), "the default stack's commands are as they were"
+    monkeypatch.setenv("OPENASSIST_PROJECT", "family")
+    assert fixes() == [fix.replace("docker compose ", "docker compose -p family ") for fix in plain]
+    assert stack.named("docker compose -p family ps; docker system prune") == "docker compose -p family ps; docker system prune"
+
+
 def test_the_sign_in_pages_reset_command_names_this_stacks_console_container(monkeypatch):
     monkeypatch.setenv("OPENASSIST_PROJECT", "family")
     page = ui.sign_in_page()
