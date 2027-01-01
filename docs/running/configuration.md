@@ -5,8 +5,8 @@ description: Where each setting lives (Settings screens, config/policy.json, the
 
 # Configuration
 
-Most of what you will want to change is a control in **Settings**. A few limits are numbers in `config/policy.json`,
-listed here with their defaults. The rest of that file is security rails.
+Most of what you will change is in **Settings**. A few limits are numbers in `config/policy.json`, listed here. The rest
+is security rails.
 
 ## Where a setting lives
 
@@ -17,13 +17,13 @@ listed here with their defaults. The rest of that file is security rails.
 | **Environment** | where things sit: `OPENASSIST_HOME` (default `~/.openassist`), `OPENASSIST_PORT` and `OPENASSIST_DOCKER_GID` in the install folder's `.env`; a variable such as `OPENASSIST_TRUSTED_HOSTS` ([Remote access](remote-access.md)) or `OPENASSIST_BACKUP_DIR` ([Backup](backup-restore.md)) under a service's `environment:` in `docker-compose.override.yml` | those files, then `docker compose up -d` |
 
 The services' own credentials are minted by the installer under `~/.openassist/env`. Do not edit them. Which values
-are in force right now: **Settings > Limits** (read-only, each row naming the file that sets it) and
+are in force right now: **Settings > Limits** (read-only) and
 `docker compose exec console openassist env`.
 
 ## Changing the policy file
 
-A release install has no `config/policy.json`: the file is inside the images, so a limit or a rail changes only in a
-source install. The product never writes it; you do, and an edit takes effect when the images are rebuilt:
+A release install has no `config/policy.json`: the file is inside the images, so limits and rails change only in a
+source install. An edit takes effect when the images are rebuilt:
 
 ```sh
 $EDITOR config/policy.json
@@ -55,8 +55,10 @@ picks the value under it, and **Settings > Limits** says which.
 | `approval_max_age_secs` | 3600 | | how long a yes you gave stays usable |
 | `run_grant_ttl_secs` | 1200 | | the longest an "Allow for this task" lasts in a chat |
 
-The daily ceiling on spend is not in this file: it is **Settings > Daily ceiling** (5 USD a day as shipped, on endpoints
-that bill you).
+Two daily caps hold spend on endpoints that bill you, each 5 USD as shipped. **Activity > Usage > Daily cap** can lower
+the vault's own, never raise it. To raise both, set `OPENASSIST_METERED_BUDGET_USD_PER_DAY` in
+`~/.openassist/env/vault.env`, run `docker compose up -d --force-recreate vault` in the install folder, then
+**Daily cap**.
 
 ## Rails: change only with the design open
 
