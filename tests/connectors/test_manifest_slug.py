@@ -6,9 +6,11 @@ import json
 import re
 
 import pytest
+from fastapi import HTTPException
 
-from core.plugins.connectors import manifest as consent
+from core.plugins.connectors import clients, manifest as consent
 from core.plugins.domain.workload_spec import SECRET
+from hostd import server
 from hostd.routes import connectors
 from tests.doubles import google_consents
 
@@ -23,6 +25,7 @@ REFUSED = {
 @pytest.fixture
 def consents(tmp_path, monkeypatch):
     directory = google_consents(tmp_path, monkeypatch)
+    monkeypatch.setattr(server, "_client_pair", lambda _slug: clients.Client(("id", "secret", "test")))
     (directory / "sub").mkdir()
     return directory
 
@@ -33,6 +36,10 @@ def _reads_nothing(slug: str) -> None:
     assert consent.connector_name(slug) == ""
     assert consent.consent_scopes(slug) == consent.consent_floor(slug) == consent.consent_levels(slug) == ()
     assert connectors.asked_scopes(slug) == connectors.required_scopes(slug) == ()
+    assert clients.vendor_of(slug) == ""
+    with pytest.raises(HTTPException) as refused:
+        server._oauth_client(slug)
+    assert refused.value.status_code == 404
 
 
 @pytest.mark.parametrize("slug", REFUSED.values(), ids=REFUSED)

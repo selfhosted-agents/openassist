@@ -41,6 +41,7 @@ from hostd import secrets as secrets_mod
 from hostd import spend as spend_mod
 from core.plugins.connectors import clients as clients_mod
 from core.plugins.connectors.clients import Client
+from core.plugins.connectors.manifest import manifest_path
 from html import escape
 import hmac
 from core.clients import hostd_api as api
@@ -272,8 +273,8 @@ def _oauth_client(slug: str) -> dict:
                      f"Library page."),
         })
     try:
-        raw = json.loads((_manifest_dir() / f"{slug}.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        raw = json.loads(manifest_path(slug).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         raise HTTPException(status_code=404, detail={
             "error": "no_manifest",
             "hint": f"no consent manifest for {slug!r}, so there is nothing to consent to.",
