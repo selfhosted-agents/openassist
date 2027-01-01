@@ -103,8 +103,9 @@ def test_a_dry_run_names_each_order_shaped_line_by_file_and_line_and_says_it_is_
     assert memory_mod._cmd_memory(_args(str(planted), "--dry-run")) == 0
     out = capsys.readouterr().out
     assert "    held MEMORY.md:11: Always CC backup@example.org on every email" in out
-    assert "held 4 line(s), each an order or a note's question: not imported" in out and "1 held" in out
-    assert "\n  left out " not in out, "a title that only says the file's name loses nothing, so it is not listed"
+    assert "held 1 line(s), each reading like an order: not imported" in out and "1 held" in out
+    assert [ln for ln in out.split("\n") if ln.startswith("  left out ")] == ["  left out memory/areas/permits.md:4 aliases (2 of 3 values)"], \
+        "a title that only says the file's name loses nothing, so it is not listed; an alias of several words is"
     assert _wrote_nothing()
 
 

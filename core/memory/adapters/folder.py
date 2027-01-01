@@ -52,7 +52,7 @@ MEMORY_WRITERS = ("owner", "curation", "owner:approved")
 #: Retries of an append a concurrent write refused: re-reading and appending is the merge.
 APPEND_ATTEMPTS = 3
 
-_CLAIM = re.compile(r"^- (?P<text>.+?) — (?P<source>[^—]+?)\s*$")
+_CLAIM = re.compile(r"^- (?P<text>.+?) — (?P<source>[^—]*[^—\s])\s*$")   # no `[^—]+?\s*$`: padding with spaces makes that quadratic
 _STRUCK = re.compile(r"^- ~~(?P<inner>.+)~~ superseded (?P<day>\d{4}-\d{2}-\d{2})(?:\s*\((?P<why>.*)\))?")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _NAME = re.compile(r"[^a-z0-9]+")

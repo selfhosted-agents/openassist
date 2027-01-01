@@ -72,6 +72,14 @@ class NotAdmitted(RuntimeError):
     """This provider may not be called, and the message says which condition failed."""
 
 
+class NotOnThisMachine(NotAdmitted):
+    """A route pinned to this machine refused a provider or a model that is not on it. A caller that knows what the route is for says how to fix it."""
+
+
+#: What a task is told when its run is held to this machine (`allow_cloud` is off, the default) and its model is not on it: the sentence says the fix, where the gate's own names the endpoint.
+TASK_NOT_LOCAL = "This task may only use a model on this machine. Pick one for it in Tasks, or let it use cloud models."
+
+
 #: The request fields a row's `think_control` may send, and the only ones: otherwise a row could add
 #: a `system` prompt, a `tools` list or `stream` to a turn that had none.
 THINK_FIELDS = frozenset({"thinking", "output_config", "reasoning_effort"})
@@ -464,7 +472,7 @@ def assert_endpoint_admitted(
     on_machine = on_machine_here(slug, endpoint, row)
     # A contained route refuses rather than degrades. The sentence fits a `model_skip` row's 200 characters whole.
     if local_only and not on_machine:
-        raise NotAdmitted(
+        raise NotOnThisMachine(
             f"this route is pinned to this machine and {slug!r} answers at "
             f"{hoststore.redacted(endpoint)}, which is not, so it was refused.")
     _assert_endpoint_is_granted(slug, row, endpoint, on_machine)
@@ -509,7 +517,7 @@ def assert_provider_admitted(
     row, endpoint = assert_endpoint_admitted(
         slug, base_url=base_url, local_only=local_only, env=env, enrolled=enrolled)
     if local_only and remote_model(model):
-        raise NotAdmitted(
+        raise NotOnThisMachine(
             f"this route is pinned to this machine and {model!r} is a cloud model: {slug!r} relays it to its own cloud, so it is refused here.")
     # Free is a thing a person declared, on a card they tapped (the flag's only writer), so the money
     # conditions below do not apply; no program can set it.
