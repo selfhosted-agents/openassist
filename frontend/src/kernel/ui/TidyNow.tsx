@@ -176,7 +176,8 @@ export function TidyNow({ changed, left = false }: { changed: () => void; left?:
   const link = "cursor-pointer border-0 bg-transparent p-0 text-meta text-fg-dim underline disabled:cursor-default disabled:no-underline";
   return (
     <span className={`inline-flex flex-wrap items-center gap-x-3 gap-y-1 ${left ? "justify-start" : "justify-end"}`}>
-      <span role="status" className="text-meta text-fg-dim">
+      {/* Empty, it stands out of the row (it stays, since a status is announced only when it was there before its words): in the row its gap pushed the button in from a phone's edge. */}
+      <span role="status" className="text-meta text-fg-dim empty:absolute">
         {state.kind === "looking" ? TIDY.looking(now - state.since) : state.kind === "making" ? TIDY.making(now - state.since)
           : state.kind === "plan" && !state.lines.length ? TIDY.nothing(state.day)
           : state.kind === "plan" ? <span data-testid="tidy-plan">
