@@ -14,8 +14,11 @@
 # **IT EXTRACTS OVER WHAT IS THERE AND REMOVES NOTHING OF THE FOUR.** A restore that emptied the
 # volumes first would have a failure mode of an empty vault: the window between "the only
 # copy of the master key is gone" and "the archive turned out not to contain it" is a window
-# this refuses to open. So a note written since the backup survives a restore, and so does a
-# credential enrolled since. That is a deliberate asymmetry with `reset`, which may remove
+# this refuses to open. So a FILE made since the backup survives a restore: a new note, a
+# credential enrolled since. A file CHANGED since is replaced whole, and a fact saved that day is a
+# line in the day's older note, so it goes; the closing words and docs/running/backup-restore.md
+# say so. No copy of it is left beside the restored one: a restore is also how an owner gets rid of
+# a note they no longer trust, and the agent reads all of `memory`. That is a deliberate asymmetry with `reset`, which may remove
 # because everything it removes is derivable or is history somebody asked to be rid of.
 #
 # **THE ONE THING IT EMPTIES IS `/audit/parked/`, with the stack down.** A park is a call the sentinel wrote down
@@ -229,7 +232,7 @@ if [ "$started" -eq 0 ] || [ "$reindexed" -eq 0 ]; then
 fi
 
 echo "restore: what that file held (the vault, the notes, their write trail and the approved endpoints, or the"
-echo "restore: ones of them it names) is as it was when the file was written. Anything added since is still there —"
-echo "restore: this writes over, it does not empty. Client tokens and the job ledger are not restored: a token"
-echo "restore: you revoked stays revoked. No call a task parked for you comes back: the cards are cleared, and a task"
-echo "restore: parks again at its next run."
+echo "restore: ones of them it names) is as it was when the file was written. A file made since is still there;"
+echo "restore: one changed since went back, and the lines added to it are gone. Client tokens and the job"
+echo "restore: ledger are not restored: a token you revoked stays revoked. No call a task parked for you comes"
+echo "restore: back: the cards are cleared, and a task parks again at its next run."

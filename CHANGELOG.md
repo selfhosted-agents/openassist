@@ -55,7 +55,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ### Fixed
 - `restore.sh` runs with the python3 a Mac ships (3.9); it refused every backup there and blamed the file. A check that cannot run now
-  says so, and still refuses.
+  says so, and still refuses. Its closing words and the manual now say that a note changed since the backup goes back whole, lines
+  added to it included; only a file made since stays.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC
