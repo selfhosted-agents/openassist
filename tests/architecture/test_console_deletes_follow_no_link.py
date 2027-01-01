@@ -21,7 +21,7 @@ _RUNNER_HOMES = ("a run's home under the runner's `/workspace`, a tmpfs of a `re
 #: `(file, function, call)` -> why the delete cannot be walked onto another volume by a link the agent planted.
 _BACKUP_SCRATCH = "the snapshot's own scratch file, in a temporary folder this process made and no other process knows of"
 JUSTIFIED: dict[tuple[str, str, str], str] = {
-    ("core/db/backup/snapshot.py", "copy_database", "unlink"): _BACKUP_SCRATCH,
+    ("core/db/backup/snapshot.py", "_copy", "unlink"): _BACKUP_SCRATCH,
     ("core/db/backup/snapshot.py", "write", "unlink"): _BACKUP_SCRATCH,
     ("core/db/backup/snapshot.py", "settle", "unlink"): ("`deploy/restore.sh` with the stack down, in the four volumes it restores, none of "
                                                          "which the agent can write; a link is skipped, never followed"),
