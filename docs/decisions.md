@@ -71,7 +71,7 @@ For breadth or a different shape, look at:
 - [NanoClaw](https://github.com/nanocoai/nanoclaw): a container per session, keys kept out of the agent.
 - [IronClaw](https://github.com/nearai/ironclaw): a WASM sandbox for tools.
 - [Claude Code](https://github.com/anthropics/claude-code) and [Codex CLI](https://github.com/openai/codex): built for code.
-- [Open WebUI](https://github.com/open-webui/open-webui) and [LibreChat](https://github.com/LibreChat-AI/LibreChat): chat for several people.
+- [Open WebUI](https://github.com/open-webui/open-webui) and [LibreChat](https://github.com/danny-avila/LibreChat): chat for several people.
 
 ## Where the old decision records went
 
