@@ -20,6 +20,14 @@ from tests.doubles import scripted_asker, set_cap
 DAY = "2026-09-23"
 
 
+@pytest.fixture
+def mem(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
+    conn = fresh_db(tmp_path / "m.db")
+    yield conn
+    conn.close()
+
+
 class Scripted:
     """The utility model's answer, scripted: curation is judged on what it does with it."""
 
