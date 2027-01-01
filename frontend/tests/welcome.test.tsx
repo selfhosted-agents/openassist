@@ -123,6 +123,13 @@ describe("what it is for", () => {
     expect(screen.getByText("You can run these steps again from Settings → Run setup.")).toBeTruthy();
   });
 
+  it("gives Skip and Back no \"working\" tooltip while nothing is being saved", async () => {
+    open();
+    expect((await screen.findByRole("button", { name: "Skip" })).getAttribute("title")).toBeNull();
+    await next();
+    expect((await screen.findByRole("button", { name: "Back" })).getAttribute("title")).toBeNull();
+  });
+
   it("holds the grid's place and Continue off until the use cases are drawn", async () => {
     let land: (v: unknown) => void = () => undefined;
     const was = mocks.api.getMockImplementation()!;

@@ -60,8 +60,16 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - Allowing a custom model endpoint fills the model menu on the tap, and the console keeps answering while it asks.
 - Health names the right fix for a stopped scheduler (it runs in the console), and with the agent stopped it says the runner is not
   known, not that it is down.
+- The line under a chat's Private chip names what the chat read, such as "your notes or mail". It said "something from outside"
+  even when the chat had read only your own notes.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
+- The model pick is no longer drawn under Send in a window about 800 to 1200 px wide. When the message box is too narrow for the four
+  modes, they fold into the one button a phone has, which names the mode and opens the four.
+  On a phone the pick's arrow no longer runs under Send either.
+- Models no longer shows `refuse-no-model` under "Your setting" on a fresh install. Chat reads "Not set" until you choose a model,
+  the helper job reads "Auto", and a page reader you picked reads "Set by you" even while it cannot answer.
+- Skip and Back in setup no longer carry the tooltip "working" while nothing is being saved.
 - The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC
   follow; a time you set stays), Tasks says "your time zone", the footer counts what the card counts, a close hides only
   the lines it saw, area filings appear as Learned or Updated with Undo, and a held replacement asks "Replace … with …?"
