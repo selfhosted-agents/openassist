@@ -257,6 +257,17 @@ export function Thread({ messages, turns, stored, busy, onRetry, onPinnedChange,
   // opening a second edit closes the first — two open editors are two answers to
   // "what am I about to ask", and only one of them can be sent.
   const [editing, setEditing] = useState<number | null>(null);
+  /* WHERE FOCUS GOES WHEN AN EDIT CLOSES, which takes the box that held it away: cancelled, to that question's pencil as it is drawn again; sent, to the message box, since the
+     question it was on is replaced. */
+  const cancelled = useRef<number | null>(null);
+  const penOf = (id: number) => (el: HTMLButtonElement | null) => {
+    if (el && cancelled.current === id) { cancelled.current = null; el.focus(); }
+  };
+  const closeEdit = (id: number, sent: boolean) => {
+    cancelled.current = sent ? null : id;
+    setEditing(null);
+    if (sent) document.querySelector<HTMLElement>("textarea[aria-label=message]")?.focus();
+  };
   const children = useChildren(session);
   /* THE PAUSE SENTENCE IS THE SERVER'S, written when the run paused: "needs your approval ... one tap runs it". Once the owner has denied that card and the run is still paused it
      would send them to approve what they refused, so it is not drawn; the record under the answer says what is true, with its Deny again. A name the model calls a tool by is said as
@@ -433,7 +444,7 @@ export function Thread({ messages, turns, stored, busy, onRetry, onPinnedChange,
             : message.status && message.status !== "ok" && !stoppedStatus(message.status) ? "pending" : undefined}
           below={message.role === "user" && editing !== message.id ? (
             <>
-              <QuestionActions message={message} tree={tree}
+              <QuestionActions message={message} tree={tree} penRef={penOf(message.id)}
                 onSwitch={onSwitch} onEdit={(m) => setEditing(m.id)} />
               {message.origin === "unverified" ? <UnverifiedLine /> : null}
               {message.steer ? (
@@ -445,10 +456,10 @@ export function Thread({ messages, turns, stored, busy, onRetry, onPinnedChange,
           ) : undefined}>
           {message.role === "user"
             ? (editing === message.id
-                ? <EditQuestion message={message} onCancel={() => setEditing(null)} noImages={noImages}
+                ? <EditQuestion message={message} onCancel={() => closeEdit(message.id, false)} noImages={noImages}
                     images={session ? (message.images ?? []).map((image) => ({ src: imageSrc(session, image.id), value: image.id })) : []}
                     onSave={(text, images) => {
-                      setEditing(null);
+                      closeEdit(message.id, Boolean(text.trim()));
                       if (text.trim()) onSend?.(text, { replaces: message.id, images });
                     }} />
                 : <><AskedText text={message.content} />
@@ -507,16 +518,16 @@ export function Thread({ messages, turns, stored, busy, onRetry, onPinnedChange,
             below={turn.messageId && editing !== turn.messageId ? (
               <QuestionActions
                 message={{ id: turn.messageId, seq: 0, role: "user", content: turn.prompt }}
-                tree={tree} onSwitch={onSwitch}
+                tree={tree} onSwitch={onSwitch} penRef={penOf(turn.messageId)}
                 onEdit={() => setEditing(turn.messageId ?? null)} />
             ) : undefined}>
             {editing === turn.messageId
               ? <EditQuestion
                   message={{ id: turn.messageId, seq: 0, role: "user", content: turn.prompt }}
-                  onCancel={() => setEditing(null)} noImages={noImages}
+                  onCancel={() => { if (turn.messageId) closeEdit(turn.messageId, false); }} noImages={noImages}
                   images={(turn.images ?? []).map((value) => ({ src: srcOf(value), value }))}
                   onSave={(text, images) => {
-                    setEditing(null);
+                    if (turn.messageId) closeEdit(turn.messageId, Boolean(text.trim()));
                     if (text.trim()) onSend?.(text, { replaces: turn.messageId, images });
                   }} />
               : <><AskedText text={turn.prompt} /><Thumbs srcs={(turn.images ?? []).map(srcOf)} /></>}

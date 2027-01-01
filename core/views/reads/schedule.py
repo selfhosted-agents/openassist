@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from collections.abc import Callable
 
 from core.views.reads import occurrence_cost
 from core.views.reads import parked as parked_mod
@@ -26,8 +27,8 @@ from core.jobs.scheduler import output as job_output
 # file. A deferred import that dodges nothing only costs the reader a question.
 from core.jobs.scheduler import queue as queue_mod
 from core.jobs.scheduler import schedule as schedule_mod
-from core.jobs.scheduler.schedule import next_after, running_jobs
-from core.security import rails
+from core.jobs.scheduler.schedule import next_run, running_jobs
+from core.security import jobledger, rails
 from core.types import now_ms
 from core.util.parkfiles import TASK_LEG_PREFIX
 from core.jobs.scheduler import liveness as liveness_mod
@@ -168,6 +169,13 @@ def _with_outcome(conn: sqlite3.Connection, rows: list[dict]) -> list[dict]:
     return rows
 
 
+def _newest_taken() -> Callable[[str], int | None]:
+    """The newest occurrence the clock took of a job, by name, from one read of its ledger; None for every job where the
+    ledger cannot be read, as the clock takes it."""
+    claims = jobledger.read_claims()
+    return claims.newest if claims is not None else lambda _job: None
+
+
 def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:
     """The clock, the queue, and what is waiting on a human.
 
@@ -203,6 +211,7 @@ def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:
         all_jobs = running_jobs()
         shipped = {job.name for job in all_jobs if job.handler}
         output_7d = job_output.by_job(conn, all_jobs, card_for, writes_7d)
+        newest = _newest_taken()
         lasts = {job.name: queue_mod.last_outcome(conn, job.name) for job in all_jobs}
         called = honest_mod.tool_calls(conn, [str(last["trace_id"]) for last in lasts.values() if last and last.get("trace_id")])
         for job in all_jobs:
@@ -262,7 +271,7 @@ def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:
                 # the same screen, on the one screen whose entire subject is what happens
                 # while you are not in the room.
                 "will_fire": bool(job.enabled and scheduler.get("alive")),
-                "next_ms": next_after(job, now_ms()) if job.enabled else None,
+                "next_ms": next_run(job, now_ms(), newest(job.name)) if job.enabled else None,
                 "last_status": (last or {}).get("status"),
                 "last_reason": parked_mod.says(conn, str((last or {}).get("trace_id") or ""), (last or {}).get("status"), (last or {}).get("reason")),
                 "last_trace_id": (last or {}).get("trace_id"),
@@ -312,13 +321,14 @@ def _title(name: str) -> str:
 
 
 def next_job(conn: sqlite3.Connection, now: int) -> dict | None:
-    """The next run the clock will make, as `{title, at}`: the soonest after `now` of every enabled job, by the cron the daemon itself uses (`next_after`). `None` when no job is due to fire, and when the scheduler
+    """The next run the clock will make, as `{title, at}`: the soonest after `now` of every enabled job, by the cron the daemon itself uses (`next_run`). `None` when no job is due to fire, and when the scheduler
     is not running (`liveness.state`: a time on a clock nobody is winding is not a promise); an `alive` it cannot tell (`None`) is not a no."""
     if liveness_mod.state(conn).get("alive") is False:
         return None
     soonest: tuple[int, str] | None = None
+    newest = _newest_taken()
     for job in running_jobs():
-        at = next_after(job, now) if job.enabled else None
+        at = next_run(job, now, newest(job.name)) if job.enabled else None
         if at is not None and (soonest is None or at < soonest[0]):
             soonest = (at, job.name)
     return None if soonest is None else {"title": _title(soonest[1]), "at": soonest[0]}
@@ -334,7 +344,7 @@ _UPCOMING_PER_JOB = 8
 def _upcoming(days: int = 7) -> list[dict]:
     """What is scheduled to fire between now and `days` from now.
 
-    THE SAME CRON, NOT A SECOND ONE. `next_after` is the function the daemon itself uses to
+    THE SAME CRON, NOT A SECOND ONE. `next_run` is the arithmetic the daemon itself uses to
     decide when a job is due, called forward from its own answer. A week strip computed
     from a re-implementation of the schedule format would be a picture of what a different
     program would do — and this screen's whole subject is what happens while nobody is
@@ -346,12 +356,13 @@ def _upcoming(days: int = 7) -> list[dict]:
     """
     horizon = now_ms() + days * 86_400_000
     out: list[dict] = []
+    newest = _newest_taken()
     for job in running_jobs():
         if not job.enabled:
             continue
         at = now_ms()
         for _ in range(_UPCOMING_PER_JOB):
-            at = next_after(job, at) or 0
+            at = next_run(job, at, newest(job.name)) or 0
             if not at or at > horizon:
                 break
             out.append({"job": job.name, "at_ms": at, "allow_cloud": job.allow_cloud})

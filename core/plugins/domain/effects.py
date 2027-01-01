@@ -25,10 +25,16 @@ READ, CHANGE, SEND, RUN = "read", "change", "send", "run"
 DOES = (READ, CHANGE, SEND, RUN)
 #: Group reach, lowest first: a name raises a tool's group, never lowers it, so a sealed send stays a send.
 _REACH = (CHANGE, SEND, RUN)
-#: Name words for the last three groups. A shell word counts only as the first word; otherwise the first match
-#: decides. A name never makes a tool a read.
+#: Name words for the last three groups. A shell word counts only as the first word; otherwise a send word anywhere makes a send (`_says_send`).
+#: A name never makes a tool a read. gateway/internal/policy/sendwords.go holds the same lists and rule (`test_send_words_parity.py`).
 _RUNS = frozenset({"run", "exec", "execute", "shell", "command", "cmd", "bash", "sh", "ssh", "script", "eval", "spawn"})
 _SENDS = frozenset({"send", "post", "publish", "share", "notify", "invite", "reply", "comment", "email", "mail", "message", "forward", "broadcast"})
+#: Send words that are also what a read fetches: `get_sms` and `get_dispatch_status` read, so after a verb of `_READS` they say nothing.
+_SENDS_UNLESS_READ = frozenset({"dm", "sms", "dispatch", "deliver"})
+#: `text` is mostly a noun (`get_text`, `replace_text`, `text_to_speech`): it sends only in front of one of these, after no other verb, or alone.
+_PEOPLE = frozenset({"me", "user", "users", "contact", "contacts", "customer", "customers", "client", "clients", "person", "people", "someone", "everyone",
+                     "member", "members", "number", "numbers", "phone", "group", "team", "owner", "friend", "friends"})
+_READS = frozenset({"get", "list", "read", "search", "find", "fetch", "view", "show", "count", "query", "check", "lookup", "export", "download", "extract"})
 _CHANGES = frozenset({"create", "update", "delete", "remove", "edit", "write", "put", "move", "rename", "merge", "push", "fork", "set", "add", "draft",
                       "assign", "close", "reopen", "archive", "upload", "apply", "patch", "insert", "modify", "copy", "save", "replace", "append",
                       "clear", "reset", "enable", "disable", "start", "stop", "restart", "mark", "label", "tag", "star", "unstar"})
@@ -69,6 +75,21 @@ def direction(tool: Mapping[str, Any], rule: ToolRule, ruled_by: str = "checked 
     return (Direction.READ if seen == "read-only" else Direction.WRITE), f"server: {seen}"
 
 
+def _says_send(words: Sequence[str]) -> bool:
+    """Whether a name's words say it sends: a change word in front never hides a send word, and `draft` in front of one does."""
+    verb = ""
+    for at, word in enumerate(words):
+        if word == "draft":
+            return False
+        if word in _SENDS or (word in _SENDS_UNLESS_READ and verb not in _READS):
+            return True
+        if word == "text" and (len(words) == 1 or (not verb and at + 1 < len(words) and words[at + 1] in _PEOPLE)):
+            return True
+        if word in _READS or word in _CHANGES:
+            verb = word
+    return False
+
+
 def does(name: str, how: Direction) -> str:
     """Which of `DOES` a tool is for its page's groups: a sealed read is `read`, else its direction's group raised by its
     name's verb, never lowered. It groups a page and, for a send (`sends`), is written into the spec's `ask_only` when the install is built: the
@@ -77,13 +98,13 @@ def does(name: str, how: Direction) -> str:
         return READ
     sealed = SEND if how is Direction.SEND else CHANGE
     words = [found.lower() for found in _WORDS.findall(name)]
-    said = RUN if words and words[0] in _RUNS else next((SEND if word in _SENDS else CHANGE for word in words if word in _SENDS or word in _CHANGES), sealed)
+    said = RUN if words and words[0] in _RUNS else SEND if _says_send(words) else CHANGE
     return max(sealed, said, key=_REACH.index)
 
 
 def sends(name: str, how: Direction) -> bool:
-    """Whether a tool sends to people, so it can only ever be Ask or Off: its sealed direction is a send, or it is not a read and its name's verb says
-    one (`does`: send, post, comment, email...). A draft is a write, not a send."""
+    """Whether a tool sends to people, so it can only ever be Ask or Off: its sealed direction is a send, or it is not a read and its name says
+    one (`_says_send`: send, post, comment, email...). A draft is a write, not a send."""
     return how is Direction.SEND or does(name, how) == SEND
 
 

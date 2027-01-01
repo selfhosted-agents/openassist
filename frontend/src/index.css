@@ -270,7 +270,8 @@ body::before {
   --scrollbar-track: transparent;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
-* { scrollbar-width: thin; }
+/* IN THE BASE LAYER, because an unlayered rule beats every utility: a strip that asks for no bar (`[scrollbar-width:none]`, `ScrollNav`) still drew one. */
+@layer base { * { scrollbar-width: thin; } }
 
 /* THE THUMB LIFTS WHILE THE POINTER IS IN THE PANE, and it is scoped to the two named
    scrollers on purpose. The standard property colours a scrollbar from its CONTAINER, so
@@ -318,6 +319,23 @@ body::before {
  * there are enough rows to want them. `dvh` rather than `vh` because a mobile browser's
  * chrome moves and `vh` does not. */
 .scroll-y { overflow-y: auto; max-height: min(60dvh, 34rem); }
+
+/* A TEXT CONTROL: the box `Field` draws, and the one a bare input, select or textarea wears where a page draws its own label. In the components
+   layer, so a site's own utilities (a height, a width, a margin) always win over it. */
+@layer components {
+  .input {
+    border: 1px solid var(--line-ctl);
+    border-radius: var(--r-in);
+    background: var(--surface);
+    padding: 0.5rem 0.75rem;
+    color: var(--fg);
+    font-size: var(--t-ui-size);
+    line-height: var(--t-ui-lh);
+    letter-spacing: var(--t-ui-track);
+  }
+  .input::placeholder { color: var(--fg-dimmer); }
+  .input:focus-visible { border-color: var(--brand); }
+}
 
 /* ------------------------------------------------------------------ the card ----
    The kit's material. Hand-authored rather than utility-composed because the

@@ -27,6 +27,20 @@ def test_a_restore_that_works_prints_its_phases_in_order_and_says_the_start_take
     assert log.index("compose up -d --remove-orphans --wait") < log.index(REINDEX)
 
 
+def test_the_closing_words_say_a_changed_file_went_back_and_only_a_new_one_stayed(tmp_path):
+    """Issue #213: a fact saved since the backup is a line added to the day's note, and the whole note is replaced."""
+    (_volume(tmp_path, "memory") / "notes").mkdir()
+    notes = tmp_path / "v" / "memory" / "notes"
+    (notes / "alice.md").write_text("Alice likes tea\nAlice moved house\n")
+    (notes / "bob.md").write_text("new since\n")
+    done, _ = _restore(tmp_path, NOTE)
+    assert done.returncode == 0, done.stderr
+    assert (notes / "alice.md").read_bytes() == b"Alice likes tea" and (notes / "bob.md").read_text() == "new since\n"
+    said = " ".join(line.removeprefix("restore: ") for line in done.stdout.splitlines())
+    assert "A file made since is still there; one changed since went back, and the lines added to it are gone" in said
+    assert "Anything added since" not in said
+
+
 def test_a_failed_extraction_is_named_and_the_stack_comes_back_up(tmp_path):
     _volume(tmp_path, "memory")
     done, log = _restore(tmp_path, NOTE, fake_env={"FAKE_TAR_FAILS": "1"})
