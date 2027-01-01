@@ -289,7 +289,7 @@ export default function Welcome() {
         {/* THE STEP'S BUTTON STAYS IN VIEW AT EVERY WIDTH: the providers, a listed model and its test line push it below the fold of a phone and of a
             768px-high desktop alike, so the row sticks to the bottom (`e2e/first-run.spec.ts` measures it at 1366x768). */}
         <div data-testid="steps-foot" className="sticky bottom-0 z-10 -mx-4 mt-8 flex flex-wrap items-center justify-between gap-3 bg-bg px-4 py-3">
-          {step ? <Button ghost disabled={busy} title="working" onClick={() => { setSaid(null); setNote(null); setFailed(null); setStep(step - 1); }}>Back</Button> : <Button ghost disabled={busy} title="working" onClick={() => leave()}>Skip</Button>}
+          {step ? <Button ghost disabled={busy} title={busy ? "working" : undefined} onClick={() => { setSaid(null); setNote(null); setFailed(null); setStep(step - 1); }}>Back</Button> : <Button ghost disabled={busy} title={busy ? "working" : undefined} onClick={() => leave()}>Skip</Button>}
           <div aria-hidden="true" className="flex gap-1.5">
             {Array.from({ length: STEPS }, (_, i) => <i key={i} className={`block h-[0.4375rem] rounded-pill transition-[width,background-color] ${i === step ? "w-5 bg-brand" : "w-[0.4375rem] bg-line-hi"}`} />)}
           </div>
