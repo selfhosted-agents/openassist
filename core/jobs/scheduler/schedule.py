@@ -22,7 +22,7 @@ from core.jobs.manifest import JOB_NAMES
 from core.sandbox.contract import BoxKind
 from core.jobs.scheduler import authored as authored_mod
 from core.jobs.scheduler.job import (  # noqa: F401
-    WEEKDAYS, InvalidJob, Job, schedule_path)
+    WEEKDAYS, InvalidJob, Job, at_time, once_at, refuse_gone, schedule_path)
 from core.tools import overlay as overlay_mod
 from core.clients import hostd as hostd_client
 
@@ -194,34 +194,12 @@ def _local(job: Job, moment_ms: int) -> datetime:
     return datetime.fromtimestamp(moment_ms / 1000, tz=job.zone)
 
 
-def _at_time(job: Job, day: datetime) -> datetime:
-    hour, minute = job.hour_minute
-    # `fold=0` picks the FIRST of an ambiguous wall time (fall-back), keeping "once a day" true. A
-    # nonexistent wall time (spring-forward) fires at the first instant after the gap.
-    wall = day.replace(hour=hour, minute=minute, second=0, microsecond=0, fold=0)
-    utc = timezone.utc
-    if wall.astimezone(utc).astimezone(job.zone).replace(tzinfo=None) == wall.replace(tzinfo=None):
-        return wall
-    probe = wall.replace(fold=1).astimezone(utc)    # before the gap closes
-    before = probe.astimezone(job.zone).utcoffset()
-    while probe.astimezone(job.zone).utcoffset() == before:
-        probe += timedelta(minutes=1)
-    return probe.astimezone(job.zone)
-
-
 def _matches_day(job: Job, day: datetime) -> bool:
     if job.every == "day":
         return True
     if job.every == "weekday":
         return day.weekday() < 5           # Monday..Friday, in the job's own zone
     return day.weekday() == WEEKDAYS[job.on]
-
-
-def _once_at(job: Job) -> datetime:
-    """The single occurrence of a one-off, in the job's zone. `from_dict` proved `on` a real date, and a
-    one-off never scans the 8-day window: its date may sit months out."""
-    year, month, day = (int(part) for part in job.on.split("-"))
-    return _at_time(job, datetime(year, month, day, tzinfo=job.zone))
 
 
 def ran_already(job: Job, scheduled_for: int, newest_ms: int | None) -> bool:
@@ -264,7 +242,7 @@ def previous_due(job: Job, now_ms_value: int) -> int | None:
     born = (datetime.fromtimestamp(job.created_ms / 1000, tz=timezone.utc)
             if job.created_ms is not None else None)
     if job.every == "once":
-        candidate = _once_at(job)
+        candidate = once_at(job)
         if candidate > now or (born is not None and candidate < born):
             return None
         return int(candidate.timestamp() * 1000)
@@ -273,7 +251,7 @@ def previous_due(job: Job, now_ms_value: int) -> int | None:
         day = now - timedelta(days=delta)
         if not _matches_day(job, day):
             continue
-        candidate = _at_time(job, day)
+        candidate = at_time(job, day)
         if candidate <= now:
             if born is not None and candidate < born:
                 # The most recent slot predates the job, and older ones more so: nothing is owed.
@@ -288,13 +266,13 @@ def next_after(job: Job, now_ms_value: int) -> int | None:
         return now_ms_value - now_ms_value % job.interval_ms + job.interval_ms
     now = _local(job, now_ms_value)
     if job.every == "once":
-        candidate = _once_at(job)
+        candidate = once_at(job)
         return int(candidate.timestamp() * 1000) if candidate > now else None
     for delta in range(0, 9):
         day = now + timedelta(days=delta)
         if not _matches_day(job, day):
             continue
-        candidate = _at_time(job, day)
+        candidate = at_time(job, day)
         if candidate > now:
             return int(candidate.timestamp() * 1000)
     return None

@@ -313,6 +313,7 @@ def set_job_cadence(request: Request, name: str, body: dict = Body(default={})) 
                                   "detail": f"Nothing in the schedule is called {name!r}."})
     try:
         validated = schedule_mod.Job.from_dict({**base, **fields})
+        schedule_mod.refuse_gone(validated, now_ms())
     except schedule_mod.InvalidJob as exc:
         raise HTTPException(400, {"error": "bad_cadence", "detail": str(exc)}) from None
     cadence = {"every": validated.every, "on": validated.on, "at": _hhmm(validated.at),

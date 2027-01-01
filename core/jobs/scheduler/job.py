@@ -17,13 +17,13 @@ from collections.abc import Callable
 
 from core import datadir
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from core.types import Caps
 
 __all__ = ["WEEKDAYS", "DAY_NAMES", "CADENCES", "KINDS", "HANDLER_JOB_CAPABILITY_TTL_S", "HANDLER_JOB_CAPABILITY_MARGIN_S", "InvalidJob", "Job", "schedule_path",
-           "normalise_cadence", "MIN_INTERVAL_MIN", "script_sha256"]
+           "normalise_cadence", "MIN_INTERVAL_MIN", "script_sha256", "at_time", "once_at", "refuse_gone"]
 
 
 #: A job's `tz` that means the owner's zone, read when the job is reckoned.
@@ -508,3 +508,29 @@ class Job:
         return self.attempt_s() + HANDLER_JOB_CAPABILITY_MARGIN_S
 
 
+def at_time(job: Job, day: datetime) -> datetime:
+    hour, minute = job.hour_minute
+    # `fold=0` picks the FIRST of an ambiguous wall time (fall-back), keeping "once a day" true. A
+    # nonexistent wall time (spring-forward) fires at the first instant after the gap.
+    wall = day.replace(hour=hour, minute=minute, second=0, microsecond=0, fold=0)
+    if wall.astimezone(UTC).astimezone(job.zone).replace(tzinfo=None) == wall.replace(tzinfo=None):
+        return wall
+    probe = wall.replace(fold=1).astimezone(UTC)    # before the gap closes
+    before = probe.astimezone(job.zone).utcoffset()
+    while probe.astimezone(job.zone).utcoffset() == before:
+        probe += timedelta(minutes=1)
+    return probe.astimezone(job.zone)
+
+
+def once_at(job: Job) -> datetime:
+    """The single occurrence of a one-off, in the job's zone. `from_dict` proved `on` a real date, and a
+    one-off never scans the 8-day window: its date may sit months out."""
+    year, month, day = (int(part) for part in job.on.split("-"))
+    return at_time(job, datetime(year, month, day, tzinfo=job.zone))
+
+
+def refuse_gone(job: Job, now_ms_value: int) -> None:
+    """Refuse a one-off with no run ahead of it. For a write (a task made, a schedule changed), never for the load: the
+    loader must keep reading a one-off that already fired."""
+    if job.every == "once" and once_at(job).timestamp() * 1000 <= now_ms_value:
+        raise InvalidJob(f"{job.name}: a one-off for {job.on} at {job.at} is in the past")

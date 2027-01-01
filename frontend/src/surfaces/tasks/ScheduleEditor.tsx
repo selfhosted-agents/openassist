@@ -56,6 +56,12 @@ export function nextWords(ms: number, zone: string): string {
   } catch { return new Date(ms).toLocaleString(); }
 }
 
+/** Today's date in `zone`, `YYYY-MM-DD` (the form `en-CA` writes), or this browser's where the zone is not known. */
+function todayIn(zone: string): string {
+  const day = (timeZone?: string) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone }).format(new Date());
+  try { return day(zone || undefined); } catch { return day(); }
+}
+
 /** The rows of the "How it runs" card: the schedule (with Change) and the next run. `ownerZone` is the zone Settings holds, to name `owner`. */
 export function ScheduleRows({ job, ownerZone, reread, Row }: {
   job: Job; ownerZone: string; reread: () => void;
@@ -83,7 +89,7 @@ export function ScheduleRows({ job, ownerZone, reread, Row }: {
     const next = { ...d, [key]: e.target.value };
     if (key === "every" && /^\d+$/.test(next.on)) next.on = "mon";
     if (key === "every" && next.every === "week" && !DAYS.some(([day]) => day === next.on)) next.on = "mon";
-    if (key === "every" && next.every === "once" && !ISO_DAY.test(next.on)) next.on = ISO_DAY.test(job.on ?? "") ? job.on! : new Date().toISOString().slice(0, 10);
+    if (key === "every" && next.every === "once" && !ISO_DAY.test(next.on)) next.on = ISO_DAY.test(job.on ?? "") ? job.on! : todayIn(next.tz === OWNER ? ownerZone : next.tz);
     return next;
   });
   const shownZone = !job.tz || job.tz === OWNER ? ownerZone : job.tz;
