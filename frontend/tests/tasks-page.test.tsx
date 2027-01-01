@@ -1095,6 +1095,19 @@ describe("schedule editor", () => {
       expect(puts()[0]![1]).toEqual({ method: "PUT", body: { every: "interval", on: "120", at: "07:00", tz: "owner" } });
     });
 
+    it.each([
+      ["owner", Date.UTC(2026, 10, 15, 20, 0), "2026-11-16"],                   // 05:00 in Tokyo, the owner's zone
+      ["America/Los_Angeles", Date.UTC(2026, 10, 16, 4, 0), "2026-11-15"],      // 20:00 in Los Angeles
+    ])("switched to a one-off, a task on the zone %s starts on today there, not on the UTC date", async (tz, now, today) => {
+      vi.setSystemTime(now);
+      job = { ...BASE, tz };
+      serve();
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "Change when this task runs" }));
+      fireEvent.change(screen.getByRole("combobox", { name: "How often" }), { target: { value: "once" } });
+      expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe(today);
+    });
+
     it("a one-off offers its date", async () => {
       job = { ...BASE, every: "once", on: "2026-12-01" };
       serve();

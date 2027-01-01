@@ -58,6 +58,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   even when the chat had read only your own notes.
 - Deleting a task also forgets a schedule you changed on its page, so a new task with the same name runs when you said and not
   when the deleted one did.
+- A one-off task for a time that has gone is refused, earlier today included, when it is made and when a schedule is changed, and
+  the date the schedule editor starts on is today in the task's time zone.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - The model pick is no longer drawn under Send in a window about 800 to 1200 px wide. When the message box is too narrow for the four
