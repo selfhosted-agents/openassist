@@ -75,7 +75,7 @@ def test_a_passing_twin_proves_an_agreeing_checkpoint_still_offers_the_editor(co
 
 @pytest.mark.parametrize("rule", ["PLUGIN:install", "PLUGIN:update", "PROVIDER:endpoint", "TASK:run", "MODEL:delete", "cloud-ask-needs-grant"])
 def test_a_card_that_acts_on_the_tap_offers_no_editor_whatever_pause_the_agent_wrote_under_it(conn, rule):
-    """A card that installs, grants an endpoint, starts a task or deletes a model holds no tool call."""
+    """A card that installs, grants an endpoint, starts a task, or is of a retired kind, holds no tool call."""
     approval_id = _held_on(conn, {"tool": "Bash", "span_id": "toolu_edit", "arguments": ARGS}, row_span="toolu_edit")
     conn.execute("UPDATE approvals SET rule = ? WHERE id = ?", (rule, approval_id))
     conn.commit()

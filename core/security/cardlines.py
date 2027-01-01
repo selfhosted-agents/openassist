@@ -191,8 +191,6 @@ _TABLE: dict[str, Lines | Callable[[Facts], Lines]] = {
     "TASK:run": Lines("Start one run of this task", "A task needs your yes to start", "It runs now, with the task's own tools",
                       "Allow if you meant to run it"),
     "PROVIDER:endpoint": _endpoint,
-    "MODEL:delete": Lines("Delete a downloaded model", "Deleting a model can't be undone", "You'd need to download it again",
-                          "Fine if you don't need it"),
     "cloud-ask-needs-grant": Lines("Send this chat to a cloud model", "This chat's model runs outside this machine", "Your words and notes leave this machine",
                                    "Allow if you chose this model"),
     "sensitive-note-leaving-the-box": Lines("Send a private note to a cloud model", "A note marked private would leave this machine",

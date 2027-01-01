@@ -27,7 +27,6 @@ describe("what a card is titled", () => {
     expect(askTitle(row({ kind: "task_create", tool: "task" }))).toBe("Turn on a task");
     expect(askTitle(row({ kind: "task_run", tool: "task", run_title: "Nightly check" }))).toBe("Start Nightly check");
     expect(askTitle(row({ kind: "endpoint", tool: "endpoint" }))).toBe("Add a model endpoint");
-    expect(askTitle(row({ kind: "model_delete", tool: "model" }))).toBe("Remove a model");
   });
 
   it("is the server's sentence first, and a tool call by its bare tool name", () => {

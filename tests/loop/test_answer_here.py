@@ -48,7 +48,6 @@ def _card(conn, rule: str, *, trace: str = "tr-1", span: str = "route:cloud-ask"
     # The historical spelling, with an internal number in front of the name.
     ("R13:cloud-ask-needs-grant", True),
     ("irreversible-needs-approval", False),
-    ("MODEL:delete", False),
     ("PROVIDER:endpoint", False),
     ("", False),
 ])
