@@ -9,15 +9,17 @@ from __future__ import annotations
 
 import re
 
-__all__ = ["TIDY_TOLD", "HEAD_TOLD", "BLOCK_EDIT", "UNASKED", "tidy_asked", "head_named", "told", "block_edit", "keep_asked", "FORGET_WORDS_MAX"]
+__all__ = ["TIDY_TOLD", "HEAD_TOLD", "BLOCK_EDIT", "UNASKED", "tidy_asked", "head_named", "told", "block_edit", "keep_asked", "keep_offered", "said_yes", "FORGET_WORDS_MAX"]
 
 #: The most words a "forget …" can name: each is looked for in every claim. A longer one is a pasted text, and strikes nothing rather than what part of it says.
 FORGET_WORDS_MAX = 50
 
+#: After "memory": the hardware and the software that are not the assistant's.
+_NOT_A_PART = r"(?!\s*(?:card|stick|chip|module|leak|usage|use|footprint|limit)s?\b)"
 #: "tidy up my memory", "clean up memory", "dedupe my memories", "consolidate the memory"; never a memory card or a memory leak.
 _TIDY = re.compile(
     r"\b(?:(?:tidy|clean|sort)(?:\s+up)?|declutter|de-?dup(?:e|licate)|consolidate)\s+(?:up\s+)?(?:my\s+|the\s+|your\s+)?"
-    r"memor(?:y|ies)\b(?!\s*(?:card|stick|chip|module|leak|usage|use|footprint)s?\b)", re.IGNORECASE)
+    r"memor(?:y|ies)\b" + _NOT_A_PART, re.IGNORECASE)
 #: A verb of keeping, then `MEMORY.md` as where it goes, in one sentence: "save one fact from it to my MEMORY.md".
 _HEAD = re.compile(
     r"\b(?:save|add|put|write|store|keep|remember|note|record|pin|file|copy|move)\b[^.!?\n]*?"
@@ -29,6 +31,9 @@ TIDY_TOLD = ("(The owner asked to tidy memory. That is their tap, not an edit in
 HEAD_TOLD = ("(MEMORY.md is the owner's own file: do not call memory_edit_head for it in this turn. Keep the fact with "
              "memory_write, which puts it in today's note, and say plainly that MEMORY.md is theirs to edit on the Memory page, "
              "and that Add to MEMORY.md under this answer copies the line there when they tap it.)")
+#: "update your memory", "correct my memory: ...", "update memory, ...": the memory itself is what changes, never a document.
+_CHANGE = (r"\b(?:update|correct|change|fix|amend)\s+(?:(?:my|your)\s+memor(?:y|ies)\b" + _NOT_A_PART
+           + r"|memor(?:y|ies)\b(?=\s*(?:[:,.;!?\u2014-]|$)))")
 #: Words asking for something to be kept, anywhere in the message. High recall: a miss refuses a wanted
 #: save. A verb needs an object, so a log line's "saved" is no ask.
 _KEEP = re.compile(
@@ -36,7 +41,18 @@ _KEEP = re.compile(
     r"|\b(?:save|store|keep|note|record|write|jot|log|add|put|pin|file|track)\s+(?:it|this|that|these|those|them|down|one|my|our|his|her|their"
     r"|the\s+fact|a\s+note|in\s+mind)\b"
     r"|\b(?:(?:to|into)\s+(?:my\s+|your\s+|the\s+)?|in\s+(?:my|your)\s+)(?:memory|memories|notes)\b|\bmemory\.md\b"
-    r"|\bmake\s+a\s+note\b|\btake\s+note\b|\bfor\s+(?:future\s+)?reference\b|\bfrom\s+now\s+on\b", re.IGNORECASE)
+    r"|" + _CHANGE + r"|\bmake\s+a\s+note\b|\btake\s+note\b|\bfor\s+(?:future\s+)?reference\b|\bfrom\s+now\s+on\b", re.IGNORECASE)
+
+#: The assistant's offer to keep something in memory, with no other question after it: "Would you like me to update my memory with that?"
+_OFFER = re.compile(
+    r"\b(?:(?:want|like)\s+me\s+to|(?:shall|should|may|can|could)\s+i|i\s+(?:can|could))\b[^.!?]*?"
+    r"(?:\bremember\b|\b(?:to|in|into)\s+(?:my\s+|your\s+)?memor(?:y|ies)\b|" + _CHANGE + r")[^?]*\??[^?]*$", re.IGNORECASE)
+_QUOTED = re.compile(r"[\"\u201c\u201d`][^\"\u201c\u201d`]*[\"\u201c\u201d`]|(?<!\w)['\u2018][^'\u2019]*['\u2019](?!\w)")
+#: An offer stands at the end of an answer: this much of its last line is read.
+_OFFER_CHARS = 400
+_YES_WORD = (r"(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|go\s+ahead|do\s+(?:it|that|so)|save\s+(?:it|that)|update\s+it|absolutely|definitely"
+             r"|of\s+course|sounds\s+good|thanks|thank\s+you)")
+_YES = re.compile(rf"\s*{_YES_WORD}(?:[\s,.!]+{_YES_WORD})*[\s.!]*", re.IGNORECASE)
 
 UNASKED = ("memory_write keeps what the owner asks to keep, and nothing they said in this turn asks that. Nothing was written. "
            "A fact they told in passing is filed from the chat overnight, so answer without saying anything was saved.")
@@ -69,3 +85,14 @@ def block_edit(old_text: object, new_text: object, *, head: bool = True) -> bool
 def keep_asked(text: str) -> bool:
     """Do these words of the owner's ask for anything to be kept in memory?"""
     return bool(_KEEP.search(text or ""))
+
+
+def said_yes(text: str) -> bool:
+    """Are these words of the owner's a yes and nothing more?"""
+    return bool(_YES.fullmatch(text or ""))
+
+
+def keep_offered(answer: str) -> bool:
+    """Does this answer of the assistant's end by offering, in its own words, to keep something in memory? A quoted line is not its words."""
+    last = (answer or "").rstrip().rsplit("\n", 1)[-1]
+    return not last.lstrip().startswith(">") and bool(_OFFER.search(_QUOTED.sub("", last[-_OFFER_CHARS:])))
