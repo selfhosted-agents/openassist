@@ -27,7 +27,7 @@ from core.tools import overlay as overlay_mod
 from core.clients import hostd as hostd_client
 
 __all__ = ["Job", "InvalidJob", "load_jobs", "refuse_broken_knobs", "running_jobs", "connected_slugs",
-           "connections", "schedule_path", "next_after", "previous_due", "occurrences_due", "ran_already", "born_at"]
+           "connections", "schedule_path", "next_after", "next_run", "previous_due", "occurrences_due", "ran_already", "born_at"]
 
 def _refuse_unknown_handlers(jobs: list[Job]) -> None:
     """A handler this build does not have is refused at LOAD, never at fire time.
@@ -60,7 +60,10 @@ def load_jobs(path: Path | str | None = None) -> list[Job]:
 
     # The ./data overlay, applied per job by name. `jobs` is `{"<name>": <bool>}`: a bare boolean, so the
     # shape forbids a second key. `cadence` (`{"<name>": {"every","on","at","tz"}}`) is a sibling bucket so
-    # the toggle and the cadence editor stay independent. The rest of a job is a rail reviewed in a diff.
+    # the toggle and the cadence editor stay independent. `edited` (`{"<name>": <epoch ms>}`) is when the cadence was
+    # last changed, apart from it because a cadence put back to the default is removed. The rest of a job is a rail
+    # reviewed in a diff.
+    edited: dict = {}
     if path is None:
 
         # The owner's own tasks join BEFORE the overlay: they arrive switched off and the overlay is the one
@@ -77,6 +80,9 @@ def load_jobs(path: Path | str | None = None) -> list[Job]:
                 for entry in entries
             ]
 
+        stamps = overlay.get("edited")
+        edited = stamps if isinstance(stamps, dict) else {}
+
         cadence = overlay.get("cadence") or {}
         if isinstance(cadence, dict) and cadence:
             for named, value in cadence.items():
@@ -91,6 +97,7 @@ def load_jobs(path: Path | str | None = None) -> list[Job]:
             ]
 
     jobs = [Job.from_dict(entry) for entry in entries]
+    jobs = [replace(job, edited_ms=edited[job.name]) if type(edited.get(job.name)) is int else job for job in jobs]
 
     _refuse_unknown_handlers(jobs)
     _refuse_unknown_box_kinds(jobs)
@@ -224,13 +231,21 @@ def _once_at(job: Job) -> datetime:
     return _at_time(job, datetime(year, month, day, tzinfo=job.zone))
 
 
+def _since_ms(job: Job) -> int | None:
+    """When the schedule the job has now began: made, or last changed by the owner. Nothing is owed for a slot before it."""
+    return max((ms for ms in (job.created_ms, job.edited_ms) if ms is not None), default=None)
+
+
 def ran_already(job: Job, scheduled_for: int, newest_ms: int | None) -> bool:
     """Has the clock already taken this occurrence's slot, though at another instant?
 
     A job's zone can move (`tz: "owner"` follows Settings), and a slot in the new zone is a new instant. The
     rule: one clock run per day on the job's calendar as it stands now, and never a slot before the newest
-    one taken. A one-off is exempt. A zone change delays nothing beyond the day it happens on."""
+    one taken. A one-off is exempt. A zone change delays nothing beyond the day it happens on. An owner's edit is not a
+    zone that moved: a slot taken before it was the old schedule's, and takes nothing from the new one's day."""
     if job.every in ("once", "interval") or newest_ms is None or scheduled_for == newest_ms:
+        return False
+    if newest_ms < (_since_ms(job) or 0):
         return False
     if scheduled_for < newest_ms:
         return True
@@ -254,15 +269,15 @@ def born_at(jobs: list[Job], first_boot_ms: int | None, *, not_after: int) -> li
 def previous_due(job: Job, now_ms_value: int) -> int | None:
     """The most recent occurrence at or before `now`, as epoch ms.
 
-    One occurrence, not a list, and never one from before the job existed.
+    One occurrence, not a list, and never one from before the job existed or its schedule was last changed.
     """
+    since = _since_ms(job)
     if job.every == "interval":
         # A fixed grid from the epoch: a slot is never measured from when the last run ended, so nothing drifts.
         slot = now_ms_value - now_ms_value % job.interval_ms
-        return None if job.created_ms is not None and slot < job.created_ms else slot
+        return None if since is not None and slot < since else slot
     now = _local(job, now_ms_value)
-    born = (datetime.fromtimestamp(job.created_ms / 1000, tz=timezone.utc)
-            if job.created_ms is not None else None)
+    born = datetime.fromtimestamp(since / 1000, tz=timezone.utc) if since is not None else None
     if job.every == "once":
         candidate = _once_at(job)
         if candidate > now or (born is not None and candidate < born):
@@ -298,6 +313,15 @@ def next_after(job: Job, now_ms_value: int) -> int | None:
         if candidate > now:
             return int(candidate.timestamp() * 1000)
     return None
+
+
+def next_run(job: Job, now_ms_value: int, newest_ms: int | None) -> int | None:
+    """The next occurrence the clock will run: `next_after`, past any slot `ran_already` says is taken. `newest_ms` is
+    the newest the clock took (`jobledger.Claims.newest`)."""
+    at = next_after(job, now_ms_value)
+    while at is not None and ran_already(job, at, newest_ms):
+        at = next_after(job, at)
+    return at
 
 
 @dataclass(frozen=True)

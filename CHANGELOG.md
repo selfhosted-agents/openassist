@@ -49,6 +49,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   and the setup test line says whether the tool test passed before "Chat is ready."
 
 ### Fixed
+- A daily task that ran this morning and is moved to a later time today now runs at that time, as its page said. One moved to a
+  time that has gone waits for its next day, and after your time zone changes the page no longer lists a run the clock will skip.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC
