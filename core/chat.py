@@ -46,7 +46,6 @@ from core.sessions import store as sessions_mod
 from core.agent.subagents import followup as followup_mod
 from core.types import MEMORY_NS, new_id, now_ms
 from core.memory import ports as memory_types
-from core.memory.door import NO_MATCH_ROW
 from core.memory.factory import service as memory_service
 
 if TYPE_CHECKING:                                          # pragma: no cover - typing only
@@ -410,7 +409,7 @@ def _forget(memory: memory_types.MemoryService, what: str, *, trace_id: str, ses
         return came_to("unread", f"The system could not read memory ({type(exc).__name__}), so nothing was forgotten. Say so.")
     if not found:
         return came_to(*already) if before else came_to(
-            NO_MATCH_ROW, f"Before this turn the system looked for a claim about {what!r} to supersede and found none. Say that nothing was forgotten.")
+            "no-match", f"Before this turn the system looked for a claim about {what!r} to supersede and found none. Say that nothing was forgotten.")
     struck, refused = 0, Counter()
     for c in found:
         try:

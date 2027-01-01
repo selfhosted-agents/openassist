@@ -900,11 +900,9 @@ export type MemoryChange = {
   decisions: MemoryDecision[];
   /** Who made it: the nightly upkeep, the owner (the page, "remember" in chat, or a tidy-up they ran by hand), the extraction made after a chat went quiet (`idle`), the assistant in a turn, or the system. */
   by: "curator" | "idle" | "you" | "assistant" | "system";
-  /** The claims the retained diffs took out and put in, in words. */
-  removed: string[];
+  /** The claims the retained diffs took out and put in, in words; `forgot` is those of `removed` the owner's own "forget …" in a chat struck, absent on a run's row. */
+  removed: string[]; forgot?: string[];
   added: string[];
-  /** Those of `removed` the owner's own "forget …" in a chat struck, by the strike's recorded reason. Absent on a run's row. */
-  forgot?: string[];
   /** One tap undoes the row (`POST /memory/changes/{run}/revert`), or already has. */
   revertible: boolean;
   reverted: boolean;

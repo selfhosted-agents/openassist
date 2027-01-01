@@ -62,8 +62,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   retry finds it already forgotten, and when a matching line still stands. The model is told how many lines were struck, never what they said.
 - "Forget …" strikes the line you named. "Forget that my sister is allergic to cats" also struck "allergic to peanuts", and "Forget about
   penicillin" found nothing, because a full stop counted as part of a word. It now finds lines in any script,
-  and there only those with every word you named. A forget can name at most 50 words; a longer one strikes nothing and says so.
-  penicillin" found nothing, because a full stop counted as part of a word. It now finds lines in any script, too.
+  and outside the Latin one only those with every word you named. A forget can name at most 50 words; a longer one strikes nothing and says so.
 - "What's my sister's birthday, remember that" is a question even without its question mark, so it is not saved to memory. Nor is
   a "remember that" inside a pasted "> " line.
 - The quiet line under an answer that claims a write or a web search no tool did also reads a curly apostrophe ("I’ve created

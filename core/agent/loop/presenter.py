@@ -13,7 +13,6 @@ from core.inference.router import route_words
 from core.tools.catalog import DID
 from core.types import plugin_title
 from core.util import stayed
-from core.util.plural import plural
 
 __all__ = ["Presented", "Chapter", "compose_run", "did_lines", "did_by_trace"]
 
@@ -134,8 +133,8 @@ def _forget_lines(outcome: str) -> list[str]:
     if word != "struck":
         return [_FORGOT[word]] if word in _FORGOT else []
     _struck, _, standing, _, unread = rest.split()
-    return [f"{plural(n, 'matching line')} could not be struck {end}" for n, end in (
-        (int(standing), "and still stands." if standing == "1" else "and still stand."), (int(unread), "or read again.")) if n]
+    return [f"{n} matching line{'' if n == '1' else 's'} could not be struck {end}" for n, end in (
+        (standing, "and still stands." if standing == "1" else "and still stand."), (unread, "or read again.")) if n != "0"]
 
 
 def _forgets(conn, traces: list[str]) -> dict[str, str]:
