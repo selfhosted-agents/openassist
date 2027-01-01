@@ -164,9 +164,9 @@ export function liveRun(history: Occurrence[] | undefined, name: string): Occurr
 /** The most the route takes for one run's budget, in dollars. */
 export const MAX_BUDGET = 100;
 
-/** What one run cost, as History and the run's page say it: a script task calls no model, so its run is local and free. */
+/** What one run cost, as History and the run's page say it: a script task and a reminder call no model, so their runs are local and free. */
 export const runCost = (job: Pick<Job, "kind"> | undefined, run: Occurrence): string | null =>
-  job?.kind === "script" ? "local · $0.00" : cost(run.cost_usd, run.price ?? "priced");
+  job?.kind === "script" || job?.kind === "reminder" ? "local · $0.00" : cost(run.cost_usd, run.price ?? "priced");
 
 /** "$0.50", "$2.00", "$0.005": cents where they say it, more places only where the figure needs them. */
 export const dollars = (usd: number): string => `$${Math.abs(usd * 100 - Math.round(usd * 100)) < 1e-9 ? usd.toFixed(2) : String(usd)}`;
@@ -219,7 +219,7 @@ export const TASK = {
   rule: ["Changes wait for your OK in the morning.", "A task can't create another task."], history: "History", allRuns: "All runs", deleteTask: "Delete task", off: "Off",
   schedule: "Schedule", delivers: "Shows up in", model: "Model", modelHint: "Chosen here. A task can't switch its own model.",
   modelCloud: "A cloud model lets this task use models that bill you, up to its budget.", modelLocal: "Runs on your network, so what it reads stays home.",
-  modelTitle: "The model this task runs on", cloud: "Cloud models", asks: "Before each run", instructions: "What it does", script: "Script",
+  modelTitle: "The model this task runs on", cloud: "Cloud models", asks: "Before each run", instructions: "What it does", script: "Script", shows: "What it shows",
   cloudOn: "May use models that bill you", cloudOff: "Local only", asksOn: "Asks you first", asksOff: "Runs on its own",
   budget: "Budget per run", budgetLabel: "Budget per run in dollars", save: "Save", cancel: "Cancel", done: "Done", change: "Change", changeBudget: "Change the budget per run",
   budgetOn: "The most one run may spend on models that bill you. 0 keeps it on this machine.",
@@ -233,12 +233,15 @@ export const TASK = {
 } as const;
 
 export const NEW = {
-  title: "New task", sub: "Say what and when. Check what it understood, then save: it is saved switched off, and runs only once you turn it on.", label: "What and when",
+  title: "New task", sub: "Say what and when. Check what it understood, then save. A task is saved switched off, and runs only once you turn it on; a reminder starts on.", label: "What and when",
   placeholder: "every Friday at 17:00, list my open tasks and draft a short note to the team",
   understood: "Understood as", schedule: "Schedule", does: "Does", delivers: "Shows up in", space: "Space", noSpace: "No space", starts: "Starts",
   budget: "Budget", preAllowed: "Pre-allowed", none: "None",
   budgetWords: (usd: number): string => (usd > 0 ? `$${usd.toFixed(2)} per run` : "Stays on this machine"),
   startsOff: "Off, until you approve its card", reading: "Reading it…", cancel: "Cancel", save: "Save task",
   saved: (name: string): string => `${name} is saved, and off. One card is waiting for your tap to turn it on.`, notSaved: "That was not saved",
+  kind: "Kind", shows: "Shows", reminds: "A reminder. Today shows these words; no model runs, and it costs nothing.", startsOn: "On, as soon as you save it",
+  asTask: "Make it an AI task instead", asReminder: "Make it a reminder instead", saveReminder: "Save reminder",
+  savedReminder: (name: string): string => `${name} is saved, and on. Its words show in Today at that time.`,
   made: (day: string): string => `New task · ${day}`,
 } as const;
