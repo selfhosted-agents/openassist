@@ -16,11 +16,13 @@ a route a UI calls), read "The contract" in `docs/specs/6-interface.md`.
 3. **Run `make check`** once at the tip, on a clean tree; use `make test FOCUS=<paths>` while working. CI adds the full
    journey when compose, a Dockerfile, `deploy/journey.py`, the wire or a lockfile moved; `make journey` runs it locally.
 4. **Open a PR** against `master` with `Closes #<issue>` (`Part of #<issue>` if part stays undone), the commands you
-   ran with the tail of their output, and what you did not run. Name the tool that wrote it.
+   ran with the tail of their output, and what you did not run. Name the tool that wrote it. **One issue per PR;** a
+   security-path change (`.github/CODEOWNERS`) never rides in a batch.
 5. **CI is the gate.** The `check` job (`check-fork` for a fork) must pass.
-6. **Answer every review comment** with one line (`Fixed in <sha>`, or why declined) and resolve the thread. The
+6. **Answer every review comment**, bots' included, with one line (`Fixed in <sha>`, or why declined) and resolve the thread. The
    rubric is [`docs/maintainers/REVIEW.md`](docs/maintainers/REVIEW.md).
-7. **The maintainer merges**, squashed. A finding outside your change becomes a new issue.
+7. **A maintainer merges**, squashed; a security-path PR first gets a second pass posted as a PR review. Fix a gap in
+   a shared rule in its home, never beside it; anything else you find becomes an issue.
 
 If it cannot go green, open a draft PR with the failing output and ask for no review.
 
@@ -30,7 +32,7 @@ If it cannot go green, open a draft PR with the failing output and ask for no re
 - **Commits keep the existing register.** `[chore] <a sentence about the product>` (`[fix]`, `[feat]`, `[docs]`), a
   body of at most a short paragraph. **The subject carries no ticket id:** the PR description carries `Closes #N`. Co-author
   and sign-off lines name their author as the author chooses; agents end with `Co-Authored-By: <model>` at the provider's noreply mailbox.
-- **Only the maintainer pushes to `master` or cuts tags; nobody force-pushes a branch under review.** Behind master:
+- **Only merged PRs reach `master`; only the org owner cuts tags; nobody force-pushes a branch under review.** Behind master:
   `git merge origin/master`, never a rebase; review fixes are new commits. A bad conflict or a wrong premise is said
   on the issue, not forced through. An open `ci-nightly` issue means master is red: fix it first.
 

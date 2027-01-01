@@ -11,7 +11,7 @@ Report privately, never in a public issue: open
 makes a private advisory only the maintainers can read. If you cannot use it, open an issue that says only that you have
 a security report, and a maintainer will arrange a private channel.
 
-- **Expect a reply within 7 days**, best effort: one maintainer, in their own time. Please allow a reasonable window
+- **Expect a reply within 7 days**, best effort: two maintainers, in their own time. Please allow a reasonable window
   for a fix before you disclose.
 - **Include:** the file and function with the flaw, the version (`cat ~/openassist/VERSION`, or the commit), what you
   ran and what the machine did, and which boundary you believe it crosses.

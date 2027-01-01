@@ -39,8 +39,7 @@ resolved before the merge.
 
 The `master` ruleset requires a PR, the `check` (or `check-fork`), `gitleaks` and `pr-text` checks, a clean CodeQL
 result and every thread resolved, and has Copilot review each PR once when it opens (its threads count like anyone's).
-It asks for no approving review while there is one maintainer, since an author can't approve their own PR; that comes
-back when a second maintainer joins; history stays linear and nothing force-pushes or
+It asks for no approving review (the maintainers' choice: either may merge their own PR once the gates pass); history stays linear and nothing force-pushes or
 deletes `master`. No workflow merges from a label and none pushes to `master` with the workflow token.
 
 **A maintainer lands a PR with `make merge PR=<n>`:** it runs from a clean `master`, sweeps the PR at its head commit
@@ -51,8 +50,7 @@ commit, no change a person still requests, and every thread resolved with an ans
 requests one and stops; a head pushed after the review lands only with `WITHOUT_COPILOT='<what changed since>'`, posted
 on the PR with the commit Copilot did review. Then GitHub squashes it (`gh pr merge --squash`, bound to that head):
 one commit per PR on `master`, the PR shown as merged, the PR's author as author and every `Co-authored-by` in its
-commits kept. While there is one maintainer the ruleset asks for no approval (an author can't approve their
-own PR), so GitHub's own gate (checks, threads, CodeQL) applies to a branch PR's merge. A fork's PR fails `pr-text` by
+commits kept. The ruleset asks for no approval, so GitHub's own gate (checks, threads, CodeQL) applies to a branch PR's merge. A fork's PR fails `pr-text` by
 design (no secret, so no private list); there `make merge` applies the list itself and passes `--admin`.
 
 - **A fork's PR** runs its workflows only after a maintainer approves the run; its code runs with a read-only token
