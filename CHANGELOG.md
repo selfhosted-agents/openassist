@@ -55,10 +55,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 
 ### Fixed
 - "Forget …" in chat shows what it did. Under the answer, "Forgot: “I prefer short answers.” · Undo" quotes the struck lines from
-  the record, and "Nothing matched; nothing was forgotten." says when there were none. The model is
-  told how many lines were struck, never what they said.
+  the record, under a stopped, failed or waiting turn too. The line of what the turn did says when nothing matched, when a
+  retry finds it already forgotten, and when a matching line still stands. The model is told how many lines were struck, never what they said.
 - "Forget …" strikes the line you named. "Forget that my sister is allergic to cats" also struck "allergic to peanuts", and "Forget about
-  penicillin" found nothing, because a full stop counted as part of a word. It now finds lines in any script, too.
+  penicillin" found nothing, because a full stop counted as part of a word. It now finds lines in any script,
+  and there only those with every word you named. A forget can name at most 50 words; a longer one strikes nothing and says so.
 - The line under a chat's Private chip names what the chat read, such as "your notes or mail". It said "something from outside"
   even when the chat had read only your own notes.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not

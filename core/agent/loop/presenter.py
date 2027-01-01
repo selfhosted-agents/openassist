@@ -13,6 +13,7 @@ from core.inference.router import route_words
 from core.tools.catalog import DID
 from core.types import plugin_title
 from core.util import stayed
+from core.util.plural import plural
 
 __all__ = ["Presented", "Chapter", "compose_run", "did_lines", "did_by_trace"]
 
@@ -20,8 +21,9 @@ __all__ = ["Presented", "Chapter", "compose_run", "did_lines", "did_by_trace"]
 _NO_MATCH_ROW = "no-match"
 #: The tool of the row an owner's "forget …" leaves (`core.memory.door.FORGET_TOOL`, held together by the same test).
 _FORGET_TOOL = "forget"
-#: What the receipt says of it; the chat draws this line as its own chip (`frontend/src/surfaces/chat/MemorySaved.tsx`, `FORGOT_NOTHING`).
-FORGOT_NOTHING = "Nothing matched; nothing was forgotten."
+#: What the receipt says of one that struck nothing, by the outcome in its row.
+_FORGOT = {_NO_MATCH_ROW: "Nothing matched; nothing was forgotten.", "already": "Already forgotten before this message; nothing more was struck.",
+           "unread": "Memory could not be read, so nothing was forgotten."}
 #: A run that ended without an answer: it says "sent ..." only when a call that left is on record (`stayed.LEFT`). A turn the vault refused before the
 #: request was built, or whose connection never opened, sent nothing, whatever its context held.
 _NO_ANSWER = ("error", "refused", "failed")
@@ -118,17 +120,29 @@ def did_by_trace(conn, traces: list[str]) -> dict[str, list[str]]:
             lines[searched] += ", nothing matched"
         else:
             lines.insert(1 if lines and lines[0].startswith("sent ") else 0, f"{DID['memory_search']}, nothing matched")
-    for trace, matched in _forgets(conn, traces).items():
-        if not matched:
-            out.setdefault(trace, []).append(FORGOT_NOTHING)
+    for trace, outcome in _forgets(conn, traces).items():
+        if said := _forget_lines(outcome):
+            out.setdefault(trace, []).extend(said)
     return out
 
 
-def _forgets(conn, traces: list[str]) -> dict[str, bool]:
-    """The runs whose owner asked to forget something, and whether any claim matched, from the memory log."""
+def _forget_lines(outcome: str) -> list[str]:
+    """What the owner is told of a "forget …" besides the lines it struck, which the chat quotes with their Undo."""
+    word, _, rest = outcome.partition(" ")
+    if word == "too-long":
+        return [f"Nothing was forgotten: a forget can name at most {rest} words."]
+    if word != "struck":
+        return [_FORGOT[word]] if word in _FORGOT else []
+    _struck, _, standing, _, unread = rest.split()
+    return [f"{plural(n, 'matching line')} could not be struck {end}" for n, end in (
+        (int(standing), "and still stands." if standing == "1" else "and still stand."), (int(unread), "or read again.")) if n]
+
+
+def _forgets(conn, traces: list[str]) -> dict[str, str]:
+    """What each run's own "forget …" came to, from the memory log, for the runs whose owner asked for one."""
     marks = ",".join("?" * len(traces))
     try:
-        return {run: namespace != _NO_MATCH_ROW for run, namespace in conn.execute(
+        return {run: namespace for run, namespace in conn.execute(
             f"SELECT run, namespace FROM memory_access WHERE run IN ({marks}) AND tool = ?", (*traces, _FORGET_TOOL))}
     except sqlite3.Error:
         return {}

@@ -19,7 +19,7 @@ import { NoToolRan } from "../src/surfaces/chat/NoToolRan";
 import { Thread } from "../src/surfaces/chat/Thread";
 
 import type { MemoryChange } from "../src/contract/wire";
-import type { Message } from "../src/kernel/lib/turntypes";
+import type { Message, Turn } from "../src/kernel/lib/turntypes";
 
 class Watcher {
   observe() {}
@@ -161,7 +161,7 @@ describe("Saved to memory", () => {
 });
 
 describe("Forgot", () => {
-  const forgot = (extra: Partial<MemoryChange> = {}) => change({ added: [], removed: ["I prefer short answers."], by: "you", ...extra });
+  const forgot = (extra: Partial<MemoryChange> = {}) => change({ added: [], removed: ["I prefer short answers."], forgot: ["I prefer short answers."], by: "you", ...extra });
   const NOTHING = "Nothing matched; nothing was forgotten.";
 
   it("says what a forget took out, and one tap puts it back", async () => {
@@ -198,35 +198,33 @@ describe("Forgot", () => {
     expect((await screen.findByTestId("memory-undone")).textContent).toBe("Forgot one thing and saved another, then both were taken back.");
   });
 
-  it("still says what the turn saved when its forget matched nothing", async () => {
-    serve([change({})]);
-    render(<MemoryRouter><MemorySavedProvider settled={1}><MemorySaved traceId="t-1" did={[NOTHING]} /></MemorySavedProvider></MemoryRouter>);
-    expect((await screen.findByTestId("memory-saved")).textContent).toBe("Saved to memory: “Prefers 2026 files” · Undo");
-    expect(screen.getByTestId("memory-forgot-nothing").textContent).toBe(NOTHING);
-  });
-
-  it("is drawn only for the owner's own forget, not for a claim another writer replaced", async () => {
-    serve([forgot({ by: "assistant" })]);
+  it("reads an edit of memory the owner approved as saved, not forgotten, though the row is theirs", async () => {
+    serve([change({ by: "you", removed: ["The NAS is called wrenlow"], added: ["The NAS is called robin"], forgot: [] })]);
     draw("t-1");
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect((await screen.findByTestId("memory-saved")).textContent).toBe("Saved to memory: “The NAS is called robin” · Undo");
     expect(screen.queryByTestId("memory-forgot")).toBeNull();
   });
 
-  it("says when nothing matched, from the run's own record, once and not again in the footer", async () => {
-    serve([]);
-    const messages = [
-      { id: 1, seq: 1, role: "user", content: "Forget the weather", created_ms: 1 },
-      { id: 2, seq: 2, role: "assistant", content: "Done.", status: "ok", trace_id: "t-1", created_ms: 2, did: ["sent MEMORY.md", NOTHING] },
-    ] as Message[];
-    render(
-      <MemoryRouter>
-        <MemorySavedProvider settled={0}>
-          <Thread messages={messages} turns={[]} busy={false} onRetry={() => {}} onPinnedChange={() => {}} pinned onSend={() => {}} />
-        </MemorySavedProvider>
-      </MemoryRouter>);
+  const thread = (messages: Partial<Message>[], turns: Partial<Turn>[] = []) => render(
+    <MemoryRouter>
+      <MemorySavedProvider settled={0}>
+        <Thread messages={messages as Message[]} turns={turns as Turn[]} busy={false} onRetry={() => {}} onPinnedChange={() => {}} pinned onSend={() => {}} />
+      </MemorySavedProvider>
+    </MemoryRouter>);
+  const asked = { id: 1, seq: 1, role: "user", content: "Forget the boat", created_ms: 1 } as const;
 
-    expect((await screen.findByTestId("memory-forgot-nothing")).textContent).toBe(NOTHING);
-    expect(screen.getByTestId("did").textContent).toBe("sent MEMORY.md");
+  it.each(["ok", "cancelled", "error", "needs_approval"])("is drawn on a reload under a turn that ended %s: the strike came before the run", async (status) => {
+    serve([forgot()]);
+    thread([asked, { id: 2, seq: 2, role: "assistant", content: "Words.", status, trace_id: "t-1", created_ms: 2, did: [NOTHING] }]);
+    expect((await screen.findByTestId("memory-forgot")).textContent).toBe("Forgot: “I prefer short answers.” · Undo");
+    expect(screen.getByTestId("did").textContent).toBe(NOTHING);
+  });
+
+  it.each(["done", "stopped", "failed", "paused"] as const)("is drawn under a live turn that is %s, with what the run's record says", async (state) => {
+    serve([forgot()]);
+    thread([], [{ key: 1, prompt: "Forget the boat", output: "Words.", state, trace: [], steps: [], approvals: [], spent: 0, traceId: "t-1", did: [NOTHING] }]);
+    expect((await screen.findByTestId("memory-forgot")).textContent).toBe("Forgot: “I prefer short answers.” · Undo");
+    expect(screen.getByTestId("did").textContent).toBe(NOTHING);
   });
 
   it("keeps the line that says nothing was changed away from a reply that forgot something", async () => {

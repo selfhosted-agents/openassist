@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from contextlib import closing
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable
@@ -46,6 +46,7 @@ from core.sessions import store as sessions_mod
 from core.agent.subagents import followup as followup_mod
 from core.types import MEMORY_NS, new_id, now_ms
 from core.memory import ports as memory_types
+from core.memory.door import NO_MATCH_ROW
 from core.memory.factory import service as memory_service
 
 if TYPE_CHECKING:                                          # pragma: no cover - typing only
@@ -385,31 +386,53 @@ def _remember_or_forget(conn: sqlite3.Connection, text: str, *, trace_id: str, s
     what = memory.forget_in(text)
     if not what:
         return ""
+    return _forget(memory, what, trace_id=trace_id, session_id=session_id)
+
+
+def _forget(memory: memory_types.MemoryService, what: str, *, trace_id: str, session_id: str) -> str:
+    """Strike the claims `what` is about, record what came of it, and say it for the turn's prompt. The owner reads the same from the record, whatever the model writes.
+
+    COUNTS AND NEVER A LINE'S TEXT, NOR AN ERROR'S OWN WORDS (they quote the line or name its file): this rides in `RunRequest.framing`, which is not told to the
+    sentinel as a found note is (`/turns/recalled`), and a line may be sealed from this chat."""
+    def came_to(outcome: str, said: str) -> str:
+        memory.record_forget(trace_id, outcome, what=what, session_id=session_id)
+        return f"({said})"
+
+    already = ("already", f"What that names was already forgotten before this message, so the system struck nothing more. {SAY_ONCE}")
     try:
-        found = memory.find_claims(what)
+        # A RETRY STRIKES ONLY A LINE THAT HOLDS EVERY WORD: the best match is gone by then, and the next best is a line the owner never named.
+        before = memory.forgotten_before(what, session_id=session_id)
+        found = memory.find_claims(what, every=before)
+    except memory_types.InvalidInput:
+        most = memory_types.FORGET_WORDS_MAX
+        return came_to(f"too-long {most}", f"The owner asked to forget something in more than {most} words, the most a forget can name, so nothing was forgotten. Say so.")
     except Exception as exc:                                              # noqa: BLE001
-        return f"(The system could not forget that: {type(exc).__name__}: {exc}. Say so.)"
-    memory.record_forget(trace_id, matched=bool(found))
+        return came_to("unread", f"The system could not read memory ({type(exc).__name__}), so nothing was forgotten. Say so.")
     if not found:
-        return (f"(Before this turn the system looked for a claim about {what!r} to supersede "
-                f"and found none. Say that nothing was forgotten.)")
-    struck, refused = 0, []
+        return came_to(*already) if before else came_to(
+            NO_MATCH_ROW, f"Before this turn the system looked for a claim about {what!r} to supersede and found none. Say that nothing was forgotten.")
+    struck, refused = 0, Counter()
     for c in found:
         try:
-            done = memory.supersede(c.path, c.line_no, "the owner asked to forget it",
+            done = memory.supersede(c.path, c.line_no, memory_types.fate.FORGOT_IN_CHAT,
                                     actor=ASKED_BY_THE_OWNER, trace_id=trace_id, expect=c.text)
             struck += bool(done.audit_id)                                 # none: another forget struck it first
-        except Exception as exc:                                          # noqa: BLE001
-            refused.append(type(exc).__name__)
-    # COUNTS AND NEVER A LINE'S TEXT, a refusal's message included (it quotes the line): this rides in `RunRequest.framing`, which is not told to the sentinel
-    # as a found note is (`/turns/recalled`), and a line may be sealed from this chat. The chip under the answer quotes them to the owner.
-    failed = f"could not strike {len(refused)} ({', '.join(sorted(set(refused)))})" if refused else ""
-    if not struck:
-        return (f"(The system could not forget that: it {failed}. Say so.)" if refused else
-                f"(The claims about {what!r} were already struck by another message. {SAY_ONCE})")
-    return (f"(Before this turn the system superseded {struck} claim(s) about {what!r}"
-            f"{f', and {failed}, which still stand: say both' if refused else ''}. "
-            f"What it superseded is struck through, not deleted. {SAY_ONCE})")
+        except Exception:                                                 # noqa: BLE001
+            refused[c.path, c.text] += 1
+    standing = unread = 0
+    for (path, line), count in refused.items():                           # a refusal is no proof the line stands: another forget may have struck it
+        try:
+            standing += min(count, sum(c.text == line and not c.struck for c in memory.note_claims(path)))
+        except Exception:                                                 # noqa: BLE001
+            unread += count
+    if not struck and not standing and not unread:
+        return came_to(*already)
+    left = " and ".join(([f"could not strike {standing}, which still stand"] if standing else [])
+                        + ([f"could not strike or read again {unread}"] if unread else []))
+    return came_to(f"struck {struck} standing {standing} unread {unread}",
+                   f"Before this turn the system superseded {struck} claim(s) about {what!r}{f', but {left}: say both' if left else ''}. "
+                   f"What it superseded is struck through, not deleted. {SAY_ONCE}" if struck else
+                   f"The system struck nothing about {what!r}: it {left}. Say so.")
 
 
 def _vouched(conn: sqlite3.Connection, session: "Session", asked: "Message", trace_id: str, typed: str, *, owner_typed: bool, via_api: bool = False,

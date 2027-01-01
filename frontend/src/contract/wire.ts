@@ -903,6 +903,8 @@ export type MemoryChange = {
   /** The claims the retained diffs took out and put in, in words. */
   removed: string[];
   added: string[];
+  /** Those of `removed` the owner's own "forget …" in a chat struck, by the strike's recorded reason. Absent on a run's row. */
+  forgot?: string[];
   /** One tap undoes the row (`POST /memory/changes/{run}/revert`), or already has. */
   revertible: boolean;
   reverted: boolean;

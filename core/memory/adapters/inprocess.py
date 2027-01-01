@@ -58,7 +58,7 @@ from core.memory.adapters import writes as writes_mod
 from core.memory import ports as err
 from core.memory import ports as t
 from core.memory.claimverbs import Acted, Remains
-from core.memory.door import FORGET_TOOL, NO_MATCH_ROW
+from core.memory.door import FORGET_TOOL
 from core.memory.ownerlog import Access
 
 __all__ = ["InProcessMemoryService", "OWNER_TYPED"]
@@ -73,6 +73,11 @@ def _cast(target: type[_T], source: object) -> _T:
     """`source` copied field by field onto the port's `target` type; the one translation point."""
     names = {f.name for f in fields(target)}
     return target(**{k: v for k, v in asdict(source).items() if k in names})
+
+
+def _forget_key(what: str, session_id: str) -> str:
+    """What a forget's row is hashed from: its conversation and its words, so a retry of it is known and the row tells neither."""
+    return f"{session_id}\n{' '.join(what.casefold().split())}"
 
 
 @contextlib.contextmanager
@@ -187,13 +192,17 @@ class InProcessMemoryService:
         return folder_mod.today(now)
 
     @_translated()
-    def find_claims(self, words: str, *, paths: list[str] | None = None) -> list[t.Claim]:
-        return [_cast(t.Claim, c) for c in folder_mod.find_claims(words, paths=paths)]
+    def find_claims(self, words: str, *, paths: list[str] | None = None, every: bool = False) -> list[t.Claim]:
+        return [_cast(t.Claim, c) for c in folder_mod.find_claims(words, paths=paths, every=every)]
 
     @_translated()
-    def record_forget(self, trace_id: str, *, matched: bool) -> None:
+    def record_forget(self, trace_id: str, outcome: str, *, what: str, session_id: str) -> None:
         access_mod.record(self._db(), run=trace_id, turn="", kind="search", tool=FORGET_TOOL, posture=None,
-                          namespace="" if matched else NO_MATCH_ROW)
+                          namespace=outcome, text=_forget_key(what, session_id))
+
+    @_translated()
+    def forgotten_before(self, what: str, *, session_id: str) -> bool:
+        return bool(session_id) and access_mod.struck_before(self._db(), FORGET_TOOL, _forget_key(what, session_id))
 
     @_translated()
     def fact_in(self, text: str) -> str | None:

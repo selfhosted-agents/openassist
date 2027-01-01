@@ -26,6 +26,7 @@ from core.memory.adapters import store
 from core.memory.adapters import clock
 from core.memory.adapters import index as index_mod
 from core.memory.domain import claimedit, claimtext
+from core.memory.domain.asks import FORGET_WORDS_MAX
 from core.memory.domain import lineage as lineage_mod
 from core.memory.adapters import writes as writes_mod
 
@@ -470,37 +471,44 @@ def _settle_delete(conn: sqlite3.Connection | None, path: str) -> None:
 
 _STOPWORDS = frozenset(
     "the and are was were for from has have that this with about into what who its his her "
-    "their my our your you all any everything anything".split())
+    "their my our your you all any everything anything just said please".split())
 
-
-#: Scripts that put no space between words, so a word of one is looked for inside a claim's run and not as a word of its own.
+#: A letter of a script `_STOPWORDS` has no words for. "I have" and "name" count there as much as the word that matters, so every asked word must be on the line.
+_UNLISTED = re.compile(r"[^\W\d_\u0000-\u024f\u1e00-\u1eff]")
+#: Scripts that put no space between words, or (Hangul) join particles to them, so a word of one is looked for inside a claim's run and not as a word of its own.
 _UNSPACED = re.compile(r"[\u0e00-\u0eff\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]")
 
 
 def _said(text: str) -> set[str]:
     """`text`'s words in any script, case folded, without the punctuation around them: "cats." is "cats", and "10.0.0.1" and "sister's" stay whole."""
-    plain = unicodedata.normalize("NFKC", text or "").casefold().replace("’", "'")
+    plain = unicodedata.normalize("NFKC", (text or "").replace("…", " ")).casefold().replace("’", "'")     # NFKC makes "…" three stops
     # A mark (M) is part of its word: a Hindi vowel sign is no letter to `\w`, which would cut the word at it.
     kept = "".join(ch if unicodedata.category(ch)[0] in "LNM" or ch in ".'-" else " " for ch in plain)
     return {word for raw in kept.split() if (word := raw.strip(".'-"))}
 
 
-def find_claims(words: str, *, paths: list[str] | None = None) -> list[Claim]:
-    """The standing claims a "forget …" is about: those with the largest share (at least half) of its content words."""
-    asked = {w for w in _said(words) if w not in _STOPWORDS}
-    inside = {w for w in asked if len(w) >= 2 and _UNSPACED.search(w)}
-    wanted = inside | {w for w in asked if len(w) >= 3}
-    if not wanted:
+def find_claims(words: str, *, paths: list[str] | None = None, every: bool = False) -> list[Claim]:
+    """The standing claims a "forget …" is about: those with the largest share (at least half) of its content words, or only those with every one of them
+    (`every`, or a word of a script with no stopwords: a wrong line struck is worse than one missed). `ValueError` for more than `FORGET_WORDS_MAX` words."""
+    asked = _said(words) - _STOPWORDS
+    unlisted = {w for w in asked if _UNLISTED.search(w)}
+    telling = {w for w in asked if len(w) >= (2 if _UNSPACED.search(w) else 3)}
+    if not telling:
         return []
+    wanted = telling | unlisted
+    if len(wanted) > FORGET_WORDS_MAX:
+        raise ValueError(f"a forget can name at most {FORGET_WORDS_MAX} words")
+    inside = {w for w in wanted if _UNSPACED.search(w)}
+    least = 1.0 if every or unlisted else 0.5
     scored: list[tuple[float, Claim]] = []
     for entry in (paths or [e["path"] for e in tree()]):
         for claim in claims(entry):
             if claim.struck:
                 continue
             said = _said(claim.text)
-            hits = (wanted & said) | {w for w in inside if any(w in run for run in said)}
-            share = len(hits) / len(wanted)
-            if share >= 0.5:
+            runs = " ".join(said) if inside else ""
+            share = len((wanted & said) | {w for w in inside if w in runs}) / len(wanted)
+            if share >= least:
                 scored.append((share, claim))
     if not scored:
         return []

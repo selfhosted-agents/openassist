@@ -138,7 +138,8 @@ def test_append_claim_then_search_claims_then_find_claims_then_supersede(service
 
     found = service.find_claims("sky")
     assert any(c.path == written.path for c in found)
-    assert service.record_forget("t1", matched=True) is None
+    assert service.record_forget("t1", "no-match", what="sky", session_id="s1") is None
+    assert service.forgotten_before("sky", session_id="s1") is False
 
     struck = service.supersede(written.path, written.line_no, "no longer true",
                                actor="owner:test", trace_id="t1")

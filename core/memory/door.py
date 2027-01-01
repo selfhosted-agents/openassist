@@ -32,7 +32,8 @@ __all__ = ["MemoryDoor", "Digest", "Turn", "Posture", "Persona", "TOOLS", "TEXT_
 #: The `namespace` of a digest's `memory_access` row when the turn's question was searched and no note matched it: the receipt reads it (`core.agent.loop.presenter`) to say so.
 NO_MATCH_ROW = "no-match"
 
-#: The `tool` of the row an owner's own "forget …" leaves, `NO_MATCH_ROW` in its namespace when it matched no claim; the receipt reads it too.
+#: The `tool` of the row an owner's own "forget …" leaves, its outcome in the namespace (`core.chat._forget` writes it): `NO_MATCH_ROW`, `already`, `unread`,
+#: `too-long <limit>`, or `struck <n> standing <n> unread <n>`. The receipt says it to the owner.
 FORGET_TOOL = "forget"
 
 #: The answer to a memory write whose text is not a string: a list could carry a planted line past the sentinel.

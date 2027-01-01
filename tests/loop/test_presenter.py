@@ -206,13 +206,15 @@ def test_an_answer_that_searched_memory_and_found_nothing_says_so(db):
     assert presenter.did_lines(db, "t-miss") == ["searched your memory, nothing matched"]
 
 
-@pytest.mark.parametrize("matched, said", [(True, []), (False, ["Nothing matched; nothing was forgotten."])])
-def test_a_forget_is_never_answered_by_the_search_that_ran_after_the_strike(db, matched, said):
+@pytest.mark.parametrize("outcome, said", [("struck 1 standing 0 unread 0", []), ("no-match", ["Nothing matched; nothing was forgotten."]),
+                                           ("struck 2 standing 1 unread 2", ["1 matching line could not be struck and still stands.",
+                                                                             "2 matching lines could not be struck or read again."])])
+def test_a_forget_is_never_answered_by_the_search_that_ran_after_the_strike(db, outcome, said):
     """The struck line is gone by the time the turn searches: "nothing matched" under "Forgot: …" would deny it."""
     from core.memory.factory import service
 
     _seed_memory_run(db, "t-forget", [])
-    service(db).record_forget("t-forget", matched=matched)
+    service(db).record_forget("t-forget", outcome, what="the boat", session_id="s1")
     _seen_by_the_door(db, "t-forget", "digest", namespace="no-match")
     assert presenter.did_lines(db, "t-forget") == said
 
