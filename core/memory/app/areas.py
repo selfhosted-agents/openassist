@@ -23,7 +23,6 @@ from core.memory.domain import fate as fate_mod
 from core.memory.domain import lineage as lineage_mod
 from core.memory.app import pending as pending_mod
 from core.memory.adapters import safe_write as sw
-from core.memory.adapters import store
 
 __all__ = ["AREAS_DIR", "DEFAULT_AREAS", "LANDED", "banner", "confirmed", "filed", "meta_of",
            "new_body", "new_meta", "place", "slug_of", "slugs"]
@@ -161,7 +160,7 @@ def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_p
             return
         decision = "area-rewrite" if rewrote else "area-file" if after != body else "area-already-present"
         if report.preview:      # the note as this line would leave it, for the lines after it
-            report.drafts[path] = expected, store.render_block({"as_of": day}), after
+            report.drafts[path] = expected, f"---\nas_of: {day}\n---\n", after
             report.decisions.append({"claim": claim, "audit_id": "", "decision": decision})
             return
         try:
