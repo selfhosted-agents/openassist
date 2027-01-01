@@ -12,7 +12,6 @@ import subprocess
 import sys
 import tarfile
 import threading
-import time
 from pathlib import Path
 
 import pytest
@@ -53,33 +52,57 @@ class _Writer(threading.Thread):
     def __init__(self, db: Path) -> None:
         super().__init__(daemon=True)
         self.conn, self.stop, self.rows, self.error = _open_wal(db), threading.Event(), 0, None
+        self.moved = threading.Condition()
+
+    def commits(self, rows: int) -> bool:
+        """Wait for `rows` commits in all; False if the writer failed or could not commit for a minute."""
+        with self.moved:
+            self.moved.wait_for(lambda: self.rows >= rows or self.error is not None, timeout=60)
+        return self.rows >= rows and self.error is None
 
     def run(self) -> None:
         try:
             while not self.stop.is_set():
                 self.conn.execute("INSERT INTO spent (cents, note) VALUES (?, ?)", (self.rows, os.urandom(1500)))
                 self.conn.commit()
-                self.rows += 1
+                with self.moved:
+                    self.rows += 1
+                    self.moved.notify_all()
                 if self.rows % 25 == 0:
                     self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         except Exception as exc:  # noqa: BLE001 - reported by the test
-            self.error = exc
+            with self.moved:
+                self.error = exc
+                self.moved.notify_all()
 
 
-def _archive_while_writing(root: Path, db: Path) -> tuple[bytes, int]:
+def _archive_while_writing(root: Path, db: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[bytes, int]:
+    """The archive, and how many rows were committed before it began. The backup's read is held open until the writer has committed
+    beside it, so the overlap is made, not hoped for: a backup that locks the writer out fails here."""
     writer = _Writer(db)
+    passed: list[bool] = []
+
+    class Reader(sqlite3.Connection):
+        def backup(self, target, **kwargs):  # noqa: ANN001, ANN003, ANN202
+            self.execute("BEGIN")
+            self.execute("SELECT count(*) FROM spent").fetchone()   # BEGIN takes no lock until the first read
+            passed.append(writer.commits(writer.rows + 2))          # two: the first may have been on its way already
+            super().backup(target, **kwargs)
+            self.execute("COMMIT")
+
+    connect, out = sqlite3.connect, io.BytesIO()
     writer.start()
-    while writer.rows < 200 and writer.error is None:
-        time.sleep(0.01)
-    before = writer.rows
-    out = io.BytesIO()
     try:
-        assert snapshot.write(root, VOLUMES, out) == 1
+        assert writer.commits(200), writer.error
+        before = writer.rows
+        with monkeypatch.context() as patch:
+            patch.setattr(snapshot.sqlite3, "connect", lambda *args, **kwargs: connect(*args, factory=Reader, **kwargs))
+            assert snapshot.write(root, VOLUMES, out) == 1
     finally:
         writer.stop.set()
         writer.join()
         writer.conn.close()
-    assert writer.error is None and writer.rows > before, "the writer kept writing through the backup"
+    assert writer.error is None and passed == [True], "the writer kept writing through the backup"
     return out.getvalue(), before
 
 
@@ -89,9 +112,9 @@ def _restore_flags() -> list[str]:
     return [f"--exclude={n}" for n in re.findall(r"--exclude=(\S+)", body)]
 
 
-def test_a_backup_of_a_database_being_written_restores_whole(tmp_path):
+def test_a_backup_of_a_database_being_written_restores_whole(tmp_path, monkeypatch):
     db = _tree(tmp_path / "live")
-    data, before = _archive_while_writing(tmp_path / "live", db)
+    data, before = _archive_while_writing(tmp_path / "live", db, monkeypatch)
     names = tarfile.open(fileobj=io.BytesIO(data)).getnames()
     assert "secrets/spend.db" in names
     assert not [n for n in names if n.endswith(snapshot.COMPANIONS)], "no -wal, -shm or -journal: the copy is whole on its own"
@@ -129,6 +152,54 @@ def test_a_database_no_process_holds_on_a_read_only_folder_is_copied_too(tmp_pat
         assert copy.execute("SELECT cents FROM spent").fetchall() == [(7,)]
 
 
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads a folder whatever its mode")
+@pytest.mark.parametrize("when", ["open", "backup"])
+def test_a_database_written_and_closed_while_it_is_read_is_copied_again_not_torn(tmp_path, monkeypatch, when):
+    """hostd opens `spend.db` for one call and closes it, so a running stack's database is often at rest when the backup looks. A call
+    that lands during the read leaves no `-wal` behind it, only other pages; one that is still open leaves the `-wal`."""
+    db = _tree(tmp_path / "v")
+    conn = _open_wal(db)
+    conn.execute("CREATE INDEX by_cents ON spent(cents)")
+    conn.executemany("INSERT INTO spent (cents, note) VALUES (1, ?)", [(os.urandom(1500),)] * 50)
+    conn.commit()
+    conn.close()
+    connect, calls = sqlite3.connect, []
+
+    def a_call(closes: bool) -> None:
+        calls.append(connect(db))
+        db.parent.chmod(0o755)
+        calls[-1].execute("UPDATE spent SET cents = 2")
+        calls[-1].execute("INSERT INTO spent (cents, note) VALUES (2, ?)", (os.urandom(90_000),))
+        calls[-1].commit()
+        if closes:
+            calls[-1].close()
+            db.parent.chmod(0o555)
+
+    class Reader(sqlite3.Connection):
+        def backup(self, target, **kwargs):  # noqa: ANN001, ANN003, ANN202
+            if when == "backup" and not calls:
+                a_call(closes=True)
+            super().backup(target, **kwargs)
+
+    def opened(target, *args, **kwargs):  # noqa: ANN001, ANN002, ANN003, ANN202
+        if when == "open" and "mode=ro" in str(target) and not calls:
+            a_call(closes=False)   # its `-wal` is there by the time the refusal of this open is looked at
+            raise sqlite3.OperationalError("unable to open database file")
+        return connect(target, *args, factory=Reader, **kwargs)
+
+    db.parent.chmod(0o555)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(snapshot.sqlite3, "connect", opened)
+            snapshot.copy_database(db, tmp_path / "copy.db")
+    finally:
+        db.parent.chmod(0o755)
+        calls[0].close()
+    with sqlite3.connect(tmp_path / "copy.db") as copy:
+        assert copy.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert copy.execute("SELECT cents, count(*) FROM spent GROUP BY cents").fetchall() == [(2, 51)]
+
+
 def test_a_restore_drops_the_old_journal_beside_a_database_it_put_back_and_no_other(tmp_path):
     root = tmp_path / "v"
     (root / "secrets").mkdir(parents=True)
@@ -163,24 +234,29 @@ def test_the_command_writes_the_archive_to_standard_output_and_says_how_it_is_us
     assert snapshot.main([]) == 2 and snapshot.main(["--settle"]) == 2
 
 
+_KILLED_WRITER = """
+import os, sqlite3, sys
+conn = sqlite3.connect(sys.argv[1], isolation_level=None)
+conn.execute("PRAGMA journal_mode=DELETE")
+conn.execute("PRAGMA cache_size=1")
+conn.execute("CREATE TABLE spent (id INTEGER PRIMARY KEY, note BLOB)")
+conn.executemany("INSERT INTO spent (note) VALUES (?)", [(b"c" * 2000,)] * 50)
+conn.execute("BEGIN")
+conn.executemany("UPDATE spent SET note = ? WHERE id = ?", [(b"u" * 2000, i) for i in range(1, 51)])
+os._exit(0)
+"""
+
+
 def _hot_journal(folder: Path) -> Path:
-    """A rollback-mode database whose writer was killed mid-transaction: its pages half written, its `-journal` hot."""
-    live = folder / "live"
-    live.mkdir(parents=True)
-    conn = sqlite3.connect(live / "spend.db", isolation_level=None)
-    conn.execute("PRAGMA journal_mode=DELETE")
-    conn.execute("PRAGMA cache_size=1")
-    conn.execute("CREATE TABLE spent (id INTEGER PRIMARY KEY, note BLOB)")
-    conn.executemany("INSERT INTO spent (note) VALUES (?)", [(b"c" * 2000,)] * 50)
-    conn.execute("BEGIN")
-    conn.executemany("UPDATE spent SET note = ? WHERE id = ?", [(b"u" * 2000, i) for i in range(1, 51)])
-    crashed = folder / "crashed"
-    crashed.mkdir()
-    for name in ("spend.db", "spend.db-journal"):
-        (crashed / name).write_bytes((live / name).read_bytes())
-    conn.execute("ROLLBACK")
-    conn.close()
-    return crashed / "spend.db"
+    """A rollback-mode database whose writer was killed mid-transaction: its pages half written, its `-journal` hot.
+
+    A process of its own: SQLite may share one page cache among a process's connections, and a connection another test left
+    open then gives this one room to keep its pages in memory, so nothing is half written and the journal is not hot."""
+    db = folder / "crashed" / "spend.db"
+    db.parent.mkdir()
+    subprocess.run([sys.executable, "-I", "-c", _KILLED_WRITER, str(db)], check=True)
+    assert b"u" * 1000 in db.read_bytes(), "the killed writer's pages reached the file"
+    return db
 
 
 def test_a_hot_rollback_journal_stops_the_copy_instead_of_reading_its_half_written_pages(tmp_path):
