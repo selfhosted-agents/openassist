@@ -160,6 +160,11 @@ def model_rows(roles: list[tuple[str, str, list[dict]]], refused: dict[str, str]
             *rows]
 
 
+def _key_not_known(members: list[dict]) -> bool:
+    """No member can answer, and for one of them only because the vault did not say: the job is not known to be broken."""
+    return not any(m["available"] for m in members) and any(m["reason"] == chain_mod.KEY_NOT_KNOWN for m in members)
+
+
 def model_check(role: str, label: str, members: list[dict]) -> dict:
     """A role answers when a member answered its last try; one nobody asked is not known to answer. `members` is never empty: `model_rows`."""
     id_, fix = f"model:{role}", "Settings › Models: check its key or endpoint, or pick another model"
@@ -169,6 +174,8 @@ def model_check(role: str, label: str, members: list[dict]) -> dict:
     unasked = next((m for m in members if m["available"] and not m["last_ok_ms"] and not m["last_failed"]), None)
     if unasked is not None:
         return _check(id_, label, UNKNOWN, f"{unasked['model']} has not been asked yet", "send a message, then look again")
+    if _key_not_known(members):
+        return _check(id_, label, UNKNOWN, chain_mod.KEY_NOT_KNOWN, "look again once the vault answers")
     first = members[0]
     said = first["reason"] or first["last_failed"] or "is not answering"
     return _check(id_, label, FAIL, f"{first['model']}: {said}" + (f" ({first['last_error']})" if first.get("last_error") else ""), fix)
@@ -242,7 +249,8 @@ def refused_jobs(jobs: dict[str, list[dict]], enforce: bool, held: set[tuple[str
 
 
 def _model_checks(request: Request) -> list[dict]:
-    """A vault that cannot say which models are chosen adds an `unknown` row, never a silent OK; the job rows stay."""
+    """A vault that cannot say which models are chosen adds an `unknown` row, never a silent OK. The jobs that wait on it for a key are
+    named in that row and have none of their own; the other job rows stay."""
     with contextlib.closing(_conn(request)) as c:
         jobs = [(role, modelswatch.JOBS.get(role, role), chain_mod.status_of(
                     [chain_mod.Member(*pair) for pair in pairs], c, gate=chain_mod._endpoint_refusal))
@@ -250,8 +258,10 @@ def _model_checks(request: Request) -> list[dict]:
     try:
         vault = hostd_client.models_chosen(timeout=5.0)
     except Exception as exc:                                                # noqa: BLE001
-        return [*model_rows(jobs), _check("model:refusing", "Models", UNKNOWN,
-                f"whether the vault refuses a job's model could not be asked: {type(exc).__name__}", "look again once the vault answers")]
+        waiting = {f"model:{role}": name for role, name, members in jobs if members and _key_not_known(members)}
+        keys = f"whether it holds the keys for {', '.join(waiting.values())}, and " if waiting else ""
+        return [*(row for row in model_rows(jobs) if row["id"] not in waiting), _check("model:refusing", "Models", UNKNOWN,
+                f"the vault could not be asked {keys}whether it refuses a job's model: {type(exc).__name__}", "look again once the vault answers")]
     held = {(row["slug"], row["model"]) for row in vault.pairs if isinstance(row, dict) and row.get("slug") and row.get("model")}
     return model_rows(jobs, refused_jobs({role: members for role, _name, members in jobs}, vault.enforce, held))
 

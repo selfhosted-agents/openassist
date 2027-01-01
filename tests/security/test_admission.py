@@ -245,6 +245,19 @@ def test_enrolment_is_read_from_the_vault_when_the_caller_does_not_know(tmp_path
     assert row["slug"] == "openai"
 
 
+def test_a_store_that_cannot_be_read_is_refused_for_that_and_not_for_a_missing_key(monkeypatch):
+    """Still a refusal: an answer nobody has is not a key. The reason is the store, so the owner is not sent to enrol a key that is there."""
+    from core.security import vault
+
+    def broken(self, mount, path):
+        raise vault.VaultError("the key file does not open this store")
+
+    monkeypatch.setattr(vault.LocalEncryptedStore, "status", broken)
+    with pytest.raises(NotAdmitted) as refused:
+        assert_provider_admitted("openai", model=PRICED, budget_remaining_usd=10.0, env={})
+    assert "could not be read" in str(refused.value) and "none is enrolled" not in str(refused.value)
+
+
 def test_the_gate_has_no_route_to_a_credential_at_all():
     """The custody property, read off this module's own source."""
     import ast
