@@ -7,6 +7,7 @@ this machine.
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -14,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from core.inference import autos, modelcache
 from core.inference import rows as rows_mod
-from core.security import admission
+from core.security import admission, hoststore
 from hostd import server
 from hostd.routes import forward
 from tests.hostd.streamed import streamed
@@ -55,6 +56,60 @@ def test_a_cloud_model_on_the_local_row_is_grouped_and_worded_cloud():
     assert (cloud["group"], local["group"]) == ("cloud", "local")
     assert "on this machine" not in cloud["why"] and "on this machine" in local["why"]
     assert model_where(cloud)["local"] is False and model_where(local)["local"] is True
+
+
+@pytest.mark.parametrize(("slug", "base_url", "model", "local"), [
+    ("custom", "http://127.0.0.1:1234/v1", "qwen3:8b", True),
+    ("custom", "http://host.docker.internal:1234/v1", "qwen3:8b", True),
+    ("custom", "https://models.example/v1", "qwen3:8b", False),
+    ("custom", "http://192.168.1.20:1234/v1", "qwen3:8b", False),
+    ("custom", "http://127.0.0.1:1234/v1", CLOUD, False),
+    ("custom", "http://127.0.0.1:3001/v1", "qwen3:8b", False),
+    ("freellmapi", "http://127.0.0.1:3001/v1", "qwen3:8b", False),
+    ("ollama-local", "https://ollama.example/v1", LOCAL, False),
+    ("ollama-local", None, LOCAL, True),
+    ("anthropic", None, "claude-sonnet-5", False),
+    ("custom", None, "qwen3:8b", False),
+], ids=["custom-here", "custom-docker-host", "custom-remote", "custom-lan", "custom-relaying", "custom-at-the-router", "router",
+        "ollama-re-pointed", "ollama", "hosted", "custom-with-no-address"])
+def test_the_picker_says_where_the_endpoint_is_not_which_group_the_row_ships_in(slug, base_url, model, local):
+    from core.api.v1.models import model_where, model_words
+
+    modelcache.remember(slug, [model])
+    if base_url:
+        hoststore.grant(slug, base_url, approval_id=1, by="test", free=True)
+    name = f"{slug}/{model}"
+    spec = rows_mod.provider_rows()[name]
+    assert model_where(spec) == {"local": local, "provider": slug}
+    assert model_words(name, spec, local)["tags"] == (["local"] if local else [])
+
+
+def test_an_endpoint_store_that_cannot_be_read_calls_nothing_local(monkeypatch):
+    from core.api.v1.models import model_where
+
+    def unreadable(_slug):
+        raise hoststore.StoreError("malformed")
+
+    monkeypatch.setattr(hoststore, "endpoint_for", unreadable)
+    assert model_where(rows_mod.provider_rows()[f"ollama-local/{LOCAL}"])["local"] is False
+
+
+def test_a_custom_endpoint_on_this_machine_still_sets_a_tasks_spending_rule(monkeypatch):
+    """`allow_cloud` goes by the row's group: the label changing does not change what a task may spend."""
+    from core.api.v1 import owner
+
+    modelcache.remember("custom", ["qwen3:8b"])
+    hoststore.grant("custom", "http://127.0.0.1:1234/v1", approval_id=1, by="test", free=True)
+    asked = {}
+
+    def update(name, **changes):
+        asked.update(changes)
+        return SimpleNamespace(name=name, **changes)
+
+    monkeypatch.setattr(owner.authored_mod, "update", update)
+    monkeypatch.setattr(owner.chosen_mod, "owner_chose", lambda *a, **k: None)
+    owner.set_task_model("brief", {"model": "custom/qwen3:8b"})
+    assert asked == {"model": "custom/qwen3:8b", "allow_cloud": True}
 
 
 def test_auto_and_the_on_this_machine_pin_never_pick_a_cloud_model():
@@ -129,21 +184,3 @@ def test_hostd_refuses_count_tokens_to_a_run_held_to_this_machine(hostd):
     refused = _post(client, "/v1/anthropic/v1/messages/count_tokens", body)
     assert refused.status_code == 402, refused.text
     assert seen == [], "count_tokens carried the prompt off this machine for a $0 task"
-
-
-def test_a_custom_endpoint_on_this_machine_is_worded_local(monkeypatch):
-    """The chat menu's `local` follows where the endpoint answers, not the row's group:
-    a custom endpoint on loopback is local, the same row off this machine is not, and a
-    remote (`-cloud`) model name is never local whatever the endpoint."""
-    import importlib
-
-    models_mod = importlib.import_module("core.api.v1.models")
-
-    spec = {"provider": "custom", "group": "custom", "provider_model": "some-model"}
-    monkeypatch.setattr(models_mod.admission_mod, "resolve_base_url",
-                        lambda slug: "http://127.0.0.1:9999/v1")
-    assert models_mod.model_where(spec)["local"] is True
-    assert models_mod.model_where({**spec, "provider_model": "some-model-cloud"})["local"] is False
-    monkeypatch.setattr(models_mod.admission_mod, "resolve_base_url",
-                        lambda slug: "https://example.invalid/v1")
-    assert models_mod.model_where(spec)["local"] is False
