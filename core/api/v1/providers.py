@@ -230,7 +230,9 @@ def providers_enrol(slug: str, request: Request, body: dict = Body(default={})) 
         raise HTTPException(400, "send a key, a base_url, or both — this call did neither")
     # THE PASSWORD IS ASKED AFTER THE CHECKS OF THE REQUEST'S OWN SHAPE (rt-31): the catalog, an address the product refuses and an empty
     # call each say so first. Nothing past here is answered before it: whether a key is held or an endpoint is set stays behind it.
-    require_presence(request, high_stakes=True, act=presenceacts.provider(slug, typed or None))
+    # A NEW ADDRESS CARRIES THE PASSWORD ITSELF, in the first-run steps too: the vault checks it before its proxy takes the host (`_tell_the_proxy`), so one saved
+    # without it could not answer once its card was approved.
+    require_presence(request, high_stakes=True, act=presenceacts.provider(slug, typed or None), grace=not typed)
 
     key = str(body.get("key") or "").strip()
     if key:
@@ -285,18 +287,18 @@ def providers_enrol(slug: str, request: Request, body: dict = Body(default={})) 
             # A CARD ALREADY WAITING IS NOT THIS CARD: `file_provider_endpoint` dedups on the slug
             # and files nothing, so the note below has to say what the waiting card carries.
             if filed is not None:
-                out["note"] = (f"waiting in Approvals — the card shows {host}, and nothing "
-                               f"reaches it until you tap")
+                out["note"] = (f"Waiting in Approvals: the card shows {host}, and nothing "
+                               f"reaches it until you allow it.")
             else:
                 # WHAT THE WAITING CARD ACTUALLY SAYS, read off it: a sentence about what a person
                 # would be approving has to be read off the thing they will approve.
                 with contextlib.closing(_writable(request)) as c:
                     already_free = audit_mod.declared_free_on_the_pending_card(c, slug)
                 out["note"] = (
-                    f"already waiting for a decision on {host}, and that card does not "
-                    f"carry this declaration — deny it and enrol again"
+                    f"Already waiting for a decision on {host}, and that card does not "
+                    f"carry this declaration. Deny it and enrol again."
                     if wants_free and already_free is False
-                    else f"already waiting for a decision on {host}")
+                    else f"Already waiting for a decision on {host}.")
         if proxy_says:
             out["proxy"] = proxy_says
             out["note"] = f"{out.get('note') or ''} {proxy_says}".strip()
@@ -339,6 +341,9 @@ def providers_test(slug: str, request: Request, body: dict = Body(default={})) -
         # An HTTP status means hostd or the provider answered and said no; none means nothing answered at all. The proxy's refusal names the host and the fix.
         if where := proxy_refusal.configured(exc.unreached, admission_mod.configured_urls()):
             raise HTTPException(400 if exc.status else 503, proxy_refusal.says(**where)) from None
+        # THE PROXY DID NOT ANSWER, SO THE PROVIDER WAS NEVER ASKED: its refusal is not the line.
+        if exc.proxy_down:
+            raise HTTPException(503, proxy_refusal.down_says()) from None
         if not exc.status:
             raise HTTPException(503, str(exc)) from None
         # THE PROVIDER'S OWN WORDS ARE NOT THIS PRODUCT'S SENTENCE: `str(exc)` may carry the provider's body (`ModelUnavailable`), so the refusal is coded

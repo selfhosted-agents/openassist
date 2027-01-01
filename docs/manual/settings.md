@@ -24,7 +24,7 @@ this machine, on your own key, anything else.
 
 - A key goes to the vault at once. It is never returned, logged, written to the events table or kept in your
   browser: the screen can say *configured*, never *what*.
-- A base URL files an approval and waits: a card shows the exact host and nothing reaches it until you press **Allow
+- An address files an approval and waits: a card shows the exact host and nothing reaches it until you press **Allow
   this endpoint**, which stands until you revoke it under **Activity > Permissions** (that forgets the key too).
 - A server on this machine is `host.docker.internal`, not localhost. If it only answers to localhost, give it an API
   key and paste that key here. A refused call shows the endpoint's own first line.

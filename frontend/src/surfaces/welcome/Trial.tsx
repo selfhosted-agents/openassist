@@ -39,6 +39,10 @@ export function plainError(e: unknown, p?: Provider): Plain {
   const status = e.status;
   const with_ = (line: string): Plain => ({ line, details: raw });
   if (e.code === OLLAMA_UNREACHABLE) return { line: raw, unreachable: true, fixed: true };
+  /* THE PART THAT FAILED IS NAMED, NEVER THE MODEL: the vault's proxy is down or refuses the host (`core/inference/proxy_refusal.py`, whose sentence says the fix), or the vault itself is not
+     running (`core/clients/hostd.py`). Each comes as a 503, which reads below as the provider not being reached. */
+  if (/^The vault's proxy /.test(raw)) return { line: raw, fixed: true };
+  if (/vault service \(hostd\)/i.test(raw)) return { ...with_("OpenAssist's vault is not running, so no model was asked. Run ./install.sh doctor on the computer OpenAssist runs on."), fixed: true };
   const refused = passwordRefusal(e);
   if (refused) return refused;
   if (/pricebook|no price|not priced|unpriced/i.test(raw)) return with_("OpenAssist has no price for this model, so it will not call it. Choose another model.");

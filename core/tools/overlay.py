@@ -5,14 +5,13 @@ Never the tracked file: a new build silently reverts it. `policy` holds routing 
 survive a clean slate, which drops `state`) and the schedule (it turns unattended jobs on and off, so it lives
 where only the console writes, not on the agent's `state`).
 
-The write is atomic (temp file plus `os.replace`); the read never raises (a corrupt overlay degrades to the
-repo default); a value equal to the default REMOVES the key, so later default changes still reach the owner.
+The write is atomic and locked (`core.util.jsonstate`: temp file plus `os.replace`), and a read costs a `stat` unless the file moved; the read
+never raises (a corrupt overlay degrades to the repo default); a value equal to the default REMOVES the key, so later default changes still
+reach the owner.
 """
 
 from __future__ import annotations
 
-import contextlib
-import fcntl
 import json
 import os
 import time
@@ -22,7 +21,7 @@ from typing import Any
 from core import datadir
 from core.config import routing as routing_mod
 from core.security import rails as rails_mod
-from core.util import shape
+from core.util import jsonstate
 from core.util.atomic import atomic_write_bytes
 
 __all__ = ["read", "nested", "write_key", "clear_key", "set_aside_key", "path_for", "atomic_write", "atomic_write_bytes",
@@ -58,11 +57,20 @@ def path_for(name: str) -> Path:
     return datadir.derived(var, filename)
 
 
+def _state(name: str) -> jsonstate.JsonState:
+    """The overlay as a file. Its write lock is the policy overlay's own (`rails.overlay_lock`, shared with `core.skills.grants`), else `<overlay>.lock` beside it,
+    so two writers (two Models saves) never lose each other's key."""
+    if name == "policy":
+        return jsonstate.JsonState(lambda: path_for(name), lock=rails_mod.overlay_lock_path, nofollow=True, indent=2, sort_keys=True, newline=True)
+    return jsonstate.JsonState(lambda: path_for(name), lock=lambda: path_for(name).with_name(path_for(name).name + ".lock"),
+                               indent=2, sort_keys=True, newline=True)
+
+
 def read(name: str) -> dict:
-    """The overlay layer, or `{}`. Never raises: a missing or corrupt overlay is not an outage."""
+    """The overlay layer, or `{}`; a copy the caller may change. Never raises: a missing or corrupt overlay is not an outage."""
     try:
-        got = json.loads(path_for(name).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        got = _state(name).read({})
+    except (OSError, ValueError):                 # unreadable, not UTF-8, not JSON
         return {}
     if not isinstance(got, dict):
         return {}
@@ -70,22 +78,13 @@ def read(name: str) -> dict:
 
 
 def atomic_write(target: Path, payload: dict) -> None:
-    """`payload` as JSON, written by `atomic_write_bytes`."""
-    atomic_write_bytes(target, (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode())
-
-
-@contextlib.contextmanager
-def _file_lock(name: str):
-    """An advisory lock on `<overlay>.lock` beside it, so two writers (two Models saves) never lose each other's key."""
-    with shape.open_lock(path_for(name).with_name(path_for(name).name + ".lock")) as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+    """`payload` as JSON, written by `atomic_write_bytes` and dropped from the read cache (`jsonstate.write_bytes`)."""
+    jsonstate.write_bytes(target, (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode())
 
 
 def _locked(name: str):
-    """Held around every read-modify-write: the policy overlay's own lock (`rails.overlay_lock`, shared with `core.skills.grants`), else
-    `_file_lock`."""
-    return rails_mod.overlay_lock() if name == "policy" else _file_lock(name)
+    """Held around every read-modify-write."""
+    return _state(name).locked()
 
 
 def write_key(name: str, key: str, value: Any, *, default: Any = None,
@@ -101,7 +100,6 @@ def _write_key(name: str, key: str, value: Any, *, default: Any = None,
     `nest` addresses the object the key is in, dotted for one deeper (`models`, `models.effort`). Writing the default
     removes the key, so the overlay stays the list of places the owner disagreed with the shipped config.
     """
-    target = path_for(name)
     current = read(name)
     before = json.dumps(current, sort_keys=True)
 
@@ -115,10 +113,10 @@ def _write_key(name: str, key: str, value: Any, *, default: Any = None,
     if json.dumps(current, sort_keys=True) == before:
         return False
     if current:
-        atomic_write(target, current)
+        _state(name).write(current)
     else:
         # An empty overlay is deleted, not written as `{}`.
-        target.unlink(missing_ok=True)
+        _state(name).delete()
     return True
 
 
@@ -157,11 +155,10 @@ def _clear_key(name: str, key: str, *, nest: str | None = None) -> bool:
         return False
     holder.pop(key)
     _prune(current, nest)
-    target = path_for(name)
     if current:
-        atomic_write(target, current)
+        _state(name).write(current)
     else:
-        target.unlink(missing_ok=True)
+        _state(name).delete()
     return True
 
 
@@ -184,7 +181,7 @@ def set_aside_key(name: str, key: str) -> Path | None:
         atomic_write_bytes(aside, raw)
         rest = {k: v for k, v in held.items() if k != key} if isinstance(held, dict) else {}
         if rest:
-            atomic_write(target, rest)
+            _state(name).write(rest)
         else:
-            target.unlink()
+            _state(name).delete()
         return aside

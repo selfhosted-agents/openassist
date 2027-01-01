@@ -207,6 +207,21 @@ describe("the hold", () => {
   });
 });
 
+describe("an endpoint's card", () => {
+  it("says the address stays allowed until you revoke it, in the toast, on the card and once it landed, never once", async () => {
+    const card = row({ rule: "PROVIDER:endpoint", tool: "providers", trace_id: "provider-endpoint:custom" });
+    render(<><ApprovalCard row={card} /><DecisionRecords traceId="provider-endpoint:custom" /><UndoToast /></>);
+    fireEvent.click(screen.getByRole("button", { name: /^Allow this endpoint/ }));
+    expect(screen.getByTestId("undo-toast").textContent).toContain("Allowing until you revoke it");
+    expect(document.body.textContent).not.toMatch(/allow(ing|ed) once/i);
+    await tick(HOLD_MS);
+    expect(posts()).toHaveLength(1);
+    await tick(1);
+    expect(document.body.textContent).toContain("allowed until you revoke it");
+    expect(document.body.textContent).not.toMatch(/allow(ing|ed) once/i);
+  });
+});
+
 describe("the card", () => {
   it("posts nothing at the tap, records the tap, offers Undo, and posts once after four seconds", async () => {
     const card = row();
