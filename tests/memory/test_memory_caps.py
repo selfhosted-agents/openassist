@@ -124,6 +124,7 @@ def test_the_shipped_defaults_match_every_modules_own_constant():
         "import_file_bytes": 262144,
         "import_tar_bytes": 16777216,
         "import_conflicts_listed": 50,
+        "import_held": 50,
     }
     assert extract_mod.MAX_EXTRACTED == curate_mod.MAX_PROMOTIONS, (
         "facts_per_day answers both MAX_PROMOTIONS and MAX_EXTRACTED; the two must still "

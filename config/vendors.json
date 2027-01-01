@@ -374,7 +374,7 @@
     },
     {
       "id": "memory-core-shape",
-      "name": "FTS5 + vector index over markdown, search-returns-pointers, get-reads-a-range (OpenClaw memory-core / Hermes MemoryProvider shape)",
+      "name": "FTS5 + vector index over markdown, search-returns-pointers, get-reads-a-range",
       "kind": "memory",
       "verdict": "pattern",
       "licence": "MIT (both upstreams); no code taken",

@@ -97,7 +97,7 @@ def render(report: memory_types.ImportReport, source: str) -> list[str]:
     if report.conflicts_more:
         lines.append(f"  ... and {report.conflicts_more} more conflict(s), each marked in its note")
     if report.held:
-        lines.append(f"  held {len(report.held)} line(s), each an order or a note's question: not imported, "
+        lines.append(f"  held {len(report.held)} line(s), each reading like an order: not imported, "
                      "they wait under Suggestions until you Keep each one")
         lines += [f"    held {line}" for line in report.held]
     lines += [f"  left out {line}" for line in report.skipped]

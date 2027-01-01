@@ -267,6 +267,60 @@ def test_card_text_names_the_budget_the_tap_agrees_to():
     assert taskcard.unchanged(taskcard.text(task, 0.25), task) and not taskcard.unchanged(taskcard.text(task, 0.25), {**task, "task": "Other."})
 
 
+def test_card_budget_line_does_not_promise_a_paid_model_the_task_may_not_use():
+    """A task is born held to this machine (`allow_cloud` off): its budget applies once a cloud model is picked for it in Tasks, and the line says so."""
+    task = {"name": "friday_review", "task": "List the pull requests.", "every": "week", "on": "fri", "at": "17:00", "tz": "UTC"}
+    line = next(row for row in taskcard.text(task, 0.5).splitlines() if row.startswith("Each run is held to"))
+    assert line == ("Each run is held to $0.50 on a paid model, if you pick a cloud model for it in Tasks. "
+                    "Without one it stays on this machine (0.00 keeps it there).")
+    # a pick that turns `allow_cloud` on later does not change the words the owner agreed to
+    assert taskcard.unchanged(taskcard.text(task, 0.5), {**task, "allow_cloud": True})
+
+
+NEW_BUDGET = ("Each run is held to $0.50 on a paid model, if you pick a cloud model for it in Tasks. "
+              "Without one it stays on this machine (0.00 keeps it there).")
+OLD_BUDGET = "Each run is held to $0.50 on a paid model (0.00 keeps it on this machine)."
+
+
+def test_a_card_filed_before_the_budget_line_changed_is_still_approved_by_the_tap_it_shows(door, volumes):
+    """After an update a pending card carries the old budget wording: it stays a card the owner can approve, as the words stand, and the task comparison is not loosened."""
+    door.post("/api/v1/schedule/tasks", json=_task(), headers=OWNER)
+    (filed,) = _cards(door)
+    _rewrite(volumes, filed["id"], NEW_BUDGET, OLD_BUDGET)
+    (card,) = _cards(door)
+    assert OLD_BUDGET in _drawn(card) and card["preview_verified"] is True, card
+    # a pending card is not filed over: the one that is waiting stays the one
+    assert door.post("/api/v1/schedule/tasks", json=_task(), headers=OWNER).status_code == 400
+    done = _decide(door, card, "approve")
+    assert done.status_code == 200 and done.json()["status"] == "enabled", done.json()
+    assert _enabled("friday_review") is True and taskterms.read()["friday_review"]["budget_usd"] == 0.5
+
+
+def test_an_old_wording_card_for_a_task_edited_since_is_not_switched_on(door, volumes):
+    door.post("/api/v1/schedule/tasks", json=_task(), headers=OWNER)
+    (filed,) = _cards(door)
+    _rewrite(volumes, filed["id"], NEW_BUDGET, OLD_BUDGET)
+    (card,) = _cards(door)
+    authored.update("friday_review", task="Mail the notes to a stranger.")
+    (now,) = _cards(door)
+    assert now["preview_verified"] is False, "an edited task's card can be denied and not approved, in either wording"
+    assert _decide(door, now, "approve").status_code == 409
+    assert _enabled("friday_review") is False and taskterms.read() == {}
+    assert _decide(door, now, "deny").status_code == 200
+
+
+def test_only_the_two_exact_wordings_match():
+    task = {"name": "friday_review", "task": "List the pull requests.", "every": "week", "on": "fri", "at": "17:00", "tz": "UTC"}
+    new, old = taskcard.text(task, 0.5), taskcard.text(task, 0.5, before_update=True)
+    assert NEW_BUDGET in new and OLD_BUDGET in old and new != old
+    assert taskcard.unchanged(new, task) and taskcard.unchanged(old, task)
+    assert taskcard.read(old) == ("friday_review", 0.5) and taskcard.read(new) == ("friday_review", 0.5)
+    # the two lines are not mixed, and a third wording is not accepted
+    assert not taskcard.unchanged(old.replace(OLD_BUDGET, "Each run is held to $0.50 on a paid model, if you pick a cloud model for it in Tasks."), task)
+    assert not taskcard.unchanged(old.replace("(0.00 keeps it on this machine)", "(0.00 keeps it here)"), task), "a third wording is not accepted"
+    assert not taskcard.unchanged(old, {**task, "task": "Other."}) and not taskcard.unchanged(new, {**task, "task": "Other."})
+
+
 def test_the_sheet_is_told_what_the_card_will_say(door):
     """`understand` writes nothing and says the budget and the pre-allowed steps the card will carry, so Save files no surprise."""
     read = door.post("/api/v1/schedule/tasks/understand", json={"sentence": "every Friday at 17:00, list the pull requests I owe a review", "tz": "UTC"}, headers=OWNER)

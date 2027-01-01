@@ -17,7 +17,7 @@ import sqlite3
 from core.inference import proxy_refusal
 from core.security import admission
 
-__all__ = ["KIND", "KEY_REFUSED", "TOOLS_FILL_WINDOW", "PROXY_REFUSED", "REASONS", "read", "read_many"]
+__all__ = ["KIND", "KEY_REFUSED", "NOT_ON_THIS_MACHINE", "TOOLS_FILL_WINDOW", "PROXY_REFUSED", "REASONS", "read", "read_many"]
 
 #: The checkpoint kind. A resume never reads it (`replay.last_checkpoint` asks for its own kinds by name).
 KIND = "refusal"
@@ -27,7 +27,9 @@ TOOLS_FILL_WINDOW = "tools_fill_window"
 PROXY_REFUSED = proxy_refusal.CODE
 #: The model's provider refused its key or sign-in (its own 401 or 403, not hostd's): the page links to Models › Providers, where the row says which.
 KEY_REFUSED = "key_refused"
-REASONS = frozenset({TOOLS_FILL_WINDOW, PROXY_REFUSED, KEY_REFUSED})
+#: A task run held to this machine met a model off it (`admission.NotOnThisMachine`): Tasks says the way out, where its model is picked. No facts: the endpoint is not the owner's to read.
+NOT_ON_THIS_MACHINE = "not_on_this_machine"
+REASONS = frozenset({TOOLS_FILL_WINDOW, PROXY_REFUSED, KEY_REFUSED, NOT_ON_THIS_MACHINE})
 
 _PLUGIN = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 _COUNT_MAX = 100_000_000
@@ -43,8 +45,8 @@ def _clean(raw: object) -> dict | None:
     if raw["reason"] == PROXY_REFUSED:
         where = proxy_refusal.configured(proxy_refusal.target(raw.get("host"), raw.get("port")), admission.configured_urls())     # the room's word, held to the owner's endpoints
         return {"reason": PROXY_REFUSED, **where, "says": proxy_refusal.says(**where)} if where else None
-    if raw["reason"] == KEY_REFUSED:
-        return {"reason": KEY_REFUSED}
+    if raw["reason"] in (KEY_REFUSED, NOT_ON_THIS_MACHINE):
+        return {"reason": raw["reason"]}
     plugin, model = raw.get("plugin"), raw.get("model")
     return {"reason": raw["reason"],
             "plugin": plugin if isinstance(plugin, str) and _PLUGIN.fullmatch(plugin) else None,

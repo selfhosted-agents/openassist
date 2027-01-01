@@ -15,7 +15,7 @@ import type { Approval, DecideResult } from "../lib/approvaltypes";
 import { declined, notSaved, saidOf } from "../ui/feedback";
 import { asksPassword, PRESENCE_CODES } from "../ui/PasswordStep";
 import { DECIDE_BODY } from "./cardVerbs";
-import { DEAD_STATUSES, HELD_WORDS, forget, recordOf, remember, setDraftEdit, setNotice, whatOf,
+import { DEAD_STATUSES, HELD_WORDS, forget, leftUnresolved, recordOf, remember, setDraftEdit, setNotice, whatOf,
   type DecisionRecord, type Verb } from "./decisionRecords";
 import { mailOf, sameAmendment, snapshotOf, WHO } from "./mailfields";
 
@@ -186,6 +186,8 @@ export function useCardDecide(row: Approval, { plugins = [], onDecided, onTap }:
                 ? { ...landed, ...(sameWay && mine.mail ? { mail: mine.mail, landed: mine.landed } : {}),
                     ...(decided?.run_status === "needs_approval" ? { dead: STILL_PAUSED } : {}) }
                 : { ...mine, dead: decided ? CLOSED_FIRST : UNREAD });
+              /* NEITHER THE TAP NOR THE CARD COULD BE READ: it stands as answered until the next read of the approvals says whether the card still waits (`decisionRecords.reconcile`). */
+              if (!decided) leftUnresolved(row.id);
             }
             if (landed) setDraftEdit(row.id, null);
             if (confirms && landed) onDecided?.(verb, answered);

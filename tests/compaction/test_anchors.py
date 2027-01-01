@@ -1,4 +1,4 @@
-"""The anchor index: exact values found by pattern in what was folded, in Hermes's order, with a secret never in it."""
+"""The anchor index: exact values found by pattern in what was folded, in a fixed order, with a secret never in it."""
 
 from __future__ import annotations
 

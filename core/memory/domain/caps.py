@@ -62,11 +62,12 @@ DEFAULTS: Mapping[str, int] = MappingProxyType({
     "flush_batch": 2,
     "flush_lookback_hours": 24,
     "flush_retry_minutes": 60,
-    # `openassist memory import` limits: files, bytes per file and per tar, conflicts listed.
+    # `openassist memory import` limits: files, bytes per file and per tar, conflicts listed, lines held.
     "import_files": 500,
     "import_file_bytes": 262144,
     "import_tar_bytes": 16777216,
     "import_conflicts_listed": 50,
+    "import_held": 50,
 })
 
 

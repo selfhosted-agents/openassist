@@ -10,9 +10,11 @@ from core.agent.loop import replay
 from core.agent.subagents import heavy as heavy_mod
 from core.runs import inbox as inbox_mod
 from core.runs import record as record_mod
+from core.runs import refusal as refusal_mod
 from core.sessions import blocks as blocks_mod
 from core.inference import model as model_mod
 from core.runs import cancel as cancel_mod
+from core.security import admission as admission_mod
 from core.inference import chain as chain_mod
 from core.inference import router as router_mod
 from core import runtime
@@ -50,11 +52,17 @@ async def execute_provider(task, route, ctx, sink, *, conn, on_event=None, on_wa
                                           contained=route.local_only or (background and member.slug == LOCAL_PROVIDER_SLUG),
                                           budget_remaining_usd=budget_remaining_usd)
         except Exception as exc:                                          # noqa: BLE001
-            built.append((member, None, str(exc)))
+            # A task run held to this machine that met a model off it: the refusal says the way out (Tasks), not the endpoint it answered at.
+            built.append((member, None, admission_mod.TASK_NOT_LOCAL if unattended and isinstance(exc, admission_mod.NotOnThisMachine) else str(exc)))
         else:
             built.append((member, client, None))
     if not any(client is not None for _, client, _ in built):
         refused = [(m, why) for m, _, why in built]
+        if all(why == admission_mod.TASK_NOT_LOCAL for _, why in refused):
+            # Its own code, so Tasks and Today say the whole of it (`core/jobs/scheduler/outcomes`), not the first sentence of a line.
+            if conn is not None:
+                replay.checkpoint(conn, ctx.trace_id, refusal_mod.KIND, {"reason": refusal_mod.NOT_ON_THIS_MACHINE})
+            return "refused", admission_mod.TASK_NOT_LOCAL, 0
         if len(refused) == 1:
             return "refused", refused[0][1], 0
         return "refused", ("no model in the chain could be admitted — " + " · ".join(

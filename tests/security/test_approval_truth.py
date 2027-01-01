@@ -299,7 +299,7 @@ def test_the_verb_of_a_tool_card_is_the_tools_and_never_wrapped_in_backticks(too
     ("tainted-turn-asks", "mkdir -p itsdangerous-HEAD/notes", "Create folder notes in itsdangerous-HEAD"),
     ("effect-not-understood", "cd itsdangerous-HEAD && mkdir -p notes\n\nworking directory: /workspace", "Create folder notes in itsdangerous-HEAD"),
     ("tainted-turn-asks", "mkdir notes", "Create folder notes"),
-    ("tainted-turn-asks", "touch hermes-env/notes/home.md", "Create file home.md in hermes-env/notes"),
+    ("tainted-turn-asks", "touch agent-env/notes/home.md", "Create file home.md in agent-env/notes"),
     # A line not read whole keeps the rule's words or "Runs …": two paths, a flag that changes the result, a variable, a second command, a way up.
     ("irreversible-needs-approval", "mkdir -p a b", "Runs mkdir -p a b — can't be undone."),
     ("irreversible-needs-approval", "mkdir -m 777 x", "Runs mkdir -m 777 x — can't be undone."),

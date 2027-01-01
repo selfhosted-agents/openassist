@@ -8,7 +8,7 @@ are matched whole; the relay's (`MINT_REFUSED`, `MINT_UNREACHED`) by their start
 
 `unreachable`: the sentinel could not be asked; nothing ran; it is tried again. `refused`: it said no, or
 the safety check refused every tool tried (an `unfinished` reason opening with `honest.REFUSED_SAID`, which
-only the console writes). `tools_fill_window`: the tools offered fill the model's window, so nothing was sent.
+only the console writes). `tools_fill_window`: the tools offered fill the model's window, so nothing was sent. `not_on_this_machine`: the task is held to this machine and its model is not on it.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from __future__ import annotations
 from core.jobs.scheduler import honest as honest_mod
 
 __all__ = ["FAILED", "MINT_REFUSED", "MINT_UNREACHED", "NOT_REACHED", "NOT_STARTED", "STOPPED", "STILL_RUNNING", "PAST_ITS_BUDGET", "REFUSED", "TOOLS_FILL_WINDOW",
-           "UNREACHABLE", "code_of"]
+           "NOT_ON_THIS_MACHINE", "UNREACHABLE", "code_of"]
 
 NOT_REACHED = "The sentinel could not be reached, so nothing ran. It is tried again shortly; if it stays down, run it again from its page, or it runs at its next time."
 #: A job the sentinel would not mint a capability for did not run at all.
@@ -33,7 +33,7 @@ STILL_RUNNING = "The console restarted while this was running. The assistant is 
 #: What the clock says of an occurrence it followed after a restart and stopped waiting for: the assistant went on saying it held the run past the longest the job may take (`queue.budget_s`).
 PAST_ITS_BUDGET = "This ran past the longest it is allowed to take, so it is marked failed here. If the assistant finished it later, the result is in its run."
 
-UNREACHABLE, REFUSED, TOOLS_FILL_WINDOW = "unreachable", "refused", "tools_fill_window"
+UNREACHABLE, REFUSED, TOOLS_FILL_WINDOW, NOT_ON_THIS_MACHINE = "unreachable", "refused", "tools_fill_window", "not_on_this_machine"
 #: The statuses an occurrence ends in when it failed: only these have a code.
 FAILED = frozenset({"failed", "error", "dead", "refused", "budget_exceeded", "timeout"})
 
@@ -47,8 +47,8 @@ def code_of(status: str | None, reason: str | None, refusal: dict | None = None,
         return REFUSED if str(reason or "").startswith(honest_mod.REFUSED_SAID) else None
     if str(status or "") not in FAILED:
         return None
-    if refusal and refusal.get("reason") == TOOLS_FILL_WINDOW:
-        return TOOLS_FILL_WINDOW
+    if refusal and refusal.get("reason") in (TOOLS_FILL_WINDOW, NOT_ON_THIS_MACHINE):
+        return refusal["reason"]
     said = str(reason or "")
     if ran:
         return None
