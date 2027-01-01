@@ -12,31 +12,14 @@ from __future__ import annotations
 import shutil
 
 import pytest
-from fastapi.testclient import TestClient
 
 from core.security import vault, vault_audit
-from hostd import server
+from tests.hostd.conftest import auth
 
-TOKEN = "vault-whitespace-name-token-not-a-real-secret"
-ENGINE_TOKEN = "vault-whitespace-name-engine-token-not-a-real-secret"
 SECRET = "sk-VALUE-THAT-MUST-NEVER-LEAVE-the-vault-0123456789"
 LOADS = 25
 
 pytestmark = pytest.mark.anonymous
-
-
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_AUDIT_DIR", str(tmp_path / "audit"))
-    monkeypatch.delenv("OPENASSIST_VAULT_PASSPHRASE", raising=False)
-    vault.named("", "", "")
-    yield TestClient(server.create_app(token=TOKEN, engine_token=ENGINE_TOKEN), raise_server_exceptions=False)
-    vault.named("", "", "")
-
-
-def auth() -> dict:
-    return {"Authorization": f"Bearer {TOKEN}"}
 
 
 def _load(client, times: int = 1) -> dict:

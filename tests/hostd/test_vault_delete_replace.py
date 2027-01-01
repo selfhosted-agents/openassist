@@ -15,7 +15,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from core.security import vault, vault_audit
 from core.security.admission import PROVIDER_MOUNT
@@ -24,28 +23,13 @@ from hostd.routes import forward
 from hostd.secrets import BOX_SECRET_MOUNT, ROOM_SECRET_MOUNT
 from tests.hostd.test_vault_identity import FULL, REFUSED, as_service, behind_the_hop_gate  # noqa: F401 - fixture
 from tests.security.attacks import attack
+from tests.hostd.conftest import ENGINE_TOKEN, auth
 
-TOKEN = "vault-replace-test-token-not-a-real-secret"
-ENGINE_TOKEN = "vault-replace-test-engine-token-not-a-real-secret"
 FIRST = "first-VALUE-THAT-MUST-NEVER-LEAVE-the-vault-0123456789"
 SECOND = "second-VALUE-THAT-MUST-NEVER-LEAVE-the-vault-9876543210"
 NAME = "widgets-token"
 
 pytestmark = pytest.mark.anonymous
-
-
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_AUDIT_DIR", str(tmp_path / "audit"))
-    monkeypatch.delenv("OPENASSIST_VAULT_PASSPHRASE", raising=False)
-    vault.named("", "", "")
-    yield TestClient(server.create_app(token=TOKEN, engine_token=ENGINE_TOKEN), raise_server_exceptions=False)
-    vault.named("", "", "")
-
-
-def auth(token: str = TOKEN) -> dict:
-    return {"Authorization": f"Bearer {token}"}
 
 
 def put(client, kind: str, name: str, value=FIRST, *, headers: dict | None = None):
@@ -240,4 +224,3 @@ def test_no_caller_but_the_console_reaches_either_verb_even_with_the_full_bearer
         assert got.status_code in (401, 403) and (REFUSED in got.text or "unnamed peer" in got.text), (caller, got.status_code, got.text)
     assert typed() == {"value": FIRST}, "a caller outside the grants changed what the vault holds"
     assert console.delete(f"/v1/vault/secret/{NAME}", headers=bearer).json()["forgotten"] is True, "control: the console may forget"
-
