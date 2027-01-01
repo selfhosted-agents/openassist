@@ -182,3 +182,15 @@ def test_a_chain_never_records_that_the_prompt_stayed_unless_every_member_sent_i
     assert [e.on_machine for e in both_here if e.kind == "model_call"] == [True], "every member sent the prompt was on this machine"
     _events, client = _turn(brain, ("ollama-local", "a", _Wire(True, fails=500)), ("openai", "c", _Wire(None, fails=500)))
     assert client.reached_on_machine() is None, "a member nobody measured is not here"
+
+
+def test_a_prompt_that_never_left_says_so_live_reloaded_and_stored(db):
+    """The closing row of a turn whose proxy was down names a cloud model (`on_machine` 0). Without `sent: false` beside it every receipt read it as Left."""
+    event = Event(trace_id=TRACE, span_id="m1", kind="model_call", ts=T0 + 100, provider="openai", model="m", status="model_unavailable",
+                  on_machine=False, timings={"sent": False})
+    sink = SqliteEventSink(db)
+    sink.start_run(TRACE, "q", "work", "cheap", "provider:openai", Caps(), T0, raw_prompt="q")
+    sink.emit(event)
+    (line,) = transcript_mod.work_by_trace(db, [TRACE])[TRACE]
+    (step,) = [s for s in steps_of(db, TRACE)["steps"] if s["kind"] == "model_call"]
+    assert [x["timings"]["sent"] for x in (span_frame(event), line, step)] == [False] * 3

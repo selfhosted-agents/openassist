@@ -330,3 +330,14 @@ def test_the_spawn_step_and_line_carry_the_member_that_was_sent_the_prompt_and_f
     for reach in (spawn["reach"], line["reach"]):
         sent = [r for r in reach if r["kind"] == "model_skip"]
         assert [(r["provider"], r["status"], r.get("local")) for r in sent] == [("anthropic", "failed", False)]
+
+
+def test_a_task_whose_prompt_never_left_says_so_in_the_turns_reach(db):
+    """The receipt reads the task's calls from `reach`: a cloud model the task could not reach is not somewhere it went."""
+    sink = _parent(db)
+    child = _started_child(db, sink)
+    _spawn(sink, child)
+    sink.emit(Event(trace_id=child, span_id="m1", kind="model_call", ts=T0 + 600, provider="openai", model="gpt-5", status="model_unavailable",
+                    on_machine=False, timings={"sent": False, "ttft_ms": 4}))
+    (spawn,) = [s for s in steps_of(db, PARENT)["steps"] if s.get("tool") == "spawn"]
+    assert [r.get("timings") for r in spawn["reach"]] == [{"sent": False}]

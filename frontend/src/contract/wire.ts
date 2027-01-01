@@ -132,7 +132,7 @@ export type SpanFrame = {
     /** `false` on a model call whose provider sent no usage (`core/inference/model.py`): its tokens are unknown, not zero. Absent when it reported, and the only value there is. */
     usage_reported?: false;
     /** The thinking inside `tokens_out`, as the provider counted it; `null` when it gave no count (never 0 for that), absent on a call from before the field. */
-    thought_tokens?: number | null;
+    thought_tokens?: number | null; sent?: false; // `sent: false`: the prompt never left, so the model named was not reached
   } | null;
   /** On a model call: the pass that made room for it, as the facts a receipt reads (`core/compaction/domain/record.receipt_facts`: `rung`, `outcome`, `caller`, `before`, `after`, `freed`, ...),
    *  live and on a reloaded turn's line, so "k rebuilds" draws the same watched or reopened. Never the checkpoint's words. Absent when no pass came before the call. */
@@ -706,7 +706,7 @@ export type TraceStep =
       timings?: string | {
         attempts?: { status?: string | number; waited_s?: number; by?: string; hint_s?: number }[];
         ttft_ms?: number; context_window?: number; context_size?: number;
-        context_assumed?: true; usage_reported?: false; thought_tokens?: number | null;
+        context_assumed?: true; usage_reported?: false; thought_tokens?: number | null; sent?: false;
       } | null;
       /** The pass that made room for this `model_call` (migration 091). An OPEN object: `CompactionRecord` still grows, so a reader
        *  picks out what it needs defensively. */
@@ -764,7 +764,7 @@ export type TraceStep =
  *  network, absent where none were recorded), whether it ran, what it cost and the tokens that say whether that cost is a price. The same keys as the parent's own `work` lines. */
 export type ChildCall = {
   kind: "model_call" | "tool_call"; span_id?: string; tool?: string | null; provider?: string | null; model?: string | null;
-  local?: boolean; allowed?: number | null; status?: string; hosts?: string[]; cost?: number; tokens_in?: number | null; cache_read?: number | null; tokens_out?: number | null;
+  local?: boolean; allowed?: number | null; status?: string; hosts?: string[]; cost?: number; tokens_in?: number | null; cache_read?: number | null; tokens_out?: number | null; timings?: { sent: false };
 };
 
 /** One background task as its spawn step names it; `model` is the one it runs (or will run) on. */
