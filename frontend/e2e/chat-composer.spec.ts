@@ -20,6 +20,7 @@ test("the mode sits under the text beside the model pick and Send (on a phone on
     await expectOnScreen(page, mode, "the mode button");
     await expectClear(page, mode, pick, "the mode button and the model pick");
     await expectClear(page, mode, SEND(page), "the mode button and Send");
+    await expectClear(page, pick.locator("svg").last(), SEND(page), "the model pick's arrow and Send");
     await shot(page, info, "1-modes");
     // Its sheet holds the four, each with what it asks for (a desk's foot line), the chosen one pressed; a choice closes it and the button names it.
     await mode.click();
@@ -55,6 +56,17 @@ test("the mode sits under the text beside the model pick and Send (on a phone on
   await modes.getByRole("button", { name: "Accept edits", exact: true }).click();
   await expect(modes.getByRole("button", { name: "Accept edits", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(ACCEPT_EDITS_SCOPE)).toBeVisible();
+});
+
+test("a desk window whose panes leave the message box narrow keeps the model pick clear of Send", async ({ page }, info) => {
+  test.skip(isPhone(page), "a desk's layout");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openChat(page);
+  const pick = page.getByRole("combobox", { name: "model" });
+  await expectOnScreen(page, pick, "the model pick");
+  await expectClear(page, pick, SEND(page), "the model pick and Send");
+  await expectClear(page, page.getByRole("button", { name: "Mode: Accept edits" }), pick, "the mode button and the model pick");
+  await shot(page, info, "1-narrow-desk");
 });
 
 test("the model pick sits beside Send at every width; on a phone it shares one row with the mode and Send, and the mode is a thumb's target", async ({ page }, info) => {

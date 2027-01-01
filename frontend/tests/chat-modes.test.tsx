@@ -41,6 +41,28 @@ describe("the Mode control in the composer", () => {
   }
   const seg = () => screen.getByRole("group", { name: "Mode" });
 
+  it("is one button that names the mode when the message box has no room for four, and the four again when it does", async () => {
+    let width = 453;
+    let resized = () => {};
+    vi.stubGlobal("ResizeObserver", class { constructor(read: () => void) { resized = read; } observe() {} disconnect() {} });
+    const wide = vi.spyOn(HTMLFormElement.prototype, "clientWidth", "get").mockImplementation(() => width);
+    try {
+      const onMode = vi.fn();
+      render(<form><ModeSeg mode="accept_edits" onMode={onMode} /></form>);
+      expect(screen.queryByRole("group", { name: "Mode" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Mode: Accept edits" }));
+      fireEvent.click(await screen.findByRole("button", { name: /^Plan/ }));
+      expect(onMode).toHaveBeenCalledWith("plan");
+      width = 800;
+      act(() => resized());
+      expect(seg()).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Mode: Accept edits" })).toBeNull();
+    } finally {
+      wide.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("is Manual · Accept edits · Plan · Auto under the name Mode, the chosen one pressed", () => {
     draw("plan");
     const buttons = within(seg()).getAllByRole("button");
