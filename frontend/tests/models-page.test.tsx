@@ -860,6 +860,13 @@ describe("the page's first line and its words for auto", () => {
     expect(screen.queryByText(/answers your chat|No model/)).toBeNull();
   });
 
+  it("says Not set for a job nobody chose a model for and that has no default", async () => {
+    serveRead([{ ...RESOLVED[0], setting: "none", answers: [] }, RESOLVED[1]], {}, { chain: [], answers_now: null });
+    open();
+    expect((await screen.findByTestId("role-chat")).querySelectorAll("td")[1]!.textContent).toBe("Not set");
+    expect(screen.getByTestId("role-reader").querySelectorAll("td")[1]!.textContent).toBe("Auto");
+  });
+
   it("explains auto in one line, once, above the first place the page says it", async () => {
     serveRead(RESOLVED, { routing_unreadable: null, offers: [{ slug: "ollama-local", model: "qwen2.5:14b-instruct" }, { slug: "ollama-local", model: "qwen2.5:7b-instruct" }] });
     open();
