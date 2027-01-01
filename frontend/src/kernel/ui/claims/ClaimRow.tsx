@@ -35,8 +35,9 @@ export function ClaimRow({ claim, acts, spaces, nested }: {
   const [draft, setDraft] = useState(claim.text);
   const [busy, setBusy] = useState(false);
   /* FOCUS GOES BACK TO EDIT when the edit closes: its button is not drawn while the box is, so it takes focus as it is drawn again. After a Save the list is read again and the row
-     that held it is gone, so the new claim's row takes it, unless the owner has put focus somewhere else by then. */
+     that held it is gone, so the new claim's row takes it. Neither takes it from where the owner has put it while the save was on its way. */
   const closed = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
   const pen = (el: HTMLButtonElement | null) => {
     if (!el) return;
     const renamed = acts.reworded.current === claim.id;
@@ -55,7 +56,10 @@ export function ClaimRow({ claim, acts, spaces, nested }: {
     setBusy(true);
     const saved = await acts.reword(claim, draft.trim());
     setBusy(false);
-    if (saved) close();
+    if (!saved) return;
+    if (document.activeElement === document.body || form.current?.contains(document.activeElement)) return close();
+    acts.reworded.current = null;
+    setEditing(false);
   }
   async function togglePin() {
     setBusy(true);
@@ -73,7 +77,7 @@ export function ClaimRow({ claim, acts, spaces, nested }: {
         ) : null}
         <div className="min-w-0 flex-1 max-nav:basis-full">
           {editing ? (
-            <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (changed) void save(); }}>
+            <form ref={form} className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (changed) void save(); }}>
               <input value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Edit fact" autoFocus
                 onKeyDown={(e) => { if (e.key === "Escape") close(); }}
                 className="h-10 min-w-48 flex-1 rounded-sm border border-line bg-surface-2 px-3 text-lead text-fg focus:border-brand" />

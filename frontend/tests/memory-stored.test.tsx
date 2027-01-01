@@ -160,6 +160,19 @@ describe("Memory › Stored", () => {
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
   });
 
+  it("leaves focus where the owner has put it while a save is on its way", async () => {
+    let land: (done: unknown) => void = () => {};
+    open({ "view:head": { claims: [NAS], next: null }, "PATCH /memory/claims/c1": new Promise((resolve) => { land = resolve; }) });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit “The printer is a Brother.”" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Edit fact" }), { target: { value: "The printer is a Canon." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const search = screen.getByRole("searchbox");
+    act(() => search.focus());
+    await act(async () => { land({ claim: claim("c2", "The printer is a Canon."), trace_id: "tr-edit", also: [] }); });
+    await screen.findByRole("button", { name: "Edit “The printer is a Brother.”" });
+    expect(document.activeElement).toBe(search);
+  });
+
   it("gives focus back to the fact's Edit button when the edit closes: on Escape, on Cancel and on Save", async () => {
     const held = { claims: [NAS], next: null as string | null };
     const canon = claim("c2", "The printer is a Canon.");     // new words are a new claim, whose row is a new one

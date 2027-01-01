@@ -46,8 +46,8 @@ function stateClasses(disabled: boolean, busy: boolean, pointer: string): string
 }
 
 /** The shell of a text control (`.input`, index.css), minus the state. `w-full`, not a width: the
- *  caller sizes the wrapper and the control fills it. */
-const CONTROL = "input w-full";
+ *  caller sizes the wrapper and the control fills it. The focused border is said again as a utility, or the hover one would win over it. */
+const CONTROL = "input w-full focus-visible:border-brand";
 
 type FieldOwn = {
   /** What this box is, as a person would say it. Required, and rendered as a real
