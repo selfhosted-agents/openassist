@@ -262,6 +262,8 @@ class Curated:
     decisions: list[dict] = field(default_factory=list)
     #: A preview: every check and decision as the run would make it, nothing written (`core.jobs.tidyplan`).
     preview: bool = False
+    #: The area notes as a preview's lines so far would leave them, as `safe_write.read_for_write` answers; a run has none.
+    drafts: dict[str, tuple[str, str, str]] = field(default_factory=dict)
     #: The `MEMORY.md` lines this pass struck, or would: consolidation leaves them out of its listing.
     head_struck: set[int] = field(default_factory=set)
 
@@ -506,9 +508,6 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
         report.decisions.append({"claim": claim, "decision": "promoted",
                                  "audit_id": written.audit_id})
         if words and all(names.get(word, 0) >= 2 for word in words):
-            if report.preview:
-                report.decisions.append({"claim": claim, "decision": "person-file", "audit_id": ""})
-                continue
             personfile_mod.file_under(conn, day, person, claim, source_path, trace_id, report,
                         origin.lineage, parent)
 
@@ -545,9 +544,10 @@ def _refused(report: Curated, claim: str) -> None:
 def _hold_pending(conn, report: Curated, *, kind: str, claim: str, day: str, source_path: str,
                   trace_id: str, by: str = "", label: str = "") -> None:
     """Hold a head or person-file write an unattended run may not make (`pending-head`, else `dropped-diverged`)."""
-    if report.preview:
-        report.pending += 1
-        report.decisions.append({"claim": claim, "decision": PENDING_HELD, "audit_id": ""})
+    if report.preview:      # one that waits already is no change to offer
+        new = not pending_mod.standing(kind=kind, claim=claim, by=by)
+        report.pending += new
+        report.decisions.append({"claim": claim, "decision": PENDING_HELD if new else "echo", "audit_id": ""})
         return None
     landed = pending_mod.hold(conn, kind=kind, claim=claim, day=day, source_path=source_path,
                               trace_id=trace_id, by=by, label=label)
@@ -564,7 +564,7 @@ def _hold_person(conn, report: Curated, *, person: str, claim: str, day: str, tr
     said = " ".join(claim.split()).replace("—", "-").casefold()
     if any(h.kind.startswith(f"{pending_mod.PERSON_KIND}{stem} (") and h.claim.casefold() == said
            for h in pending_mod.held()):
-        report.decisions.append({"claim": claim, "decision": PENDING_HELD, "audit_id": ""})
+        report.decisions.append({"claim": claim, "decision": "echo" if report.preview else PENDING_HELD, "audit_id": ""})
         return
     _hold_pending(conn, report, kind=f"{pending_mod.PERSON_KIND}{stem} ({pending_mod.CURATION_POSTURE})", claim=claim,
                   day=day, source_path=folder.person_path(person), trace_id=trace_id, label=label)

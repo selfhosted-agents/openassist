@@ -85,6 +85,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   in one message are two lines, so each can be corrected or forgotten alone.
 - A fact Tidy filed is one row and one count on the Memory page, not one under Areas and another under Recent. Search and Notes still
   show the day's line, and forgetting the filed one forgets that line too, with one Undo.
+- Tidy's preview matches what Tidy does: it lists every line, offers no fact that is already filed or already waiting for you, and
+  calls a reworded line reworded.
 - Allowing a custom model endpoint fills the model menu on the tap, and the console keeps answering while it asks.
 - Health names the right fix for a stopped scheduler (it runs in the console), and with the agent stopped it says the runner is not
   known, not that it is down.

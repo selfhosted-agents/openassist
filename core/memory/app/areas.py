@@ -23,6 +23,7 @@ from core.memory.domain import fate as fate_mod
 from core.memory.domain import lineage as lineage_mod
 from core.memory.app import pending as pending_mod
 from core.memory.adapters import safe_write as sw
+from core.memory.adapters import store
 
 __all__ = ["AREAS_DIR", "DEFAULT_AREAS", "LANDED", "banner", "confirmed", "filed", "meta_of",
            "new_body", "new_meta", "place", "slug_of", "slugs"]
@@ -143,22 +144,25 @@ def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_p
 
     `parent` is the day claim's id, written into the source."""
     path = path_of(slug)
-    if getattr(report, "preview", False):       # a preview books what it would do and writes nothing
-        report.decisions.append({"claim": claim, "audit_id": "", "decision": "area-file"})
-        return
     fact = _fact(claim)
     source = claimedit.derived_source(
         lineage_mod.stamp(f"curation, from {source_path}", label), parent)
     line = f"- {fact} — {source}, {day}"
     why = fate_mod.superseded_reason(source_path, parent) if parent else f"superseded by {source_path}"
     for _attempt in range(folder.APPEND_ATTEMPTS):
-        expected, block, body = sw.read_for_write(path)
+        expected, block, body = report.drafts.get(path) or sw.read_for_write(path)
         after, rewrote = _compose(body, slug, line, fact, why, parent)
         meta = {"as_of": day} if block else new_meta(slug, day)
         if after == body and meta_of(block).get("as_of") == day:
-            pending_mod.strike_one(conn, f"area {slug}", claim, day, trace_id)
+            if not report.preview:
+                pending_mod.strike_one(conn, f"area {slug}", claim, day, trace_id)
             report.decisions.append({"claim": claim, "decision": "area-already-present",
                                      "audit_id": ""})
+            return
+        decision = "area-rewrite" if rewrote else "area-file" if after != body else "area-already-present"
+        if report.preview:      # the note as this line would leave it, for the lines after it
+            report.drafts[path] = expected, store.render_block({"as_of": day}), after
+            report.decisions.append({"claim": claim, "audit_id": "", "decision": decision})
             return
         try:
             receipt = sw.safe_write(path, expected_sha256=expected, body=after, meta=meta,
@@ -167,8 +171,7 @@ def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_p
             continue
         folder.settle(conn, path)
         pending_mod.strike_one(conn, f"area {slug}", claim, day, trace_id)
-        report.decisions.append({"claim": claim, "audit_id": receipt.audit_id,
-                                 "decision": "area-rewrite" if rewrote else "area-file"})
+        report.decisions.append({"claim": claim, "audit_id": receipt.audit_id, "decision": decision})
         if path not in report.people:
             report.people.append(path)
         return

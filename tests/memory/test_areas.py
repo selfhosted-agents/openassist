@@ -260,3 +260,57 @@ def test_two_lines_of_a_day_that_restate_each_other_do_not_take_turns_at_every_t
     after = folder.read(MONEY)
     assert [d["decision"] for d in _tidy(mem, model).decisions] == ["area-already-present"] * 2
     assert folder.read(MONEY) == after and [c.text for c in folder.claims(MONEY) if not c.struck] == [lines[1]]
+
+
+def _said(run) -> list[tuple[str, str]]:
+    return [(d["decision"], d["claim"]) for d in run.decisions]
+
+
+def _previewed_then_made(mem, model) -> tuple[list, list]:
+    """What a preview says of a day and what the run then does, the preview having written nothing."""
+    before = {e["path"]: folder.read(e["path"]) for e in folder.tree()}, folder.claims(folder.PENDING_FILE)
+    told = _tidy(mem, model, preview=True)
+    assert ({e["path"]: folder.read(e["path"]) for e in folder.tree()}, folder.claims(folder.PENDING_FILE)) == before, "the preview wrote"
+    return _said(told), _said(_tidy(mem, model))
+
+
+def test_a_preview_says_what_the_run_does_and_offers_nothing_that_already_stands(mem, monkeypatch):
+    """#235: the preview offered to keep facts already filed, and called a reworded line new."""
+    set_cap(monkeypatch, "ask_claims", 1000)
+    lines = ["The mortgage is 410000 at Crestline", "Ana waters the ferns", "The mortgage is 395000 at Crestline",
+             "My passport number is X7731904"]
+    _day(lines)
+    first = _plan((1, "money", lines[0]), (2, "home", lines[1]), (4, "documents", lines[3]))
+    told, made = _previewed_then_made(mem, first)
+    assert told == made == [("area-file", lines[0]), ("area-file", lines[1]), ("pending-head", lines[3])]
+    second = _plan((1, "money", lines[0]), (2, "home", lines[1]), (3, "money", lines[2]), (4, "documents", lines[3]))
+    told, made = _previewed_then_made(mem, second)
+    assert told[:3] == made[:3] == [("area-already-present", lines[0]), ("area-already-present", lines[1]), ("area-rewrite", lines[2])]
+    assert told[3] == ("echo", lines[3]), "it waits for the owner already, so the tidy would do nothing"
+
+
+def test_a_preview_reads_a_line_against_the_ones_above_it_as_the_run_does(mem):
+    lines = ["The mortgage is 410000 at Crestline", "The mortgage is 395000 at Crestline"]
+    _day(lines)
+    told, made = _previewed_then_made(mem, _plan((1, "money", lines[0]), (2, "money", lines[1])))
+    assert told == made == [("area-file", lines[0]), ("area-rewrite", lines[1])]
+
+
+def test_a_fact_told_again_on_a_later_day_is_not_called_new(mem):
+    claim = "The mortgage is 410000 at Crestline"
+    _day([claim], "2026-09-01")
+    _file(mem, claim, claim, day="2026-09-01")
+    _day([claim])
+    told, made = _previewed_then_made(mem, _plan((1, "money", claim)))
+    assert told == made == [("area-already-present", claim)]
+    assert f"as_of: {DAY}" in folder.read(MONEY)
+
+
+def test_a_preview_checks_what_already_stands_under_a_person(mem):
+    lines = ["Ana waters the ferns", "Ana has a red bike"]
+    _day(lines)
+    write_note("memory/people/ana.md", f"# Ana\n- {lines[0]} — [own] you, chat, {DAY}\n")
+    model = Scripted({"supersede": [], "promote": [{"from": "D1", "claim": lines[0], "quote": lines[0], "person": "Ana"}]})
+    write_note(folder.daily_path(DAY), f"# {DAY}\n" + "\n".join(f"- {c} — [own] you, chat, {DAY}" for c in lines))
+    told, made = _previewed_then_made(mem, model)
+    assert told == made == [("promoted", lines[0]), ("person-already-present", lines[0])]

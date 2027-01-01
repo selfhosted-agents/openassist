@@ -19,14 +19,13 @@ import { Button } from "./kit";
 
 /** Memory's History tab, where every change is listed with its own undo. */
 const HISTORY = "/memory/changes";
-/** The rows read for what the tidy-up changed, and the most of them told here; the most planned lines shown before "and N more". */
+/** The rows read for what the tidy-up changed, and the most of them told here. */
 const ROWS_READ = 20;
 const ROWS_TOLD = 3;
-const PLAN_TOLD = 6;
 
 /** A preview's decisions, by what they would do to memory: the rest (echoes, refusals) change nothing and are not told. */
 const DOES: Record<string, keyof typeof TIDY.verb> = {
-  promoted: "keep", "person-file": "keep", "area-file": "keep", "area-rewrite": "keep",
+  promoted: "keep", "person-file": "keep", "area-file": "keep", "area-rewrite": "reword",
   consolidated: "change", struck: "forget", "pending-head": "hold",
 };
 
@@ -54,14 +53,13 @@ export const TIDY = {
   title: "Shows what the overnight tidy-up would do now with today's notes: merge repeats, retire what is out of date, file what is new. Nothing changes until you say so.",
   looking: (ms: number) => `Reading your notes… ${took(ms)}. This can take a few minutes.`,
   making: (ms: number) => `Tidying memory… ${took(ms)}`,
-  verb: { keep: "Keep", change: "Merge", forget: "Forget", hold: "Hold for you" },
+  verb: { keep: "Keep", reword: "Reword", change: "Merge", forget: "Forget", hold: "Hold for you" },
   plan: (lines: Planned[]) => {
     const n = (verb: Planned["verb"]) => lines.filter((l) => l.verb === verb).length;
-    const parts = [n("keep") && `keep ${n("keep")}`, n("change") && `merge ${n("change")}`, n("forget") && `forget ${n("forget")}`,
+    const parts = [n("keep") && `keep ${n("keep")}`, n("reword") && `reword ${n("reword")}`, n("change") && `merge ${n("change")}`, n("forget") && `forget ${n("forget")}`,
       n("hold") && `hold ${n("hold")} for you`].filter(Boolean) as string[];
     return `The tidy-up would ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0]}.`;
   },
-  more: (n: number) => `and ${n} more`,
   confirm: "Tidy up", cancel: "Not now",
   /** Which notes it read, so "nothing" is never read as "nothing anywhere": the page names the day the server did. */
   nothing: (day: string) => {
@@ -77,12 +75,12 @@ export const TIDY = {
   stuck: "A later change touched the same notes, so this tidy-up cannot be taken back on its own.",
 } as const;
 
-/** What a preview would do, a line each, in the order it decided. */
+/** What a preview would do, a line each, in the order it decided; a fact kept in two places is one line. */
 export function planned(decisions: MemoryDecision[] | undefined): Planned[] {
   return (decisions ?? []).flatMap((d) => {
     const verb = DOES[d.decision];
     return verb && d.claim ? [{ verb, claim: d.claim }] : [];
-  });
+  }).filter((l, i, all) => all.findIndex((o) => o.verb === l.verb && o.claim === l.claim) === i);
 }
 
 const firstLine = (text: string | undefined) => String(text || "").split("\n")[0];
@@ -185,8 +183,7 @@ export function TidyNow({ changed, left = false }: { changed: () => void; left?:
           : state.kind === "plan" ? <span data-testid="tidy-plan">
               {TIDY.plan(state.lines)}{TIDY.left(state.left)}
               <ul className="m-0 list-none p-0">
-                {state.lines.slice(0, PLAN_TOLD).map((l, i) => <li key={i} data-testid="tidy-line">{`${TIDY.verb[l.verb]}: ${l.claim}`}</li>)}
-                {state.lines.length > PLAN_TOLD ? <li>{TIDY.more(state.lines.length - PLAN_TOLD)}</li> : null}
+                {state.lines.map((l, i) => <li key={i} data-testid="tidy-line">{`${TIDY.verb[l.verb]}: ${l.claim}`}</li>)}
               </ul>
               <span className="inline-flex gap-3">
                 <button type="button" className={link} onClick={() => make(state.plan, state.left)}>{TIDY.confirm}</button>

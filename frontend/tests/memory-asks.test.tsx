@@ -166,6 +166,18 @@ describe("new controls", () => {
       expect((await screen.findByRole("status")).textContent).toBe("Nothing needs tidying in the notes.");
     });
 
+    it("lists every line, calls a reworded one reworded, and tells a fact kept in two places once", async () => {
+      const decisions = [...Array.from({ length: 9 }, (_, i) => ({ claim: `Fact ${i}`, decision: "area-file" })),
+        { claim: "Wren comes in April", decision: "area-rewrite" }, { claim: "Ana has a bike", decision: "promoted" }, { claim: "Ana has a bike", decision: "person-file" }];
+      world({ "GET /memory/persona": PERSONA, "GET /settings": { settings: [] }, "POST /memory/curate": { preview: true, plan: "p-1", status: "ok", decisions } });
+      at("/memory/persona");
+      fireEvent.click(await screen.findByRole("button", { name: "Tidy memory now" }));
+      expect((await screen.findByTestId("tidy-plan")).textContent).toMatch(/^The tidy-up would keep 10 and reword 1\./);
+      const lines = screen.getAllByTestId("tidy-line").map((l) => l.textContent);
+      expect(lines).toHaveLength(11);
+      expect(lines).toContain("Reword: Wren comes in April");
+    });
+
     it("says how many facts are left for the next tidy-up, before and after", async () => {
       const decisions = [{ claim: "I keep a diary", decision: "promoted" }, { claim: "I row on Sundays", decision: "dropped-beyond-cap" }, { claim: "I own a kayak", decision: "dropped-beyond-cap" }];
       world({ "GET /memory/persona": PERSONA, "GET /settings": { settings: [] },
