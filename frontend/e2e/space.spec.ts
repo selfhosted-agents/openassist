@@ -187,7 +187,7 @@ test("SP1 a space draws its blocks from what its rules last read, says what each
   }
 });
 
-test("SP2 with no space installed the rail and the phone keep their Spaces way in, and /spaces says there are none and offers the templates", async ({ page }, info) => {
+test("SP2 with no space installed the rail has no Spaces door, Settings and the phone's More are the way in, and /spaces says there are none and offers the templates", async ({ page }, info) => {
   await signedIn(page);
   await page.route(/\/api\/v1\/spaces$/, (route) => route.fulfill({ json: [] }));
   await page.route(/\/api\/v1\/spaces\/templates$/, (route) => route.fulfill({ json: TEMPLATES }));
@@ -198,8 +198,12 @@ test("SP2 with no space installed the rail and the phone keep their Spaces way i
   if (phone) {
     await expect(nav.getByRole("link")).toHaveText([/^Today/, "Chat", "Activity", "Memory"]);
     await nav.getByRole("button", { name: "More" }).click();
+  } else {
+    await expect(nav.getByRole("link", { name: "Connectors", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Spaces", exact: true })).toHaveCount(0);
+    await nav.getByRole("link", { name: "Settings", exact: true }).click();
   }
-  const way = (phone ? page.getByTestId("sheet") : nav).getByRole("link", { name: "Spaces", exact: true });
+  const way = phone ? page.getByTestId("sheet").getByRole("link", { name: "Spaces", exact: true }) : page.getByRole("main").getByRole("link", { name: /^Spaces/ });
   await expect(way).toBeVisible();
   await expect(way).toHaveAttribute("href", "/app/spaces");
   await way.click();

@@ -1,4 +1,4 @@
-/* THE RAIL — the approved prototype's (v3): the brand, the six doors (`RAIL_SECTIONS`: Today, Chat, Tasks, Spaces, Plugins, Settings), Advanced pinned at the
+/* THE RAIL — the approved prototype's (v3): the brand, the doors (`RAIL_SECTIONS`; Tasks and Spaces once they are wanted, `doors.ts`), Advanced pinned at the
  * bottom under a rule, then a foot. One home per page: Memory, Models and the Vault are rows of Settings; Activity, the Map, Trace, Audit and Agents are cards of
  * Advanced. A phone has no rail: `PhoneBars` draws the same doors from the same `railDoors` list, so the two shapes cannot disagree about what a door is.
  *
@@ -18,6 +18,7 @@ import { SpaceTile } from "../ui/SpaceTile";
 import { Brand } from "./Brand";
 import { SentinelCard } from "./SentinelCard";
 import { RailFoot } from "./RailFoot";
+import { useHiddenDoors } from "./doors";
 import { useHotkey } from "./hotkeys";
 import { advancedDoor, isLit, railDoors, roomPath, slotOf, spaceDoor, type Door } from "./nav";
 import type { ViewDef } from "./routes";
@@ -82,6 +83,7 @@ export function Rail({ views, spaces = { rows: null, error: null } }: { views: V
   /* ⌘, is the binding every desktop application on this machine uses for Settings. */
   useHotkey("mod+,", "settings", useCallback(() => navigate("/settings"), [navigate]));
   const slot = slotOf(pathname, views);
+  const hidden = useHiddenDoors(slot, spaces);
   const advanced = advancedDoor(views);
   const onSpaces = slot === "spaces";
   /* Inside one space the row for that space is the lit one, and the Spaces door above it is only where it sits (the prototype's `navsub`). */
@@ -92,7 +94,7 @@ export function Rail({ views, spaces = { rows: null, error: null } }: { views: V
       className="flex h-full w-[var(--rail-w)] shrink-0 flex-col gap-px overflow-y-auto border-r
                  border-line bg-rail pl-[calc(0.625rem+env(safe-area-inset-left))] pr-2.5 py-3.5 max-nav:hidden">
       <Brand className="px-2.5 pb-4 pt-1.5" />
-      {railDoors(views).map((door) => (
+      {railDoors(views, hidden).map((door) => (
         <Fragment key={door.id}>
           <Row door={door} lit={isLit(door, pathname, slot) && !(door.slot === "spaces" && inASpace)} count={door.badge === "approvals" ? needs : counts[door.badge ?? ""]} />
           {/* The installed spaces, one row each under Spaces while you are in them, as the prototype draws its `navsub`. */}

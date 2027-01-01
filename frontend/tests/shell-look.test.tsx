@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/kernel/lib/stream", async (real) => ({
   ...(await real<Record<string, unknown>>()),
-  useStream: () => ({ counts: {}, identity: null, revisions: {} }),
+  useStream: () => ({ counts: {}, identity: null, revisions: {}, link: { state: "live" } }),
 }));
 
 import { BackLink } from "../src/kernel/shell/BackLink";

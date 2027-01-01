@@ -3,7 +3,7 @@
  * to Today. Agents is no door, its address lands on How it works. Today is drawn only while its data source is live. */
 import { describe, expect, it } from "vitest";
 
-import { ADVANCED_SLOT, MORE_SLOTS, RAIL_SECTIONS, TAB_SLOTS } from "../src/contract";
+import { ADVANCED_SLOT, LATER_SLOTS, MORE_SLOTS, RAIL_SECTIONS, TAB_SLOTS } from "../src/contract";
 import { parentOf } from "../src/kernel/shell/BackLink";
 import { advancedDoor, doorOf, isTabLit, moreDoors, railDoors, slotOf, tabDoors } from "../src/kernel/shell/nav";
 import { VIEWS } from "../src/surfaces";
@@ -11,6 +11,7 @@ import { VIEWS } from "../src/surfaces";
 describe("the rail", () => {
   it("draws the seven doors, Today first, Memory after Chat, Advanced apart, and the installed spaces are not doors", () => {
     expect(railDoors(VIEWS).map((d) => d.title)).toEqual(["Today", "Chat", "Memory", "Tasks", "Spaces", "Connectors", "Settings"]);
+    expect(railDoors(VIEWS, LATER_SLOTS).map((d) => d.title), "what a new owner sees (`rail-doors.test.tsx` says when)").toEqual(["Today", "Chat", "Memory", "Connectors", "Settings"]);
     expect(advancedDoor(VIEWS)?.title).toBe("Advanced");
     expect(RAIL_SECTIONS).toHaveLength(1);
   });

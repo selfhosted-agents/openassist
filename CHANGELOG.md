@@ -42,6 +42,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   becomes a claim, tags are single words, a merged note's left-out text is listed, and a line over 2,000 characters is held
   unread. A folder with over 50 held lines is refused (`memory.caps.import_held` raises it). Only English is checked.
 ### Changed
+- A new install's rail has five doors. Tasks and Spaces join it once you have a task or a space, or open the page from Settings,
+  the phone's More or the command palette; then they stay.
 - Today now shows Needs you above While you slept, so the card for the night's memory sits between them.
 - The model catalog no longer has a bridge row. An endpoint saved under it keeps its address, key, free tick and approval,
   and now shows as a Custom OpenAI-compatible endpoint, which sends no images. The FAQ and First run list the supported
