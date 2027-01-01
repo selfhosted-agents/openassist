@@ -11,7 +11,7 @@ vi.mock("../src/kernel/lib/stream", async (real) => {
   return { ...actual, useRevision: (kind: string) => (kind === "approvals" ? mocks.approvals.revision : actual.useRevision(kind)) };
 });
 
-import { PRIVATE_WHY, PrivateChip } from "../src/surfaces/chat/PrivateChip";
+import { PrivateChip } from "../src/surfaces/chat/PrivateChip";
 
 let reads: unknown[];
 beforeEach(() => {
@@ -42,12 +42,30 @@ describe("the private chip", () => {
     reads = [["your notes or mail"]];
     render(<PrivateChip session="s1" />);
     const why = await screen.findByTestId("private-why");
-    expect(why.textContent).toBe(PRIVATE_WHY);
-    expect(why.textContent).toMatch(/read something from outside/);
+    expect(why.textContent).toMatch(/^It read your notes or mail, so /);
+    expect(why.textContent, "the owner's own notes are not from outside").not.toMatch(/outside/);
     expect(why.textContent).toMatch(/asks before it writes or sends/);
     expect(why.textContent).toMatch(/Start clean drops that/);
     expect(why.getAttribute("title"), "the reason is not left to a tooltip").toBeNull();
     expect(why.closest("[data-testid=private-chip]")).toBeNull();
+  });
+
+  it("names everything it read in that line, in the sentinel's words", async () => {
+    reads = [["your notes or mail", "a shell's output", "the github connector"]];
+    render(<PrivateChip session="s1" />);
+    expect((await screen.findByTestId("private-why")).textContent).toMatch(/^It read your notes or mail, a shell's output and the github connector, so /);
+  });
+
+  it("says it cannot tell what was read when the record of it is lost, and never that Start clean would drop that", async () => {
+    reads = [["the taint ledger could not be trusted"]];
+    render(<PrivateChip session="s1" />);
+    const why = (await screen.findByTestId("private-why")).textContent;
+    const tip = screen.getByTestId("private-chip").getAttribute("title");
+    for (const said of [why, tip]) {
+      expect(said).toMatch(/record of what this chat read could not be trusted/);
+      expect(said).toMatch(/until the gateway restarts/);
+      expect(said).not.toMatch(/taint ledger|Start clean/);
+    }
   });
 
   it("is read again when the approvals revision moves, so a Start clean from elsewhere clears it", async () => {

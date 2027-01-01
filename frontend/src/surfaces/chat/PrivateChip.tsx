@@ -10,8 +10,17 @@ import { useResource } from "../../kernel/lib/useResource";
 import { TAP } from "../../kernel/ui/kit";
 import { Shown } from "../../kernel/ui/Shown";
 
-/** Why writes and sends ask here, and what Start clean does about it, in one line (the tooltip carries what it read, and `START_CLEAN_DOES` the rest). */
-export const PRIVATE_WHY = "It read something from outside, so it asks before it writes or sends. Start clean drops that; memory stays.";
+/** The sentinel's word for a record of reads it could not load (`privateSourcesLocked`, `gateway/internal/policy/taint_session.go`). It is not a thing the chat read, and only a
+ * gateway restart lifts it, so it gets a sentence of its own. */
+const RECORD_LOST = "the taint ledger could not be trusted";
+const LOST = "The record of what this chat read could not be trusted, so it asks before it writes or sends until the gateway restarts.";
+
+const listed = (read: string[]) => (read.length < 2 ? read.join("") : `${read.slice(0, -1).join(", ")} and ${read[read.length - 1]}`);
+
+/** Why writes and sends ask here, and what Start clean does about it, in one line: what it read is named as the sentinel names it, since the owner's own notes are not "something from
+ * outside" (`START_CLEAN_DOES` and the tooltip carry the rest). */
+const whyLine = (sources: string[]) => (
+  sources.includes(RECORD_LOST) ? LOST : `It read ${listed(sources)}, so it asks before it writes or sends. Start clean drops that; memory stays.`);
 
 export function PrivateChip({ session, onClean }: { session: string; onClean?: () => void }) {
   const runs = useRevision("runs");
@@ -20,7 +29,7 @@ export function PrivateChip({ session, onClean }: { session: string; onClean?: (
   const { go: clean, busy, failed: said } = useStartClean(session, () => { read.reload(); onClean?.(); });
   const sources = read.error ? [] : read.data?.private ?? [];       // a failed read keeps its last data, which is no answer
   if (!sources.length) return null;
-  const why = `Private: this chat read ${sources.join("; ")}. Until Start clean, its sends and writes ask first, and a page is read with your question only on this chat's own provider: another provider gets a fixed question, or this machine's model reads it.`;
+  const why = sources.includes(RECORD_LOST) ? LOST : `Private: this chat read ${sources.join("; ")}. Until Start clean, its sends and writes ask first, and a page is read with your question only on this chat's own provider: another provider gets a fixed question, or this machine's model reads it.`;
   return (
     <span className="inline-flex max-w-full flex-col items-start gap-1">
       <span data-testid="private-chip" title={why} className="inline-flex items-center gap-1.5 rounded-pill bg-signal-soft px-2 py-0.5 text-meta text-fg">
@@ -30,7 +39,7 @@ export function PrivateChip({ session, onClean }: { session: string; onClean?: (
           className={`cursor-pointer border-0 bg-transparent p-0 text-meta font-medium text-brand hover:underline disabled:opacity-60 ${TAP}`}>Start clean</button>
         {said ? <span role="alert" className="text-stop"><Shown text={said} /></span> : null}
       </span>
-      <span data-testid="private-why" className="text-meta text-fg-dim">{PRIVATE_WHY}</span>
+      <span data-testid="private-why" className="text-meta text-fg-dim"><Shown text={whyLine(sources)} /></span>
     </span>
   );
 }

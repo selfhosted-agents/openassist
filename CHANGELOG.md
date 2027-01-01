@@ -49,6 +49,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   and the setup test line says whether the tool test passed before "Chat is ready."
 
 ### Fixed
+- The line under a chat's Private chip names what the chat read, such as "your notes or mail". It said "something from outside"
+  even when the chat had read only your own notes.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - The model pick is no longer drawn under Send in a window about 800 to 1200 px wide. When the message box is too narrow for the four
