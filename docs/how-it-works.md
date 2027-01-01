@@ -13,7 +13,7 @@ connector is installed with that folder, its reads at Allow.
   below, with the page it took the hours from.
 - **The chat remembers what it read.** A chip by the message box now says "Private · writes and sends ask first in
   this chat", with **Start clean** beside it. Ask it to add the hours to the note, and a card shows the exact file and
-  text, with **Allow once** and **Deny**.
+  text, with **Allow once** and **Don't allow**.
 - **A search asks about words you did not type.** The museum's name is the note's, not yours, so searching for it
   raises a card with the query. **Allow for this task** lets this chat's searches run until Start clean.
 - **What a tap covers.** **Allow once** is that exact call and nothing is kept; **Allow for this task** lets the same
