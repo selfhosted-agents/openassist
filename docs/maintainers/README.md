@@ -75,6 +75,13 @@ design (no secret, so no private list); there `make merge` applies the list itse
   hijacked account ships. Set the package's date just after the release you want, once that release is two weeks
   old (sooner only for a security fix, and the PR says so), run `uv lock --upgrade-package <name>`, and check that
   only that package moved in `uv.lock`.
+- **Dependabot opens one PR a month each for Python (`uv`), npm and Go:** grouped, minor and patch only, held back 14 days. A
+  major is a deliberate PR, and a security update is separate and immediate.
+- **A licence outside `dependency-review.yml`'s list is decided in the PR that adds it;** the file says why each exemption
+  stands. **`scorecard.yml`** (Tuesday, and a push to master) uploads to code scanning. Triaged 2026-12-31, file checks
+  only, 9.4 of 10: accepted are `FROM ${BASE}` in `config/plugins/*.Dockerfile` (a digest from `bases.json`), the previous
+  release's `install.sh` piped to bash in `weekly.yml` (the upgrade under test) and `contents: write` on release `publish`.
+  Branch-Protection, Code-Review, Maintained, Signed-Releases and CII need the first run: read them in the Security tab.
 
 ## Where checks run
 
@@ -85,7 +92,8 @@ Every job runs on a GitHub-hosted runner.
   changes (the whole Python suite when a path has no area), and the Go suite when it changes the gateway. The map is
   `tools/repo_sets.py` (`AREA_TESTS`), and the base branch's copy decides, so a PR cannot switch its own tests off.
   Dependabot's PRs run it too. **A fork's PR** runs `check-fork`: the same lanes plus the unit suites, read-only token,
-  no secret. `security-scan.yml` runs gitleaks (blocking) and CodeQL (report-only).
+  no secret. `security-scan.yml` runs gitleaks (blocking), CodeQL (report-only) and zizmor on the workflows (fails on a high
+  finding only). `dependency-review.yml` is required: a PR that adds a package with a high advisory, or a licence outside its list, fails.
 - **`install.sh` under Git Bash** runs in `install-windows.yml` (hosted `windows-latest`) for a PR that changes `install.sh`
   or that file, and is not a required check: it asserts that the installer stops, names WSL2 and changes nothing.
 - **The full check** is the nightly's on master, `check-full.yml` on a dispatch, or a maintainer's own `make check`.

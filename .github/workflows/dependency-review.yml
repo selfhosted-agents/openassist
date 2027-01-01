@@ -1,0 +1,52 @@
+# What a pull request does to the dependency tree, read before it merges: a package with a known advisory of HIGH or worse,
+# or a licence this MIT project does not take, FAILS the check. deps-scan.yml reports the advisories of what is already on
+# master, after the fact; this is the gate on the change that would add one. It reads GitHub's dependency graph (the diff of the
+# base and the head over uv.lock, pyproject.toml, frontend/package-lock.json, frontend/package.json, gateway/go.sum and
+# gateway/go.mod), so it needs no checkout, no install and no secret: hosted, a read-only token, a fork's PR included.
+#
+# It has NO `paths:` filter although only a PR that changes one of those files has anything to read: the ruleset requires this
+# check, and a required check a workflow filter never starts stays "expected" forever. A PR that changes no dependency gets
+# "No Dependency Changes found" in a few seconds.
+#
+# THE LICENCE LIST is what the locked trees contain today (GitHub's own reading of them, from the dependency graph's SBOM) and
+# is MIT-compatible. A licence outside it needs a decision in the PR that adds it, not a quiet edit here. GitHub reads the
+# SPDX expression of each package; `a OR b` passes when either is listed, `a AND b` only when both are. Where its scan
+# finds more than the package declares, the package is named in `allow-dependencies-licenses` WITH the reason, so a NEW
+# package with the same licence still fails:
+#   python-telegram-bot  declares LGPL-3.0-only (config/vendors.json: used unmodified through pip, in the channels service alone)
+#   tld                  MPL-1.1 OR GPL-2.0-only OR LGPL-2.1-or-later, taken under MPL-1.1 (config/vendors.json, trafilatura row)
+#   aiohappyeyeballs     declares PSF-2.0; the scan also reads a GPL-1.0-or-later header from a test fixture
+#   caniuse-lite         CC-BY-4.0, a data file the dev build reads; attribution is in its package, nothing of it ships
+#   victory-vendor       declares MIT AND ISC (a recharts dependency); the scan reads a JSON licence from a vendored file, and the
+#                        installed package carries no such text
+# `fail-on-scopes` names all three: the dev tools run in CI and on contributors' machines, as deps-scan.yml counts them.
+name: dependency-review
+
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime, development, unknown
+          allow-licenses: >-
+            MIT, MIT-0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, Apache-2.0, ISC, 0BSD,
+            PSF-2.0, Python-2.0, Python-2.0.1, CNRI-Python, MPL-2.0, Unlicense, CC0-1.0, BlueOak-1.0.0
+          allow-dependencies-licenses: >-
+            pkg:pypi/python-telegram-bot, pkg:pypi/tld, pkg:pypi/aiohappyeyeballs,
+            pkg:npm/caniuse-lite, pkg:npm/victory-vendor

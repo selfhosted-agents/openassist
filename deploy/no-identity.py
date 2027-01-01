@@ -475,6 +475,9 @@ def scan() -> list[str]:
 TRAILER = re.compile(r"^[ \t]*(co-authored-by|signed-off-by)[ \t]*:[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
 #: What a trailer is held to: the private list's names, hosts and subnets, with the same word boundaries as everywhere else.
 PRIVATE_LIST = (DENIED, HOST, SUBNET)
+#: A trailer that is exactly a GitHub handle at its own no-reply address: the public profile GitHub shows for that commit anyway.
+GITHUB_HANDLE = re.compile(r"^[ \t]*(?:co-authored-by|signed-off-by)[ \t]*:[ \t]*([a-z0-9-]+(?:\[bot\])?)[ \t]+<\d+\+\1@users\.noreply\.github\.com>[ \t]*$",
+                           re.IGNORECASE)
 #: What a message is swept as: the shipped-code rules, so a private address is refused there too.
 MESSAGE = "<commit message or PR text>"
 
@@ -483,7 +486,8 @@ def message_hits(text: str) -> list[str]:
     """Every hit in a commit message, PR title or PR body, never the value: the private list in its trailers, then the tree's own rules
     in the rest."""
     hits = [f"  trailer line {text.count(chr(10), 0, m.start()) + 1}  {what.split(' (column')[0]}"
-            for m in TRAILER.finditer(text) for _line, what in _life_hits(MESSAGE, m.group(0)) if what.startswith(PRIVATE_LIST)]
+            for m in TRAILER.finditer(text) if not GITHUB_HANDLE.match(m.group(0))
+            for _line, what in _life_hits(MESSAGE, m.group(0)) if what.startswith(PRIVATE_LIST)]
     body = TRAILER.sub("", text)
     accounts = _own_accounts()
     for lineno, line in enumerate(body.splitlines(), 1):
