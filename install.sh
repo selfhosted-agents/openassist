@@ -892,6 +892,17 @@ update_wait_for_idle() {
   done
 }
 
+# A checkout on a tag or a bare commit has no branch to pull (`git symbolic-ref` exits 1 there and on nothing else). `set-branches` first, because a clone
+# made of one tag knows no branch to switch to.
+update_on_a_branch() {
+  local at rc=0
+  git symbolic-ref -q HEAD >/dev/null || rc=$?
+  [ "$rc" -eq 1 ] || return 0
+  at="$(git describe --tags --exact-match 2>/dev/null || true)"
+  die "this checkout is on ${at:-${UPDATE_FROM:0:12}}, not on a branch, so there is nothing to pull; nothing was changed" \
+    "for a newer release: back up, git fetch --tags, git checkout <tag>, then ./install.sh; or to follow master, which is not released yet: git remote set-branches --add origin master && git fetch origin && git switch master, then run this again"
+}
+
 # Puts the files of the version that was running back: the commit in a checkout, the previous release's files in a release's directory.
 update_files_back() {
   if [ "$UPDATE_RELEASE" -eq 1 ]; then
@@ -1002,7 +1013,12 @@ update() {
     update_swap "$new" || die "could not put release $new's files in place; nothing was changed" "docker compose still runs $UPDATE_FROM"
   else
     echo "  fetching and building the new version (the stack keeps serving)"
-    git pull --ff-only || die "git pull --ff-only failed; nothing was changed" "commit or put aside local changes, then run this again"
+    update_on_a_branch
+    if ! git pull --ff-only; then
+      [ -z "$(git status --porcelain --untracked-files=no 2>/dev/null || true)" ] \
+        || die "git pull --ff-only failed; nothing was changed" "commit or put aside local changes, then run this again"
+      die "git pull --ff-only failed; nothing was changed" "git's lines above say why; once that is settled, run this again"
+    fi
     new="$(git rev-parse HEAD)"
     if [ "$new" = "$UPDATE_FROM" ]; then say OK "already at the newest commit"; return 0; fi
   fi

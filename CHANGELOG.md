@@ -73,6 +73,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   commands that Health and the doctor print name it. An install already running without the line keeps working as it did; to add it, run
   `COMPOSE_PROJECT_NAME=<name> ./install.sh` in its folder again.
 - With the vault stopped, Health says so and lists the jobs waiting on it in one row. It no longer says that each provider's key is missing.
+- `./install.sh update` in a checkout that is on a tag says that, and how to move on, and blames local changes only when there are some.
 
 ## [0.2.1] - 2026-12-31
 
