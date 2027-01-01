@@ -968,3 +968,27 @@ def test_a_connector_rooms_tmp_names_its_mode():
     from core.rooms.adapters import recipe
 
     assert "mode=" in recipe.TMP_OPTIONS and "mode=" in recipe.TMP_VOLUME_OPTIONS
+
+
+def test_reset_says_the_owners_tasks_stay_switched_on_and_how_to_remove_them(tmp_path, monkeypatch):
+    """The tasks, their terms and their switch are files on the policy volume, which a reset keeps: one that runs on a cloud model goes on spending after it."""
+    from core import datadir
+    from core.jobs.scheduler import authored
+    from core.security import taskterms
+    from core.tools import overlay
+
+    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("OPENASSIST_POLICY_DIR", str(tmp_path / "policy"))
+    text = (REPO / "deploy" / "reset.sh").read_text(encoding="utf-8")
+    removed = re.search(r"^docker volume rm .*$", text, re.M).group(0)
+    assert authored.path().parent == taskterms.path().parent == overlay.path_for("schedule").parent == datadir.policy_dir()
+    assert "_policy" not in removed
+    said = " ".join(re.findall(r'^echo "reset: (.*)"$', text, re.M))
+    drops, keeps = said.split("it keeps", 1)
+    assert "task" not in drops
+    assert "tasks" in keeps and "switched on" in keeps and "delete" in keeps.lower()
+    for page in ("docs/running/README.md", "docs/reference/cli.md"):
+        words = next(line for line in " ".join((REPO / page).read_text(encoding="utf-8").split()).split("deploy/reset.sh`")
+                     if line.lstrip(" |").startswith(("(`make reset`", "`make reset`")))
+        drops, keeps = re.split(r"keeps", words, maxsplit=1)
+        assert "tasks" not in drops and "tasks" in keeps[:400] and re.search(r"(?:still|switched) on", keeps[:400]), page

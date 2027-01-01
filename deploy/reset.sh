@@ -8,10 +8,9 @@
 # short script rather than an argument.
 #
 # DROPS     state  the database — conversations, approvals, the spend ledger, the search
-#                  index, the cached model listings, the queues — AND three things on the
+#                  index, the cached model listings, the queues — AND two things on the
 #                  same volume that are not history at all, each named because the list
 #                  above reads like it is complete and is not:
-#                    * the standing tasks a person authored (`core/jobs/scheduler/authored.py`)
 #                    * the registry's rows of installed skill bundles (`core/skills/registry.py`); the bundles themselves are on `skills`, dropped with it below
 #                    * the rows of proposals waiting for a decision (`core/proposals/proposals.py`); the documents they name, and the research reports
 #                      (`core/proposals/reports.py`), are on `documents`, dropped with it below
@@ -29,7 +28,8 @@
 # KEEPS     secrets   the vault, its key and its salt. THE ONLY COPY of every credential.
 #           memory    the memory folder: the owner's notes, as files
 #           memwrite  a note's own undo history
-#           policy    the rails a person decided — approved endpoints, the overlay, MCP
+#           policy    the rails a person decided — approved endpoints, the overlay, MCP — and the tasks they
+#                     authored, each with its terms and its switch: one that is on runs, and spends, after a reset
 #           fileindex the index of the owner's folders and the patterns they added to what is never
 #                     indexed: derived from files that a reset does not touch, and not history
 #
@@ -65,10 +65,11 @@ PROJECT="$OPENASSIST_PROJECT"
 # directory. Passing `-f` here would silently ignore whatever they chose.
 echo "reset: project $PROJECT"
 echo "reset: this drops ${PROJECT}_state, ${PROJECT}_audit, ${PROJECT}_anchor, ${PROJECT}_skills and ${PROJECT}_documents — conversations, approvals,"
-echo "reset: the spend ledger, the search index, the cached model lists, your authored"
-echo "reset: standing tasks, installed skills, research reports and the documents of"
-echo "reset: proposals waiting for a decision."
+echo "reset: the spend ledger, the search index, the cached model lists, installed"
+echo "reset: skills, research reports and the documents of proposals waiting for a decision."
 echo "reset: it keeps your notes, the vault, and the endpoints and rules you approved."
+echo "reset: it keeps your tasks too, and one that is switched on stays switched on and runs at its next time."
+echo "reset: to remove a task, open it in Tasks and press Delete task."
 echo "reset: a note you deleted before now can still be undone: its undo history is kept."
 
 bash "$(dirname "${BASH_SOURCE[0]}")/keep-logs.sh" "$PROJECT"
