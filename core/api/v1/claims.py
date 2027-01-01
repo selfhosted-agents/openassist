@@ -335,11 +335,11 @@ def memory_remains(request: Request, body: object = Body(...)) -> dict:
 
 @guarded.post("/memory/claims/{claim_id}/forget")
 def memory_claim_forget(request: Request, claim_id: str, body: object = Body(None)) -> dict:
-    """Strike the claim, and every claim built on it (`GET .../derived` lists them first): no view lists
+    """Strike the claim, the day's line it was filed from, and every claim built on it (`GET .../derived` lists them first): no view lists
     them any more and the change log keeps the writes, all under the one `trace_id`. `also` names those
     taken with it; `remains` is where the body's `phrases` (else the claim's words) still are, counted after the strike within a budget."""
     phrases = _phrases(body)
-    done = _acted(request, lambda memory, trace: memory.forget_claim(claim_id, trace_id=trace))
+    done = _acted(request, lambda memory, trace: memory.forget_claim(claim_id, trace_id=trace, origin=True))
     # THE STRIKE IS THE ANSWER: the count runs under `claim_actions.BUDGET_S` (a store past it reads "could not check"), and a count that
     # fails outright leaves `remains` out ("was not counted"), never a failure over a forget that worked.
     try:

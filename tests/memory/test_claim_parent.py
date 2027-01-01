@@ -77,7 +77,8 @@ def _promoted(mem, claim="The NAS is called wrenlow.", **extra):
 
 
 def _by_text(mem, view, text):
-    return next(c for c in ListClaims(SqlClaims(mem))(view).claims if c.text == text)
+    """Searched for: a day's line with a filed copy is listed only then."""
+    return next(c for c in ListClaims(SqlClaims(mem))(view, text).claims if c.text == text)
 
 
 def test_a_promoted_claim_is_built_on_the_day_claim_and_the_day_claim_counts_it(mem):
@@ -218,3 +219,49 @@ def test_a_struck_claim_is_in_no_total(stored):
     memory.forget_claim(old.id, trace_id="t")
     index_mod.reindex(stored)
     assert SqlClaims(stored).totals().claims == before - 1
+
+
+def _filed(conn, *notes: tuple[str, str]) -> None:
+    """A day line, and each `(note, text)` curation filed from it."""
+    write_note(f"memory/{DAY}.md", f"# {DAY}\n- The rent is 1900 a month — [own] {SAID}\n- Ran 5 km — [own] {SAID}")
+    (day_id, _) = claimid.claim_ids(f"memory/{DAY}.md", ["The rent is 1900 a month", "Ran 5 km"])
+    for path, text in notes:
+        write_note(path, f"# X\n\n## Claims\n- {text} — [own] built on {day_id}, curation, from memory/{DAY}.md, {DAY}")
+    index_mod.reindex(conn)
+
+
+AREA = ("memory/areas/money.md", "Your rent is 1900 a month")
+
+
+def test_a_filed_fact_is_one_row_and_one_count_and_search_still_finds_the_days_line(mem):
+    """#234: the day's line and its filed copy were two rows and two counts."""
+    _filed(mem)
+    assert SqlClaims(mem).totals().claims == 2
+    _filed(mem, AREA)
+    totals = SqlClaims(mem).totals()
+    assert (totals.claims, totals.own) == (2, 2)
+    assert _texts(mem, "days") == ["Ran 5 km"] and _texts(mem, "areas") == [AREA[1]]
+    assert "The rent is 1900 a month" in [c.text for c in ListClaims(SqlClaims(mem))("days", "rent").claims]
+
+
+def test_a_fact_filed_in_memory_md_and_under_a_person_is_one_count(mem):
+    _filed(mem, ("MEMORY.md", AREA[1]), ("memory/people/ana.md", AREA[1]))
+    assert SqlClaims(mem).totals().claims == 2
+
+
+def test_a_copy_in_another_spaces_area_never_hides_the_days_line_from_this_one(mem):
+    """The row that is shown is the one this listing may show: a sealed area's copy is not in it."""
+    _filed(mem, AREA)
+    inside, outside = Scope(("money",)), Scope(("money",), inside=False)
+    assert sorted(_texts(mem, "days", outside)) == ["Ran 5 km", "The rent is 1900 a month"]
+    assert (SqlClaims(mem).totals(inside).claims, SqlClaims(mem).totals(outside).claims) == (1, 2)
+
+
+def test_a_forgotten_copy_goes_with_its_day_line_and_undo_brings_back_one_row(mem):
+    _filed(mem, AREA)
+    memory = memory_service(mem)
+    (copy,) = ListClaims(SqlClaims(mem))("areas").claims
+    memory.forget_claim(copy.id, trace_id="t", origin=True)
+    assert (SqlClaims(mem).totals().claims, _texts(mem, "days")) == (1, ["Ran 5 km"])
+    memory.restore_claim([copy.id], trace_id="t2", why="undone")
+    assert (SqlClaims(mem).totals().claims, _texts(mem, "areas")) == (2, [AREA[1]])
