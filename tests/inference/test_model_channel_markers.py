@@ -60,18 +60,18 @@ def test_the_linear_strip_gives_the_old_regexs_answer_on_random_strings():
 
 
 @pytest.mark.parametrize("tail", ["", "!", " word and more", "\n", "\n\n  "])
-def test_fifty_thousand_markers_strip_in_under_a_second(tail):
+def test_fifty_thousand_markers_strip_in_seconds(tail):
     """A long argument that echoes chat-template tokens stalled the turn: 16,000 took 11 s."""
     text = "keep this" + "<|a|>" * 50_000 + tail
     started = time.perf_counter()
     got = strip_trailing_markers(text)
-    assert time.perf_counter() - started < 1.0
+    assert time.perf_counter() - started < 5.0  # 1.02 s once on a busy runner; the old regex took minutes
     assert got == ("keep this" if tail.strip() == "" else text.rstrip())
 
 
-def test_fifty_thousand_markers_inside_a_tool_call_argument_parse_in_under_a_second():
+def test_fifty_thousand_markers_inside_a_tool_call_argument_parse_in_seconds():
     argument = "<|channel|>commentary " * 50_000 + "tail"
     started = time.perf_counter()
     (got,) = _parse_tool_calls(_call("web_search", {"query": argument}))
-    assert time.perf_counter() - started < 1.0
+    assert time.perf_counter() - started < 5.0  # 1.02 s once on a busy runner; the old regex took minutes
     assert got.arguments == {"query": argument}

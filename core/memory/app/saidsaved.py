@@ -27,6 +27,8 @@ _CLAIM = re.compile(
     rf"|{_LEAD}(?:i['’]ll|i will|i['’]ve|i have)\s+remember(?:ed)?\s+(?:that|it|this)\b"
     # Bare "Noted." or "Noted!" standing alone, or "Noted, thanks!"; "Noted: the API returns 404" is a label.
     rf"|{_LEAD}noted\s*(?:[.!]|,\s*(?:thanks|thank you|will do|understood)\b)"
+    # "I've updated my record", the assistant's own; "your records" may be a connector's, and a file is a place on disk.
+    rf"|{_LEAD}(?:i['’]ve|i have|i)\s+(?:(?:now|also|just)\s+)?updated my (?:records?|notes|memory)\b(?!\.\w|\s+(?:folder|directory|dir|file|app)\b)"
     # A keeping verb with memory named in the same sentence: "saved that to memory", "stored in your notes" (not the notes folder, a place on disk).
     r"|\b(?:saved|stored|recorded|added|kept|filed)\b[^.!?\n]{0,60}\b(?:in|to|into)\s+(?:my |your |the )?(?:memory|notes)\b(?!\s+(?:folder|directory|dir|file|app)\b)",
     re.IGNORECASE)
