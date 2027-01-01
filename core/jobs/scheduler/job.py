@@ -259,6 +259,9 @@ class Job:
     # When the job came to exist, epoch ms; `None` on the shipped schedule. The due arithmetic owes an
     # authored task nothing for a slot before it existed.
     created_ms: int | None = None
+    # When the owner last changed when it runs, epoch ms, from the schedule overlay; `None` while they have not. It is
+    # no part of the schedule itself, so two jobs that run alike are equal.
+    edited_ms: int | None = field(default=None, compare=False)
 
     @property
     def zone(self) -> ZoneInfo:

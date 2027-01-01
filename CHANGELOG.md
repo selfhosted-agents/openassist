@@ -60,6 +60,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   when the deleted one did.
 - A one-off task for a time that has gone is refused, earlier today included, when it is made and when a schedule is changed, and
   the date the schedule editor starts on is today in the task's time zone.
+- A daily task that ran this morning and is moved to a later time today now runs at that time, as its page said. One moved to a
+  time that has gone waits for its next day, and after your time zone changes the page no longer lists a run the clock will skip.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - The model pick is no longer drawn under Send in a window about 800 to 1200 px wide. When the message box is too narrow for the four

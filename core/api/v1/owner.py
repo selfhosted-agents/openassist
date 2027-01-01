@@ -151,6 +151,7 @@ def delete_task(request: Request, name: str) -> dict:
     if not authored_mod.remove(name):
         raise HTTPException(404, {"error": "no_such_task", "detail": f"no task {name!r}"})
     taskterms.withdraw(name)
+    overlay_mod.clear_key("schedule", name, nest="edited")
     # The calls it parked for the morning go with it (the sentinel closes them): a tap that raced this meets 'no open park'.
     parks_mod.close_task(name, "the task was removed")
     # The switch and the saved schedule go with the task, so a name filed again is not already on, nor on the old one's schedule.
@@ -321,6 +322,11 @@ def set_job_cadence(request: Request, name: str, body: dict = Body(default={})) 
               "tz": validated.tz}
     default_cadence = {"every": base.get("every", "day"), "on": base.get("on", "mon"),
                        "at": _hhmm(base.get("at", "07:00")), "tz": base.get("tz", "UTC")}
+    saved = overlay_mod.nested(overlay_mod.read("schedule"), "cadence") or {}
+    if cadence != (saved.get(name) or default_cadence):
+        # WHEN IT WAS CHANGED, so the clock tells an edit from a zone that moved (`schedule.ran_already`). Written first: a pass between
+        # the two writes never reads the new schedule without it.
+        overlay_mod.write_key("schedule", name, now_ms(), nest="edited")
     overlay_mod.write_key("schedule", name, cadence, default=default_cadence, nest="cadence")
     return {"name": name, **cadence}
 
