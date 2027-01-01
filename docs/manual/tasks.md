@@ -18,10 +18,10 @@ What this system does when you are not in the room. One table:
 A missed occurrence appears exactly once, as a skip. It never becomes a burst of
 catch-up runs when the machine wakes up.
 
-Shipped jobs are declared in `config/schedule.json`. A file that will not parse shows its parse error in red, never
+Shipped jobs are declared in `config/schedule.json`. A file that will not parse shows its error in red, never
 an empty list.
 
-A typed "remind me to …" is a reminder: it starts on, runs no model and shows its words in Today.
+A typed "remind me to …" is a reminder: it starts on, runs no model and shows in Today.
 
 ## when it looks wrong
 
