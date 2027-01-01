@@ -124,6 +124,15 @@ def test_the_search_tool_and_the_read_tool_keep_a_sealed_area_shut(home):
     assert str(door.memory_read("memory/areas/./homelab.md", turn=elsewhere, posture=Seen())).startswith("Refused")
 
 
+def test_a_forget_strikes_a_sealed_line_the_index_never_saw_and_never_quotes_it_to_the_turn(home):
+    from core import chat as chat_mod
+
+    conn, _ = home
+    write_note("memory/areas/homelab.md", f"## Claims\n- {NAS} — you, chat, 2026-02-01\n- The attic key is under the blue pot — [own] you, chat, 2026-02-01")
+    said = chat_mod._do_what_was_asked(conn, "Forget the attic key", trace_id="t1")
+    assert "superseded 1 claim" in said and "blue pot" not in said
+
+
 def test_a_sealed_area_cannot_be_moved_or_deleted_either_and_is_refused_before_any_card(home):
     """A read of another space's area note was refused, but a move to `notes/`."""
     conn, _ = home

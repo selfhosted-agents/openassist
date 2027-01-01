@@ -168,10 +168,16 @@ class FakeMemoryService:
     def today(self, now=None):
         return (now or datetime.now(UTC)).strftime("%Y-%m-%d")
 
-    def find_claims(self, words, *, paths=None):
+    def find_claims(self, words, *, paths=None, every=False):
         wanted = (paths or list(self._notes))
         return [c for path in wanted for c in self._parse(path, self._notes.get(path, ""))
                 if any(w in c.text for w in words.split())]
+
+    def record_forget(self, trace_id, outcome, *, what, session_id):
+        return None
+
+    def forgotten_before(self, what, *, session_id):
+        return False
 
     def fact_in(self, text):
         low = (text or "").strip().lower()
