@@ -62,6 +62,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   the date the schedule editor starts on is today in the task's time zone.
 - A daily task that ran this morning and is moved to a later time today now runs at that time, as its page said. One moved to a
   time that has gone waits for its next day, and after your time zone changes the page no longer lists a run the clock will skip.
+- New task reads plain sentences as they are meant. It takes the schedule a sentence opens with and not one in what it asks for,
+  "every evening at 8" is 20:00, and a year is kept. Several days, several times or "every 2 weeks" are refused with what to say
+  instead, where half of it was dropped before, and the example date in a refusal is always ahead.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - The model pick is no longer drawn under Send in a window about 800 to 1200 px wide. When the message box is too narrow for the four
