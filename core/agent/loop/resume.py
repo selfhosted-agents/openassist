@@ -30,6 +30,7 @@ from core.types import Caps, Context, Task, now_ms
 from core.config.roles import LOCAL_PROVIDER_SLUG
 from core.agent.subagents import tasks as subagents_mod
 from core.agent.loop import replay
+from core.agent.loop import replyfigures
 from core.inference import chain as chain_mod
 from core.inference import autos as autos_mod
 from core.inference import resolve as resolve_mod
@@ -282,6 +283,7 @@ async def _resume_leg(conn: sqlite3.Connection, trace_id: str, *, on_event, here
 
     # A stop that landed during the leg turns its `ok` or second pause into `cancelled` (`finish_run`).
     status, output = sink.finish_run(trace_id, status, now_ms(), output)
+    replyfigures.record(conn, trace_id, status, output)
     # A leg that pauses again nudges the owner too; a nudge failure must not fail the resume.
     if not answering_here and status.startswith("needs_"):
         with contextlib.suppress(Exception):
