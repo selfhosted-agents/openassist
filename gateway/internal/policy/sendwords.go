@@ -3,26 +3,27 @@ package policy
 import (
 	"strings"
 	"unicode"
+
+	"openassist/gateway/vocabulary"
 )
 
 // WHETHER A TOOL'S NAME SAYS IT SENDS TO PEOPLE, as the console reads it (core/plugins/domain/effects.py `does` and `sends`): a shell word first makes it a run,
 // otherwise a send word anywhere makes it a send, unless `draft` comes before it. This process holds such a tool at Ask whatever direction an install sealed for it, so a spec written
 // before the console moved every send into `ask_only` (or one its start-up step could not move) is never read as an Allow on a send.
-// tests/plugins/test_send_words_parity.py holds these lists to effects.py's, word for word, and runs sendwords_test.go's cases through effects.py.
 var (
-	runWords  = wordSet("run exec execute shell command cmd bash sh ssh script eval spawn")
-	sendWords = wordSet("send post publish share notify invite reply comment email mail message forward broadcast")
+	runWords  = wordSet(vocabulary.Words.Run)
+	sendWords = wordSet(vocabulary.Words.Send)
 	// Also what a read fetches (`get_sms`, `get_dispatch_status`): after a verb of fetchWords they say nothing.
-	sendUnlessReadWords = wordSet("dm sms dispatch deliver")
+	sendUnlessReadWords = wordSet(vocabulary.Words.SendUnlessRead)
 	// `text` is mostly a noun (`get_text`, `replace_text`, `text_to_speech`): it sends only in front of one of these, after no other verb, or alone.
-	peopleWords = wordSet("me user users contact contacts customer customers client clients person people someone everyone member members number numbers phone group team owner friend friends")
-	fetchWords  = wordSet("get list read search find fetch view show count query check lookup export download extract")
-	changeWords = wordSet("create update delete remove edit write put move rename merge push fork set add draft assign close reopen archive upload apply patch insert modify copy save replace append clear reset enable disable start stop restart mark label tag star unstar")
+	peopleWords = wordSet(vocabulary.Words.People)
+	fetchWords  = wordSet(vocabulary.Words.Read)
+	changeWords = wordSet(vocabulary.Words.Change)
 )
 
-func wordSet(words string) map[string]bool {
+func wordSet(words []string) map[string]bool {
 	set := map[string]bool{}
-	for _, w := range strings.Fields(words) {
+	for _, w := range words {
 		set[w] = true
 	}
 	return set

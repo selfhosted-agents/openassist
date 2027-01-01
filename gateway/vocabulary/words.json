@@ -1,0 +1,35 @@
+{
+  "run_words": [
+    "run", "exec", "execute", "shell", "command", "cmd", "bash", "sh", "ssh", "script", "eval", "spawn"
+  ],
+  "send_words": [
+    "send", "post", "publish", "share", "notify", "invite", "reply", "comment", "email", "mail", "message", "forward", "broadcast"
+  ],
+  "send_unless_read_words": [
+    "dm", "sms", "dispatch", "deliver"
+  ],
+  "people_words": [
+    "me", "user", "users", "contact", "contacts", "customer", "customers", "client", "clients", "person", "people", "someone", "everyone", "member",
+    "members", "number", "numbers", "phone", "group", "team", "owner", "friend", "friends"
+  ],
+  "read_words": [
+    "get", "list", "read", "search", "find", "fetch", "view", "show", "count", "query", "check", "lookup", "export", "download", "extract"
+  ],
+  "change_words": [
+    "create", "update", "delete", "remove", "edit", "write", "put", "move", "rename", "merge", "push", "fork", "set", "add", "assign", "close",
+    "reopen", "archive", "upload", "apply", "patch", "insert", "modify", "copy", "save", "replace", "append", "clear", "reset", "enable", "disable",
+    "start", "stop", "restart", "mark", "label", "tag", "star", "unstar"
+  ],
+  "recipient_keys": [
+    "to", "recipient", "recipients", "channel", "chatid", "cc", "bcc", "replyto", "torecipients", "ccrecipients", "bccrecipients", "attendees",
+    "attendee", "guests", "forwardto", "forward", "sendto", "toaddress", "toaddresses", "toemail", "toemails", "tolist", "emailto", "recipientemail",
+    "recipientemails", "cclist", "bcclist", "recipientlist", "sharewith", "email", "phone", "phonenumber", "participants", "members"
+  ],
+  "bare_recipient_keys": [
+    "to", "recipient", "recipients", "torecipients", "sendto", "channel", "chatid", "toaddress", "toaddresses", "toemail", "toemails", "tolist",
+    "emailto", "recipientemail", "recipientemails", "recipientlist"
+  ],
+  "address_fields": [
+    "email", "address", "addr", "emailaddress", "mail"
+  ]
+}

@@ -15,6 +15,7 @@ from typing import Any
 from core.plugins.domain.block import ToolRule
 from core.plugins.domain.settings import Posture
 from core.plugins.domain.workload_spec import Direction, Tier
+from core.vocabulary import WORDS
 
 __all__ = ["CHANGE", "DOES", "Effect", "READ", "RUN", "SEND", "UNCHECKED_READ", "chosen", "direction", "does", "effects", "label", "sends", "start"]
 
@@ -26,18 +27,15 @@ DOES = (READ, CHANGE, SEND, RUN)
 #: Group reach, lowest first: a name raises a tool's group, never lowers it, so a sealed send stays a send.
 _REACH = (CHANGE, SEND, RUN)
 #: Name words for the last three groups. A shell word counts only as the first word; otherwise a send word anywhere makes a send (`_says_send`).
-#: A name never makes a tool a read. gateway/internal/policy/sendwords.go holds the same lists and rule (`test_send_words_parity.py`).
-_RUNS = frozenset({"run", "exec", "execute", "shell", "command", "cmd", "bash", "sh", "ssh", "script", "eval", "spawn"})
-_SENDS = frozenset({"send", "post", "publish", "share", "notify", "invite", "reply", "comment", "email", "mail", "message", "forward", "broadcast"})
+#: A name never makes a tool a read. The sentinel applies the same rule (gateway/internal/policy/sendwords.go).
+_RUNS = frozenset(WORDS["run_words"])
+_SENDS = frozenset(WORDS["send_words"])
 #: Send words that are also what a read fetches: `get_sms` and `get_dispatch_status` read, so after a verb of `_READS` they say nothing.
-_SENDS_UNLESS_READ = frozenset({"dm", "sms", "dispatch", "deliver"})
+_SENDS_UNLESS_READ = frozenset(WORDS["send_unless_read_words"])
 #: `text` is mostly a noun (`get_text`, `replace_text`, `text_to_speech`): it sends only in front of one of these, after no other verb, or alone.
-_PEOPLE = frozenset({"me", "user", "users", "contact", "contacts", "customer", "customers", "client", "clients", "person", "people", "someone", "everyone",
-                     "member", "members", "number", "numbers", "phone", "group", "team", "owner", "friend", "friends"})
-_READS = frozenset({"get", "list", "read", "search", "find", "fetch", "view", "show", "count", "query", "check", "lookup", "export", "download", "extract"})
-_CHANGES = frozenset({"create", "update", "delete", "remove", "edit", "write", "put", "move", "rename", "merge", "push", "fork", "set", "add", "draft",
-                      "assign", "close", "reopen", "archive", "upload", "apply", "patch", "insert", "modify", "copy", "save", "replace", "append",
-                      "clear", "reset", "enable", "disable", "start", "stop", "restart", "mark", "label", "tag", "star", "unstar"})
+_PEOPLE = frozenset(WORDS["people_words"])
+_READS = frozenset(WORDS["read_words"])
+_CHANGES = frozenset(WORDS["change_words"])
 _WORDS = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+")
 
 

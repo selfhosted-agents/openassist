@@ -1,0 +1,39 @@
+{
+  "tools": {
+    "write": {
+      "sends": [
+        "post_comment", "postComment", "HTMLPost", "reply_to_thread", "create_message", "add_comment", "update_post", "createMessage", "get_message", "send_draft", "dm",
+        "dm_user", "create_sms", "twilio_sms", "dispatch_alert", "deliver_report", "get_or_create_dm", "text", "text_user", "textContact", "twilio_text_number",
+        "send_text", "send_report", "post_report", "publish_report", "share_report", "notify_report", "invite_report", "reply_report", "comment_report", "email_report",
+        "mail_report", "message_report", "forward_report", "broadcast_report", "sms", "dispatch", "deliver", "text_me", "text_users", "text_contact", "text_contacts",
+        "text_customer", "text_customers", "text_client", "text_clients", "text_person", "text_people", "text_someone", "text_everyone", "text_member", "text_members",
+        "text_number", "text_numbers", "text_phone", "text_group", "text_team", "text_owner", "text_friend", "text_friends"
+      ],
+      "does_not_send": [
+        "run_send", "get_me", "search_code", "create_issue", "list_messages", "draft_gmail_message", "create_draft_reply", "draft_sms", "get_sms", "search_dm",
+        "list_sms", "get_dispatch_status", "deliveries", "get_text", "search_text", "replace_text", "extract_text", "text_to_speech", "text_search",
+        "replace_text_number", "extract_text_numbers", "exec_send", "execute_send", "shell_send", "command_send", "cmd_send", "bash_send", "sh_send", "ssh_send",
+        "script_send", "eval_send", "spawn_send", "read_sms", "search_sms", "find_sms", "fetch_sms", "view_sms", "show_sms", "count_sms", "query_sms", "check_sms",
+        "lookup_sms", "export_sms", "download_sms", "extract_sms", "create_text_user", "update_text_user", "delete_text_user", "remove_text_user", "edit_text_user",
+        "write_text_user", "put_text_user", "move_text_user", "rename_text_user", "merge_text_user", "push_text_user", "fork_text_user", "set_text_user", "add_text_user",
+        "assign_text_user", "close_text_user", "reopen_text_user", "archive_text_user", "upload_text_user", "apply_text_user", "patch_text_user", "insert_text_user",
+        "modify_text_user", "copy_text_user", "save_text_user", "replace_text_user", "append_text_user", "clear_text_user", "reset_text_user", "enable_text_user",
+        "disable_text_user", "start_text_user", "stop_text_user", "restart_text_user", "mark_text_user", "label_text_user", "tag_text_user", "star_text_user",
+        "unstar_text_user"
+      ]
+    },
+    "read": {"does_not_send": ["post_comment", "create_message"]},
+    "send": {"sends": ["send_gmail_message", "anything"]}
+  },
+  "recipients": [
+    "to", "recipient", "recipients", "channel", "chatid", "cc", "bcc", "replyto", "torecipients", "ccrecipients", "bccrecipients", "attendees", "attendee", "guests",
+    "forwardto", "forward", "sendto", "toaddress", "toaddresses", "toemail", "toemails", "tolist", "emailto", "recipientemail", "recipientemails", "cclist", "bcclist",
+    "recipientlist", "sharewith", "email", "phone", "phonenumber", "participants", "members"
+  ],
+  "said_bare": [
+    "to", "recipient", "recipients", "channel", "chatid", "torecipients", "sendto", "toaddress", "toaddresses", "toemail", "toemails", "tolist", "emailto",
+    "recipientemail", "recipientemails", "recipientlist"
+  ],
+  "address_fields": ["email", "address", "addr", "emailaddress", "mail"],
+  "address_depth": 16
+}
