@@ -74,9 +74,6 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   says so, and still refuses. Its closing words and the manual now say that a note changed since the backup goes back whole, lines
   added to it included; only a file made since stays.
 - Allowing a custom model endpoint fills the model menu on the tap, and the console keeps answering while it asks.
-- Setup and the Receipt say what happened. A model the chat never reached is no longer listed under Left, and a stopped proxy or vault is named in setup
-  instead of the model. Saving a model address in setup asks for your password at once, so the vault's proxy knows it, then names the one next step, after a reload too.
-  Its Allow says "until you revoke it" and not "once", and Approvals no longer says nothing waits under a number that says something does.
 - Health names the right fix for a stopped scheduler (it runs in the console), and with the agent stopped it says the runner is not
   known, not that it is down.
 - The line under a chat's Private chip names what the chat read, such as "your notes or mail". It said "something from outside"
@@ -94,6 +91,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   instead, where half of it was dropped before, and the example date in a refusal is always ahead.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
+- Setup and the Receipt say what happened. A model the chat never reached is no longer listed under Left, and a stopped proxy or vault is named in setup
+  instead of the model. Saving a model address in setup asks for your password at once, so the vault's proxy knows it, then names the one next step, after a reload too.
+  Its Allow says "until you revoke it" and not "once", and Approvals no longer says nothing waits under a number that says something does.
 - The model pick is no longer drawn under Send in a window about 800 to 1200 px wide. When the message box is too narrow for the four
   modes, they fold into the one button a phone has, which names the mode and opens the four.
   On a phone the pick's arrow no longer runs under Send either.
