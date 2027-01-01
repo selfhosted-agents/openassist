@@ -79,6 +79,13 @@ function fire(entry: Entry, how: Leaving = { keepalive: false }): void {
 
 /** Decides on their way with no hold. */
 const sending = new Set<number>();
+/** The ids of `sending`, rebuilt when one moves, so a reader can hold it between changes. */
+let sendingView: ReadonlySet<number> = new Set();
+
+function sendingMoved(): void {
+  sendingView = new Set(sending);
+  listeners.forEach((listener) => listener());
+}
 
 /** Whether this card has a decide held or on its way. */
 export function isHeld(id: number): boolean {
@@ -88,7 +95,8 @@ export function isHeld(id: number): boolean {
 /** A decide posted at the tap, with no hold: until `sent` settles, no other tap on the card, here or in another copy of it, decides. */
 export function sendNow(id: number, sent: Promise<unknown>): void {
   sending.add(id);
-  const done = () => { sending.delete(id); };
+  sendingMoved();
+  const done = () => { sending.delete(id); sendingMoved(); };
   void sent.then(done, done);
 }
 
@@ -170,6 +178,11 @@ if (typeof window !== "undefined") {
 /** Every hold, oldest first. */
 export function useHolds(): readonly Held[] {
   return useSyncExternalStore(subscribe, () => view);
+}
+
+/** The cards whose decide went at the tap with no hold (a password, Always) and has not been answered: the number and the mark leave them as they leave a held one. */
+export function useSendingNow(): ReadonlySet<number> {
+  return useSyncExternalStore(subscribe, () => sendingView);
 }
 
 /** This card's hold, if it has one. */

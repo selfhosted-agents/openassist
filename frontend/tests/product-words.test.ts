@@ -168,6 +168,9 @@ describe("the greeting and the one count", () => {
     expect(greeting(evening)).toBe("Good evening.");
     expect(greeting(evening, "  ")).toBe("Good evening.");
     expect(greeting(new Date(2026, 10, 6, 8).getTime(), "robin")).toBe("Good morning, robin.");
+    expect(greeting(new Date(2026, 10, 6, 0, 10).getTime(), "robin"), "no morning at 00:10").toBe("Hello, robin.");
+    expect(greeting(new Date(2026, 10, 6, 4, 59).getTime())).toBe("Hello.");
+    expect(greeting(new Date(2026, 10, 6, 5).getTime())).toBe("Good morning.");
   });
 
   it("counts the cards waiting on a tap: a parked card still being filed is drawn, and is not in the rail's count, so not in the sentence", () => {

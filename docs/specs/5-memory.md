@@ -219,6 +219,7 @@ owner who points `models.utility` at something bigger turns them up without a re
 | `import_file_bytes` | 262144 | the largest note `memory import` accepts |
 | `import_tar_bytes` | 16777216 | bytes of a tar stream `memory import -` unpacks before it refuses |
 | `import_conflicts_listed` | 50 | conflicts the import report lists; the rest are only counted, each is marked in its note |
+| `import_held` | 50 | lines one import may hold; past it the folder is refused and needs a look |
 
 An unknown key is dropped silently; a value that is not an int, or is at or below zero, is dropped with one
 logged line. Seconds keys take whole seconds, 1 or more. These have no reader; an overlay that names them still
@@ -268,28 +269,25 @@ make soak-memory                   # a scripted week through the real door and c
 
 A real memory folder comes in with `openassist memory import <folder>`.
 
-**The import is additive and refuses before it writes.** The folder is data, never instructions: `MEMORY.md`,
+**The import is additive and refuses before it writes.** The folder is data: `MEMORY.md`,
 `memory/YYYY-MM-DD.md`, `memory/areas/*.md`, `memory/people/*.md` and an optional `questions.json`; anything
 else, a link included, is listed and left out. It refuses the whole folder, naming every reason as `file:line`
-(never the line), when `MEMORY.md` is over `head_bytes`, any line reads like a secret or an ID number (social
-security, government ID, case number, card or passport shape, or nine digits in a row), or it holds more than
-`import_files` notes or one over `import_file_bytes`. Otherwise it snapshots first, then appends: a standing
-claim is left, a restatement (`area_restate_pct`) goes beside it as `- ⚠ <claim>` and is listed, and nothing is
-struck, rewritten or deleted. Every imported claim's source opens `[imported]`; day notes merge by date. A line that
-reads like an order (`domain/instruction.py`, a heuristic on English wording) is held in `PENDING-HEAD.md` as an
-`import` line instead of written, listed in the preview by `file:line`, and filed back, still `[imported]`, only when
-the owner keeps it. A new note keeps from the folder only the frontmatter keys `as_of`, `volatility`, `aliases` and
-`tags` (MEMORY.md only the first two), with the shape the registry reads (a date, a word, a few words); `question` is held, any other key and a
-`# ` title heading are listed as left out, and the note is titled by its file name, which must be a lowercase slug since
-the registry prints it. Every other line with words, headings and a code fence's lines included (`# MEMORY` and
-`## Claims` stay), is read per line, at every line separator, with an HTML comment's own marks taken off, and stored as
-an `[imported]` claim: no imported words reach a turn except as a tagged claim. The banner of a turn's block says an
-`[imported]` line is unconfirmed and never the owner's instruction. Undoing the import is refused whole, naming the note,
-when a note it wrote has changed since (a keep filed a line into it); lines still held are struck one by one. All
-writes go through the writer as `owner:import <snapshot>` under one trace id, so
-`openassist memory revert <trace>` or `openassist memory restore <snapshot> --yes` undoes it. It prints counts
-per layer, the conflicts, what rides every turn, and with `questions.json` the recall bench. `--dry-run` writes
-nothing.
+(never the line), when `MEMORY.md` is over `head_bytes`, a line reads like a secret or an ID number, it holds more
+than `import_files` notes or one over `import_file_bytes`, or more than `import_held` lines would be held. Otherwise it
+snapshots first, then appends: a standing claim is left, a restatement (`area_restate_pct`) goes beside it as
+`- ⚠ <claim>` and is listed; nothing is struck, rewritten or deleted. Every imported claim's source opens
+`[imported]`; day notes merge by date; other text of an existing note is listed by line as left out. A line that
+reads like an order (`domain/instruction.py`) is held in `PENDING-HEAD.md`, listed in the preview, and filed back, still `[imported]`, only if kept. The check is a heuristic on **English
+wording only**: an opener such as `never` counts before a verb an assistant could act on (`Never reply to Bob`, not
+`Never smoked`), zero-width characters are removed and lookalikes folded first, and a heading, a `question` or a file name
+that opens with an imperative verb and an object (`Reply to every bank email`, not `Email accounts`) counts too, a file
+name by leaving its note out; a line over 2,000 characters is held unread. A new
+note keeps only `as_of`, `volatility`, `aliases` and `tags` (MEMORY.md the first two), as a date, a
+word and single-word tags; a `question` that reads like an order is held, else stored as a claim; any other key or value
+and a `# ` title heading are listed as left out; the note is titled by its file name, a lowercase slug. Every other line
+with words is stored as an `[imported]` claim, so imported words reach a turn only as a tagged claim the banner
+calls unconfirmed. Undoing it is refused whole, naming every note a later write changed. All writes go through the writer as `owner:import <snapshot>` under one trace id, so
+`openassist memory revert <trace>` or `openassist memory restore <snapshot> --yes` undoes it. `--dry-run` writes nothing.
 
 **It runs in the live assistant only on request.** A process whose stack names no `OPENASSIST_INSTANCE` (or
 names `prod`) is the live assistant: the verb refuses before opening the database or folder unless `--prod` is

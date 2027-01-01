@@ -16,17 +16,15 @@ settings. The phone is one more door to the same server, like the console, Teleg
 **Not goals:** a phone backend, a container on the phone, an agent that runs offline, memory copied to the phone. Hard
 setup (plugins, connectors, models, the vault, policy) stays on a computer.
 
-## What others give on a phone
+## How self-hosted servers reach a phone
 
-| Product | Built as | On the phone |
-|---|---|---|
-| Claude | native | chat; steers a Claude Code session on your machine; a push when it needs a decision |
-| Muse (Meta) | native | chat, an activity log, an Approvals tab, what it remembers, access per connector |
-| Hermes Mobile | native client of your gateway | chat, tool-call approvals, routines, voice; runtime, memory and keys stay on the gateway |
-| Home Assistant | native | dashboards; notices whose buttons call the server |
-| Immich | native (Flutter) | backup in the background; administration stays on the web |
-| Open WebUI | home-screen web app | the desktop's chat, one UI everywhere |
-| ntfy | native | for a self-hosted server, ntfy.sh relays an empty poke and the phone fetches the message |
+| Built as | On the phone |
+|---|---|
+| Native app for an agent on your own machine | chat; a push when it needs a decision |
+| Native client of a self-hosted gateway | chat, approvals, an activity log, what it remembers; runtime, memory and keys stay on the server |
+| Native app for a home server | dashboards or background backup; notices whose buttons call the server; administration stays on the web |
+| Home-screen web app | the desktop's chat, one UI everywhere |
+| Self-hosted push relay | an empty poke is relayed and the phone fetches the message |
 
 Every one keeps the agent on the server; the phone is chat, "needs you" and a log. Native buys background work and
 buttons on a notice. We need neither: a card is answered after it is read whole.
@@ -170,10 +168,5 @@ Each ships alone and ends with a walk on a real phone over a real tailnet, recor
 Sources: WebKit on [web push](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/),
 [badges](https://webkit.org/blog/14112/badging-for-home-screen-web-apps/) and
 [storage](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/);
-[Claude Code on mobile](https://code.claude.com/docs/en/mobile);
-[Hermes Mobile](https://alphasignal.ai/news/nous-research-ships-hermes-agent-to-ios-and-android-for-remote-ai-supervision);
-[Muse](https://apps.apple.com/app/6760173601);
-[Home Assistant](https://companion.home-assistant.io/docs/notifications/actionable-notifications);
-[Immich](https://docs.immich.app/features/mobile-app); [Open WebUI](https://docs.openwebui.com/features/PWA);
-[ntfy](https://docs.ntfy.sh/config/); [App Review 4.2](https://developer.apple.com/app-store/review/guidelines/#minimum-functionality);
+[App Review 4.2](https://developer.apple.com/app-store/review/guidelines/#minimum-functionality);
 [TestFlight](https://developer.apple.com/testflight/).
