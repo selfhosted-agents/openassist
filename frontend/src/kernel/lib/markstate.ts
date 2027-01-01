@@ -35,6 +35,7 @@ const PARKED: ReadonlySet<string> = new Set(["needs_approval", "needs_spec"]);
 
 type Phase = "heard" | "thinking" | "working" | "waiting";
 type Run = { phase: Phase; since: number; tool?: string; doing?: string };
+/** `until` is when the brief ends, and is not known until the brief is first drawn (`drawn`): until then it is `Infinity`, so a brief held behind another state (a note while an answer is still going, a done while a note shows) is still there when its turn comes and shows for its whole time. */
 type Brief = { state: "done" | "noted" | "stopped"; until: number; run?: string; text?: string };
 
 export type MarkModel = {
@@ -108,8 +109,8 @@ function without(runs: MarkModel["runs"], trace: string): MarkModel["runs"] {
   return rest;
 }
 
-function brief(m: MarkModel, state: Brief["state"], now: number, extra: Pick<Brief, "run" | "text"> = {}): MarkModel {
-  return { ...m, briefs: [...m.briefs.filter((b) => b.state !== state), { state, until: now + RETURN_MS[state], ...extra }] };
+function brief(m: MarkModel, state: Brief["state"], extra: Pick<Brief, "run" | "text"> = {}): MarkModel {
+  return { ...m, briefs: [...m.briefs.filter((b) => b.state !== state), { state, until: Infinity, ...extra }] };
 }
 
 function ended(m: MarkModel, trace: string): MarkModel {
@@ -125,7 +126,7 @@ function frame(m: MarkModel, name: string, payload: unknown, streamTrace: string
       return trace ? setPhase(m, trace, f.message_id != null ? "heard" : "thinking", now) : m;
     case "routed":
       if (!trace) return m;
-      return f.allowed === false ? brief(ended(m, trace), "stopped", now, { run: trace, text: `Refused: ${f.reason || "not allowed"}` }) : thinking(m, trace, now);
+      return f.allowed === false ? brief(ended(m, trace), "stopped", { run: trace, text: `Refused: ${f.reason || "not allowed"}` }) : thinking(m, trace, now);
     case "delta": case "waiting": case "queued": case "steer_taken": case "resumed":
       return trace ? thinking(m, trace, now) : m;
     case "compacting":
@@ -140,7 +141,7 @@ function frame(m: MarkModel, name: string, payload: unknown, streamTrace: string
       if (!trace) return m;
       if (f.kind === "tool_call") {
         const back = setPhase(m, trace, "thinking", now, { tool: undefined, doing: undefined });
-        return f.tool === "memory_write" && f.status === "ok" ? brief(back, "noted", now, { text: f.input_summary }) : back;
+        return f.tool === "memory_write" && f.status === "ok" ? brief(back, "noted", { text: f.input_summary }) : back;
       }
       return f.kind === "model_call" || f.kind === "thinking" ? thinking(m, trace, now) : m;
     }
@@ -150,11 +151,11 @@ function frame(m: MarkModel, name: string, payload: unknown, streamTrace: string
       if (!m.runs[trace]) return m;
       const over = ended(m, trace);
       if (f.continues && status === "cancelled") return over;
-      if (status.startsWith("ok")) return brief(over, "done", now, { run: trace });
-      return brief(over, "stopped", now, { run: trace, text: status === "cancelled" ? "Stopped" : "Didn't finish" });
+      if (status.startsWith("ok")) return brief(over, "done", { run: trace });
+      return brief(over, "stopped", { run: trace, text: status === "cancelled" ? "Stopped" : "Didn't finish" });
     }
     case "error":
-      return brief(ended(m, trace), "stopped", now, { run: trace, text: "Didn't finish" });
+      return brief(ended(m, trace), "stopped", { run: trace, text: "Didn't finish" });
     default:
       return m;
   }
@@ -192,16 +193,23 @@ function wanted(m: MarkModel, now: number): { state: MarkState; detail: Detail }
 /** The shown state moves to the wanted one, unless it has not had its dwell and the wanted one is not among those shown at once. */
 function settle(m: MarkModel, now: number): MarkModel {
   const want = wanted(m, now);
-  if (want.state === m.shown) return { ...m, detail: want.detail };
+  /* A brief of the state already shown is drawn now, as a new one of it is: it starts its time from here. */
+  if (want.state === m.shown) return { ...m, detail: want.detail, briefs: drawn(m.briefs, want.state, now) };
   if (m.shown !== "rest" && !AT_ONCE.has(want.state) && now - m.shownSince < DWELL_MS) return m;
-  return { ...m, shown: want.state, shownSince: now, detail: want.detail };
+  return { ...m, shown: want.state, shownSince: now, detail: want.detail, briefs: drawn(m.briefs, want.state, now) };
+}
+
+/** A brief state shows for its full time from when it is first drawn, not from when its event came: one that waited out the state before it, or a longer one still going, shows the spec's whole beat and is not lost. */
+function drawn(briefs: readonly Brief[], state: MarkState, now: number): readonly Brief[] {
+  if (!(state in RETURN_MS)) return briefs;
+  return briefs.map((b) => (b.state === state && b.until === Infinity ? { ...b, until: now + RETURN_MS[b.state] } : b));
 }
 
 /** What the mark draws at `now`, and when it next changes with no event (0 when it does not). */
 export function view(m: MarkModel, now: number): MarkView {
   const held = m.shown !== wanted(m, now).state && m.shown !== "rest" ? [m.shownSince + DWELL_MS] : [];
   const next = [
-    ...m.briefs.map((b) => b.until),
+    ...m.briefs.map((b) => b.until).filter(Number.isFinite),
     ...Object.values(m.runs).filter((r) => r.phase === "heard").map((r) => r.since + DWELL_MS),
     ...held,
   ].filter((at) => at > now);
@@ -213,14 +221,14 @@ export function reduce(m: MarkModel, event: MarkEvent, now: number): MarkModel {
   switch (event.on) {
     case "frame": return settle(frame(live, event.name, event.payload, event.trace, now), now);
     case "rows": return settle({ ...live, rows: event.working }, now);
-    case "finished": return settle(live.ended.includes(event.run) ? live : brief(live, "done", now, { run: event.run }), now);
+    case "finished": return settle(live.ended.includes(event.run) ? live : brief(live, "done", { run: event.run }), now);
     case "cards": {
       /* NO PENDING CARD, NO WAITING: a run parked on a card that is no longer there is not waiting for anything. */
       const runs = event.n > 0 ? live.runs : Object.fromEntries(Object.entries(live.runs).filter(([, run]) => run.phase !== "waiting"));
       return settle({ ...live, cards: event.n, runs }, now);
     }
     case "link": return settle({ ...live, offline: event.down }, now);
-    case "noted": return settle(brief(live, "noted", now, { text: event.text }), now);
+    case "noted": return settle(brief(live, "noted", { text: event.text }), now);
     case "idle": return settle({ ...live, runs: Object.fromEntries(Object.entries(live.runs).filter(([, run]) => run.phase === "waiting")) }, now);
     case "tick": return settle(live, now);
   }

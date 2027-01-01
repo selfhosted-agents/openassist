@@ -22,6 +22,7 @@ vi.mock("../src/kernel/lib/api", async (real) => ({
 }));
 
 import { ApiError } from "../src/kernel/lib/api";
+import { dropHolds, holdDecide } from "../src/kernel/lib/decidehold";
 import Today from "../src/surfaces/today/Today";
 import { midnight, sinceMidnight } from "../src/kernel/ui/clock";
 
@@ -191,6 +192,55 @@ describe("Today with nothing connected", () => {
     expect((await screen.findByTestId("chat-screen")).textContent).toBe(JSON.stringify({ send: "Plan a weekend away" }));
   });
 
+  describe("with something waiting", () => {
+    const finding = { id: 1, rule: "unknown-principal", tier: "critical", source: "A", page: "sent", suggested_action: "Find what presented that identity.", what: "2 decisions came from svc:ghost." };
+    const ran = new Date(2026, 10, 5, 2, 31).getTime();
+    const WAITING: Reads = { ...NOTHING, approvals: [card(1)], analyst: { state: "done", run: { started_ms: ran - 60_000, finished_ms: ran }, findings: [finding] } };
+    const narrow = (on: boolean) => {
+      vi.stubGlobal("innerWidth", on ? 390 : 1440);
+      vi.stubGlobal("matchMedia", (q: string) => ({ matches: on && q.includes("47.5rem"), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
+    };
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    it.each([["desktop", false], ["phone", true]])("draws Needs you and While you slept in the spec's order, and the lede counts what waits, at %s width", async (_name, phone) => {
+      narrow(phone);
+      serve(WAITING);
+      await open();
+      expect(screen.getByText("One thing needs you.")).toBeTruthy();
+      expect(screen.queryByText("A clean start. Ask anything below.")).toBeNull();
+      const waiting = needs();
+      expect(within(waiting).getAllByRole("listitem")).toHaveLength(1);
+      expect(within(waiting).getByText("Save a draft 1 in Gmail")).toBeTruthy();
+      const slept = screen.getByRole("region", { name: "While you slept" });
+      const clean = screen.getByRole("region", { name: "Nothing is connected, and that's fine" });
+      const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(before(waiting, slept), "Needs you, then While you slept").toBe(true);
+      expect(before(slept, clean), "then the clean start's invitation").toBe(true);
+      expect(slept.querySelector(".max-nav\\:grid-cols-1"), "one column on a phone").toBeTruthy();
+      // the quiet line and the strip are still the busy page's
+      expect(screen.queryByRole("link", { name: "Activity" })).toBeNull();
+    });
+
+    it.each([["still being read", () => new Promise<never>(() => {})], ["failed", () => Promise.reject(new Error("parked is down"))]])(
+      "draws a pending card it has loaded while the night's parked read is %s", async (_state, parked) => {
+        serve(WAITING);
+        const reads = mocks.api.getMockImplementation()!;
+        mocks.api.mockImplementation((path: string) => (path === "/parked" ? parked() : reads(path)));
+        await open();
+        const waiting = within(needs()).getAllByRole("listitem");
+        expect(waiting).toHaveLength(1);
+        expect(waiting[0]!.textContent).toContain("Save a draft 1 in Gmail");
+        expect(screen.getByRole("region", { name: "Nothing is connected, and that's fine" })).toBeTruthy();
+      });
+
+    it("says a waiting read that failed in Needs you's place, and keeps the clean start", async () => {
+      serve(NOTHING, ["approvals"]);
+      await open();
+      expect(within(needs()).getByText(/Could not read what is waiting on you/)).toBeTruthy();
+      expect(screen.getByRole("region", { name: "Nothing is connected, and that's fine" })).toBeTruthy();
+    });
+  });
+
   it("is the ordinary page once a connector is installed", async () => {
     serve({ plugins: [FILES], spaces: [] });
     await open();
@@ -266,6 +316,23 @@ describe("Today with every read empty", () => {
 });
 
 describe("Needs you", () => {
+  /* The allowed card's post is on its way until the test lets it answer. */
+  let answer: () => void = () => {};
+  afterEach(() => { dropHolds(); answer(); });
+
+  it("leaves a card this tab allowed out of its rows, its count and the lede, while the approvals read still names it", async () => {
+    serve({ approvals: [card(1), card(2)] });
+    const held = holdDecide({ id: 2, words: "allowing once", what: "Save a draft 2 in Gmail", at: NOON, post: () => new Promise<void>((resolve) => { answer = resolve; }), back: () => {} });
+    expect(held).not.toBeNull();
+    await open();
+    expect(screen.getByText("One thing needs you.")).toBeTruthy();
+    const rows = within(within(needs()).getByRole("list", { name: "Needs you" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.textContent).toContain("Save a draft 1 in Gmail");
+    expect(within(needs()).queryByText(/Save a draft 2 in Gmail/)).toBeNull();
+    expect(within(needs()).getByRole("heading", { name: /Needs you/ }).textContent, "the section's own count agrees with the lede").toContain("1");
+  });
+
   it("lists a waiting card and a connector that needs its token, and counts both", async () => {
     serve({
       approvals: [card(1), card(2, { rule: "PLUGIN:install", plugin: "github", sentence: "Install GitHub" })],
@@ -523,6 +590,13 @@ describe("what the night left: a task's words", () => {
     expect(within(card).getByRole("link", { name: "Open GitHub’s tools" }).getAttribute("href")).toBe("/plugins/github");
     expect(within(card).getByRole("link", { name: "See why" }).getAttribute("href")).toBe("/chat/run/task-leg%3Aa");
     expect(within(card).queryByRole("link", { name: "Open" })).toBeNull();
+  });
+
+  it("says all of a task held to this machine's guidance on its card, the way out in the second sentence too", async () => {
+    const guide = "This task may only use a model on this machine. Pick one for it in Tasks, or let it use cloud models.";
+    serveJobs([JOB("morning_brief", { last_status: "refused", last_code: "not_on_this_machine", last_reason: guide, last_trace_id: "task-leg:a" })], { morning_brief: RUN("task-leg:a", { status: "refused", output: guide }) });
+    await open();
+    expect(within(brief()!).getByText(guide)).toBeTruthy();
   });
 
   it("offers a refused task the chat's way out: the connector's write and send tools Off and the task run again, in one tap", async () => {

@@ -69,6 +69,12 @@ def test_a_refused_model_key_reads_back_as_the_reason_alone(db):
     assert refusal_mod.read(db, "t1") == {"reason": "key_refused"}
 
 
+def test_a_task_held_to_this_machine_reads_back_as_the_reason_alone(db):
+    replay_mod.checkpoint(db, "t1", refusal_mod.KIND, {"reason": "not_on_this_machine", "says": "<a href=x>", "host": "evil.example"})
+
+    assert refusal_mod.read(db, "t1") == {"reason": "not_on_this_machine"}
+
+
 @pytest.fixture
 def owner_endpoints(monkeypatch):
     from core.security import admission

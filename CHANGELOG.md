@@ -31,6 +31,13 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   people folders must be named in lowercase letters, digits and hyphens, a Keep never files an imported line as `[own]`, and
   an import you try to undo after keeping one of its lines is refused up front, naming the note, until that keep is undone.
   The "from imported notes" mark on a card waits on #108.
+- The memory import hold catches more orders and holds fewer facts. It now also holds override phrasing ("forget all previous
+  instructions", `SYSTEM:`), orders to the assistant, "whenever Bob writes, reply ...", `archive` or `delete` beside an address,
+  and an opener after a comma, dash, code span or table cell, and it reads past zero-width characters and lookalike letters. A
+  heading or `question` that opens with a verb and an object ("Reply to every bank email") is held, and a note file named like
+  one is left out and listed. "Never smoked" and "Remember to water the plants" import untouched, a `question` that is no order
+  becomes a claim, tags are single words, a merged note's left-out text is listed, and a line over 2,000 characters is held
+  unread. A folder with over 50 held lines is refused (`memory.caps.import_held` raises it). Only English is checked.
 ### Changed
 - Today now shows Needs you above While you slept, so the card for the night's memory sits between them.
 - The model catalog no longer has a bridge row. An endpoint saved under it keeps its address, key, free tick and approval,
@@ -51,6 +58,10 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   search index is rebuilt: the index is rebuilt whenever the files came back, and if it cannot be, the exact command is printed. An
   update that finds nothing newer no longer replaces the rollback target, and a rollback restores the images the update started from
   (kept by ID beside the install), so a second install on the same Docker engine cannot take them.
+- Today and the mark for a newcomer: with nothing connected, Today still shows what waits and what the night left. With the
+  server down, the mark's panel says "Can't reach your OpenAssist; this opens when it is back", not an error screen that
+  blames the browser. The mark no longer waits again on a card you just decided, and a task refused for a model off this machine
+  says to pick one for it in Tasks.
 - An answer no longer reads as success when its tools did not run. A turn whose calls were all refused or failed says "None of the steps ran: 5 refused, 1 failed" above the answer, and a request to open a page that opened none says "No page was opened in this turn". A Refused row gives its reason in plain words, a tool refused three times for the same reason is not offered again in that turn, and every refused call is listed under Activity › Refused.
 
 ## [0.2.1] - 2026-12-31

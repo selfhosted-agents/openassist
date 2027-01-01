@@ -25,7 +25,7 @@ const MAX_PER_PAGE = 10;
 
 /** Identical messages are collapsed. The same error from the same place is one fact however
  *  many times it happens, and the count is not worth a second request. */
-const seen = new Set<string>();
+const seen = new Map<string, Promise<boolean>>();
 let sent = 0;
 
 /** The page is being left (a reload, a hard navigation, a closed tab): the browser ends the live stream's request itself, and that is a "network error" nobody
@@ -37,17 +37,19 @@ let leaving = false;
  *  engine raises it as a window "error"; one walk's phone run filed it as a defect. Only these two exact sentences are dropped. */
 const RESIZE_LOOP = /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)\.?$/;
 
-export function report(error: ClientError): void {
-  if (leaving && error.kind === "stream") return;
+/** Whether the report reached the server: the error screen says "already reported" only then. A repeat answers as the first did, and one over the ceiling was not sent. */
+export function report(error: ClientError): Promise<boolean> {
+  if (leaving && error.kind === "stream") return Promise.resolve(false);
   const fingerprint = `${error.kind}:${error.where || ""}:${error.message}`;
-  if (sent >= MAX_PER_PAGE || seen.has(fingerprint)) return;
-  seen.add(fingerprint);
+  const earlier = seen.get(fingerprint);
+  if (earlier) return earlier;
+  if (sent >= MAX_PER_PAGE) return Promise.resolve(false);
   sent += 1;
 
   // Fire and forget, and swallow deliberately. A failed report is not worth a console line:
   // the most likely reason it failed is the outage being reported, and a diagnostic that
   // complains about being unable to complain is noise on top of a real problem.
-  void api("/client-errors", {
+  const reached = api("/client-errors", {
     method: "POST",
     body: {
       kind: error.kind,
@@ -58,7 +60,9 @@ export function report(error: ClientError): void {
       url: window.location.pathname + window.location.search,
       // No agent string: the server reads it off the request (`record_client_error`), and the page asks no device question (`tests/repo/test_one_code_path.py`).
     },
-  }).catch(() => undefined);
+  }).then(() => true, () => false);
+  seen.set(fingerprint, reached);
+  return reached;
 }
 
 /** Catch what React cannot: errors outside the render tree.

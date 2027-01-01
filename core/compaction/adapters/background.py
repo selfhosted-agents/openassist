@@ -1,7 +1,7 @@
 """The pass after an answer: a long conversation is summarised while the owner reads, so the turn that would have crossed the trigger finds the checkpoint written.
 
 Pattern from Hermes Agent (MIT, `gateway/run_turn_hygiene.py`): a summary that runs detached, a turn held for it no longer than a cap, a late summary adopted at a fenced commit,
-no second pass while one runs. Hermes runs it before a turn; this runs after the answer, from `numbers.EARLY_PERCENT` of the trigger, so a turn seldom waits at all.
+no second pass while one runs. This one runs after the answer, from `numbers.EARLY_PERCENT` of the trigger, so a turn seldom waits at all.
 
 `run` is the whole pass, on the caller's thread and connection. The thread, the one-at-a-time rule and the hold of the next turn are the loop's (`core.agent.loop.compacting`): this package
 keeps no state. It runs in the console, as `/compact` does (`route.py`): a finished turn's capability is gone, and the console reaches the models on its own bearer.
@@ -209,7 +209,7 @@ def _kept(conn: sqlite3.Connection, session_id: str, turn: _Turn, due: _Due, res
 
 
 def _commit(conn: sqlite3.Connection, session_id: str, turn: _Turn, messages: list[Msg], due: _Due, record: CompactionRecord, tail: int) -> bool:
-    """The snapshot and its divider in one transaction, or nothing. HERMES'S FENCED COMMIT: refused when a snapshot was written since the pass read the conversation (this one
+    """The snapshot and its divider in one transaction, or nothing. THE FENCED COMMIT: refused when a snapshot was written since the pass read the conversation (this one
     describes a conversation that has moved on) or the conversation is gone. A turn that went on without the checkpoint wrote no snapshot, so this one is still the newest, and
     the replay reads it first and that turn's messages after it. Anchored on the turn's question, under its run, as `/compact` anchors on the newest question."""
     conn.execute("BEGIN IMMEDIATE")
