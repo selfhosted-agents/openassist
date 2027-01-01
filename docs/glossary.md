@@ -18,7 +18,7 @@ others appear in code and older pages.
 | **workspace** | The runner's scratch folder (`/workspace`), the only folder its shell commands see; a permission mode can let a write there pass without a card, and nowhere else. |
 | **smokescreen** | The egress proxy (Stripe's) each process that reaches out goes through: it allows listed hosts and refuses private addresses. |
 | **courier** | The console's routes the agent calls to ask the console to write something for it (`/api/v1/courier/*`: a memory change, a run report, a standing task). |
-| **card** | An approval request shown to you: the exact action, with Allow once, Allow for this task, or Deny. |
+| **card** | An approval request shown to you: the exact action, with Allow once, Don't allow and often a wider allow. |
 | **ticket** | A signed, single-use permission the gateway issues for one exact call; the runner, edge and rooms check it. |
 | **capability** | A short-lived credential minted for one turn; the agent uses it instead of a standing password. |
 | **posture**, **taint** | What a session has read: once it has read outside text (a web page, a connector's answer) it is tainted, and some writes and sends are held to stricter rules. |
