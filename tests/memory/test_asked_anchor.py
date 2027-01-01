@@ -130,6 +130,8 @@ def test_a_long_run_of_spaces_never_makes_the_instruction_readers_crawl(build):
     ("Remember that I park in spot 14. What is the weather? I am 44.", ["I park in spot 14. I am 44."]),
     ("Remember that I park in spot 14. That's on level 2.", ["I park in spot 14. That's on level 2."]),
     ("Remember that I park in spot 14. Thanks!", ["I park in spot 14."]),
+    ("Remember: call Ada. Book the dentist.", ["Call Ada.", "Book the dentist."]),
+    ("Remember to call Ada. Book the dentist on Monday.", ["To call Ada.", "Book the dentist on Monday."]),
 ])
 def test_each_fact_of_a_remember_is_its_own_line_and_a_request_beside_it_is_none(said, kept):
     """#233: the whole message was one claim, its request included."""

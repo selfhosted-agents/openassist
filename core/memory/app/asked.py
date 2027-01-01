@@ -113,6 +113,9 @@ _SHORTENED = re.compile(r"(?:^|[\s(.])(?:[a-z]|st|dr|mrs?|ms|prof|jr|sr|mt|ft|no
 _LEANS = re.compile(r"(?:he|she|it|they|his|her|hers|its|their|(?:this|that|these|those)(?=['’\s]+(?:s|is|are|was|were)\b))(?:['’]\w+)?\b", re.IGNORECASE)
 _THANKS = re.compile(r"(?:many\s+)?(?:thanks|thank\s+you|cheers)(?:\s+(?:a\s+lot|so\s+much))?[.!]*", re.IGNORECASE)
 
+#: "remember to call Ada. Book the dentist.": a list of the owner's own errands, so the next one is no request to the assistant.
+_ERRAND = re.compile(r"(?:to|call|ring|text|buy|pay|get|pick\s+up|drop\s+off|cancel|renew|return|finish)\s", re.IGNORECASE)
+
 
 def facts_in(text: str) -> list[str]:
     """The facts in an explicit remember instruction, one for each sentence, so each can be corrected or forgotten alone; `[]` for none.
@@ -131,6 +134,7 @@ def facts_in(text: str) -> list[str]:
     if len(said) > FACTS_MAX or any(mark in fact for mark in '"“('):
         return [fact]
     facts, kept = said[:1], True
+    errands = bool(_ERRAND.match(said[0]))
     for sentence in said[1:]:
         again = _ASKED.match(sentence)
         sentence = again.group("fact") if again else re.sub(rf"^{_LEAD_IN}", "", sentence, flags=re.IGNORECASE)
@@ -138,7 +142,7 @@ def facts_in(text: str) -> list[str]:
             if kept or not _LEANS.match(sentence):
                 facts[-1] += f" {sentence}"
             continue
-        kept = not (sentence.endswith("?") or _THANKS.fullmatch(sentence) or oneoff.requested(sentence, sentence))
+        kept = not (sentence.endswith("?") or _THANKS.fullmatch(sentence) or (oneoff.requested(sentence, sentence) and not errands))
         if kept:
             facts.append(_sentence(sentence))
     return facts
