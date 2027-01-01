@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from core.memory.adapters import folder
@@ -15,6 +13,7 @@ from core.memory.domain import claimedit, claimid
 from core.memory.domain.claimview import Scope
 from core.memory.factory import service as memory_service
 from tests.doubles import fresh_db, scripted_asker, write_note
+from tests.memory.conftest import Scripted
 
 DAY = "2026-09-23"
 SAID = f"you, chat, {DAY}"
@@ -52,19 +51,6 @@ def mem(tmp_path, monkeypatch):
     conn = fresh_db(tmp_path / "m.db")
     yield conn
     conn.close()
-
-
-class Scripted:
-    provider = "ollama-local"
-
-    def __init__(self, answer: dict):
-        self.answer = answer
-
-    def chat(self, messages, **kwargs):
-        from core.inference.model import ChatResult
-
-        return ChatResult(text=json.dumps(self.answer), model="scripted", provider=self.provider,
-                          tokens_in=10, tokens_out=10)
 
 
 def _promoted(mem, claim="The NAS is called wrenlow.", **extra):

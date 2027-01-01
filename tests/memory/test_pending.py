@@ -4,21 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from tests.doubles import fresh_db
 from core.memory.adapters import folder
 from core.memory.app import pending as pending_mod
 from core.memory.adapters import safe_write as sw
 from tests.security.attacks import attack
 
 DAY = "2026-09-23"
-
-
-@pytest.fixture
-def mem(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
-    conn = fresh_db(tmp_path / "m.db")
-    yield conn
-    conn.close()
 
 
 def test_hold_lands_the_line_verbatim_and_reports_true(mem):

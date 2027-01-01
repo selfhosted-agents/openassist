@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextlib
 import sqlite3
-from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -20,14 +19,9 @@ from core.memory.ownerlog import AccessLog
 from core.memory.wiring import door_for
 from core.types import now_ms
 from tests.doubles import fresh_db, write_note
+from tests.memory.conftest import Seen
 
 DAY = 86_400_000
-
-
-@dataclass(frozen=True)
-class Seen:
-    memory: bool = False
-    internet: bool = False
 
 
 @pytest.fixture

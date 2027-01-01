@@ -16,6 +16,7 @@ from core.memory.adapters import store
 from core.memory.adapters import looptools as memtools
 from tests.doubles import write_note
 from tests.doubles import scripted_asker
+from tests.memory.conftest import Scripted
 
 DAY = "2026-09-23"
 
@@ -149,19 +150,6 @@ def test_retrieval_shows_the_label(mem):
     assert unlabeled and "[" not in unlabeled[0].split(" — ", 1)[1]
     read = memtools.handle("memory_read", {"path": folder.daily_path(DAY)}, conn=mem)
     assert "[own]" in read and "[tainted-derived]" in read
-
-
-class Scripted:
-    provider = "ollama-local"
-
-    def __init__(self, answer: dict):
-        self.answer = answer
-
-    def chat(self, messages, **kwargs):
-        from core.inference.model import ChatResult
-
-        return ChatResult(text=json.dumps(self.answer), model="scripted",
-                          provider=self.provider, tokens_in=10, tokens_out=10)
 
 
 def _promote(mem, label: str, *, attended: bool = True):
