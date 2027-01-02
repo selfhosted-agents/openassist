@@ -8,18 +8,9 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
-
-from tests.deploy import journey_view
-
 REPO = Path(__file__).resolve().parents[2]
 WALL = "a second run of the volume initializer changes no owner or mode"
 PATH = "/v/policy/routing.json"
-
-
-@pytest.fixture()
-def journey():
-    return journey_view.load()
 
 
 def test_a_file_the_hold_creates_is_born_at_the_rails_mode_under_the_service_umask(journey, tmp_path, monkeypatch):

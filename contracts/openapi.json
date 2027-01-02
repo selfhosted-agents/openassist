@@ -4398,6 +4398,54 @@
         "x-stability": "experimental"
       }
     },
+    "/api/v1/operations/{operation_id}/ack": {
+      "post": {
+        "description": "Dismiss on a failed operation's card (`core.views.surfaces.activity.operations`): it and the other failures of its conversation, which the feed draws as one card.\n`acknowledged` is the ids this call marked, none when it was dismissed already. Behind the owner's bearer; it marks news seen and grants nothing.",
+        "operationId": "acknowledge_operation_api_v1_operations__operation_id__ack_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "items": {
+                      "type": "integer"
+                    },
+                    "type": "array"
+                  },
+                  "title": "Response Acknowledge Operation Api V1 Operations  Operation Id  Ack Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Acknowledge Operation",
+        "x-stability": "experimental"
+      }
+    },
     "/api/v1/overview/live": {
       "get": {
         "description": "`since` and `trace` are two different questions (what came after the page's cursor; one run's own newest spans), so asking both is refused.",

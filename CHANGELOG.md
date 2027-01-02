@@ -64,6 +64,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   summarise it") it stays an AI task.
 
 ### Fixed
+- A chat with no model you have allowed says "No model can answer yet: none of the models you chose is allowed", with a link to Models
+  where one is allowed. It showed the gate's internal note, cut off in the middle of a word. The note is still under Why.
 - A step a task parked for your morning no longer reads "refused" in the run view. It reads "parked · becomes a morning card", and is not drawn as a failure.
 - "Forget …" in chat shows what it did. Under the answer, "Forgot: “I prefer short answers.” · Undo" quotes the struck lines from
   the record, under a stopped, failed or waiting turn too. The line of what the turn did says when nothing matched, when this
@@ -84,6 +86,14 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - `restore.sh` runs with the python3 a Mac ships (3.9); it refused every backup there and blamed the file. A check that cannot run now
   says so, and still refuses. Its closing words and the manual now say that a note changed since the backup goes back whole, lines
   added to it included; only a file made since stays.
+- Tidy memory now reaches every fact of a day with more than 12. Facts already filed no longer use up a run's places, and the page
+  says how many are left for the next one.
+- "Remember that I park in spot 14. Oh, and translate good morning to Portuguese" saves the fact and not the request, and two facts
+  in one message are two lines, so each can be corrected or forgotten alone.
+- A fact Tidy filed is one row and one count on the Memory page, not one under Areas and another under Recent. Search and Notes still
+  show the day's line, and Recent shows it again if you forget only the filed one.
+- Tidy's preview matches what Tidy does: it lists every line, offers no fact that is already filed or already waiting for you, and
+  calls a reworded line reworded.
 - Allowing a custom model endpoint fills the model menu on the tap, and the console keeps answering while it asks.
 - Health names the right fix for a stopped scheduler (it runs in the console), and with the agent stopped it says the runner is not
   known, not that it is down.
@@ -101,8 +111,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   "every evening at 8" is 20:00, and a year is kept. The time said straight after the day is the task's, and a sentence with two times that
   does not say which is refused. Several days, several times or "every 2 weeks" are refused with what to say
   instead, where half of it was dropped before, and the example date in a refusal is always ahead.
+- New task takes everyday times: "in 20 minutes", "in 2 hours", "today at 4:04pm", "tonight at 8", "next Friday at 10", and "at 8pm" alone,
+  which is the next time the clock says it. Each runs once, and the sheet shows its date. What is still refused says what to write.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
+- On a phone, tapping a note in Memory brings it into view; it opened below the screen.
 - Setup and the Receipt say what happened. A model the chat never reached is no longer listed under Left, and a stopped proxy or vault is named in setup
   instead of the model. Saving a model address in setup asks for your password at once, so the vault's proxy knows it, then names the one next step, after a reload too.
   Its Allow says "until you revoke it" and not "once", and Approvals no longer says nothing waits under a number that says something does.
@@ -111,11 +124,13 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   On a phone the pick's arrow no longer runs under Send either.
 - Models no longer shows `refuse-no-model` under "Your setting" on a fresh install. Chat reads "Not set" until you choose a model,
   the helper job reads "Auto", and a page reader you picked reads "Set by you" even while it cannot answer.
+- Setup brings the card that allows a model's address into view, and never says Ready while that address waits.
 - Skip and Back in setup no longer carry the tooltip "working" while nothing is being saved.
 - The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC
   follow; a time you set stays), Tasks says "your time zone", the footer counts what the card counts, a close hides only
   the lines it saw, area filings appear as Learned or Updated with Undo, and a held replacement asks "Replace … with …?"
   with a Keep. Run now on the curate task updates Memory › Changes; Today's card shows only the nightly run.
+- A reminder and a failed task stay on Today until you dismiss them in that browser, and a reminder's card says Reminder, not Finished.
 - Time zone, a task's schedule, New task, the notes search and editor, the daily cap and the Activity and Models pickers have their border, padding
   and background again.
 - A restore names the step that failed and prints its phases. A slow service no longer ends it as "the extraction failed" before the

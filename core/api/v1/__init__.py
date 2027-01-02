@@ -98,7 +98,7 @@ from core.api.v1.owner import (  # noqa: F401
     schedule, set_job_enabled
 )
 from core.api.v1.runs import (  # noqa: F401
-    _schema_version, cancel_run, events_stream, get_run, list_events, list_runs, stream_run
+    _schema_version, acknowledge_operation, cancel_run, events_stream, get_run, list_events, list_runs, stream_run
 )
 from core.api.v1.agents import list_agents  # noqa: F401
 from core.api.v1.memory_access import memory_access  # noqa: F401
@@ -134,7 +134,7 @@ __all__ = [
     "_record_assistant_turn", "_stated_decision", "_stated_reason", "approvals",
     "decide_approval", "get_approval", "delete_setting", "get_layout", "get_settings",
     "put_layout", "put_settings", "run_job_now", "schedule", "set_job_enabled",
-    "_schema_version", "cancel_run", "events_stream", "get_run", "list_events",
+    "_schema_version", "acknowledge_operation", "cancel_run", "events_stream", "get_run", "list_events",
     "list_runs", "stream_run", "list_agents", "today_asks", "analyst_findings", "analyst_status", "run_analyst", "AUDIT_FILE_WINDOW",
     "audit_log", "ledger", "export_everything",
     "providers", "providers_enrol", "providers_forget", "providers_models", "providers_test",

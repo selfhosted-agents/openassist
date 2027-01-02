@@ -8,20 +8,12 @@ import pytest
 
 from core.memory.adapters import index as index_mod
 from core.memory.app import rank, retrieval
-from tests.doubles import fresh_db, write_note
+from tests.doubles import write_note
 
 TASK = "Create a file called test.txt in my workspace with the text hello world"
 WORLD = "Marta keeps a world map on the study wall"
 MORTGAGE = "The mortgage autopay runs on the third of the month"
 ASK = "When does the mortgage autopay run?"
-
-
-@pytest.fixture
-def mem(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
-    conn = fresh_db(tmp_path / "m.db")
-    yield conn
-    conn.close()
 
 
 def notes(*, head: bool = True) -> None:

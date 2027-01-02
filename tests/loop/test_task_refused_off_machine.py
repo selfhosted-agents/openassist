@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import asyncio
 
-import pytest
-
 from core.agent.loop import executors
 from core.db.events import SqliteEventSink
 from core.inference import model as model_mod
@@ -48,6 +46,10 @@ def test_a_turn_someone_is_watching_keeps_the_gates_own_words(db, monkeypatch):
     assert _run(db, monkeypatch, NotOnThisMachine(GATE), unattended=False)[1] == GATE
 
 
-@pytest.mark.parametrize("refusal", [NotAdmitted("'openai' needs a key and none is enrolled."), RuntimeError("boom")])
-def test_any_other_refusal_of_a_task_keeps_its_own_words(db, monkeypatch, refusal):
-    assert _run(db, monkeypatch, refusal, unattended=True)[1] == str(refusal)
+def test_any_other_failure_of_a_task_keeps_its_own_words(db, monkeypatch):
+    assert _run(db, monkeypatch, RuntimeError("boom"), unattended=True)[1] == "boom"
+
+
+def test_a_gate_refusal_of_a_task_says_no_model_can_answer_and_keeps_the_gates_words_behind_it(db, monkeypatch):
+    said = _run(db, monkeypatch, NotAdmitted("'openai' needs a key and none is enrolled."), unattended=True)[1]
+    assert said.startswith("No model can answer yet") and said.endswith("m: 'openai' needs a key and none is enrolled.")

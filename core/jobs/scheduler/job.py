@@ -22,7 +22,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from core.types import Caps
 
-__all__ = ["WEEKDAYS", "DAY_NAMES", "CADENCES", "KINDS", "HANDLER_JOB_CAPABILITY_TTL_S", "HANDLER_JOB_CAPABILITY_MARGIN_S", "InvalidJob", "Job", "schedule_path",
+__all__ = ["WEEKDAYS", "DAY_NAMES", "KINDS", "HANDLER_JOB_CAPABILITY_TTL_S", "HANDLER_JOB_CAPABILITY_MARGIN_S", "InvalidJob", "Job", "schedule_path",
            "normalise_cadence", "MIN_INTERVAL_MIN", "script_sha256", "at_time", "once_at", "refuse_gone"]
 
 
@@ -42,9 +42,6 @@ WEEKDAYS = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6
 DAY_NAMES = {"mon": "Monday", "tue": "Tuesday", "wed": "Wednesday", "thu": "Thursday",
              "fri": "Friday", "sat": "Saturday", "sun": "Sunday"}
 
-#: The cadences a job can have. `weekday` is Monday to Friday. `once` is a one-off whose `on` is a
-#: `YYYY-MM-DD` date, so "tomorrow at 9am" is one run. `interval`'s `on` is its period in whole minutes.
-CADENCES = ("day", "weekday", "week", "once", "interval")
 #: The shortest period an interval may have.
 MIN_INTERVAL_MIN = 5
 _INTERVAL = re.compile(r"(?:every\s+)?(?:(\d+)\s*)?(m|mins?|minutes?|h|hrs?|hours?)")
@@ -221,7 +218,9 @@ class Job:
     # A builtin handler name (see core.jobs.builtin) instead of an agent task. Empty, the default, runs
     # `task` as an ordinary prompt through the full pipeline.
     handler: str = ""
-    every: str = "day"                  # day | weekday | week | once — see CADENCES
+    # day | weekday | week | once | interval. `weekday` is Monday to Friday. `once` is a one-off whose `on` is a
+    # `YYYY-MM-DD` date, so "tomorrow at 9am" is one run. `interval`'s `on` is its period in whole minutes.
+    every: str = "day"
     at: str = "07:00"                   # local wall-clock in `tz`
     tz: str = "UTC"
     on: str = "mon"                     # which day: a weekday for every=week, a YYYY-MM-DD date for every=once

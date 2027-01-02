@@ -8,8 +8,6 @@ import subprocess
 
 import pytest
 
-from tests.deploy import journey_view
-
 CANARY = "journey-canary-token-not-real-0123456789abcdef"
 BOX = "oa-room-r1"
 ACCOUNT = "owner@example.test"
@@ -34,11 +32,6 @@ def held() -> dict:
         "files": {"/run/secrets/pat": file_facts(CANARY),
                   f"/tmp/creds/{ACCOUNT}.json": file_facts('{"token": "%s-granted", "expiry": "%s"}' % (CANARY, EXPIRY))},
         "listed": "tunnelled", "unlisted": REFUSED}
-
-
-@pytest.fixture()
-def journey():
-    return journey_view.load()
 
 
 def _stack(journey, monkeypatch, *, services="agent\nrooms\n", started=None, probe=None, inspected="{}", logs="", listed="{}",

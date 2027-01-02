@@ -5,30 +5,13 @@ from __future__ import annotations
 import sqlite3
 
 import pytest
-from fastapi.testclient import TestClient
 
-from core.api import create_app
 from core.runs import kept as kept_mod
 from core.runs import markup
 from core.security import gateway_client
 from core.sessions import moderecord as moderecord_mod
 from core.sessions import rail as rail_mod
 from core.sessions import store as sessions_mod
-from tests.doubles import fresh_db
-
-TOKEN = "session-rail-test-token"
-
-
-@pytest.fixture()
-def wired(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_DB", str(tmp_path / "openassist.db"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", TOKEN)
-    conn = fresh_db(tmp_path / "openassist.db")
-    client = TestClient(create_app(tmp_path / "openassist.db"))
-    client.headers.update({"Authorization": f"Bearer {TOKEN}"})
-    yield client, conn
-    conn.close()
 
 
 def _chat(conn, title="chat", turns=2):

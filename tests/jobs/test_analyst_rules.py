@@ -4,24 +4,11 @@ from __future__ import annotations
 
 import dataclasses
 
-import pytest
-
 from core.jobs.scheduler.job import Job
-from tests.doubles import fresh_db
 from tests.jobs import analyst_kit
 from tests.jobs.analyst_kit import HOUR, NOW, by_rule, drive, row
 
 DAY = "20261016"
-
-
-@pytest.fixture
-def conn(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_AUDIT_DIR", str(tmp_path / "audit"))
-    monkeypatch.setenv("OPENASSIST_VAULT_AUDIT_DIR", str(tmp_path / "vault"))
-    db = fresh_db(tmp_path / "t.db")
-    yield db
-    db.close()
 
 
 def test_an_audit_chain_break_is_a_critical_naming_the_break(conn):

@@ -5,33 +5,16 @@ from __future__ import annotations
 import os
 import sqlite3
 
-import pytest
 from fastapi.testclient import TestClient
 
 from zoneinfo import ZoneInfo
 
-from core.api import create_app
 from core.api.v1 import today
 from core.security import decision_mac, gateway_client, standing_grants
 from core.sessions import clean as clean_mod
 from core.types import now_ms
 from core.sessions import store as sessions_mod
 from core.sessions import thread as thread_mod
-from tests.doubles import fresh_db
-
-TOKEN = "start-clean-test-token"
-
-
-@pytest.fixture()
-def wired(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_DB", str(tmp_path / "openassist.db"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", TOKEN)
-    conn = fresh_db(tmp_path / "openassist.db")
-    client = TestClient(create_app(tmp_path / "openassist.db"))
-    client.headers.update({"Authorization": f"Bearer {TOKEN}"})
-    yield client, conn
-    conn.close()
 
 
 def test_start_clean_releases_the_sentinels_key_for_that_session_and_no_other(wired, monkeypatch):

@@ -6,7 +6,6 @@ import sqlite3
 
 import pytest
 
-from tests.doubles import fresh_db
 from tests.jobs import analyst_kit
 from tests.jobs.analyst_kit import POLICY, drive, row
 
@@ -33,16 +32,6 @@ def test_its_one_outbound_is_the_ntfy_post_and_its_one_read_is_the_audit_read():
 
 def test_no_other_job_holds_its_scope_and_it_holds_no_other():
     assert [n for n, j in POLICY["jobs"].items() if j["scope"] == "analyst-read"] == ["analyst"]
-
-
-@pytest.fixture
-def conn(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_AUDIT_DIR", str(tmp_path / "audit"))
-    monkeypatch.setenv("OPENASSIST_VAULT_AUDIT_DIR", str(tmp_path / "vault"))
-    db = fresh_db(tmp_path / "t.db")
-    yield db
-    db.close()
 
 
 def _only_its_own(wrote: list[str]):
