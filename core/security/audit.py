@@ -586,8 +586,8 @@ def file_provider_endpoint(conn: sqlite3.Connection, *, slug: str, base_url: str
 
 
 #: The approval kinds that no longer exist. Nothing files them, but a room can write a row: one is irreversible (`approvals`), never one tap
-#: (`presence`) and deny-only (`approval_card`), and is withdrawn at start (`withdraw_retired_cards`). The database refuses to insert either of
-#: the first two (`119_retired_approval_kinds.sql`).
+#: (`presence`) and deny-only (`approval_card`), and is withdrawn at start (`withdraw_retired_cards`). The database refuses to insert any of them
+#: (`119_retired_approval_kinds.sql`, widened by `169_retired_model_delete_card.sql`).
 RETIRED_RULES = ("MCP:install", "PLUGIN:spec", "MODEL:delete")
 
 

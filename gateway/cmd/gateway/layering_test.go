@@ -361,6 +361,8 @@ func TestNothingInThisModuleReadsOutsideIt(t *testing.T) {
 		"internal/policy/shipped_test.go": true,
 		// It reads contracts/private-marks.vectors.json, which the console's Python side is tested against too.
 		"internal/policy/private_marks_test.go": true,
+		// It reads contracts/private-sources.vectors.json, which the console's chip test (frontend/tests/private-chip.test.tsx) is held to as well.
+		"internal/policy/taint_session_test.go": true,
 		// It reads contracts/policy.schema.json and contracts/vectors/policy.json, which the Python side
 		// (tests/contract/test_policy_schema.py) is held to as well: one schema, both readers.
 		"internal/policy/schema_test.go": true,
