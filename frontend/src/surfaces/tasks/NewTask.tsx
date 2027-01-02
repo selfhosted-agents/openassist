@@ -10,8 +10,9 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { api } from "../../kernel/lib/api";
-import { AUTO_MODEL, useModelChoices } from "../../kernel/lib/modelchoice";
+import { AUTO_MODEL, groupOf, useModelChoices } from "../../kernel/lib/modelchoice";
 import { useSpaces } from "../../kernel/lib/spaces";
+import { memberSlug } from "../../kernel/lib/words";
 import { Said, errorText } from "../../kernel/ui/feedback";
 import { Button } from "../../kernel/ui/kit";
 import { ModelMenu, shortModel } from "../../kernel/ui/ModelMenu";
@@ -63,6 +64,9 @@ export function NewTask({ close, tasks }: { close: () => void; tasks: Tasks }) {
   const saves = reminder ?? got;
   /* No model is able to run it as it stands, so one has to be picked before it can ever be switched on. */
   const needsModel = !reminder && !model && !!got?.no_model;
+  /* A cloud pick is sent what the task reads and may bill, and the card will say so: said here, in the open, before Save. */
+  const picked = model ? choices.models.data?.data?.find((m) => m.id === model) : undefined;
+  const cloud = picked && groupOf(picked) !== "Local" ? memberSlug(picked.id)[0] || picked.provider || NEW.itsProvider : null;
   const save = () => {
     if (!saves) return;
     const name = saves.fields.name;
@@ -99,6 +103,7 @@ export function NewTask({ close, tasks }: { close: () => void; tasks: Tasks }) {
                       label={model ? shortModel(model) : needsModel ? NEW.pickModel : "Auto"} models={choices.models.data?.data ?? []} chain={choices.chain.data}
                       onChange={(id) => setModel(id === AUTO_MODEL ? "" : id)} />
                     {needsModel ? <span role="note" className="text-meta text-signal"><Shown text={got.no_model ?? ""} /></span> : null}
+                    {cloud ? <span role="note" className="text-meta text-fg-dim">{NEW.cloudSpend(cloud, got.budget_usd ?? 0.5)}</span> : null}
                   </dd>
                 </div>
               )}

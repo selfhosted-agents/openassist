@@ -106,6 +106,19 @@ describe("the New task sheet asks for the model", () => {
     expect(created()[0]!.body).toMatchObject({ model: "ollama-local/qwen3" });
   });
 
+  it("says in the open, under Model, what a cloud pick sends and may spend, and says nothing for Auto or a model on this machine", async () => {
+    await open();
+    const sheet = await sayIt();
+    const spend = /A cloud model: what it reads is sent to anthropic, and it may bill you, up to \$0\.50 a run\./;
+    expect(within(sheet).queryByText(spend)).toBeNull();
+    fireEvent.click(menu());
+    fireEvent.click(await screen.findByRole("option", { name: /claude-haiku/ }));
+    expect(within(sheet).getByText(spend).getAttribute("title"), "a line on the page, not a tooltip").toBeNull();
+    fireEvent.click(menu());
+    fireEvent.click(await screen.findByRole("option", { name: /qwen3/ }));
+    expect(within(sheet).queryByText(spend)).toBeNull();
+  });
+
   it("asks for no model of a reminder, which runs none", async () => {
     understood = { ...understood, no_model: WHY, reminder: { fields: { ...FIELDS, kind: "reminder" }, when: "Fridays at 17:00 UTC", plain: true } };
     await open();

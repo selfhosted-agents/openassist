@@ -124,3 +124,11 @@ def test_the_sentence_sheet_is_told_when_the_chain_cannot_run_a_task_so_it_asks_
     assert api.post("/api/v1/schedule/tasks/understand", json=body).json()["no_model"] == taskmodel.NO_MODEL
     _chain(LOCAL)
     assert api.post("/api/v1/schedule/tasks/understand", json=body).json()["no_model"] == ""
+
+
+def test_a_body_without_a_model_cannot_bring_its_own_leave_to_spend(api):
+    """With no model named, the task runs on the chain held to this machine: `allow_cloud` in the body is not the owner's pick, so it is not stored."""
+    _make(api, allow_cloud=True)
+    assert _row(api)["allow_cloud"] is False and _row(api)["model"] == ""
+    _make(api, name="empty_pick", model="", allow_cloud=True)
+    assert _row(api, "empty_pick")["allow_cloud"] is False

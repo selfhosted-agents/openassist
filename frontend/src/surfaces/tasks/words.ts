@@ -289,6 +289,8 @@ export const NEW = {
   understood: "Understood as", schedule: "Schedule", does: "Does", delivers: "Shows up in", space: "Space", noSpace: "No space", starts: "Starts",
   budget: "Budget", preAllowed: "Pre-allowed", none: "None",
   model: "Model", pickModel: "Choose a model", modelTitle: "The model this task runs on. Any model you have set up, on this machine or not.",
+  itsProvider: "its provider",
+  cloudSpend: (to: string, usd: number): string => `A cloud model: what it reads is sent to ${to}, and it may bill you${usd > 0 ? `, up to $${usd.toFixed(2)} a run` : ""}.`,
   budgetWords: (usd: number): string => (usd > 0 ? `$${usd.toFixed(2)} per run` : "Stays on this machine"),
   startsOff: "Off, until you approve its card", reading: "Reading it…", cancel: "Cancel", save: "Save task",
   saved: (name: string): string => `${name} is saved, and off. One card is waiting for your tap to turn it on.`, notSaved: "That was not saved",

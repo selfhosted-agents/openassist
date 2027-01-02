@@ -55,8 +55,11 @@ def create_task(request: Request, body: dict = Body(default={})) -> dict:
     # An authored task has no `handler`, so the scheduler runs its `task` as an ordinary prompt
     # through `execute_task`, the door `openassist run` uses, with the router, the caps and the
     # gateway in front of it.
-    # A MODEL PICKED ON THE SHEET is the owner's say-so about spend, as on the task's page (`set_task_model`): it carries its own `allow_cloud`.
-    fields = {**body, **_picked(body["model"])} if isinstance(body.get("model"), str) else dict(body)
+    # THE PICK DECIDES THE BILL: an agent task's `allow_cloud` comes from `taskmodel.pick` alone (as on `set_task_model`), so a body with no model, or with its own `allow_cloud`, cannot widen it.
+    # No password here: saving writes the task off, and the card shows its model and where it runs. Presence is asked where it is switched on (`set_job_enabled`, the card's tap), the act that lets it run unattended.
+    fields = {k: v for k, v in body.items() if k != "allow_cloud"}
+    if fields.get("kind", "agent") == "agent" and isinstance(fields.get("model", ""), str):
+        fields.update(_picked(fields.get("model", "")))
     try:
         job = authored_mod.create(**fields)
     except TypeError as exc:
