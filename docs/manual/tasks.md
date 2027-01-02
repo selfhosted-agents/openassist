@@ -5,15 +5,15 @@ last_reviewed: 2027-01-01
 # Tasks
 
 What runs when you are not in the room. Your tasks come first, then the shipped jobs in four groups; the
-header counts what is on and links to a failure.
+header counts what is on.
 
 A row is a name, one line on what it does, when it runs, and a switch. Tap the name for its page, the time to change it. A
 grey dot means the last run finished, a hollow one that it has not run yet, red that it failed (the line says why), amber
 that a step waits for your OK. A tap-only job says "On tap" and has a play button.
 
-A task's page adds Run now, what it reads, writes, sends and asks, the last five runs, and a shut "How it works".
+A task's page adds Run now, what it reads, writes, sends and asks, its words until you switch it on, the last five runs, and a shut "How it works".
 
-A missed occurrence appears once, as a skip, never a burst of catch-up runs on wake-up.
+A missed occurrence shows once as a skip, never a burst of catch-up runs.
 
 A schedule file that will not parse shows its error, never an empty list.
 
