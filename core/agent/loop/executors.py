@@ -71,7 +71,9 @@ async def execute_provider(task, route, ctx, sink, *, conn, on_event=None, on_wa
             # The gate's words are for whoever reads the log, so they follow the sentence, behind the page's Why; the record is what gives the page its link to Models.
             if conn is not None:
                 replay.checkpoint(conn, ctx.trace_id, refusal_mod.KIND, {"reason": refusal_mod.NO_MODEL_ALLOWED})
-            return "refused", f"{refusal_mod.NO_MODEL_ALLOWED_SAYS}\n\n{account}", 0
+            # Whole, not one line each: the gate's account names the exact host and the card that allows it.
+            whole = "\n\n".join(f"{m.model}: {why}" for m, why in refused)
+            return "refused", f"{refusal_mod.NO_MODEL_ALLOWED_SAYS}\n\n{whole}", 0
         if len(refused) == 1:
             return "refused", refused[0][1], 0
         return "refused", "no model in the chain could be admitted — " + account, 0

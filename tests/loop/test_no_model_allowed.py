@@ -40,6 +40,8 @@ def test_no_allowed_model_is_said_plainly_and_the_gates_account_follows_it(db, m
     assert sentence == "No model can answer yet: none of the models you chose is allowed, so nothing was sent."
     assert "base_url" not in sentence and "admitted" not in sentence
     assert "base_url" in account, "what the gate said is kept, behind the page's Why"
+    for refused in refusals.values():
+        assert str(refused) in account, "each model's account is kept whole, the exact-host instructions included"
 
 
 def test_it_leaves_the_fact_the_page_links_from(db, monkeypatch):
