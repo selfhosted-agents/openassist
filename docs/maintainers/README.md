@@ -37,8 +37,9 @@ resolved before the merge.
 
 ## Merging
 
-The `master` ruleset requires a PR, the `check` (or `check-fork`), `gitleaks` and `pr-text` checks, a clean CodeQL
-result and every thread resolved, and has Copilot review each PR once when it opens (its threads count like anyone's).
+The `master` ruleset requires a PR, the `check` (or `check-fork`), `gitleaks`, `pr-text` and `answered` checks, a clean
+CodeQL result and every thread resolved and answered, and has Copilot review each PR once when it opens (its threads
+count like anyone's). Only a maintainer or the builder app merges one; any other app or account opens PRs.
 It asks for no approving review (the maintainers' choice: either may merge their own PR once the gates pass); history stays linear and nothing force-pushes or
 deletes `master`. No workflow merges from a label and none pushes to `master` with the workflow token.
 
@@ -59,7 +60,7 @@ design (no secret, so no private list); there `make merge` applies the list itse
 - **The private term list never meets a PR's code.** `pr-text.yml` sweeps a PR's files and text with the base
   branch's script, which never reads through a symlink and prints a category and a place, never a value; `ci.yml`
   gives the list to runs on `master` itself only.
-- **Release tags** (`v*`) are created by maintainers only, with `make release`: [`releasing.md`](releasing.md).
+- **Release tags** (`v*`) are created with `make release`; a ruleset decides who may push one: [`releasing.md`](releasing.md).
 
 ## Dependencies
 

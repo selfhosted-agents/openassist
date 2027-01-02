@@ -32,7 +32,7 @@ If it cannot go green, open a draft PR with the failing output and ask for no re
 - **Commits keep the existing register.** `[chore] <a sentence about the product>` (`[fix]`, `[feat]`, `[docs]`), a
   body of at most a short paragraph. **The subject carries no ticket id:** the PR description carries `Closes #N`. Co-author
   and sign-off lines name their author as the author chooses; agents end with `Co-Authored-By: <model>` at the provider's noreply mailbox.
-- **Only merged PRs reach `master`; only the org owner cuts tags; nobody force-pushes a branch under review.** Behind master:
+- **Nobody force-pushes a branch under review.** Behind master:
   `git merge origin/master`, never a rebase; review fixes are new commits. A bad conflict or a wrong premise is said
   on the issue, not forced through. An open `ci-nightly` issue means master is red: fix it first.
 
