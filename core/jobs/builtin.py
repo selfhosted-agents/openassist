@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 from core.db.events import SqliteEventSink
 from core.security import capability as capability_mod
@@ -180,6 +181,24 @@ def _run_maintenance_job(conn: sqlite3.Connection, job, *, work, by_hand: bool =
     return BuiltinOutcome("ok", trace_id, detail)
 
 
+#: How many days before yesterday the nightly run looks for one it did not finish. It reads one of them a night.
+EARLIER_DAYS = 7
+
+
+def _unfinished(conn: sqlite3.Connection, before: str) -> str:
+    """The newest of the `EARLIER_DAYS` before the day `before` that its last curation left facts of, or "".
+
+    The run's own line says so (`LEFT_OVER`), so a fact that was read and turned down never brings its day back."""
+    said = [r[0] for r in conn.execute("SELECT output FROM runs WHERE job = ? AND started_ts >= ? AND output NOT LIKE 'preview:%' "
+                                       "ORDER BY started_ts DESC, rowid DESC", (CURATE_JOB, now_ms() - (EARLIER_DAYS + 2) * 86_400_000))]
+    for back in range(1, EARLIER_DAYS + 1):
+        day = (date.fromisoformat(before) - timedelta(days=back)).isoformat()
+        last = next((line for line in said if f"from {memory_types.DAILY_DIR}/{day}.md: " in line), "")
+        if memory_types.LEFT_OVER.format(day=day) in last:
+            return day
+    return ""
+
+
 def _extract_then_curate(conn: sqlite3.Connection, trace_id: str, *, day: str | None,
                          attended: bool, snapshot_reason: str = "nightly", plan=None) -> str:
     """`extract(day)` then `curate(day)` against the SAME calendar day, computed once
@@ -240,10 +259,17 @@ def _extract_then_curate(conn: sqlite3.Connection, trace_id: str, *, day: str | 
     except Exception as exc:                                              # noqa: BLE001
         # A question about an old note never costs the day's curation, but it is said.
         due, review_said = [], _said_of(exc)
-    _write_decisions(conn, trace_id, [*extracted.decisions, *curated.decisions, *preferences["decisions"], *due])
+    earlier = None
+    if day is None and asker is not None and not curated.failed and curated.places > 0 and (unfinished := _unfinished(conn, the_day)):
+        # Last, so that it costs yesterday nothing: a failure is said, and the day is read again the next night.
+        earlier = memory.curate(trace_id=trace_id, day=unfinished, attended=attended, asker=asker, snapshot=False, places=curated.places)
+    _write_decisions(conn, trace_id, [*extracted.decisions, *curated.decisions, *(earlier.decisions if earlier else ()),
+                                      *preferences["decisions"], *due])
     _sweep_old_decisions(conn)
     _sweep_old_access(conn)
     summary = f"{extracted.summary()} · {curated.summary()}"
+    if earlier:
+        summary += f" · {unfinished} not finished: {earlier.failed}" if earlier.failed else f" · {earlier.summary()}"
     if preferences["proposed"]:
         summary += f" · proposed {len(preferences['proposed'])} working preference(s) for you to accept"
     if keys_said:

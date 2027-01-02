@@ -137,6 +137,8 @@ def _compose(body: str, slug: str, line: str, claim: str, why: str, parent: str)
     near = [c for c in standing if claimtext.restates(c.text, claim, pct)]
     if near:
         best = max(near, key=lambda c: claimtext.content_share(c.text, claim))
+        if claimedit.later(best.source, line[-10:]):
+            return body, False
         return claimedit.strike(body, best.line_no, folder.today(), why, line), True
     return f"{body.rstrip(chr(10))}\n{line}\n", False
 
@@ -155,8 +157,10 @@ def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_p
     for _attempt in range(folder.APPEND_ATTEMPTS):
         expected, block, body = _note(report, path)
         after, rewrote = _compose(body, slug, line, fact, why, parent)
-        meta = {"as_of": day} if block else new_meta(slug, day)
-        if after == body and meta_of(block).get("as_of") == day:
+        as_of = meta_of(block).get("as_of") or ""
+        newest = as_of if claimedit.later(as_of, day) else day      # an earlier day read late never turns the note back
+        meta = {"as_of": newest} if block else new_meta(slug, day)
+        if after == body and as_of == newest:
             if not report.preview:
                 pending_mod.strike_one(conn, f"area {slug}", claim, day, trace_id)
             report.decisions.append({"claim": claim, "decision": "area-already-present",
@@ -164,7 +168,7 @@ def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_p
             return
         decision = "area-rewrite" if rewrote else "area-file" if after != body else "area-already-present"
         if report.preview:      # the note as this line would leave it, for the lines after it
-            report.drafts[path] = expected, f"---\nas_of: {day}\n---\n", after
+            report.drafts[path] = expected, f"---\nas_of: {newest}\n---\n", after
             report.decisions.append({"claim": claim, "audit_id": "", "decision": decision})
             return
         try:
