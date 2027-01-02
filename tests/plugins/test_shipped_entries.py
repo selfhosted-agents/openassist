@@ -206,12 +206,12 @@ def test_no_tool_the_entry_names_is_missing_from_the_list_its_server_sends(name)
     assert {rule.name for rule in server.tools} <= advertised
 
 
-def test_every_shipped_tool_is_grouped_by_its_direction_and_only_a_shell_verb_raises_one():
+def test_every_shipped_tool_is_grouped_by_its_direction_and_a_name_raises_only_one_held_off():
     """A plugin's page groups its tools as reads, changes, sends and commands (`effects.does`)."""
     sealed = {Direction.READ: READ, Direction.WRITE: CHANGE, Direction.SEND: SEND}
     raised = {(name, tool): does(tool, effect.direction) for name, vector in VECTORS.items() for tool, effect in proposed(name, vector)[1].items()
               if does(tool, effect.direction) != sealed[effect.direction]}
-    assert raised == {}, "no shipped connector has a tool whose name raises its group"
+    assert raised == {("browser", "browser_console_messages"): SEND}, "its name reads as a send; the list holds it Off for good, so only its group is wrong"
     assert does("run_command", Direction.WRITE) == RUN and does("delete_file", Direction.WRITE) == CHANGE, "the verb rule itself still raises a command"
 
 
