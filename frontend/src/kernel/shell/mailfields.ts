@@ -74,7 +74,8 @@ function extraRank(key: string): number {
 
 /** `digest.SendKeys`: the recipient arguments, folded (`foldKey`), the one list the gateway's card, its audit line and its recipient rule read
  *  (`core/inference/toolsummary.py` `SEND_KEYS` too). A second one beside To (`bcc_recipients`, `bccRecipients`, `forward_to`) is drawn first of
- *  the extras, as the gateway prints it. Held to the Go source by `tests/contract/test_recipient_keys_lockstep.py`. */
+ *  the extras, as the gateway prints it. A copy of `gateway/vocabulary/words.json`, held to it by
+ *  `tests/contract/test_recipient_keys_lockstep.py`. */
 export const SEND_KEYS = ["to", "recipient", "recipients", "channel", "chatid", "cc", "bcc", "replyto",
   "torecipients", "ccrecipients", "bccrecipients", "attendees", "attendee", "guests", "forwardto", "forward", "sendto",
   "toaddress", "toaddresses", "toemail", "toemails", "tolist", "emailto", "recipientemail", "recipientemails", "cclist", "bcclist",
