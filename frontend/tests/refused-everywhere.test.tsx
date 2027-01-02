@@ -1,6 +1,6 @@
-/* EVERY ROW THE CHAT CALLS "REFUSED" IS LISTED UNDER ACTIVITY › REFUSED AND COUNTED IN ITS FIGURE (#138): one rule, `allowed` 0 whatever the status, no wait (a card, a call parked for the owner). The rule
- * is `kernel/lib/calls.ts` `isRefused` here and `core/runs/toolrefused.py` on the server, held to one table (`fixtures/refused-rule.json`, read by `tests/api/test_events_refusals.py` through
- * `GET /events?refused=1`). A call the loop refused instead of asking, or the reviewer sent back, has only an "asked" line at the gateway: the console's own ledger line says what became of it, once. */
+/* EVERY ROW THE CHAT CALLS "REFUSED" IS LISTED UNDER ACTIVITY › REFUSED AND COUNTED IN ITS FIGURE (#138): one word on the row, `outcome` (`core/outcome.py`), read by `isRefusal` in `kernel/lib/calls.ts`
+ * and nowhere re-derived from `allowed` or `status`. A refusal is `refused` or `sent_back`; a card (`held`) and a park (`parked`) are not. The server holds its half to the same rows
+ * (`tests/api/test_events_refusals.py`, `GET /events?refused=1`). A call the loop refused instead of asking, or the reviewer sent back, has only an "asked" line at the gateway: the console's own ledger line says what became of it, once. */
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,29 +8,41 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Activity from "../src/surfaces/activity/Activity";
 import { deriveCalls } from "../src/surfaces/activity/callRows";
 import { readAudit } from "../src/surfaces/activity/Log";
-import { callsOf, isRefused, outcomeOf, WAITS } from "../src/kernel/lib/calls";
+import { callsOf, isRefusal, isWait, outcomeOf } from "../src/kernel/lib/calls";
 import { receiptOf } from "../src/surfaces/chat/receiptFacts";
+import { traceRows } from "../src/surfaces/chat/traceRows";
+import type { CallOutcome } from "../src/contract/wire";
 import { mocks } from "./kit";
-import rule from "./fixtures/refused-rule.json";
 vi.mock("../src/kernel/lib/api", async (real) => ({ ...(await real<object>()), api: (await import("./kit")).mocks.api }));
 
 const NOON = new Date(2026, 10, 5, 13, 0).getTime();
 const TOLD = "Denied by policy [may-not-leave-box]: health may not leave the box";
 const SENT_BACK = "Not run. A reviewer challenged this call: it does not match what you asked. Revise your approach.";
 
-type Row = { case: string; status: string | null; allowed: number | null; refused: boolean };
-const rows = rule.rows as Row[];
+type Row = { case: string; outcome: CallOutcome; status: string | null; allowed: number | null; refused: boolean };
+const rows: Row[] = [
+  { case: "refused by the safety check", outcome: "refused", status: "denied", allowed: 0, refused: true },
+  { case: "sent back by the reviewer, so it never ran", outcome: "sent_back", status: "challenged", allowed: 0, refused: true },
+  { case: "refused with no status written", outcome: "refused", status: null, allowed: 0, refused: true },
+  { case: "held on a card for the owner", outcome: "held", status: "needs_approval", allowed: 0, refused: false },
+  { case: "parked for the owner's morning", outcome: "parked", status: "parked", allowed: 0, refused: false },
+  { case: "ran", outcome: "ran", status: "ok", allowed: 1, refused: false },
+  { case: "ran and failed on its own", outcome: "failed", status: "error", allowed: 1, refused: false },
+  { case: "stepped over because the owner spoke", outcome: "skipped", status: "skipped", allowed: null, refused: false },
+  { case: "a held-back tool only loaded", outcome: "loaded", status: "loaded", allowed: null, refused: false },
+  { case: "no gate decision recorded", outcome: "ran", status: "ok", allowed: null, refused: false },
+];
 
 const asEvent = (row: Row, n: number) => ({ id: n + 1, kind: "tool_call", ts: NOON - 60_000 + n, trace_id: "t1", span_id: `e${n}`, tool: "mcp__browser__browser_navigate", ns: "work",
-  allowed: row.allowed, status: row.status, says: row.refused ? TOLD : "" });
+  outcome: row.outcome, allowed: row.allowed, status: row.status, says: row.refused ? TOLD : "" });
 let events: ReturnType<typeof asEvent>[];
 let gateway: Record<string, unknown[]>;
 let cards: unknown[];
 
-/** `GET /events?refused=1` as the server answers it: the rows the rule says are refused (`tests/api/test_events_refusals.py` holds the server to the same table), newest first. */
+/** `GET /events?refused=1` as the server answers it: the rows whose outcome is a refusal (`tests/api/test_events_refusals.py` holds the server to the same table), newest first. */
 function door(path: string) {
   const query = new URLSearchParams(path.split("?")[1]);
-  const match = events.filter((e) => query.get("refused") === "1" && rows.some((row) => row.status === e.status && row.allowed === e.allowed && row.refused));
+  const match = events.filter((e) => query.get("refused") === "1" && ["refused", "sent_back"].includes(e.outcome));
   return { events: match, total: match.length };
 }
 
@@ -59,18 +71,18 @@ const shown = async (show: "all" | "asked" | "refused") =>
   deriveCalls({ lines: (await readAudit(show, null)).lines ?? [], cards: cards as never, runs: [{ trace_id: "t1", raw_prompt: "Open the page", started_ts: NOON - 300_000, status: "ok" }], show });
 
 describe("one rule for a refused call", () => {
-  it("keeps the waits the server keeps", () => {
-    expect([...WAITS]).toEqual(rule.waits);
+  it("keeps the waits the server keeps: a card and a park, and no other row", () => {
+    expect(rows.filter(isWait).map((row) => row.outcome)).toEqual(["held", "parked"]);
   });
 
   it.each(rows.map((row) => [row.case, row] as const))("%s", (_case, row) => {
-    expect(isRefused(row)).toBe(row.refused);
-    expect(outcomeOf({ tool: "web_fetch", allowed: row.allowed, status: row.status }).word === "Refused", "the chat says Refused of exactly these").toBe(row.refused);
+    expect(isRefusal(row)).toBe(row.refused);
+    expect(outcomeOf({ tool: "web_fetch", outcome: row.outcome }).word === "Refused", "the chat says Refused of exactly these").toBe(row.refused);
   });
 
   it("counts the table the same in the Steps block, the receipt and the Refused reading", async () => {
     const wanted = rows.filter((row) => row.refused).length;
-    const steps = rows.map((row, n) => ({ kind: "tool_call", span_id: `e${n}`, tool: "web_fetch", allowed: row.allowed, status: row.status }));
+    const steps = rows.map((row, n) => ({ kind: "tool_call", span_id: `e${n}`, tool: "web_fetch", outcome: row.outcome, allowed: row.allowed, status: row.status }));
     expect(callsOf(steps as never).filter((call) => outcomeOf(call).word === "Refused")).toHaveLength(wanted);
     expect(receiptOf(steps as never, null, null, false).refused).toBe(wanted);
     events = rows.map(asEvent);
@@ -91,13 +103,24 @@ describe("one rule for a refused call", () => {
   });
 });
 
+describe("a step a task parked for the morning", () => {
+  /* It carries `allowed: 0` like a refusal, and the run view once called it "refused". */
+  it("reads parked, becomes a morning card, in the run view's trace: asking the owner, in no stop hue", () => {
+    const parked = { seq: 1, kind: "tool_call", ts: 1, span_id: "p1", parent_id: null, tool: "web_fetch", input: null, says: "", outcome: "parked", allowed: 0, status: "parked", latency_ms: 0, step: 1 };
+    const { rows } = traceRows([{ seq: 0, kind: "prompt", ts: 0, text: "go" }, parked] as never, "normal");
+    const row = rows.find((r) => r.kind === "tool")!;
+    expect(row.verdict).toBe("parked · becomes a morning card");
+    expect([row.stop, row.needs]).toEqual([false, true]);
+  });
+});
+
 describe("a call the loop refused or the reviewer sent back, which the gateway wrote only an asked line for", () => {
   const asked = { ts_ms: NOON - 61_000, trace_id: "t1", span_id: "e0", tool: "mcp__browser__browser_navigate", decision: "need_approval", known: true };
 
   it("is one refused row, in the console's words, and no asked row beside it", async () => {
     gateway.need_approval = [asked];
     gateway.all = [asked];
-    events = [{ ...asEvent({ case: "", status: "challenged", allowed: 0, refused: true }, 0), says: SENT_BACK }];
+    events = [{ ...asEvent({ case: "", outcome: "sent_back", status: "challenged", allowed: 0, refused: true }, 0), says: SENT_BACK }];
     const [only, ...more] = await shown("refused");
     expect(more).toHaveLength(0);
     expect(only).toMatchObject({ kind: "refused", tool: "browser_navigate" });
@@ -110,7 +133,7 @@ describe("a call the loop refused or the reviewer sent back, which the gateway w
     gateway.need_approval = [asked];
     gateway.all = [asked];
     cards = [{ id: 9, span_id: "e0", trace_id: "t1", decided_at: NOON - 30_000, decision: "denied", requested_at: NOON - 40_000 }];
-    events = [asEvent({ case: "", status: "denied", allowed: 0, refused: true }, 0)];
+    events = [asEvent({ outcome: "refused", case: "", status: "denied", allowed: 0, refused: true }, 0)];
     const found = await shown("refused");
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ kind: "asked", tag: { tone: "stop" } });
@@ -120,7 +143,7 @@ describe("a call the loop refused or the reviewer sent back, which the gateway w
     const deny = { ...asked, decision: "deny", rule: "may-not-leave-box", plain: "health may not leave the box" };
     gateway.deny = [deny];
     gateway.all = [deny];
-    events = [asEvent({ case: "", status: "denied", allowed: 0, refused: true }, 0)];
+    events = [asEvent({ outcome: "refused", case: "", status: "denied", allowed: 0, refused: true }, 0)];
     expect(await shown("refused")).toHaveLength(1);
     expect(await shown("all")).toHaveLength(1);
   });

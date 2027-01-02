@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import pytest
 
-from tests.doubles import fresh_db
 from core.memory.app import curate as curate_mod
 from core.memory.app import extract as extract_mod
 from core.memory.adapters import folder
@@ -12,15 +11,6 @@ from tests.doubles import write_note
 
 DAY = "2026-09-23"
 BOUNDS = proposal.Bounds(claim_chars=120, quote_chars=400, id_chars=6)
-
-
-@pytest.fixture
-def mem(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
-    conn = fresh_db(tmp_path / "m.db")
-    yield conn
-    conn.close()
-
 
 CURATE_OK = {"promote": [{"from": "D1", "claim": "The NAS is called wrenlow.",
                           "quote": "The NAS is called wrenlow", "person": ""}],

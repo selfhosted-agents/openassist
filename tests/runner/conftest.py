@@ -15,6 +15,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from core.sandbox.runner import ticket as ticket_mod
+from core.sandbox.runner.protocol import WORKSPACE_ENV
 
 _PRIVATE_KEY = Ed25519PrivateKey.generate()
 
@@ -57,3 +58,12 @@ def mint_ticket():
         return f"{_b64url(body)}.{_b64url(sig)}"
 
     return _mint
+
+
+@pytest.fixture
+def workspace(tmp_path, monkeypatch):
+    """The folder the runner works in."""
+    root = tmp_path / "workspace"
+    root.mkdir()
+    monkeypatch.setenv(WORKSPACE_ENV, str(root))
+    return root

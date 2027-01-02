@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from core.outcome import of as outcome_of
 from core.views.reads import usage
 from core.types import now_ms
 
@@ -17,7 +18,7 @@ def _call(db, trace, *, tokens=100, out=10, cost=0.01, cache_read=0, purpose=Non
 
 
 def _tool(db, trace, tool, *, status="ok", allowed=1, said="x" * 400):
-    cur = db.execute("INSERT INTO events (trace_id, ts, kind, tool, allowed, status) VALUES (?, ?, 'tool_call', ?, ?, ?)", (trace, now_ms(), tool, allowed, status))
+    cur = db.execute("INSERT INTO events (trace_id, ts, kind, tool, allowed, status, outcome) VALUES (?, ?, 'tool_call', ?, ?, ?, ?)", (trace, now_ms(), tool, allowed, status, outcome_of(allowed, status).value))
     db.execute("INSERT INTO tool_outputs (event_id, span_id, trace_id, output) VALUES (?, ?, ?, ?)", (cur.lastrowid, f"s{cur.lastrowid}", trace, said))
 
 
@@ -77,7 +78,7 @@ def test_the_ledger_read_carries_both(db):
 
 
 def test_a_call_that_waits_is_neither_a_call_nor_a_refusal_and_one_asked_then_answered_counts_once(db):
-    """The ask and its answer are two rows of one call (`core.types.WAITS`), and a wait writes `allowed = 0` too."""
+    """The ask and its answer are two rows of one call (`core.outcome.WAITS`), and a wait writes `allowed = 0` too."""
     _run(db, "t")
     _tool(db, "t", "mcp__github__create_issue", allowed=0, status="needs_approval", said="")
     _tool(db, "t", "mcp__github__create_issue", said="y" * 400)

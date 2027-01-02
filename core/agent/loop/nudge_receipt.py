@@ -11,7 +11,7 @@ import sqlite3
 from core.types import now_ms
 
 __all__ = ["DELIVERED", "QUIET_HOURS", "NOTHING_OF_THEIRS", "NO_CHANNEL", "REASONS",
-           "record", "counts_since"]
+           "record"]
 
 DELIVERED = "delivered"
 QUIET_HOURS = "quiet_hours"
@@ -29,14 +29,3 @@ def record(conn: sqlite3.Connection, *, reason: str, title: str = "", subtitle: 
         conn.execute(
             "INSERT INTO nudge_attempt (attempted_ms, reason, title, subtitle) "
             "VALUES (?, ?, ?, ?)", (now_ms(), reason, title, subtitle))
-
-
-def counts_since(conn: sqlite3.Connection, since_ms: int) -> dict[str, int]:
-    """`{reason: count}` for the window, zeros included, so absent and zero read differently."""
-    tally = {reason: 0 for reason in REASONS}
-    for reason, n in conn.execute(
-        "SELECT reason, COUNT(*) FROM nudge_attempt WHERE attempted_ms >= ? GROUP BY reason",
-        (since_ms,)):
-        if str(reason) in tally:
-            tally[str(reason)] = int(n)
-    return tally

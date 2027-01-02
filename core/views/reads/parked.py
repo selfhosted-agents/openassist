@@ -21,6 +21,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from core import outcome as outcome_mod
 from core.plugins.adapters import policystore
 from core.plugins.domain.settings import Posture
 from core.security import audit as audit_mod
@@ -223,7 +224,7 @@ def run_parks(conn: sqlite3.Connection, trace_id: str, status: str, *, open_coun
     if not trace_id.startswith(TASK_LEG_PREFIX):
         return nothing
     waiting = open_counts().get(trace_id, 0) if open_count is None else open_count
-    logged = conn.execute("SELECT COUNT(*) FROM events WHERE trace_id = ? AND kind = 'tool_call' AND status = 'parked'", (trace_id,)).fetchone()[0]
+    logged = conn.execute(f"SELECT COUNT(*) FROM events WHERE trace_id = ? AND kind = 'tool_call' AND {outcome_mod.sql(outcome_mod.Outcome.PARKED)}", (trace_id,)).fetchone()[0]
     # A CARD FILED FOR THE RUN IS A STEP IT PARKED TOO: the audit fold rewrites the parked call's event as the sentinel's `denied` row, so the events alone
     # count none once it has folded, and the run page would then say it parked nothing.
     filed = conn.execute("SELECT COUNT(DISTINCT span_id) FROM approvals WHERE trace_id = ? AND tool LIKE 'mcp\\_\\_%' ESCAPE '\\'", (trace_id,)).fetchone()[0]

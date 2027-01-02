@@ -106,3 +106,9 @@ def test_a_proxy_refusal_with_a_target_that_is_not_one_is_no_refusal(db, owner_e
     replay_mod.checkpoint(db, "t1", refusal_mod.KIND, {"reason": "proxy_refused", "host": host, "port": port})
 
     assert refusal_mod.read(db, "t1") is None
+
+
+def test_no_model_allowed_reads_back_with_no_field_a_room_could_fill(db):
+    replay_mod.checkpoint(db, "t1", refusal_mod.KIND, {"reason": "no_model_allowed", "plugin": "github", "says": "a link the room chose"})
+
+    assert refusal_mod.read(db, "t1") == {"reason": "no_model_allowed"}

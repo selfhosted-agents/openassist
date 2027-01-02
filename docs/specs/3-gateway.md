@@ -7,7 +7,7 @@ refuse it, and writes the row that decision leaves. Terms: [glossary](../glossar
 
 **Owns:** `gateway/` (Go), `config/policy.json`, `config/connectors/`.
 **Does not own:** prompts, model choice, memory, credentials. It holds no model client and no secret but its own bearer.
-**Contracts:** [`policy.schema.json`](../../contracts/policy.schema.json), [`private-marks.md`](../../contracts/private-marks.md), [`private-marks.vectors.json`](../../contracts/private-marks.vectors.json), [`gateway/api/v1/schema.json`](../../gateway/api/v1/schema.json).
+**Contracts:** [`policy.schema.json`](../../contracts/policy.schema.json), [`private-marks.md`](../../contracts/private-marks.md), [`private-marks.vectors.json`](../../contracts/private-marks.vectors.json), [`private-sources.vectors.json`](../../contracts/private-sources.vectors.json), [`gateway/api/v1/schema.json`](../../gateway/api/v1/schema.json).
 
 It is its own project: one Go module whose only dependency beyond the standard library is the shell parser
 `mvdan.cc/sh/v3` (pinned in `go.mod`), with no dependency on the Python beside it. Point another harness at it and
@@ -228,7 +228,7 @@ A call an egress rule refuses stays a plain refusal.
 - **The card** names the class and the note it came from, and a shape's last digits masked, never the
   value; the audit row carries the same as `private_match`. Its verbs: Allow once; Allow for this task
   (on a mark in a chat, a grant on that one mark under `session:<id>`, until Start clean or 7 days; in
-  a task, that run; for a shape, that exact call only); Deny. There is no Always: a standing yes for a tool is a standing yes for whatever it is later asked
+  a task, that run; for a shape, that exact call only); Don't allow. There is no Always: a standing yes for a tool is a standing yes for whatever it is later asked
   to carry, so each time private text would leave, you are asked. With the `private`
   lever on `deny`, no grant or earlier tap is honoured and only the owner's own typed words excuse a mark.
 

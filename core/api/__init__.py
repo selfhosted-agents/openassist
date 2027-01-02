@@ -7,13 +7,13 @@ surface, one module per domain. `__all__` is exactly what an external caller rea
 from __future__ import annotations
 
 from core.api.door import (  # noqa: F401
-    APP_CACHE_HEADERS, NonLoopbackBind, SERVING, WILDCARD_HOSTS,
+    APP_CACHE_HEADERS, NonLoopbackBind, WILDCARD_HOSTS,
     app, create_app, in_container, refill_the_model_lists_now,
     resolve_bind, saved_chrome, serve, sign_in_line, trusted_host_names,
 )
 
 __all__ = [
-    "APP_CACHE_HEADERS", "NonLoopbackBind", "SERVING", "WILDCARD_HOSTS",
+    "APP_CACHE_HEADERS", "NonLoopbackBind", "WILDCARD_HOSTS",
     "app", "create_app", "in_container", "refill_the_model_lists_now",
     "resolve_bind", "saved_chrome", "serve", "sign_in_line", "trusted_host_names",
     "v1",

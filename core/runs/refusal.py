@@ -17,7 +17,7 @@ import sqlite3
 from core.inference import proxy_refusal
 from core.security import admission
 
-__all__ = ["KIND", "KEY_REFUSED", "NOT_ON_THIS_MACHINE", "TOOLS_FILL_WINDOW", "PROXY_REFUSED", "REASONS", "read", "read_many"]
+__all__ = ["KIND", "KEY_REFUSED", "NO_MODEL_ALLOWED", "NO_MODEL_ALLOWED_SAYS", "NOT_ON_THIS_MACHINE", "TOOLS_FILL_WINDOW", "PROXY_REFUSED", "REASONS", "read", "read_many"]
 
 #: The checkpoint kind. A resume never reads it (`replay.last_checkpoint` asks for its own kinds by name).
 KIND = "refusal"
@@ -29,7 +29,11 @@ PROXY_REFUSED = proxy_refusal.CODE
 KEY_REFUSED = "key_refused"
 #: A task run held to this machine met a model off it (`admission.NotOnThisMachine`): Tasks says the way out, where its model is picked. No facts: the endpoint is not the owner's to read.
 NOT_ON_THIS_MACHINE = "not_on_this_machine"
-REASONS = frozenset({TOOLS_FILL_WINDOW, PROXY_REFUSED, KEY_REFUSED, NOT_ON_THIS_MACHINE})
+#: Every model the turn could use was refused by the admission gate (no allowed address, key or price): the page links to Models, where one is allowed. No facts: the gate's own account stays in the turn's text, behind Why.
+NO_MODEL_ALLOWED = "no_model_allowed"
+#: The turn's own sentence for it, which the page draws as the note; the gate's account follows it after a blank line.
+NO_MODEL_ALLOWED_SAYS = "No model can answer yet: none of the models you chose is allowed, so nothing was sent."
+REASONS = frozenset({TOOLS_FILL_WINDOW, PROXY_REFUSED, KEY_REFUSED, NOT_ON_THIS_MACHINE, NO_MODEL_ALLOWED})
 
 _PLUGIN = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 _COUNT_MAX = 100_000_000
@@ -45,7 +49,7 @@ def _clean(raw: object) -> dict | None:
     if raw["reason"] == PROXY_REFUSED:
         where = proxy_refusal.configured(proxy_refusal.target(raw.get("host"), raw.get("port")), admission.configured_urls())     # the room's word, held to the owner's endpoints
         return {"reason": PROXY_REFUSED, **where, "says": proxy_refusal.says(**where)} if where else None
-    if raw["reason"] in (KEY_REFUSED, NOT_ON_THIS_MACHINE):
+    if raw["reason"] in (KEY_REFUSED, NOT_ON_THIS_MACHINE, NO_MODEL_ALLOWED):
         return {"reason": raw["reason"]}
     plugin, model = raw.get("plugin"), raw.get("model")
     return {"reason": raw["reason"],

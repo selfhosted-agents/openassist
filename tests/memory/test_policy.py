@@ -4,20 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
 
 import pytest
 
 from core.memory.app import policy
 from core.plugins.domain import workload_spec as ws
 from tests.contract.schema_oracle import check
-
-
-@dataclass(frozen=True)
-class Seen:
-    memory: bool = False
-    internet: bool = False
-
+from tests.memory.conftest import Seen
 
 CLEAN, WEB, READ_MEMORY = Seen(), Seen(internet=True), Seen(memory=True)
 

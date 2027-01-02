@@ -72,7 +72,7 @@ describe("the switch", () => {
 
 describe("the chat's tools fold", () => {
   it("is a 44px box on a phone with its margins pulled in, so the line keeps its 19px and the fold does not look bigger", () => {
-    render(<Steps calls={[{ tool: "get_events", allowed: 1, status: "ok" }]} ms={14600} />);
+    render(<Steps calls={[{ outcome: "ran", tool: "get_events", allowed: 1, status: "ok" }]} ms={14600} />);
     const fold = classes(screen.getByRole("button", { name: /Used 1 tool/ }));
     expect(fold).toEqual(expect.arrayContaining(["max-nav:min-h-11", "max-nav:-my-3"]));
   });

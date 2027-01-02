@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-import inspect
 from pathlib import Path
 from core.agent.loop.bootstrap import SCHEDULER_LOOP
 
@@ -15,15 +14,6 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 def _a_clock_is_watching(monkeypatch):
     """A press is refused where nothing would sweep the row, which is right and is its own test."""
     monkeypatch.setenv("OPENASSIST_SCHEDULER", "1")
-
-
-def test_the_serving_flag_does_not_outlive_the_server():
-    """`SERVING` gates every environment-repointing primitive."""
-    from core import api as api_mod
-
-    assert api_mod.SERVING is False, 'SERVING is set at rest — something started a server and did not clear it'
-    source = inspect.getsource(api_mod.serve)
-    assert "finally:" in source, 'serve() no longer clears SERVING on the way out'
 
 
 def test_nothing_under_the_scheduler_starts_a_process_any_more():

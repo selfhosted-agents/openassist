@@ -1,0 +1,10 @@
+{
+  "_": "What `private` carries when the console asks the sentinel why a chat is private (POST /posture/read by session): one code per kind of read, never a sentence. Held to the sentinel (gateway/internal/policy/taint_session_test.go) and to the chip by the composer (frontend/tests/private-chip.test.tsx). `card` is the sentinel's own words for a card's reason, `chip` the words the chip draws. `connector:<server>` is one code per plugin server.",
+  "sources": [
+    {"code": "notes", "card": "your notes or mail", "chip": "your notes or mail"},
+    {"code": "recalled", "card": "your notes a search found for it", "chip": "notes of yours that a search found"},
+    {"code": "shell", "card": "a shell's output", "chip": "a shell's output"},
+    {"code": "connector:github", "card": "the github connector", "chip": "the github connector"},
+    {"code": "record_lost", "card": "the taint ledger could not be trusted", "chip": "the record of what this chat read could not be trusted"}
+  ]
+}
