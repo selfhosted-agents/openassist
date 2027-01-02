@@ -31,13 +31,13 @@ _CADENCES = tuple((kind, re.compile(pattern, re.I)) for kind, pattern in (
     ("interval", r"\b(?:every \d+ ?(?:minutes?|mins?|hours?|hrs?)|every hour|hourly)\b"),
     ("iso", r"\b(?:once )?on (\d{4})-(\d{2})-(\d{2})\b"),
     ("named", rf"\b(?:once )?on ({_MONTH})[a-z]*\.? (\d{{1,2}})(?:st|nd|rd|th)?\b(?:,? (20\d\d)\b(?!:|{_COUNTS}))?"),
-    ("tomorrow", r"\btomorrow\b"),
+    ("tomorrow", r"\btomorrow\b(?!['’])"),
     ("weekday", r"\b(?:every weekday|(?:on )?weekdays|(?:(?:every|on) )?(?:monday|mon)s? ?(?:to|through|-) ?(?:friday|fri)s?)\b"),
     ("week", rf"\b(?:every|on|each) ({_DAY})s?\b|\b({_DAY})s\b"),
     ("day", r"\b(?:every day|daily|each day|every (?:morning|afternoon|evening|night))\b"),
 ))
 #: The part of a day said beside a day ("Monday evening") or a time ("at 8 in the evening"): it says which 8 o'clock is meant.
-_PART = re.compile(r"\b(?:to)?(morning|afternoon|evening|night)s?$", re.I)
+_PART = re.compile(r"\b(morning|afternoon|evening|night)s?$", re.I)
 _PART_OF_DAY = re.compile(r" (?:morning|afternoon|evening|night)s?\b", re.I)
 _PART_OF_TIME = re.compile(r" (?:in the (?:morning|afternoon|evening)|at night)\b", re.I)
 #: A word that is a schedule only when nothing else is: "the daily report", "tomorrow's meetings".
@@ -60,26 +60,26 @@ _DAY_BEFORE = re.compile(rf"\b(?:{_DAY})s?(?!, ?$){_AND}$", re.I)
 _DATE_AFTER = re.compile(rf"{_AND}(?:(?:{_MONTH})[a-z]*\.? \d{{1,2}}|\d{{4}}-\d{{2}}-\d{{2}})"
                          r"|(?: (?:and|or|to|through|until) | ?[&–-] ?)\d{1,2}(?:st|nd|rd|th)?\b(?! ?(?::|[ap]\.?m\b))", re.I)
 _TIME_AFTER = re.compile(rf"{_AND}(?:at )?{_ON_THE_CLOCK}|(?:{_AND}at |(?:, ?\d{{1,2}})*,? ?(?:\b(?:and|or) |[&/] ?))\d{{1,2}}\b(?!{_COUNTS})", re.I)
-#: A one-off counted from now. "in 20 minutes" with a time or a day straight after it is the instruction's ("cook in 20 minutes at 6pm"), and "2 hours
-#: and 30 minutes" is not half read. A time alone ("clock") is found where it starts, so it is read as the time beside a day is.
-_FROM_NOW = tuple((kind, re.compile(pattern, re.I)) for kind, pattern in (
-    ("in", rf"\bin ([1-9]\d{{0,3}}|an?) ?(minute|min|hour|hr)s?\b(?!(?:{_AND}| )(?:a half|(?:an?|\d+) ?(?:m|min|minute|h|hr|hour)s?)\b)"
-           rf"(?! ?,? ?(?:today|tonight|(?:(?:on|next) )?(?:{_DAY})\b|{_A_TIME}))"),
-    ("today", r"\b(?:today|tonight)\b"),
-    ("next", rf"\b(?:on )?next ({_DAY})\b"),
-    ("clock", rf"\b(?=at {_ON_THE_CLOCK}(?!(?: ?[ap]\.?m)?\.? ?,? ?(?:today|tonight|next (?:{_DAY}))\b))"),
-))
-#: What keeps a sentence from being a one-off: a repeat, and for a time alone any other day it names.
-_AGAIN = re.compile(rf"\b(?:every|each|once an?|per) (?:\w+ )?(?:minute|hour|day|week|weekday|weekend|weeknight|night|morning|afternoon|evening|month|year|{_DAY})s?\b"
-                    r"|(?<!\bthe )(?<!\bmy )(?<!\bour )(?<!\ba )\b(?:nightly|weekly)\b|\bweek(?:end|night)s\b", re.I)
-_OTHER_DAY = re.compile(rf"\b(?:(?:{_DAY})s?|(?:{_MONTH})[a-z]*\.? \d{{1,2}}|\d{{1,2}}(?:st|nd|rd|th)|\d{{1,2}} (?:{_MONTH})[a-z]*|\d{{4}}-\d{{2}}-\d{{2}}"
-                        r"|\d{1,2}/\d{1,2}|(?:next|this) (?:week|month|year)|(?:this |next )?weekend|in (?:\w+ )?(?:day|week|month|year)s?)\b", re.I)
 _TIME_BEFORE = re.compile(rf"{_A_TIME}{_AND}$", re.I)
 _PERIOD = re.compile(rf"""\b(?:every|each)[ ](?:\d+(?:st|nd|rd|th)?|two|three|four|five|six|other|second|third|fourth|first|last|few)[ ]
                               (?:days?|weeks?|weekdays?|weekends?|months?|quarters?|years?|mornings?|afternoons?|evenings?|nights?|(?:{_DAY})s?)\b
                           |\b(?:every|each|once[ ]a)[ ](?:fortnight|weekend|month|quarter|year)\b
                           |\b(?:twice|\w+[ ]times)[ ](?:a|per|each|every)[ ](?:day|week|month|year)\b
                           |\b(?:fortnightly|bi-?weekly|monthly|quarterly|yearly|annually)\b(?=[ ]?(?:,|(?:on|at|every)\b))""", re.I | re.X)
+
+#: A ONE-OFF COUNTED FROM NOW, read only where no cadence above is: one of these phrases, first (after "remind me") or last, in a sentence that says
+#: nothing else like a time, a day or a repeat (`_TIMELY`) before a colon. A refusal costs one retype and a wrong schedule is silent, so `_TIMELY` is wide.
+_ON = rf"(?:today|tonight|(?:on )?next (?:{_DAY}))"
+_AT = rf"at (?:{_ON_THE_CLOCK}|\d{{1,2}})"
+_SOON = rf"(?P<soon>in (?:[1-9]\d{{0,3}}|an?) ?(?:min(?:ute)?|hr|hour)s?|{_ON},? {_AT}|{_AT}\.?,? {_ON}|at {_ON_THE_CLOCK})\.?"
+_FIRST = re.compile(rf"(?:please )?(?:(?:remind|tell|ask|show|send|give|email|message|text|wake) me )?{_SOON}(?=[ ,;–-]|$)", re.I)
+_LAST = re.compile(rf"(?:^|[ ,;]){_SOON}$", re.I)
+_TIMELY = re.compile(rf"""\b(?:(?:{_DAY})s?|to(?:day|night|morrow)|yesterday|noon|midnight|half|quarter|o['’]?clock|every|each|twice|once|always|again|regularly|repeatedly
+                              |(?:(?:bi|fort)?-?(?:night|week)|dai|hour|month|quarter|year|annual)ly|(?:over|week)?nights?|week(?:day|end)s?|mornings?|afternoons?|evenings?
+                              |(?:sec(?:ond)?|min(?:ute)?|h(?:ou)?r|day|week|fortnight|month|quarter|year)s?|christmas|easter|holidays?|birthday|spring|summer|autumn|winter
+                              |january|february|march|april|may|june|july|august|september|october|november|december|(?:{_MONTH})\.?[ ]\d+|\d+[ ](?:{_MONTH})
+                              |(?:at|by|until|till|after|before|from|since|past)[ ]\d+|\d+[ ]?(?:[ap]\.?m|st|nd|rd|th|m|h|s))\b
+                          |\d[:/]\d|\d{{4}}-\d\d|^[ ,&/+–-]*(?:(?:and|or|to|until)[ ])?\d""", re.I | re.X)
 
 ONE_DAY = "A task runs every day, on weekdays, or on one day of the week or one date. Make one task for each day, like “every Monday at 09:00”."
 ONE_TIME = "A task runs at one time of day. Make one task for each time, like “every day at 08:00”."
@@ -199,7 +199,7 @@ def _time(text: str, start: int) -> tuple[str, tuple[int, int]]:
 
 def _say_a_when(now: datetime) -> str:
     """What to say instead, with a date still ahead, so the example is never refused itself."""
-    return ("Say when it runs, like “in 2 hours”, “at 8pm”, “every day at 7”, “weekdays at 08:30”, “every Friday at 17:00”, “every 2 hours” or "
+    return ("Say when it runs, at the start or the end, like “in 2 hours”, “tonight at 8”, “next Friday at 10”, “every day at 7”, “weekdays at 08:30”, “every Friday at 17:00”, “every 2 hours” or "
             f"“once on {now + timedelta(days=7):%Y-%m-%d} at 09:00”.")
 
 
@@ -232,57 +232,10 @@ class _Said:
 
 
 def _cadence(text: str) -> _Said | None:
-    """The first cadence phrase the sentence says: the one it opens with wins over one later in the instruction. One counted from now gives way to
-    any other, but for a word that only looks like one, or a day named later with no time of its own ("in 2 hours remind me to pack for tomorrow")."""
+    """The first cadence phrase the sentence says: the one it opens with wins over one later in the instruction."""
     found = [(said.aside(text), said.span[0], order, said) for order, (kind, pattern) in enumerate(_CADENCES)
              for said in (_Said(kind, m) for m in pattern.finditer(text))]
-    said = min(found, key=lambda f: f[:3])[3] if found else None
-    soon = min((s for kind, pattern in _FROM_NOW for m in pattern.finditer(text) if not (s := _Said(kind, m)).aside(text)),
-               key=lambda s: s.span[0], default=None)
-    if said is None or soon is None or soon.kind == "clock":
-        return said or soon
-    words = said.m.group(0).lower()
-    named = words.startswith(("on ", "tomorrow")) and not words.endswith("s") and soon.span[0] < said.span[0]
-    timed = (_BESIDE_AFTER.match(text, said.span[1]) or _BESIDE_BEFORE.search(text[:said.span[0]])
-             or _OPENS.match(text) and not _BESIDE_BEFORE.match(text[:soon.span[0]]))             # "at 5pm today pack for tomorrow": the time is today's
-    return soon if named and not timed or said.aside(text) else said
-
-
-def _refuse_a_repeat(text: str, said: _Said, now: datetime) -> None:
-    """Refuse a one-off from now whose sentence also says a repeat or, for a time alone, another day. Words after a colon are the instruction's."""
-    start = said.span[0]
-    text = text[:start] + re.split(r":(?!\d)", text[start:])[0]
-    if period := _PERIOD.search(text):
-        raise Unclear(_no_such_period(period, now))
-    colon = "If it is part of what the task should do, put a colon before it, like “at 8pm: send the Friday report”."
-    if again := _AGAIN.search(text):
-        raise Unclear(f"“{again.group(0)}” repeats in a way this cannot read. {_say_a_when(now)} {colon}")
-    if said.kind == "in" and (joined := re.match(rf"{_AND}in (?:\d+|an?) ?(?:min|h)[a-z]*", text[said.span[1]:], re.I)):
-        raise _second(joined.group(0), "time", ONE_TIME)
-    if said.kind == "clock" and (day := _OTHER_DAY.search(text)):
-        raise Unclear(f"“{day.group(0)}” is not read as a day here. Say it like “next Friday at 10” or "
-                      f"“on {now + timedelta(days=7):%Y-%m-%d} at 09:00”. {colon}")
-    if said.kind == "clock" and start and _AT_A_TIME.search(text, start + 1):
-        raise Unclear(WHICH_TIME)
-
-
-def _from_now(said: _Said, now: datetime, at: str, tz: str) -> tuple[str, str]:
-    """The date and the time of a one-off said from now, by the clock that will run it (`job.once_at`)."""
-    if said.kind == "in":
-        count = 1 if said.m.group(1).lower().startswith("a") else int(said.m.group(1))
-        length = timedelta(hours=count) if said.m.group(2).lower().startswith("h") else timedelta(minutes=count)
-        # Up to the whole minute, so it is never early and is still ahead when it is saved.
-        when = (now.astimezone(UTC) + length + timedelta(seconds=59, microseconds=999999)).replace(second=0, microsecond=0).astimezone(now.tzinfo)
-        if when.fold:
-            raise Unclear(f"The clocks go back then, so {when:%H:%M} comes twice. Say a time after that hour, like “at 9:00”.")
-        return when.strftime("%Y-%m-%d"), when.strftime("%H:%M")
-    days = (list(WEEKDAYS.values()).index(WEEKDAYS[said.m.group(1).lower()]) - now.weekday() - 1) % 7 + 1 if said.kind == "next" else 0
-    on = (now + timedelta(days=days)).strftime("%Y-%m-%d")
-    if once_at(Job(name="", task="", every="once", on=on, at=at, tz=tz, box="console")).timestamp() > now.timestamp():
-        return on, at
-    if said.kind == "today":
-        raise Unclear(f"{at} has passed today. Say “tomorrow at {at}”, or say am or pm if it is still to come, like “at 4pm”.")
-    return (now + timedelta(days=1)).strftime("%Y-%m-%d"), at
+    return min(found, key=lambda f: f[:3])[3] if found else None
 
 
 def _and_then(text: str, said: _Said, start: int) -> _Said | None:
@@ -392,20 +345,69 @@ def _every_on(said: _Said, now: datetime) -> tuple[str, str]:
     return "once", when.strftime("%Y-%m-%d")
 
 
+def _rest(text: str, cut: list[tuple[int, int]]) -> str:
+    """The instruction: `text` without its schedule."""
+    rest = re.sub(r"^(?:and|then|please) ", "", _without(text, cut), flags=re.I).strip(" ,;:.-–—")
+    if len(rest) < 3:
+        raise Unclear(SAY_WHAT)
+    return rest[0].upper() + rest[1:]
+
+
+def _one_off(text: str, now: datetime, tz: str) -> Reading | None:
+    """The one-off from now that `text` says (`_SOON`), or None where it says none in its place."""
+    head = re.split(r":(?!\d)", text)[0]
+    m, head = next(((m, said) for said in (head, text) if (m := _FIRST.match(said) or _LAST.search(said))), (None, head))
+    if m is None:
+        return None
+    soon, span = m["soon"], m.span("soon")
+    if other := _TIMELY.search(head[:span[0]]) or _TIMELY.search(head[span[1]:]):
+        raise Unclear(f"“{other.group(0).strip()}” reads as a second time beside “{soon}”. If it is part of what the task should do, put the time first and a "
+                      "colon after it, like “at 8pm: send the Friday report”. If it is when to run, say it like “next Friday at 10” or “every Friday at 17:00”.")
+    rest = _rest(text, [span])
+    if count := re.match(r"in (\w+?) ?([mh])", soon, re.I):
+        length = timedelta(**{"hours" if count[2].lower() == "h" else "minutes": int(count[1]) if count[1].isdigit() else 1})
+        # Up to the whole minute, so it is never early and is still ahead when it is saved.
+        when = (now.astimezone(UTC) + length + timedelta(seconds=59, microseconds=999999)).replace(second=0, microsecond=0).astimezone(now.tzinfo)
+        if when.fold:
+            raise Unclear(f"The clocks go back then, so {when:%H:%M} comes twice. Say a time after that hour, like “at 9:00”.")
+        return Reading(every="once", on=f"{when:%Y-%m-%d}", at=f"{when:%H:%M}", rest=rest)
+    at = _on_the_clock(_time(soon, 0)[0], soon, "night" if "tonight" in soon.lower() else "", one_day=True)
+    day = re.search(rf"next ({_DAY})", soon, re.I)
+    on = now + timedelta(days=(list(WEEKDAYS.values()).index(WEEKDAYS[day[1].lower()]) - now.weekday() - 1) % 7 + 1 if day else 0)
+    if once_at(Job(name="", task="", every="once", on=f"{on:%Y-%m-%d}", at=at, tz=tz, box="console")).timestamp() <= now.timestamp():
+        if re.search(_ON, soon, re.I):
+            raise Unclear(f"{at} has passed today. Say “tomorrow at {at}”, or say am or pm if it is still to come, like “at 4pm”.")
+        on += timedelta(days=1)
+    return Reading(every="once", on=f"{on:%Y-%m-%d}", at=at, rest=rest)
+
+
 def read(sentence: str, *, tz: str, now: datetime | None = None) -> Reading:
     """The fields a sentence says, or `Unclear` with what to say instead. `tz` is the owner's zone: "tomorrow" and a date without a year are
     read in it, and a task is always saved with one (a task that follows a laptop to another city fires at 3am there)."""
     text = " ".join(str(sentence or "").split())
     zone = tz_mod.zone_of(tz)
     here = (now or datetime.now(zone)).astimezone(zone)
+    try:
+        return _scheduled(text, here)
+    except Unclear as no:
+        try:
+            soon = _one_off(text, here, tz)
+        except Unclear:
+            if str(no) in (SAY_A_TIME, _say_a_when(here)):
+                raise
+            soon = None                                                           # what the cadence was refused for says more
+        if soon is None:
+            raise no from None
+        return soon
+
+
+def _scheduled(text: str, here: datetime) -> Reading:
+    """The cadence `text` says, with its time of day."""
     said, period = _cadence(text), _PERIOD.search(text)
     if period and (said is None or period.start() <= said.span[0] or not text[said.span[1]:period.start()].strip(" ,")):
         raise Unclear(_no_such_period(period, here))
     if said is None:
         raise Unclear(_say_a_when(here))
-    from_now = said.kind in dict(_FROM_NOW)
-    if from_now:
-        _refuse_a_repeat(text, said, here)
     end, cut, part = said.span[1], [said.span], _part(said.m.group(0))
     if m := _PART_OF_DAY.match(text, end):
         part = _part(m.group(0))
@@ -416,7 +418,7 @@ def read(sentence: str, *, tz: str, now: datetime | None = None) -> Reading:
         said, end, part = more if said.kind == "day" else said, more.span[1], part or _part(more.m.group(0))
         cut.append(more.span)
     _refuse_a_second_day(text, said, end)
-    if said.kind in ("interval", "in"):                                           # no time of day: "every 5 minutes" is not "at 5"
+    if said.kind == "interval":                                                   # no time of day: "every 5 minutes" is not "at 5"
         at = "00:00"
     else:
         at, (first, last) = _time_beside(text, (cut[0][0], end))
@@ -433,14 +435,8 @@ def read(sentence: str, *, tz: str, now: datetime | None = None) -> Reading:
         if period and not text[last:period.start()].strip(" ,"):
             raise Unclear(_no_such_period(period, here))
         at = _on_the_clock(at, written, part, one_day=said.kind != "day")
-    if from_now:
-        every, (on, at) = "once", _from_now(said, here, at, tz)
-    else:
-        every, on = _every_on(said, here)
-    rest = re.sub(r"^(?:and|then|please) ", "", _without(text, cut), flags=re.I).strip(" ,;:.-–—")
-    if len(rest) < 3:
-        raise Unclear(SAY_WHAT)
-    return Reading(every=every, on=on, at=at, rest=rest[0].upper() + rest[1:])
+    every, on = _every_on(said, here)
+    return Reading(every=every, on=on, at=at, rest=_rest(text, cut))
 
 
 #: Only "to" says an act of the owner's: "remind me what is due" and "remind me about dinner" may want an answer.

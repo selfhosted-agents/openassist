@@ -146,8 +146,8 @@ def test_what_a_task_cannot_hold_is_refused_and_not_half_read(text, said):
 @pytest.mark.parametrize("text, on, at, rest", [
     ("in 20 minutes call mum", "2026-11-06", "10:20", "Call mum"),
     ("remind me to call mum in an hour", "2026-11-06", "11:00", "Remind me to call mum"),
-    ("In 2 hours, take the bread out", "2026-11-06", "12:00", "Take the bread out"),
-    ("in 20 hours check the dough", "2026-11-07", "06:00", "Check the dough"),
+    ("remind me in 2 hours to call mum", "2026-11-06", "12:00", "Remind me to call mum"),
+    ("In 20 hours, check the dough", "2026-11-07", "06:00", "Check the dough"),
     ("today at 4:04pm call mum", "2026-11-06", "16:04", "Call mum"),
     ("call mum at 4:04pm today", "2026-11-06", "16:04", "Call mum"),
     ("at 8pm water the plants", "2026-11-06", "20:00", "Water the plants"),
@@ -158,16 +158,13 @@ def test_what_a_task_cannot_hold_is_refused_and_not_half_read(text, said):
     ("tonight at 8 water the plants", "2026-11-06", "20:00", "Water the plants"),
     ("at 8 tonight, water the plants", "2026-11-06", "20:00", "Water the plants"),
     ("next Friday at 10 call the bank", "2026-11-13", "10:00", "Call the bank"),
+    ("at 10am on next Friday call the bank", "2026-11-13", "10:00", "Call the bank"),
+    ("on next Friday at 10am call the bank", "2026-11-13", "10:00", "Call the bank"),
     ("call the bank next Monday at 10", "2026-11-09", "10:00", "Call the bank"),
-    # The other words stay in the instruction.
-    ("at 8pm find a dinner I can cook in 20 minutes", "2026-11-06", "20:00", "Find a dinner I can cook in 20 minutes"),
-    ("find a dinner I can cook in 20 minutes at 6pm", "2026-11-06", "18:00", "Find a dinner I can cook in 20 minutes"),
-    ("at 8pm list today's meetings", "2026-11-06", "20:00", "List today's meetings"),
+    # What follows a colon is the instruction's.
     ("at 8pm: send the Friday report", "2026-11-06", "20:00", "Send the Friday report"),
-    ("in 2 hours send the daily report", "2026-11-06", "12:00", "Send the daily report"),
-    ("in 2 hours remind me to pack for tomorrow", "2026-11-06", "12:00", "Remind me to pack for tomorrow"),
-    ("at 5pm today remind me to pack for tomorrow", "2026-11-06", "17:00", "Remind me to pack for tomorrow"),
-    ("today at 4pm remind me to book the dentist on Monday", "2026-11-06", "16:00", "Remind me to book the dentist on Monday"),
+    ("next Friday at 10: list what is due today", "2026-11-13", "10:00", "List what is due today"),
+    ("in 2 hours: book the dentist on Monday", "2026-11-06", "12:00", "Book the dentist on Monday"),
 ])
 def test_an_everyday_time_is_a_one_off_at_the_next_time_it_names(text, on, at, rest):
     assert read(text) == s.Reading(every="once", on=on, at=at, rest=rest)
@@ -177,35 +174,36 @@ def test_an_everyday_time_is_a_one_off_at_the_next_time_it_names(text, on, at, r
     ("every day at 8pm water the plants", "day", "mon", "20:00"),
     ("water the plants at 8pm every Monday", "week", "mon", "20:00"),
     ("at 8pm send the daily report", "day", "mon", "20:00"),
-    ("every day at 9 list what changed in 24 hours", "day", "mon", "09:00"),
     ("list what changed in 24 hours every day at 9", "day", "mon", "09:00"),
     ("list what is due today every day at 9", "day", "mon", "09:00"),
-    ("every Friday at 9 plan what is due next Monday at 10", "week", "fri", "09:00"),
     ("list what is due today at 9 tomorrow", "once", "2026-11-07", "09:00"),
-    ("find a dinner I can cook in 20 minutes tomorrow at 6pm", "once", "2026-11-07", "18:00"),
 ])
 def test_an_everyday_time_never_takes_a_sentence_that_says_another_schedule(text, every, on, at):
     got = read(text)
     assert (got.every, got.on, got.at) == (every, on, at)
 
 
+@pytest.mark.parametrize("text", [
+    *(f"{other} at 9:00 call mum" for other in (
+        "Friday", "Dec 5", "on the 5th", "5 December", "in December", "2026-12-24", "next week", "in 3 days", "this weekend", "on Christmas", "every 90 seconds",
+        "every week", "nightly", "on weekends", "every weeknight", "in 2 hours and", "in 2 hours")),
+    *(f"at 8pm {other} call mum" for other in ("Friday", "each evening", "every single day", "every 90 seconds", "twice a day", "and 10", "or 9:30", "until 10pm")),
+    *(f"at 8pm call mum {other}" for other in ("every 90 seconds", "every month", "on the 5th", "and at 9pm", "in 2 hours")),
+    *(f"in 2 hours {other} call mum" for other in ("and 30 minutes", "30 minutes", "and a half", "and in 4 hours", "and at 8pm", "and then every week")),
+    "at 8pm list tomorrow's meetings", "list what is due today next Friday at 10", "cook in 20 minutes Friday at 8pm", "find a dinner I can cook in 20 minutes at 6pm",
+    "talk about dinner at 7pm and ping me at 5pm",
+])
+def test_an_everyday_time_beside_anything_else_like_a_time_is_refused(text):
+    with pytest.raises(s.Unclear):
+        read(text)
+
+
 @pytest.mark.parametrize("text, said", [
-    # A day or a repeat the grammar does not hold is refused, never run once at the time beside it.
-    *((text, "is not read as a day here") for text in (
-        "Friday at 8pm call mum", "call mum at 8pm Friday", "Dec 5 at 9am renew it", "on the 5th at 9am renew it", "5 December at 9am renew it",
-        "2026-12-24 at 21:15 call mum", "next week at 9:00 call mum", "in 3 days at 9:00 call mum", "this weekend at 9:00 call mum", "cook in 20 minutes Friday at 8pm")),
-    *((text, "repeats") for text in (
-        "every week at 8pm water the plants", "at 8pm each evening water the plants", "nightly at 8pm lock the door", "on weekends at 9am run",
-        "in 2 hours and then every week call mum", "every weeknight at 8pm lock the door", "at 8pm every single day lock the door")),
-    ("at 8pm pay the rent every month", "is not a schedule a task can have"),
-    ("at 8pm take the pills twice a day", "is not a schedule a task can have"),
-    ("every 3 days water the plants", "Say when it runs, like"),
-    ("at 8pm and 10pm take the pills", s.ONE_TIME),
-    ("talk about dinner at 7pm and ping me at 5pm", s.WHICH_TIME),
-    ("in 2 hours and 30 minutes call mum", "“at 8pm”"), ("in 1 hour 30 minutes call mum", "“in 2 hours”"), ("in 0 minutes call mum", "Say when it runs"),
-    ("in 2 hours and in 4 hours call mum", s.ONE_TIME), ("at 8 call mum", "“at 8pm”"),
-    ("today at 9am call mum", "09:00 has passed today. Say “tomorrow at 09:00”"), ("today at 4 call mum", "“at 4pm”"),
-    ("tonight call mum", "Say a time of day, like"), ("on Monday call mum", "Say a time of day, like"),
+    ("at 8pm send the Friday report", "“Friday” reads as a second time beside “at 8pm”"), ("at 8pm send the Friday report", "“at 8pm: send the Friday report”"),
+    ("Friday at 8pm call mum", "“next Friday at 10”"), ("every 3 days water the plants", "Say when it runs, at the start or the end"),
+    ("in 0 minutes call mum", "“in 2 hours”"), ("at 8 call mum", "“tonight at 8”"), ("at 8pm", "Say what it should do"),
+    ("today at 9am call mum", "09:00 has passed today. Say “tomorrow at 09:00”"), ("today at 4 call mum", "“at 4pm”"), ("at 13pm call mum", "Say a time of day"),
+    ("tonight call mum", "“tonight at 8”"), ("on Monday call mum", "Say a time of day, like"),
 ])
 def test_what_is_near_an_everyday_time_is_refused_and_says_what_to_write(text, said):
     with pytest.raises(s.Unclear) as refused:
