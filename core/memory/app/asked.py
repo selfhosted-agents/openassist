@@ -14,6 +14,7 @@ import re
 import sqlite3
 
 from core.memory.domain import claimtext
+from core.sessions import clean as clean_mod
 
 __all__ = ["fact_in", "forget_in", "owner_words", "answered", "PREAMBLES", "FORGETS"]
 
@@ -140,11 +141,14 @@ def owner_words(conn: sqlite3.Connection, trace_id: str) -> str | None:
 
 
 def answered(conn: sqlite3.Connection, trace_id: str) -> tuple[str, str]:
-    """`(text, run)` of the assistant's own message the owner's message of this run replies to; empty when there is none."""
+    """`(text, run)` of the assistant's own message the owner's message of this run replies to; empty when there is none, or when Start clean
+    has since put it out of what the model is shown (`core/sessions/thread.py`): an offer the model cannot see is no offer."""
     try:
-        row = conn.execute("SELECT p.content, p.trace_id FROM runs r JOIN messages m ON m.id = r.anchor_message_id "
+        row = conn.execute("SELECT p.content, p.trace_id, p.session_id, p.seq FROM runs r JOIN messages m ON m.id = r.anchor_message_id "
                            "JOIN messages p ON p.id = m.parent_id "
                            "WHERE r.trace_id = ? AND p.role = 'assistant' AND p.kind IS NULL", (trace_id,)).fetchone()
+        if row and int(row[3]) <= clean_mod.floor(conn, str(row[2])):
+            row = None
     except sqlite3.Error:
         row = None
     return (str(row[0] or ""), str(row[1] or "")) if row else ("", "")

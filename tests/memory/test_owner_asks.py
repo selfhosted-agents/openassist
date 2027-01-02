@@ -64,14 +64,16 @@ def test_a_block_of_the_head_is_refused_before_any_card_and_one_line_still_reach
     assert folder.read("MEMORY.md") == HEAD
 
 
-def _a_chat_run(conn, trace: str, question: str, offer: str = "", kind: str | None = None) -> None:
-    """A run answering `question`, asked after the assistant said `offer` in its own run `<trace>-before`."""
+def _a_chat_run(conn, trace: str, question: str, offer: str = "", kind: str | None = None, between=None) -> None:
+    """A run answering `question`, asked after the assistant said `offer` in its own run `<trace>-before`; `between(conn, session)` runs after the offer and before the question."""
     from core.sessions import store as sessions_mod
     session = sessions_mod.create(conn, title="walk").id
     if offer:
         conn.execute("INSERT INTO runs (trace_id, task, ns, tier, adapter, started_ts, status, conversation_id, source) "
                      "VALUES (?,?,?,?,?,?,?,?,?)", (f"{trace}-before", "q", "work", "cheap", "ollama", 1, "ok", session, "chat"))
         sessions_mod.append(conn, session, "assistant", offer, trace_id=f"{trace}-before", kind=kind)
+    if between:
+        between(conn, session)
     asked = sessions_mod.append(conn, session, "user", question)
     conn.execute("INSERT INTO runs (trace_id, task, ns, tier, adapter, started_ts, status, conversation_id, source, anchor_message_id) "
                  "VALUES (?,?,?,?,?,?,?,?,?,?)", (trace, question, "work", "cheap", "ollama", 1, "running", session, "chat", asked.id))
@@ -121,8 +123,8 @@ def test_a_change_to_anything_else_does_not(said):
 OFFER = "So Wren comes in April now. Would you like me to update my memory with that?"
 
 
-def _kept_after(conn, answer: str, offer: str, *, posture=Seen(), kind=None, before=None) -> bool:
-    _a_chat_run(conn, "r-yes", answer, offer, kind)
+def _kept_after(conn, answer: str, offer: str, *, posture=Seen(), kind=None, before=None, between=None) -> bool:
+    _a_chat_run(conn, "r-yes", answer, offer, kind, between)
     if before:
         before(conn)
     said = door_for(conn, toolbox.outside_content).memory_write("Wren is coming in April.", turn=door_mod.Turn(run="r-yes", id="c1"), posture=posture)
@@ -133,6 +135,8 @@ def _kept_after(conn, answer: str, offer: str, *, posture=Seen(), kind=None, bef
     ("yes please", OFFER),
     ("Yes", "Noted for now. Want me to remember that?"),
     ("sure, go ahead", "Which Wren is it? Should I save this to memory?"),
+    ("yes, thanks", OFFER),
+    ("thanks, yes please", OFFER),
 ])
 def test_a_short_yes_to_the_assistants_own_offer_to_save_keeps_it(mem, answer, offer):
     assert _kept_after(mem, answer, offer)
@@ -155,6 +159,14 @@ def test_a_short_yes_to_the_assistants_own_offer_to_save_keeps_it(mem, answer, o
     ("yes", 'For example, "' + "I would say so. " * 40 + 'Would you like me to remember that?"'),
     ("yes", 'For example, "' + "I would say so. " * 40 + 'Would you like me to remember that?'),
     ("yes", 'An example: "I would say so.\n\nWould you like me to remember that?"'),
+    ("yes", 'An example: "I would say so.\n\nWould you like me to remember that?'),
+    ("yes", 'A sample reply:\n```\nI would say so.\nWould you like me to remember that?'),
+    ("yes", "Shall I save this to your memory stick?"),
+    ("yes", "Shall I save this to my memory card?"),
+    ("yes", "Shall I save this to memory only if you say save, otherwise book the train?"),
+    ("yes", "Shall I save this to memory or book the train?"),
+    ("thanks", OFFER),
+    ("thank you", OFFER),
 ])
 def test_a_yes_to_anything_else_keeps_nothing(mem, answer, offer):
     assert not _kept_after(mem, answer, offer)
@@ -169,3 +181,20 @@ def _read_a_page(conn) -> None:
 def test_a_yes_to_an_offer_that_outside_text_may_have_written_keeps_nothing(mem, how):
     """A page can make the assistant offer, and a background task's report is not the assistant's word."""
     assert not _kept_after(mem, "yes", OFFER, **how)
+
+
+def _start_clean(conn, session) -> None:
+    from core.security import standing_grants
+
+    standing_grants.record_start_clean(conn, session_id=session, by="owner")
+
+
+@pytest.mark.parametrize(("between", "kept"), [(None, True), (_start_clean, False)])
+def test_a_yes_to_an_offer_the_model_no_longer_sees_keeps_nothing(mem, between, kept):
+    """Start clean hides the earlier turns from the model, so an offer made before it is not one the owner is answering."""
+    assert _kept_after(mem, "yes please", OFFER, between=between) is kept
+
+
+def test_thanks_alone_is_no_yes_and_thanks_beside_a_yes_is():
+    assert not asks.said_yes("thanks") and not asks.said_yes("Thank you!")
+    assert asks.said_yes("yes, thanks") and asks.said_yes("thank you, yes please")
