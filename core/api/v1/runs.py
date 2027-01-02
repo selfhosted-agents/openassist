@@ -266,11 +266,14 @@ def cancel_run(request: Request, trace_id: str,
 @guarded.post("/operations/{operation_id}/ack")
 def acknowledge_operation(operation_id: int, request: Request) -> dict[str, list[int]]:
     """Dismiss on a failed operation's card (`core.views.surfaces.activity.operations`): it and the other failures of its conversation, which the feed draws as one card.
-    `acknowledged` is the ids this call marked, none when it was dismissed already. A person's act: behind the owner's bearer, closed to automation (`refuse_automation_writes`)."""
+    `acknowledged` is the ids this call marked, none when it was dismissed already. Behind the owner's bearer; it marks news seen and grants nothing."""
     with contextlib.closing(_writable(request)) as conn:
         row = ack_mod.failed(conn, operation_id)
         if row is None:
             raise HTTPException(404, {"error": "no_such_operation", "detail": "No failed operation by that id."})
+        if row["acked_ms"] is not None:
+            # A repeat changes nothing: a failure that came after the first dismissal was not on the card it dismissed.
+            return {"acknowledged": []}
         siblings = activity_mod.unacked_siblings(conn, row["trace_id"], operation_id)
         return {"acknowledged": ack_mod.stamp(conn, [operation_id, *siblings])}
 

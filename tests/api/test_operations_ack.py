@@ -108,3 +108,24 @@ def test_an_operation_that_does_not_exist_is_a_404_in_plain_words(wired):
     gone = client.post(f"{API}/operations/999/ack")
     assert gone.status_code == 404
     assert gone.json() == {"error": "no_such_operation", "detail": "No failed operation by that id."}
+
+
+def test_a_repeat_dismissal_leaves_a_failure_that_came_after_it(wired):
+    """The card dismissed held A; B failed later in the same conversation, so a repeat of A's dismissal must not clear it."""
+    client, conn = wired
+    _conversation(conn, "s-later", "t-a", "t-b")
+    a = _operation(conn, trace="t-a")
+    assert client.post(f"{API}/operations/{a}/ack").json() == {"acknowledged": [a]}
+    b = _operation(conn, trace="t-b")
+    assert client.post(f"{API}/operations/{a}/ack").json() == {"acknowledged": []}
+    assert _acked(conn, b) is None
+
+
+def test_two_dismissals_of_one_failure_mark_it_once(wired):
+    """The write is conditional, so a second stamp of the same rows reports nothing and keeps the first time."""
+    from core.runs import ack
+    _, conn = wired
+    op = _operation(conn)
+    assert ack.stamp(conn, [op]) == [op]
+    first = _acked(conn, op)
+    assert ack.stamp(conn, [op]) == [] and _acked(conn, op) == first
