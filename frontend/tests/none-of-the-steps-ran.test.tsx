@@ -1,5 +1,5 @@
 /* AN ANSWER NEVER CLAIMS SUCCESS WHEN ITS TOOLS WERE REFUSED OR FAILED (#138). A turn whose tried calls all failed or were refused shows, above the answer, "None of the steps ran: 5 refused, 1 failed.
- * This answer did not come from them." The rule comes from the turn's rows (`allowed`, `status`), never the model's words; a wait (a card, a parked call) is no try; a refused row says why in plain
+ * This answer did not come from them." The rule comes from the turn's rows (`outcome`), never the model's words; a wait (a card, a parked call) is no try; a refused row says why in plain
  * words, with no rule's id and no `mcp__` name; and the same reason met three times in a turn takes the tool away (`tests/agent/test_refusal_cap.py`). The server half of the record these rows
  * come from is `tests/sessions/test_refused_rows.py`. */
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -38,9 +38,9 @@ beforeEach(() => {
 
 const TOOL = "mcp__browser__browser_navigate";
 const WHY = "health may not leave the box";
-const call = (n: number, over: Partial<SpanFrame> = {}): SpanFrame => ({ kind: "tool_call", span_id: `c${n}`, tool: TOOL, allowed: 1, status: "ok", ...over });
-const refused = (n: number, over: Partial<SpanFrame> = {}) => call(n, { allowed: 0, status: "denied", why: WHY, says: `Denied by policy [may-not-leave-box]: ${WHY}`, ...over });
-const failed = (n: number, over: Partial<SpanFrame> = {}) => call(n, { status: "error", reason: "http_error", ...over });
+const call = (n: number, over: Partial<SpanFrame> = {}): SpanFrame => ({ kind: "tool_call", span_id: `c${n}`, tool: TOOL, outcome: "ran", allowed: 1, status: "ok", ...over });
+const refused = (n: number, over: Partial<SpanFrame> = {}) => call(n, { outcome: "refused", allowed: 0, status: "denied", why: WHY, says: `Denied by policy [may-not-leave-box]: ${WHY}`, ...over });
+const failed = (n: number, over: Partial<SpanFrame> = {}) => call(n, { outcome: "failed", status: "error", reason: "http_error", ...over });
 const times = (n: number, make: (i: number) => SpanFrame) => Array.from({ length: n }, (_, i) => make(i));
 
 const SAID = "I have successfully navigated to the page and its heading reads Welcome.";
@@ -63,7 +63,7 @@ describe("the turn whose tried calls all failed or were refused", () => {
   });
 
   it("counts a call the reviewer sent back as refused, and a plugin whose key was refused as failed", () => {
-    expect(noneRan([call(0, { allowed: 0, status: "challenged", why: "A reviewer challenged this call" }), failed(1, { reason: "credential_refused" })])).toEqual({ refused: 1, failed: 1 });
+    expect(noneRan([call(0, { outcome: "sent_back", allowed: 0, status: "challenged", why: "A reviewer challenged this call" }), failed(1, { reason: "credential_refused" })])).toEqual({ refused: 1, failed: 1 });
   });
 
   it("is quiet the moment one call ran, however many did not", () => {
@@ -72,8 +72,8 @@ describe("the turn whose tried calls all failed or were refused", () => {
   });
 
   it("leaves a wait out: a card the owner has not answered and a call parked for them are no try", () => {
-    const held = call(0, { allowed: 0, status: "needs_approval" });
-    const parked = call(1, { allowed: 0, status: "parked" });
+    const held = call(0, { outcome: "held", allowed: 0, status: "needs_approval" });
+    const parked = call(1, { outcome: "parked", allowed: 0, status: "parked" });
     expect(noneRanLine([held])).toBeNull();
     expect(noneRanLine([parked])).toBeNull();
     expect(noneRanLine([held, parked, refused(2)])).toBe(LINE("1 refused"));
@@ -81,13 +81,13 @@ describe("the turn whose tried calls all failed or were refused", () => {
   });
 
   it("counts a held call that was answered once, by its answer", () => {
-    expect(noneRanLine([call(0, { allowed: 0, status: "needs_approval" }), refused(0)])).toBe(LINE("1 refused"));
-    expect(noneRanLine([call(0, { allowed: 0, status: "needs_approval" }), call(0)])).toBeNull();
+    expect(noneRanLine([call(0, { outcome: "held", allowed: 0, status: "needs_approval" }), refused(0)])).toBe(LINE("1 refused"));
+    expect(noneRanLine([call(0, { outcome: "held", allowed: 0, status: "needs_approval" }), call(0)])).toBeNull();
   });
 
   it("ignores a call that only loaded its tool, a call stepped over and a turn with no call at all", () => {
-    expect(noneRanLine([call(0, { status: "loaded", allowed: null }), refused(1)])).toBe(LINE("1 refused"));
-    expect(noneRanLine([call(0, { status: "skipped", allowed: null })])).toBeNull();
+    expect(noneRanLine([call(0, { outcome: "loaded", status: "loaded", allowed: null }), refused(1)])).toBe(LINE("1 refused"));
+    expect(noneRanLine([call(0, { outcome: "skipped", status: "skipped", allowed: null })])).toBeNull();
     expect(noneRanLine([])).toBeNull();
     expect(noneRanLine(undefined)).toBeNull();
   });
@@ -124,11 +124,11 @@ describe("a refused row", () => {
   });
 
   it("falls back to 'did not run' when the row gave no reason", () => {
-    expect(outcomeOf({ tool: TOOL, allowed: 0, status: "denied" })).toMatchObject({ word: "Refused", note: "did not run" });
+    expect(outcomeOf({ outcome: "refused", tool: TOOL, allowed: 0, status: "denied" })).toMatchObject({ word: "Refused", note: "did not run" });
   });
 
   it("reads a parked call as parked, not refused", () => {
-    expect(outcomeOf({ tool: TOOL, allowed: 0, status: "parked" })).toMatchObject({ word: "Parked", tone: "neutral" });
+    expect(outcomeOf({ outcome: "parked", tool: TOOL, allowed: 0, status: "parked" })).toMatchObject({ word: "Parked", tone: "neutral" });
   });
 });
 
@@ -180,7 +180,7 @@ describe("above the answer in the thread", () => {
 describe("a refusal that arrives live", () => {
   it("keeps its reason on the step, so the Refused row says it before any reload", () => {
     const steps = reduce([["span", refused(1)], ["done", { status: "ok", output: SAID }]], "open example.org");
-    expect(steps.find((step) => step.kind === "tool_call")).toMatchObject({ why: WHY, status: "denied", allowed: 0 });
+    expect(steps.find((step) => step.kind === "tool_call")).toMatchObject({ outcome: "refused", why: WHY, status: "denied", allowed: 0 });
     const [call1] = callsOf(steps);
     expect(outcomeOf(call1!)).toMatchObject({ word: "Refused", note: WHY });
     expect(noneRanLine(steps)).toBe(LINE("1 refused"));

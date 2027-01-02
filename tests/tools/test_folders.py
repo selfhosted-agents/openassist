@@ -327,10 +327,10 @@ def test_after_outside_text_the_refusal_names_the_folder_and_offers_the_button_w
         assert loopgate.outside_seen(conn, "t"), "the session read memory before this turn"
     with posture.use(posture.Posture()):
         assert not loopgate.outside_seen(conn, "t")
-        conn.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status) VALUES ('t', 'a', 'tool_call', 'web_fetch', 1, 1, 'ok')")
+        conn.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status, outcome) VALUES ('t', 'a', 'tool_call', 'web_fetch', 1, 1, 'ok', 'ran')")
         assert loopgate.outside_seen(conn, "t"), "a page this run read is outside text"
         conn.execute("DELETE FROM events")
-        conn.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status) VALUES ('t', 'b', 'tool_call', 'memory_search', 1, 1, 'ok')")
+        conn.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status, outcome) VALUES ('t', 'b', 'tool_call', 'memory_search', 1, 1, 'ok', 'ran')")
         assert loopgate.outside_seen(conn, "t"), "a memory read is one of rule 8's sources: a note written after a page is not clean text"
         conn.execute("DELETE FROM events")
         conn.execute("UPDATE runs SET posture_internet = 1 WHERE trace_id = 't'")
@@ -403,7 +403,7 @@ def test_a_fresh_chat_with_only_the_memory_head_gets_the_button(world, tmp_path)
     conn = fresh_db(tmp_path / "t.db")
     conn.execute("INSERT INTO runs (trace_id, task, ns, tier, adapter, started_ts, status) VALUES ('t', 'write', 'work', 'cheap', 'x', 1, 'running')")
     for n, tool in enumerate(("tool_search", "get_settings")):
-        conn.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status) VALUES ('t', ?, 'tool_call', ?, 1, 1, 'ok')", (f"s{n}", tool))
+        conn.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status, outcome) VALUES ('t', ?, 'tool_call', ?, 1, 1, 'ok', 'ran')", (f"s{n}", tool))
     with posture.use(posture.Posture(memory=False, internet=False)):
         assert not loopgate.outside_seen(conn, "t")
         verdict = loopgate.decide(_Call(CREATE_ISSUE, {"title": "/mnt/notes/new.md"}), conn=conn, task=Task(prompt="x", ns="work"), ctx=Context(trace_id="t"),
@@ -419,7 +419,7 @@ def test_every_source_the_sentinel_counts_is_outside_text(tmp_path, tool):
 
     conn = fresh_db(tmp_path / "t.db")
     conn.execute("INSERT INTO runs (trace_id, task, ns, tier, adapter, started_ts, status) VALUES ('t', 'write', 'work', 'cheap', 'x', 1, 'running')")
-    conn.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status) VALUES ('t', 'a', 'tool_call', ?, 1, 1, 'ok')", (tool,))
+    conn.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status, outcome) VALUES ('t', 'a', 'tool_call', ?, 1, 1, 'ok', 'ran')", (tool,))
     with posture.use(posture.Posture()):
         assert loopgate.outside_seen(conn, "t")
 
@@ -472,7 +472,7 @@ def test_a_turn_that_joined_or_replayed_a_background_tasks_report_gets_the_link_
         threadorigin.admit(({"role": "user", "content": "go"}, report), "chat-1", conn=older, trace_id="t")
         assert loopgate.outside_seen(older, "t"), "a sentinel that does not say is judged by the spans: any report"
     joined = _run_row(tmp_path / "joined")
-    joined.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status) VALUES ('t', 'a', 'tool_call', 'join', 1, 1, 'ok')")
+    joined.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status, outcome) VALUES ('t', 'a', 'tool_call', 'join', 1, 1, 'ok', 'ran')")
     with posture.use(posture.Posture()):
         assert loopgate.outside_seen(joined, "t"), "a join hands the model tasks' reports"
 
@@ -533,7 +533,7 @@ def test_a_run_handed_only_the_owners_own_claims_and_no_outside_call_gets_the_bu
     from core.security import posture
 
     conn = _handed(tmp_path, OWN_HEAD)
-    conn.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status) VALUES ('t', 'a', 'tool_call', 'tool_search', 1, 1, 'ok')")
+    conn.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status, outcome) VALUES ('t', 'a', 'tool_call', 'tool_search', 1, 1, 'ok', 'ran')")
     assert _decided(world, conn, posture.Posture()).failure == "folder_read_only", "the head raised the confidentiality flag, which is no outside text"
     notice = _refused_frame(world, {"title": "/mnt/notes/new.md"})
     assert notice["fix"]["label"] == "Allow changes in /Users/example/notes" and "warning" not in notice
@@ -550,7 +550,7 @@ def test_a_run_that_read_outside_text_is_marked_and_its_notice_still_offers_the_
     if taint == "unreadable":
         conn.execute("UPDATE runs SET memory_used = 'not a list' WHERE trace_id = 't'")
     if taint in ("web_fetch", "bash"):
-        conn.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status) VALUES ('t', 'a', 'tool_call', ?, 1, 1, 'ok')", (taint,))
+        conn.execute("INSERT INTO events (trace_id, span_id, kind, tool, ts, allowed, status, outcome) VALUES ('t', 'a', 'tool_call', ?, 1, 1, 'ok', 'ran')", (taint,))
     assert _decided(world, conn, None if taint == "unknown posture" else posture.Posture()).failure == "folder_read_only_outside", "the trace keeps the taint"
     notice = _refused_frame(world, {"title": "/mnt/notes/new.md"}, reason="folder_read_only_outside")
     assert notice["folder"] == {"path": "/mnt/notes", "host_dir": "/Users/example/notes"}

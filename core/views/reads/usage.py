@@ -19,10 +19,10 @@ from __future__ import annotations
 import sqlite3
 import statistics
 
+from core import outcome as outcome_mod
 from core.cost import pricestate
 from core.rooms.domain.ticket import plugin_of
-from core.runs import toolrefused
-from core.types import LOADED, WAITS, now_ms
+from core.types import now_ms
 
 __all__ = ["by_agent", "by_plugin", "typical_first_word_ms", "CHARS_PER_TOKEN", "SPEED_CALLS", "SPEED_DAYS"]
 
@@ -72,14 +72,16 @@ def by_agent(conn: sqlite3.Connection, since_ms: int, until_ms: int) -> list[dic
 
 def by_plugin(conn: sqlite3.Connection, since_ms: int, until_ms: int) -> list[dict]:
     """`[{plugin, calls, failed, refused, tokens_back}]`, the one that put the most back first. `tokens_back` is an estimate (`CHARS_PER_TOKEN`). A call that only loaded its
-    tool (`LOADED`) ran nothing and is no call here. A wait (`WAITS`) is not one either: the answer to it is a row of its own, and counts then."""
+    tool (`Outcome.LOADED`) ran nothing and is no call here. A wait (`outcome.WAITS`) is not one either: the answer to it is a row of its own,
+    and counts then."""
     rows = conn.execute(
-        "SELECT e.tool AS tool, COUNT(*) AS calls, COALESCE(SUM(e.status = 'error'), 0) AS failed, "
-        f"COALESCE(SUM({toolrefused.sql('e')}), 0) AS refused, "
+        f"SELECT e.tool AS tool, COUNT(*) AS calls, COALESCE(SUM({outcome_mod.sql(outcome_mod.FAILURES, 'e')}), 0) AS failed, "
+        f"COALESCE(SUM({outcome_mod.sql(outcome_mod.REFUSALS, 'e')}), 0) AS refused, "
         "COALESCE(SUM(LENGTH(o.output)), 0) AS chars "
         "FROM events e LEFT JOIN tool_outputs o ON o.event_id = e.id "
-        f"WHERE e.ts >= ? AND e.ts <= ? AND e.kind = 'tool_call' AND COALESCE(e.status, '') NOT IN ({', '.join('?' * (1 + len(WAITS)))}) AND e.tool LIKE 'mcp\\_\\_%' ESCAPE '\\' GROUP BY e.tool",
-        (since_ms, until_ms, LOADED, *WAITS)).fetchall()
+        f"WHERE e.ts >= ? AND e.ts <= ? AND e.kind = 'tool_call' AND {outcome_mod.not_sql((outcome_mod.Outcome.LOADED, *outcome_mod.WAITS), 'e')} "
+        "AND e.tool LIKE 'mcp\\_\\_%' ESCAPE '\\' GROUP BY e.tool",
+        (since_ms, until_ms)).fetchall()
     out: dict[str, dict] = {}
     for r in rows:
         name = plugin_of(r["tool"] or "")

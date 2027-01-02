@@ -19,14 +19,13 @@ import sqlite3
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
+from core import outcome as outcome_mod
 from core.jobs import analyst_b, analyst_config, analyst_rules
 from core.jobs import ntfy as ntfy_mod
-from core.runs import toolrefused
 from core.security import audit as audit_mod
 from core.security import audit_read as audit_read_mod
 from core.security import rails as rails_mod
 from core.security import vault_audit as vault_audit_mod
-from core.types import WAITS
 from core.types import now_ms as clock_ms
 
 __all__ = ["JOB", "LOGS", "gather", "run"]
@@ -81,9 +80,10 @@ def _vault(day: analyst_rules.Day, vault: Callable) -> None:
 
 def _tables(conn: sqlite3.Connection, day: analyst_rules.Day, jobs: list, live: set[str]) -> None:
     since, cap = day.since_ms, day.knobs.digest_rows_max
-    # `rows` is what was read; `calls` leaves a wait out, since its answer is a row of its own (`core.types.WAITS`).
-    spent = conn.execute(f"SELECT COUNT(*), COALESCE(SUM(COALESCE(status, '') NOT IN ({', '.join('?' * len(WAITS))})), 0), "
-                         f"COALESCE(SUM({toolrefused.sql()}), 0), MIN(id), MAX(id) FROM events WHERE ts >= ?", (*WAITS, since)).fetchone()
+    # `rows` is what was read; `calls` leaves a wait out, since its answer is a row of its own (`core.outcome.WAITS`).
+    spent = conn.execute(f"SELECT COUNT(*), COALESCE(SUM({outcome_mod.not_sql(outcome_mod.WAITS)}), 0), "
+                         f"COALESCE(SUM({outcome_mod.sql(outcome_mod.REFUSALS)}), 0), MIN(id), MAX(id) FROM events WHERE ts >= ?",
+                         (since,)).fetchone()
     day.events = {"rows": spent[0], "calls": spent[1], "refused": spent[2], "first": spent[3], "last": spent[4]}
     runs = conn.execute(
         "SELECT id, job, scheduled_for, started_ts, status, tapped FROM job_runs "

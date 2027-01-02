@@ -44,6 +44,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - A connector tool whose name has a send word behind a change word (`create_message`, `add_comment`, `update_post`), or says `dm`, `sms`,
   `dispatch`, `deliver` or `text_user`, now counts as a send: it can only be Ask or Off. An Allow you set on one returns to Ask at the next
   start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still a write.
+- A route limited to this machine no longer admits a custom endpoint on a model router's port. The gate, the Models page, the model
+  menu and the receipt read one rule for what is on this machine, so none of them calls that endpoint local.
 ### Changed
 - A new install's rail has five doors. Tasks and Spaces join it once you have a task or a space, or open the page from Settings,
   the phone's More or the command palette; then they stay.
@@ -55,11 +57,15 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   "until you revoke it" is readable on the blue button. Models opens by naming the model that answers chat and explains Auto. The Filesystem card says
   "You pick a folder next". Phone tab rows show whole tabs with a chevron where more wait. Persona counts only the tone and instructions and says so,
   and the setup test line says whether the tool test passed before "Chat is ready."
+- Today, Overview and Usage count a refused call the same way: a call the critic sent back never ran, so it is counted as refused, and Today no longer shows a separate "sent back" figure.
 - "Remind me to call mum tomorrow at 9am" in New task makes a reminder: it starts on with no card, runs no model and shows its words in
   Today. The sheet says so before you save, and one press makes it an AI task instead. Where the words may need a model ("... and
   summarise it") it stays an AI task.
 
 ### Fixed
+- A chat with no model you have allowed says "No model can answer yet: none of the models you chose is allowed", with a link to Models
+  where one is allowed. It showed the gate's internal note, cut off in the middle of a word. The note is still under Why.
+- A step a task parked for your morning no longer reads "refused" in the run view. It reads "parked · becomes a morning card", and is not drawn as a failure.
 - "Forget …" in chat shows what it did. Under the answer, "Forgot: “I prefer short answers.” · Undo" quotes the struck lines from
   the record, under a stopped, failed or waiting turn too. The line of what the turn did says when nothing matched, when this
   chat had already forgotten it, and when a matching line was left or could not be struck. The model is told how many lines were struck, never what they said.

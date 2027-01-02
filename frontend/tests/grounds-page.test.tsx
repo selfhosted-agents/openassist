@@ -100,7 +100,7 @@ describe("the Grounds", () => {
   it("puts a working run in the room its last call touched, and lights it", async () => {
     serve({
       "/runs?state=running": { items: [{ trace_id: "r1", raw_prompt: "Read the logs", conversation_id: "s1", status: "running" }] },
-      "/runs/r1/trace": { steps: [{ seq: 1, kind: "tool_call", ts: 1, tool: "mcp__filesystem__read_file", allowed: 1, status: "ok" }] },
+      "/runs/r1/trace": { steps: [{ outcome: "ran", seq: 1, kind: "tool_call", ts: 1, tool: "mcp__filesystem__read_file", allowed: 1, status: "ok" }] },
     });
     open();
     expect(await screen.findByRole("button", { name: "Read the logs. Last: read_file in Filesystem" })).toBeTruthy();
@@ -266,7 +266,7 @@ describe("where", () => {
   const rooms = [{ name: "filesystem", title: "Filesystem" }];
   const turn: Row = { id: "turn:a", kind: "turn", group: "working", title: "x", trace: "a", session: "s" };
   const job: Row = { id: "job:1", kind: "job", group: "working", title: "curate", trace: "b" };
-  const tool = (name: string, allowed: number | null = 1) => ({ seq: 1, kind: "tool_call", ts: 1, tool: name, allowed, status: "ok" }) as unknown as TraceStep;
+  const tool = (name: string, outcome = "ran") => ({ seq: 1, kind: "tool_call", ts: 1, tool: name, outcome, status: "ok" }) as unknown as TraceStep;
 
   describe("whereOf", () => {
     it("keeps a run with no steps at home, starting", () => {
@@ -302,7 +302,7 @@ describe("where", () => {
     });
 
     it("stops a refused call at the gate, in the refused colour's tone", () => {
-      expect(whereOf(turn, [tool("mcp__filesystem__write_file", 0)], undefined, rooms)).toMatchObject({ place: "gate", tone: "stop" });
+      expect(whereOf(turn, [tool("mcp__filesystem__write_file", "refused")], undefined, rooms)).toMatchObject({ place: "gate", tone: "stop" });
     });
 
     it("goes home to think after a call", () => {

@@ -86,6 +86,11 @@ export function FailedTurn({ text, kept, reason, refusal, backAt, onRetry, onSen
           <Link to="/models#providers" className={BUTTON}><Icon name="key" size={15} />Check the model&rsquo;s sign-in</Link>
         </div>
       ) : null}
+      {refusal?.reason === "no_model_allowed" ? (
+        <div className="mt-2 pl-[1.625rem]">
+          <Link to="/models#providers" className={BUTTON}><Icon name="spark" size={15} />Allow a model in Models</Link>
+        </div>
+      ) : null}
       {refusal?.reason === "proxy_refused" && refusal.says ? (
         <p data-testid="failed-proxy" className="m-0 mt-1.5 pl-[1.625rem] text-body text-fg-dim">{refusal.says}</p>
       ) : null}

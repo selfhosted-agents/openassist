@@ -6,6 +6,7 @@ import asyncio
 
 import pytest
 
+from core.outcome import of as outcome_of
 from core.jobs.scheduler import honest, outcomes, queue as queue_mod
 from core.jobs.scheduler.daemon import run_job
 from tests.scheduler.test_daemon import FakeOutcome, fake_execute, job  # noqa: F401
@@ -14,7 +15,7 @@ from core.agent.loop.bootstrap import SCHEDULER_LOOP
 
 def _calls(db, trace, *rows):
     for n, (status, allowed) in enumerate(rows):
-        db.execute("INSERT INTO events (trace_id, ts, kind, tool, allowed, status) VALUES (?, ?, 'tool_call', 'mcp__filesystem__write_file', ?, ?)", (trace, n + 1, allowed, status))
+        db.execute("INSERT INTO events (trace_id, ts, kind, tool, allowed, status, outcome) VALUES (?, ?, 'tool_call', 'mcp__filesystem__write_file', ?, ?, ?)", (trace, n + 1, allowed, status, outcome_of(allowed, status).value))
     db.commit()
 
 
@@ -38,7 +39,7 @@ def test_what_the_record_of_a_run_says_of_its_work(db, rows, output, unfinished)
 
 
 def test_the_owners_own_no_is_said_as_theirs_and_never_as_the_safety_checks(db):
-    db.execute("INSERT INTO events (trace_id, span_id, ts, kind, tool, allowed, status) VALUES ('t2', 's1', 1, 'tool_call', 'mcp__filesystem__write_file', 0, 'denied')")
+    db.execute("INSERT INTO events (trace_id, span_id, ts, kind, tool, allowed, status, outcome) VALUES ('t2', 's1', 1, 'tool_call', 'mcp__filesystem__write_file', 0, 'denied', 'refused')")
     db.execute("INSERT INTO approvals (trace_id, span_id, requested_at, decided_at, decision) VALUES ('t2', 's1', 1, 2, 'denied')")
     db.commit()
     said = honest.verdict(db, "t2", "you said no")
