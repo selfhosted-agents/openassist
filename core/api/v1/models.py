@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-from urllib.parse import urlsplit
 
 from fastapi import Body, HTTPException, Request
 
@@ -21,16 +20,12 @@ from core.settings import modelroles as modelroles_mod, roletable as roletable_m
 
 
 def _place_of(slug: str) -> tuple[str, dict] | None:
-    """The address and catalog row of a provider that answers on this machine, else None: an address that cannot be read is called local
-    by nobody, and neither is one on the port a shipped router listens on, which sends what it is given on."""
+    """The address and catalog row of a provider that answers on this machine (`admission.on_machine_here`), else None: an address that
+    cannot be read is called local by nobody."""
     try:
-        catalog = admission_mod.catalog()
-        row = next((r for r in catalog if r.get("slug") == slug), {})
+        row = admission_mod.provider(slug) or {}
         endpoint = admission_mod.resolve_base_url(slug, row=row)
-        routers = {urlsplit(r["suggest_base_url"]).port for r in catalog if r.get("forwards") and r.get("suggest_base_url")}
-        if not endpoint or not admission_mod.on_machine_here(slug, endpoint, row) or urlsplit(endpoint).port in routers:
-            return None
-        return endpoint, row
+        return (endpoint, row) if endpoint and admission_mod.on_machine_here(slug, endpoint, row) else None
     except (admission_mod.NotAdmitted, ValueError):
         return None
 

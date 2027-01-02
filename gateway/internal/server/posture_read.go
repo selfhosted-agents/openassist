@@ -20,7 +20,7 @@ import (
 // another trace has read. It decides nothing, writes nothing and is not audited. An unknown trace
 // reads as the sentinel reads it everywhere: clean until it reads something, and a broken taint
 // ledger as internet (policy.SessionPostureOf). Asked by `session` instead, it answers `private` alone: what that chat read that keeps it
-// private (policy.SessionPrivateSources), which the console says by the composer.
+// private (policy.SessionPrivateCodes), as codes the console's chip words.
 func (s *gatewayServer) handleReadPosture(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed,
@@ -40,7 +40,7 @@ func (s *gatewayServer) handleReadPosture(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if asked.Session != "" && asked.Trace == "" {
-		writeJSON(w, http.StatusOK, v1.ReadPostureResponse{Version: v1.Version, Private: policy.SessionPrivateSources(asked.Session)})
+		writeJSON(w, http.StatusOK, v1.ReadPostureResponse{Version: v1.Version, Private: policy.SessionPrivateCodes(asked.Session)})
 		return
 	}
 	if asked.Trace == "" {

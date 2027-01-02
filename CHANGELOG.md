@@ -44,6 +44,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - A connector tool whose name has a send word behind a change word (`create_message`, `add_comment`, `update_post`), or says `dm`, `sms`,
   `dispatch`, `deliver` or `text_user`, now counts as a send: it can only be Ask or Off. An Allow you set on one returns to Ask at the next
   start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still a write.
+- A route limited to this machine no longer admits a custom endpoint on a model router's port. The gate, the Models page, the model
+  menu and the receipt read one rule for what is on this machine, so none of them calls that endpoint local.
 ### Changed
 - A new install's rail has five doors. Tasks and Spaces join it once you have a task or a space, or open the page from Settings,
   the phone's More or the command palette; then they stay.

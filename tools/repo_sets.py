@@ -12,11 +12,12 @@ from pathlib import Path
 CRITICAL_DIRS = (
     "gateway/", "hostd/", "core/security/", "core/sandbox/", "core/sandbox/runner/",
     "core/db/schema/", "core/rooms/",
-    "core/plugins/", "config/plugins/", "core/rooms/bridge/", "core/spaces/",
+    "core/plugins/", "config/plugins/", "core/rooms/bridge/", "core/spaces/", "core/db/backup/",
 )
 #: Exact paths, or a `*` pattern.
 CRITICAL_FILES = ("config/policy.json", "core/api/v1/plugins*.py", "core/api/v1/spaces.py", "config/risk-profile.json",
-                  "core/api/v1/roomdoor*.py", "core/memory/adapters/remote.py")
+                  "core/api/v1/roomdoor*.py", "core/memory/adapters/remote.py", "core/api/v1/approval*.py", "core/api/v1/backup.py",
+                  "deploy/backup.sh", "deploy/restore.sh", "deploy/archive_members.py")
 #: Matched inside a file name anywhere in the tree (compose files, Dockerfiles).
 CRITICAL_NAME_PARTS = ("docker-compose", "Dockerfile")
 
