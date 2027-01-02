@@ -315,12 +315,14 @@ def test_the_answered_check_refuses_a_partial_read_and_escapes_a_path_it_prints(
     pull = _pull([], [(True, [COPILOT])])
     pull["reviewThreads"]["totalCount"] = 101
     assert premerge.answer_gaps(pull, "alice") == ["more review threads or comments than one read returns: check this PR by hand"]
-    crafted = _pull([], [(True, [COPILOT])])
-    crafted["reviewThreads"]["nodes"][0]["path"] = "a\n::stop-commands::x"
-    monkeypatch.setattr(premerge, "_reviews", lambda pr: crafted)
-    monkeypatch.setattr(sys, "argv", ["premerge.py", "--answered", "7", "alice"])
-    assert premerge.main() == 1
-    assert not any(line.startswith("::") for line in capsys.readouterr().out.splitlines())
+    for path in ("a\n::stop-commands::x", "core/##[error]forged.py", "core/%0A::add-mask::x"):
+        crafted = _pull([], [(True, [COPILOT])])
+        crafted["reviewThreads"]["nodes"][0]["path"] = path
+        monkeypatch.setattr(premerge, "_reviews", lambda pr, crafted=crafted: crafted)
+        monkeypatch.setattr(sys, "argv", ["premerge.py", "--answered", "7", "alice"])
+        assert premerge.main() == 1
+        out = capsys.readouterr().out
+        assert "::" not in out and "##[" not in out and "%0A" not in out and "\n" not in out.split("  - ", 1)[1].split("\n")[0]
     for argv in (["--answered", "x", "alice"], ["--answered", "7"]):
         monkeypatch.setattr(sys, "argv", ["premerge.py", *argv])
         assert premerge.main() == 2

@@ -210,7 +210,9 @@ def review_gaps(pull: dict, head: str, me: str) -> list[str]:
 
 
 def _where(thread: dict) -> str:
-    return f"{thread.get('path')}:{thread.get('line') or '-'}"
+    """Where a thread sits. The PR names its paths and a CI log reads `::` and `##[` as commands, so only the characters
+    of an ordinary path are printed, each other one as `?`."""
+    return f"{re.sub(r'[^A-Za-z0-9._/@+-]', '?', str(thread.get('path')))}:{thread.get('line') or '-'}"
 
 
 def _unanswered(thread: dict, me: str) -> bool:
@@ -312,8 +314,8 @@ def main() -> int:
             print("usage: premerge.py --answered <pr> <author>", file=sys.stderr)
             return 2
         gaps = answer_gaps(_reviews(args[1]), args[2])
-        for gap in gaps:                             # a path is the PR's to name: escaped, so it can start no workflow command
-            print("  - " + gap.encode("unicode_escape").decode("ascii"))
+        for gap in gaps:                             # a path is the PR's to name: `_where` prints it safe
+            print(f"  - {gap}")
         print(f"answered: PR #{args[1]}: " + (f"{len(gaps)} thread(s) with no answer" if gaps else "every review thread has an answer"))
         return 1 if gaps else 0
     do_merge = "--merge" in args
