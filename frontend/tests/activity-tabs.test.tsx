@@ -423,6 +423,13 @@ describe("Usage", () => {
     await waitFor(() => expect(asked("/settings").filter(([, o]) => !(o as { method?: string } | undefined)?.method).length).toBeGreaterThan(1));
   });
 
+  it("says the cap can only lower the vault's own, so a raise here is not read as a higher limit", async () => {
+    serve({ days: DAYS });
+    await open("/activity/usage");
+    const card = (await screen.findByLabelText("Daily cap in dollars")).closest("section")!;
+    expect(card.textContent).toContain("It can lower the vault's own daily cap, never raise it.");
+  });
+
   it("writes a figure once: leaving the field while its write is on its way (the password sheet takes the focus) sends nothing more", async () => {
     serve({ days: DAYS });
     await open("/activity/usage");

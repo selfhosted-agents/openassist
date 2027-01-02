@@ -121,7 +121,7 @@ REGISTRY: dict[str, Setting] = _reg(
     Setting(
         key="caps.metered_budget_usd_per_day",
         label="Daily ceiling",
-        help="What a day may cost on endpoints that bill you. 0 refuses them.",
+        help="What a day may cost on endpoints that bill you. 0 refuses them. It can lower the vault's own daily cap, never raise it.",
         # Small on purpose: the only number here that stops a real bill on somebody's own key. The screen
         # shows it only while a metered endpoint exists.
         default=5.0, kind="float", minimum=0.0, maximum=1000.0,

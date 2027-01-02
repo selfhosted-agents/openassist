@@ -40,7 +40,7 @@ def schedule(request: Request) -> dict:
     # WHAT A TASK THE OWNER WROTE IS HELD TO PER RUN, so the switch can say it before the owner turns it on: the amount they agreed to if it is on, else what a switch-on that names
     # none would agree to. A shipped job has no terms and no amount.
     for job in read.get("jobs", []):
-        if job.get("authored"):
+        if job.get("authored") and job.get("kind") != "reminder":      # a reminder asks no model, so it has no amount
             job["budget_usd"] = _agreed_budget(str(job["name"]))
     return read
 
@@ -100,12 +100,23 @@ def understand_task(request: Request, body: dict = Body(default={})) -> dict:
         raise HTTPException(400, {"error": "unclear", "detail": str(exc)}) from None
     except (ValueError, KeyError):                                  # a zone the system does not know
         raise HTTPException(400, {"error": "bad_value", "detail": f"{tz!r} is not a time zone"}) from None
+    # WHAT THE CARD WILL SAY, so the sheet shows no less than the card it files (W6): the budget a run is held to, and nothing pre-allowed.
+    answer = {**_as_saved(said, said.rest, sentence, tz), "budget_usd": DEFAULT_TASK_BUDGET_USD, "pre_allows": []}
+    # THE SAME SENTENCE AS A REMINDER, when it can be one: the sheet says which it will save. `plain` is false where the words alone may not be enough.
+    if (asked := sentence_mod.reminder(said.rest)) is not None:
+        words, plain = asked
+        answer["reminder"] = {**_as_saved(said, words, sentence, tz, kind="reminder"), "plain": plain}
+    return answer
+
+
+def _as_saved(said: sentence_mod.Reading, words: str, sentence: str, tz: str, **kind: str) -> dict:
+    """The fields a save of `words` on the schedule `said` takes, under the first free name, and that schedule as a person says it. Writes nothing."""
     # A name another task has is told apart by what the instruction goes on to say; only the same instruction filed again is numbered.
-    same = any(str(t.get("task")) == said.rest for t in authored_mod.read())
-    for name in sentence_mod.names(said.rest, distinct=not same, tries=_NAME_TRIES, room=_NAME_ROOM):
+    same = any(str(t.get("task")) == words for t in authored_mod.read())
+    for name in sentence_mod.names(words, distinct=not same, tries=_NAME_TRIES, room=_NAME_ROOM):
         try:
-            entry = authored_mod.check(name=name, task=said.rest, every=said.every, on=said.on, at=said.at, tz=tz,
-                                       said=sentence.strip(), deliver=["today"])
+            entry = authored_mod.check(name=name, task=words, every=said.every, on=said.on, at=said.at, tz=tz,
+                                       said=sentence.strip(), deliver=["today"], **kind)
             break
         except authored_mod.TaskRefused as exc:
             if "already have" not in str(exc):
@@ -113,9 +124,7 @@ def understand_task(request: Request, body: dict = Body(default={})) -> dict:
     else:
         raise HTTPException(400, {"error": "task_refused", "detail": "every name this sentence suggests is taken; say it another way"})
     job = schedule_mod.Job.from_dict({**entry, "handler": "", "box": "console", "enabled": False})
-    # WHAT THE CARD WILL SAY, so the sheet shows no less than the card it files (W6): the budget a run is held to, and nothing pre-allowed.
-    return {"fields": {k: entry[k] for k in ("name", "task", "every", "on", "at", "tz", "said", "deliver") if k in entry}, "when": job.when_text,
-            "budget_usd": DEFAULT_TASK_BUDGET_USD, "pre_allows": []}
+    return {"fields": {k: entry[k] for k in ("name", "task", "every", "on", "at", "tz", "said", "deliver", "kind") if k in entry}, "when": job.when_text}
 
 
 @guarded.put("/schedule/tasks/{name}/model", dependencies=[Depends(presence_always)])

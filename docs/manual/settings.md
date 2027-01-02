@@ -32,8 +32,8 @@ this machine, on your own key, anything else.
 - **Forget** drops the key and the approved endpoint at once, with no approval: what leaves the box stops for a
   tap, what stops leaving does not.
 
-**daily ceiling** — `caps.metered_budget_usd_per_day`. Appears only when a metered
-endpoint exists. The most you may spend in a day on your own key.
+**daily ceiling** — `caps.metered_budget_usd_per_day`. The most your key may cost a day. It can lower the
+vault's own cap, never [raise it](../running/configuration.md#limits-you-may-move).
 
 **what asks first** — which kinds of call run, pause for you, or are refused: read,
 write, send, spend, irreversible shell. The allow/ask/deny list for the whole

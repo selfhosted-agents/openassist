@@ -80,9 +80,11 @@ def _vault(day: analyst_rules.Day, vault: Callable) -> None:
 
 def _tables(conn: sqlite3.Connection, day: analyst_rules.Day, jobs: list, live: set[str]) -> None:
     since, cap = day.since_ms, day.knobs.digest_rows_max
-    spent = conn.execute(f"SELECT COUNT(*), COALESCE(SUM({outcome_mod.sql(outcome_mod.REFUSALS)}), 0), MIN(id), MAX(id) FROM events "
-                         "WHERE ts >= ?", (since,)).fetchone()
-    day.events = {"calls": spent[0], "refused": spent[1], "first": spent[2], "last": spent[3]}
+    # `rows` is what was read; `calls` leaves a wait out, since its answer is a row of its own (`core.outcome.WAITS`).
+    spent = conn.execute(f"SELECT COUNT(*), COALESCE(SUM({outcome_mod.not_sql(outcome_mod.WAITS)}), 0), "
+                         f"COALESCE(SUM({outcome_mod.sql(outcome_mod.REFUSALS)}), 0), MIN(id), MAX(id) FROM events WHERE ts >= ?",
+                         (since,)).fetchone()
+    day.events = {"rows": spent[0], "calls": spent[1], "refused": spent[2], "first": spent[3], "last": spent[4]}
     runs = conn.execute(
         "SELECT id, job, scheduled_for, started_ts, status, tapped FROM job_runs "
         "WHERE COALESCE(started_ts, scheduled_for) >= ? ORDER BY id DESC LIMIT ?", (since, cap)).fetchall()
@@ -116,7 +118,7 @@ def gather(conn: sqlite3.Connection, trace_id: str, *, now: int, knobs: analyst_
 
 def rows_read(day: analyst_rules.Day) -> dict[str, int]:
     """Rows read per log, in `LOGS` order: what the card's 'Rows read' counts."""
-    got = {"decisions": len(day.decisions), "vault_audit": len(day.vault), "events": day.events.get("calls", 0),
+    got = {"decisions": len(day.decisions), "vault_audit": len(day.vault), "events": day.events.get("rows", 0),
            "job_runs": len(day.job_runs), "approvals": len(day.approvals)}
     return {log: got[log] for log in LOGS}
 

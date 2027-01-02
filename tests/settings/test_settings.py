@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -359,3 +361,11 @@ def test_no_tool_may_move_a_models_lever():
     for key in levers:
         change = selfmanage.plan_setting(None, key, "openai/gpt-5-search-api")
         assert change.verdict == "refuse" and "Settings → Models" in change.why, key
+
+
+def test_the_daily_ceiling_says_it_cannot_raise_the_vaults_own_cap():
+    """hostd reads its cap from its own environment (`hostd/spend.py`), never from this setting: a raise here alone lets nothing more through."""
+    help_ = settings_mod.REGISTRY["caps.metered_budget_usd_per_day"].help
+    assert "can lower the vault's own daily cap, never raise it" in help_
+    page = " ".join((Path(__file__).resolve().parents[2] / "docs" / "running" / "configuration.md").read_text(encoding="utf-8").split())
+    assert all(words in page for words in ("OPENASSIST_METERED_BUDGET_USD_PER_DAY", "env/vault.env", "docker compose up -d --force-recreate vault"))
