@@ -287,11 +287,12 @@ describe("Memory › Stored", () => {
     await within(again).findByText("that reads like a secret");
   });
 
-  it("says in one line what Add a fact and Tidy memory now do, before either is tapped", async () => {
+  it("says in one line what the page holds and what Add a fact does, and leaves what Tidy memory now does to its button", async () => {
     open({});
     await screen.findByRole("button", { name: "Add a fact" });
     expect(screen.getByText(/Saves one line of yours in today's note/)).toBeTruthy();
-    expect(screen.getByText(/Tidy memory now previews tonight's tidy-up .*nothing changes until you confirm/)).toBeTruthy();
+    expect(screen.getByText("What it knows about you, and where each fact came from.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tidy memory now" }).getAttribute("title")).toMatch(/Nothing changes until you say so/);
   });
 
   it("shows more of a tier by its cursor", async () => {
@@ -317,7 +318,7 @@ describe("Memory › Stored", () => {
     expect(within(group).getByRole("group", { name: "Who reads homelab" })).toBeTruthy();
     expect(within(within(group).getByRole("group", { name: "Who reads homelab" })).getByRole("button", { name: "Sealed" }).getAttribute("title")).toMatch(/^Only chats started in the Homelab space read this area/);
     expect(within(healthSwitch).getByRole("button", { name: "Sealed" }).getAttribute("title")).toMatch(/What was said in a chat stays findable in past conversations/);
-    expect(group.textContent).toMatch(/What was said in a chat stays findable in past conversations, filed or not/);
+    expect(group.textContent).toContain("Seal an area to keep its facts out of other chats. Past conversations can still be searched, except a sealed space's.");
     fireEvent.click(within(healthSwitch).getByRole("button", { name: "Sealed" }));
     await waitFor(() => expect(asked()).toContain("PUT /memory/areas/health"));
     expect(mocks.api.mock.calls.find(([p]) => p === "/memory/areas/health")![1]).toMatchObject({ method: "PUT", body: { sealed: true } });

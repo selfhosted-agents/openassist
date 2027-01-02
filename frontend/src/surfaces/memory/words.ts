@@ -8,7 +8,7 @@ export const PATH = { stored: "/memory", held: "/memory/held", changes: "/memory
   persona: "/memory/persona", notes: "/memory/notes", import: "/memory/import", chat: "/chat", plugins: "/plugins" } as const;
 
 export const HEAD = {
-  sub: "What it knows, where each item came from, and what it was handed. Tidy memory now previews tonight's tidy-up (merge repeats, retire what is stale); nothing changes until you confirm.",
+  sub: "What it knows about you, and where each fact came from.",
 } as const;
 
 /** The tiers of the Stored page, in the order the owner reads them. `view` is what `GET /memory/claims` takes. */
@@ -56,8 +56,7 @@ export const SEALS = {
   sealedHint: (space: string | null | undefined, title: string | null | undefined) =>
     space ? `Only chats started in the ${title || space} space read this area, and its chats stay out of other chats' search of past conversations`
       : "No chat reads the facts filed in this area. You still see them here. What was said in a chat stays findable in past conversations",
-  advice: "Seal an area that holds health or money, so no other chat pulls its facts in by meaning. Facts filed in a sealed area stay out of other chats' search, notes and reads. "
-    + "What was said in a chat stays findable in past conversations, filed or not, except the chats of a space that owns a sealed area.",
+  advice: "Seal an area to keep its facts out of other chats. Past conversations can still be searched, except a sealed space's.",
   said: (name: string, sealed: boolean) => (sealed ? `${name} is sealed.` : `${name} is open.`),
   /* A space was removed and left its area sealed with no fact in it: nothing owns it and nothing fills it, so it has no other way to be seen or to go. */
   left: "Its space was removed and no fact is filed here. It stays sealed, with the chats said in that space.",

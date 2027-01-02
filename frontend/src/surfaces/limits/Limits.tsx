@@ -57,7 +57,7 @@ export default function Limits() {
   const bounds = useResource<{ bounds: PolicyBound[] }>(() => api<{ bounds: PolicyBound[] }>("/policy"), []);
   const got = answered(bounds)?.bounds;
   return (
-    <Page title="Limits" subtitle="How long, how far and how much it may run. Where another part of OpenAssist picks the running value under a ceiling, the row shows its default and the ceiling.">
+    <Page title="Limits" subtitle="How long, how far and how much it may run.">
       <p className="m-0 mb-4 text-body text-fg-dim">
         To change a limit, edit the file its row names (most are in <code className="font-mono">{POLICY_FILE}</code>) in the OpenAssist folder and restart
         OpenAssist. A running value set in a service&apos;s environment changes in that service&apos;s environment file.

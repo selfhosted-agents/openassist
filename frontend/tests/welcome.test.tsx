@@ -939,7 +939,7 @@ describe("the model", () => {
     expect(screen.queryByTestId("spend-ceiling")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /Anthropic/ }));
     expect(screen.getByTestId("spend-ceiling").textContent).toBe(spendWords(5));
-    expect(spendWords(5)).toBe("A model that bills you stops at $5 a day. You can change that in Activity, under Usage, once setup is done.");
+    expect(spendWords(5)).toBe("A model that bills you stops at $5 a day. You can lower that in Activity.");
     fireEvent.click(screen.getByRole("radio", { name: /Ollama/ }));
     expect(screen.queryByTestId("spend-ceiling")).toBeNull();
   });
