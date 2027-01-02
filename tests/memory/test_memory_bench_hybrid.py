@@ -2,19 +2,13 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import math
-import sys
 import time
-from pathlib import Path
 
 import pytest
 
 from core.memory.app import rank
-
-REPO = Path(__file__).resolve().parents[2]
-SCRIPT = REPO / "tools" / "bench" / "memory_bench.py"
 
 pytestmark = pytest.mark.xdist_group("memory-bench-hybrid")
 
@@ -23,16 +17,6 @@ PARAPHRASE_RECALL = 0.36
 #: The digest's whole budget is 150 ms with the question's embedding in it, and this is that budget: the search alone (its CPU time per question, p95) may not use it up. It runs about 46 ms on a quiet
 #: machine and was 77 ms in a pool of eight busy workers, so a ceiling of half the budget (75) fails on a loaded runner and says nothing about the code.
 SEARCH_P95_MS = 150
-
-
-@pytest.fixture(scope="module")
-def mb():
-    spec = importlib.util.spec_from_file_location("memory_bench", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["memory_bench"] = module
-    spec.loader.exec_module(module)
-    yield module
-    sys.modules.pop("memory_bench", None)
 
 
 @pytest.fixture(scope="module")

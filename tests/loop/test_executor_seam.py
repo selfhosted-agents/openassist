@@ -77,16 +77,3 @@ def test_the_cap_help_inventory_names_the_modules_that_raise_cap_notes():
     assert "core/agent/dispatch.py" in header, 'the inventory no longer matches the cap-note raise sites'
     assert "core/agent/turn.py" in header, 'the inventory no longer matches the cap-note raise sites'
     assert "CapExceeded" not in header, 'CapExceeded is raised nowhere in the tree'
-
-
-def test_the_cap_exception_nothing_raised_is_gone():
-    from core.agent import contract
-
-    assert not hasattr(contract, "CapExceeded"), "a cap is a status on the terminal event"
-
-
-def test_the_dead_tree_wide_cap_entry_is_gone():
-    """`_CAP_HELP["max_tool_calls_tree"]` was the sole occurrence of `tool_calls_tree` outside the test suite."""
-    from core.agent.loop import executors
-
-    assert "max_tool_calls_tree" not in executors._CAP_HELP

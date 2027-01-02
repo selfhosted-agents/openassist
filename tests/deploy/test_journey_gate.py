@@ -9,17 +9,11 @@ from pathlib import Path
 import pytest
 
 from core.rooms.domain import roomgate
-from tests.deploy import journey_view
 
 REPO = Path(__file__).resolve().parents[2]
 BASES = json.loads((REPO / "config" / "plugins" / "bases.json").read_text(encoding="utf-8"))
 ROOM = "0f1e2d3c4b5a6978"
 WALL = "assert_a_debian_images_relative_shell_link_is_followed"
-
-
-@pytest.fixture()
-def journey():
-    return journey_view.load()
 
 
 def test_the_journey_spells_the_gate_volume_and_its_label_as_the_broker_does(journey):

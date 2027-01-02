@@ -18,7 +18,7 @@ import pytest
 
 from core.sandbox.runner import client as client_mod
 from core.sandbox.runner import server as server_mod
-from core.sandbox.runner.protocol import SNAPSHOT_BYTES, SNAPSHOT_EVERY_S, SOCKET_ENV, WORKSPACE_ENV, Snapshots, run_shell
+from core.sandbox.runner.protocol import SNAPSHOT_BYTES, SNAPSHOT_EVERY_S, SOCKET_ENV, Snapshots, run_shell
 
 ENV = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
 #: Prints a numbered line every 0.1 s for about 1.5 s: enough for two or three snapshots and never one per line.
@@ -71,14 +71,6 @@ def test_a_failing_on_output_never_fails_the_command(tmp_path):
 
 
 # --------------------------------------------------------------------------- the socket ----
-
-@pytest.fixture
-def workspace(tmp_path, monkeypatch):
-    root = tmp_path / "workspace"
-    root.mkdir()
-    monkeypatch.setenv(WORKSPACE_ENV, str(root))
-    return root
-
 
 def test_without_the_flag_the_server_sends_nothing_but_the_reply(workspace, mint_ticket):
     lines = []

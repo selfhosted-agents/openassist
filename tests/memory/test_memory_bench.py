@@ -3,17 +3,11 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
-import sys
-from pathlib import Path
 
 import pytest
 
 from core.memory.adapters import folder
-
-REPO = Path(__file__).resolve().parents[2]
-SCRIPT = REPO / "tools" / "bench" / "memory_bench.py"
 
 #: One worker builds the 10,000-claim index; the module's tests share it.
 pytestmark = pytest.mark.xdist_group("memory-bench")
@@ -21,16 +15,6 @@ pytestmark = pytest.mark.xdist_group("memory-bench")
 #: The 411 note questions as they were measured, before any chat question was appended: they are never edited, so every floor still reads the same questions.
 #: One deliberate rename since (the persona's region moved to fictional places, the committed vectors re-keyed to the renamed texts) left every arm's numbers as they were.
 NOTE_QUESTIONS, NOTE_QUESTIONS_SHA256 = 411, "90559cef5c90d730eb721bb68efed303391cf69c8b226ed7d15145ddce0cf057"
-
-
-@pytest.fixture(scope="module")
-def mb():
-    spec = importlib.util.spec_from_file_location("memory_bench", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["memory_bench"] = module          # a dataclass finds its own module to read annotations from
-    spec.loader.exec_module(module)
-    yield module
-    sys.modules.pop("memory_bench", None)
 
 
 @pytest.fixture(scope="module")
