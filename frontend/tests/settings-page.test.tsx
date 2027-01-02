@@ -1769,7 +1769,7 @@ describe("sections", () => {
       const channels = await section("Notifications");
       const push = channels.getByRole("switch", { name: /^Phone alerts \(ntfy\)/ });
       expect(push.getAttribute("aria-checked")).toBe("false");
-      expect(push.textContent).toContain("No topic set: nothing is pushed.");
+      expect(push.textContent).toContain("Off. Turn on to set it up.");
       expect(channels.queryByRole("link", { name: "Set up push notifications" })).toBeNull();
       expect(channels.queryByText("Telegram")).toBeNull();
       expect(channels.queryByText("Signal")).toBeNull();

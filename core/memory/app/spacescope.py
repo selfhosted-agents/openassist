@@ -26,7 +26,7 @@ from core.sessions import filings
 from core.memory.domain.claimid import AREAS_DIR
 from core.types import now_ms
 
-__all__ = ["ScopeUnreadable", "SpaceArea", "area_notes", "area_of", "boosted_area", "closed_to", "owners", "routes_into", "seal_area", "sealed_areas", "sealed_from", "sealed_slugs", "sealed_chat_ids", "sealed_spaces_from", "space_areas", "space_of_run", "spaces_filed", "tagged"]
+__all__ = ["ScopeUnreadable", "SpaceArea", "area_of", "boosted_area", "closed_to", "owners", "routes_into", "seal_area", "sealed_areas", "sealed_from", "sealed_slugs", "sealed_chat_ids", "sealed_spaces_from", "space_areas", "space_of_run", "spaces_filed", "tagged"]
 
 
 class ScopeUnreadable(sqlite3.DatabaseError):
@@ -74,11 +74,6 @@ def space_of_run(conn: sqlite3.Connection, trace_id: str) -> str | None:
     if known:
         return filed
     return str(row[1]) if row[1] else None
-
-
-def area_notes(conn: sqlite3.Connection) -> dict[str, SpaceArea]:
-    """`{area note path: its space}` for every installed space."""
-    return {f"{AREAS_DIR}/{item.area}.md": item for item in space_areas(conn)}
 
 
 def boosted_area(conn: sqlite3.Connection, trace_id: str) -> str | None:

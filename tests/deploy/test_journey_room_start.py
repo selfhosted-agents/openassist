@@ -8,12 +8,6 @@ import subprocess
 import pytest
 
 from tests.security.attacks import attack
-from tests.deploy import journey_view
-
-
-@pytest.fixture()
-def journey():
-    return journey_view.load()
 
 
 def _stack(journey, monkeypatch, *, services="agent\nrooms\n", answer=None, live=None, held=""):

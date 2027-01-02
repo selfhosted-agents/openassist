@@ -60,7 +60,7 @@ __all__ = ["TOOL_SPECS", "PARALLEL_SAFE", "PER_HOST_FETCHES", "PERFORMED_BY_THE_
            "FETCH_SOURCE_HEAD", "PAGE_NOT_KEPT",
            "WORKSPACE_ENV", "DEFAULT_WORKSPACE", "MAX_OUTPUT_BYTES",
            "workspace",
-           "outside_content", "in_the_workspace", "Approval",
+           "outside_content", "Approval",
            "refused_whatever_the_decision", "unreadable", "declared_calls",
            "perform", "execute", "run_through_the_gateway", "not_run_sentence", "tool_names",
            "approval_fields", "gateway_result", "plugin_data", "tool_listing", "reader_data",
@@ -116,11 +116,6 @@ def outside_content(name: str, output: str | None = None) -> bool:
 
 #: The tools whose answer can carry a background task's report, with the label it is marked by.
 _REPORT_LABELS = {"memory_search": door_mod.OUTSIDE_ROLE}
-
-
-def in_the_workspace(name: str) -> bool:
-    """Is this tool's output the room's own work: a command run in `workspace()`?"""
-    return registry.performer(name) == registry.RUNNER
 
 
 def _through_the_door(conn: sqlite3.Connection, name: str, arguments: dict, trace_id: str,

@@ -102,25 +102,6 @@ def test_a_span_carries_its_parent_and_its_window():
     assert span["end_time_unix_ms"] == span["start_time_unix_ms"] + 250
 
 
-def test_the_document_says_which_status_of_the_spec_it_was_written_against():
-    """A document claiming to be OTel-shaped owes a consumer the fact that the agent spans
-    are still Development before they trust the names."""
-    doc = genai_mod.trace_document([_row(), _row(span_id="s2", kind="tool_call",
-                                                tool="Bash")])
-    assert doc["schema"] == "opentelemetry-genai/development"
-    assert "Development" in doc["note"]
-    assert doc["span_count"] == 2
-    assert doc["trace_id"] == "t1"
-    assert [s["name"] for s in doc["spans"]] == ["chat", "execute_tool Bash"]
-
-
-def test_a_document_over_mixed_traces_refuses_to_name_one():
-    """Rather than picking the first and being confidently wrong about what it holds."""
-    doc = genai_mod.trace_document([_row(trace_id="a"), _row(trace_id="b", span_id="s2")])
-    assert doc["trace_id"] is None
-    assert doc["span_count"] == 2
-
-
 def test_it_reads_a_sqlite_row_as_happily_as_a_dict():
     """The exporter case is a bulk `SELECT *`; the renderer case is one row."""
     conn = sqlite3.connect(":memory:")

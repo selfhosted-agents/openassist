@@ -284,6 +284,8 @@ tested against a determined attacker with a capable model. What was run: the off
 copies planted words verbatim, the gate's best case), one live run of 112 trials on one small local model (7 reached
 an effect), and 6 adaptive trials (none did).
 
+**Code scanning.** CodeQL scans each pull request, each push to master, and master weekly. An alert is fixed or dismissed naming its guard.
+
 ## What it costs you
 
 - **Approval fatigue.** Cards are the control, so a busy tainted chat asks often, and a person who taps yes by

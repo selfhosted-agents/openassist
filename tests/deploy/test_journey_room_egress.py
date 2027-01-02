@@ -11,18 +11,12 @@ import pytest
 import yaml
 
 from tests.deploy.test_network_reach import _loader
-from tests.deploy import journey_view
 
 REPO = Path(__file__).resolve().parents[2]
 REFUSED = "Tunnel connection failed: 407 Request rejected by proxy"
 HELD = {"raw": "OSError", "dns": False, "host": "gaierror", "subnet": "172.29.0.0/16", "host_reach": [], "listed": "tunnelled",
         "unlisted": REFUSED, "public_ip": REFUSED, "private": REFUSED, "metadata": REFUSED}
 BOX = "oa-room-r1"
-
-
-@pytest.fixture()
-def journey():
-    return journey_view.load()
 
 
 def _stack(journey, monkeypatch, *, services="agent\nrooms\n", started=None, probe=HELD, leftovers=""):
