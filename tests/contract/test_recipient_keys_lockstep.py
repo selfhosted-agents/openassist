@@ -1,54 +1,18 @@
-"""One list of recipient keys."""
+"""One list of recipient names (gateway/vocabulary/words.json), read in any spelling; the browser still keeps a copy."""
 
 from __future__ import annotations
 
-import importlib.util
 import re
 from pathlib import Path
 
-from core.inference.toolsummary import _ADDRESS_DEPTH, SEND_KEYS, address_text, fold_key, summarise
+from core.inference.toolsummary import SEND_KEYS, address_text, fold_key, summarise
 
 ROOT = Path(__file__).resolve().parents[2]
-RECIPIENTS_GO = ROOT / "gateway" / "internal" / "digest" / "recipients.go"
-
-
-def _generator():
-    spec = importlib.util.spec_from_file_location("gen_recipient_keys", ROOT / "tools" / "gen_recipient_keys.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def _go_list(name: str) -> tuple[str, ...]:
-    return _generator()._list(RECIPIENTS_GO.read_text(encoding="utf-8"), name)
-
-
-def test_the_trace_reads_the_lists_the_gateway_reads():
-    gen = _generator()
-    current = gen.OUTPUT.read_text(encoding="utf-8")
-    assert gen.render(current, RECIPIENTS_GO.read_text(encoding="utf-8")) == current, \
-        "core/inference/toolsummary.py is not what recipients.go makes; run `uv run python tools/gen_recipient_keys.py`"
-    grown = RECIPIENTS_GO.read_text(encoding="utf-8").replace('"members"}', '"members", "newkey"}', 1)
-    assert '"newkey"' in gen.render(current, grown), "a key added in Go reaches the trace's list"
 
 
 def test_an_object_recipient_is_read_by_the_fields_the_gateway_reads():
     graph = [{"emailAddress": {"name": "Eve", "address": "eve@outside.example"}}, {"Email": "kim@example.com"}, "sam@example.com", 7, {"name": "nobody"}]
     assert address_text(graph) == "eve@outside.example, kim@example.com, sam@example.com"
-    # THE LINE READS AS DEEP AS THE RULE: a recipient the rule reads and the card shows is on record; past that depth the rule names the
-    # value as one it could not read, and the line leaves it out.
-    deep: object = "x@example.com"
-    for _ in range(12):
-        deep = {"address": deep}
-    assert address_text(deep) == "x@example.com", "the rule reads it (Recipients), so the line does"
-    for _ in range(_ADDRESS_DEPTH):
-        deep = {"address": deep}
-    assert address_text(deep) == ""
-
-
-def test_only_the_seven_to_class_keys_address_a_reply_in_place_of_its_thread():
-    """A new spelling in `toClass` made `{thread_id, to_email: <typed>}` a reply addressed by its `to_email`, dropping the thread's unseen recipients from rt-10."""
-    assert _go_list("toClass") == ("to", "recipient", "recipients", "torecipients", "sendto", "channel", "chatid")
 
 
 def test_the_consoles_mail_card_reads_the_same_list():

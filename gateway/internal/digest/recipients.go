@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"openassist/gateway/vocabulary"
 )
 
 // WHO A CALL SENDS TO (rt-10), read for the policy rather than for display. A call is a send when it carries a recipient argument, of any
@@ -43,11 +45,8 @@ type Recipient struct {
 // so are the other spellings mail tools give them (`to_address`, `to_email`, `cc_list`, `recipient_email`, `recipient_list`), and a meeting's
 // or a group's `participants` and `members` (a number under those two is a count, countKeys), and whom a call reaches by an `email`, a `phone`
 // or a share's `share_with` (topKeys). `user` is not one: it names a login (ssh, a database) as often as a person. The audit line reads this
-// list too (auditRecipients), and core/inference/toolsummary.py `SEND_KEYS` is generated from it (tools/gen_recipient_keys.py).
-var SendKeys = []string{"to", "recipient", "recipients", "channel", "chatid", "cc", "bcc", "replyto",
-	"torecipients", "ccrecipients", "bccrecipients", "attendees", "attendee", "guests", "forwardto", "forward", "sendto",
-	"toaddress", "toaddresses", "toemail", "toemails", "tolist", "emailto", "recipientemail", "recipientemails", "cclist", "bcclist",
-	"recipientlist", "sharewith", "email", "phone", "phonenumber", "participants", "members"}
+// list too (auditRecipients), and so does core/inference/toolsummary.py.
+var SendKeys = vocabulary.Words.RecipientKeys
 
 // topKeys are the SendKeys read as recipients at the top level only: nested, they are a field of a person (`author: {email}`), and inside a
 // recipient object they are read as its address (addressFields).
@@ -55,13 +54,13 @@ var topKeys = []string{"email", "phone", "phonenumber"}
 
 // toClass are the SendKeys that address a message: at the top level, they say who a reply goes to in place of the thread (addressed). Only
 // these seven: a key added to SendKeys for another spelling of a recipient (`to_email`, `to_list`) reads as a recipient and asks like one, but
-// beside a thread or draft id it adds to that message's unseen recipients, it does not replace them.
+// beside a thread or draft id it adds to that message's unseen recipients, it does not replace them. This list, topKeys and countKeys stay
+// here and not in the shared words: only the gateway reads them, and a name added to this one loosens a rule.
 var toClass = []string{"to", "recipient", "recipients", "torecipients", "sendto", "channel", "chatid"}
 
 // LeadKeys are the SendKeys the audit line says bare at its head (`to a@x, cc: b@y`): toClass and the other spellings of an addressee. Every
-// other recipient argument is said by its own name. core/inference/toolsummary.py `LEAD_KEYS` is generated from it.
-var LeadKeys = append(slices.Clone(toClass), "toaddress", "toaddresses", "toemail", "toemails", "tolist", "emailto", "recipientemail", "recipientemails",
-	"recipientlist")
+// other recipient argument is said by its own name.
+var LeadKeys = vocabulary.Words.BareRecipientKeys
 
 // countKeys are the SendKeys that also name a count or a flag: a number or a boolean under them is not an address (`guests: 2`).
 var countKeys = []string{"guests", "attendees", "attendee", "forward", "participants", "members"}
@@ -101,7 +100,7 @@ func IsSend(input map[string]any) bool {
 
 // addressFields are the fields of an object recipient that hold its address, folded. Every one present is read, and one that holds an
 // object (Graph's `emailAddress: {address}`) is read as a recipient itself.
-var addressFields = []string{"email", "address", "addr", "emailaddress", "mail"}
+var addressFields = vocabulary.Words.AddressFields
 
 // Recipients is every recipient the call `tool` sends to, and nothing for a call that names none.
 func Recipients(tool string, input map[string]any) []Recipient {

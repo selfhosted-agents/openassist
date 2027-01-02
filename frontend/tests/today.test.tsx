@@ -667,6 +667,12 @@ describe("what the night left: a task's words", () => {
     expect(within(brief()!).getByText("Running")).toBeTruthy();
   });
 
+  it("says a task's answer in plain words: its Markdown marks go, every line's words stay", async () => {
+    serveJobs([JOB("morning_brief")], { morning_brief: RUN("a", { output: "## Today\n\n- **Wren** lands at *9:40*\n- Reply to `Robin`" }) });
+    await open();
+    expect(brief()!.textContent).toContain("Today Wren lands at 9:40 Reply to Robin");
+  });
+
   it("draws a task's words as text a reader can trust, not as markup", async () => {
     serveJobs([JOB("morning_brief")], { morning_brief: RUN("a", { output: "Send <b>this</b>‮ now" }) });
     await open();
