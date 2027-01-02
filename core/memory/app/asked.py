@@ -182,27 +182,25 @@ def forget_in(text: str) -> str | None:
 
 
 def owner_words(conn: sqlite3.Connection, trace_id: str) -> str | None:
-    """What the owner said to this run (its anchor message and `run_inbox`); None for a run answering no owner message."""
-    try:
-        asked = conn.execute("SELECT m.content FROM runs r JOIN messages m ON m.id = r.anchor_message_id "
-                             "WHERE r.trace_id = ? AND m.role = 'user'", (trace_id,)).fetchone()
-        if asked is None:
-            return None
-        sent = conn.execute("SELECT text FROM run_inbox WHERE trace_id = ? ORDER BY id", (trace_id,)).fetchall()
-    except sqlite3.Error:
+    """What the owner said to this run (its anchor message and `run_inbox`); None for a run answering no owner message. A read that fails raises: the caller refuses."""
+    asked = conn.execute("SELECT m.content FROM runs r JOIN messages m ON m.id = r.anchor_message_id "
+                         "WHERE r.trace_id = ? AND m.role = 'user'", (trace_id,)).fetchone()
+    if asked is None:
         return None
+    sent = conn.execute("SELECT text FROM run_inbox WHERE trace_id = ? ORDER BY id", (trace_id,)).fetchall()
     return "\n".join(str(said[0] or "") for said in (asked, *sent))
 
 
-def answered(conn: sqlite3.Connection, trace_id: str) -> tuple[str, str]:
-    """`(text, run)` of the assistant's own message the owner's message of this run replies to; empty when there is none, or when Start clean
-    has since put it out of what the model is shown (`core/sessions/thread.py`): an offer the model cannot see is no offer."""
-    try:
-        row = conn.execute("SELECT p.content, p.trace_id, p.session_id, p.seq FROM runs r JOIN messages m ON m.id = r.anchor_message_id "
-                           "JOIN messages p ON p.id = m.parent_id "
-                           "WHERE r.trace_id = ? AND p.role = 'assistant' AND p.kind IS NULL", (trace_id,)).fetchone()
-        if row and int(row[3]) <= clean_mod.floor(conn, str(row[2])):
-            row = None
-    except sqlite3.Error:
-        row = None
-    return (str(row[0] or ""), str(row[1] or "")) if row else ("", "")
+def answered(conn: sqlite3.Connection, trace_id: str) -> tuple[str, tuple[str, ...]]:
+    """`(text, runs)`: the assistant's own message the owner's message of this run replies to, and the run of every answer of the chat the model may
+    still see, on any branch, since the offer can restate what one of them read. A run that is gone is `""`, which nothing vouches for.
+    `("", ())` when there is no such message, or Start clean has since hidden it (`core/sessions/thread.py`): an offer the model cannot see is no offer."""
+    row = conn.execute("SELECT p.content, p.session_id, p.seq FROM runs r JOIN messages m ON m.id = r.anchor_message_id "
+                       "JOIN messages p ON p.id = m.parent_id "
+                       "WHERE r.trace_id = ? AND p.role = 'assistant' AND p.kind IS NULL", (trace_id,)).fetchone()
+    cut = clean_mod.floor(conn, str(row[1])) if row else 0
+    if not row or int(row[2]) <= cut:
+        return "", ()
+    runs = conn.execute("SELECT DISTINCT r.trace_id FROM messages m LEFT JOIN runs r ON r.trace_id = m.trace_id "
+                        "WHERE m.session_id = ? AND m.seq > ? AND m.role <> 'user'", (row[1], cut))
+    return str(row[0] or ""), tuple(str(run or "") for (run,) in runs)

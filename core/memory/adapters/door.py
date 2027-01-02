@@ -273,18 +273,21 @@ class MemoryDoorAdapter:
         return self._edit("move_note", arguments, turn, posture)
 
     def _unasked(self, turn: Turn, posture: Posture | None) -> bool:
-        """Does this turn answer the owner with words that ask nothing to be kept? False for a run that answers no message of theirs."""
+        """Does this turn answer the owner with words that ask nothing to be kept? False for a run that answers no message of theirs; True when their words cannot be read."""
         if self._conn is None or not turn.run:
             return False
-        words = asked.owner_words(self._conn, turn.run)
-        if words is None or asks.keep_asked(words):
-            return False
-        if not asks.said_yes(words):
+        try:
+            words = asked.owner_words(self._conn, turn.run)
+            if words is None or asks.keep_asked(words):
+                return False
+            if not asks.said_yes(words):
+                return True
+            # A YES COUNTS ONLY FOR THE ASSISTANT'S OWN OFFER: outside text read by any answer the model still sees may have written it.
+            offer, runs = asked.answered(self._conn, turn.run)
+        except sqlite3.Error:
             return True
-        # A YES COUNTS ONLY FOR THE ASSISTANT'S OWN OFFER: outside text read by the chat or by the run that offered may have written it.
-        offer, run = asked.answered(self._conn, turn.run)
         return not (asks.keep_offered(offer) and self._label(turn, posture) == lineage_mod.OWN
-                    and self._lineage(replace(turn, run=run)) == lineage_mod.OWN)
+                    and all(self._lineage(replace(turn, run=run)) == lineage_mod.OWN for run in runs))
 
     def refusal(self, name: str, arguments: Mapping[str, Any], *, turn: Turn,
                 posture: Posture | None) -> str:

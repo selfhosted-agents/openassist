@@ -214,3 +214,39 @@ def test_a_yes_to_an_offer_the_model_no_longer_sees_keeps_nothing(mem, between, 
 def test_thanks_alone_is_no_yes_and_thanks_beside_a_yes_is():
     assert not asks.said_yes("thanks") and not asks.said_yes("Thank you!")
     assert asks.said_yes("yes, thanks") and asks.said_yes("thank you, yes please")
+
+
+def _an_earlier_turn(conn, session, *, run: bool = True, tool: str = "", used: str = "[]") -> None:
+    """One more answer of this chat, before the question: what the model still sees of it is what it replays."""
+    from core.sessions import store as sessions_mod
+    from tests.memory.test_claim_lineage import _ran
+    if run:
+        conn.execute("INSERT INTO runs (trace_id, task, ns, tier, adapter, started_ts, status, conversation_id, source, memory_used) "
+                     "VALUES (?,?,?,?,?,?,?,?,?,?)", ("r-early", "q", "work", "cheap", "ollama", 1, "ok", session, "chat", used))
+    if tool:
+        _ran(conn, "r-early", tool, "Wren is coming in April. [outside] a page")
+    sessions_mod.append(conn, session, "assistant", "Wren may come in April.", trace_id="r-early")
+
+
+@pytest.mark.parametrize(("earlier", "kept"), [
+    ({}, True),
+    ({"tool": "web_fetch"}, False),
+    ({"tool": "memory_search"}, False),
+    ({"used": '[{"lineage": "outside"}]'}, False),
+    ({"run": False}, False),
+])
+def test_a_yes_counts_only_when_every_answer_the_model_still_sees_read_nothing_from_outside(mem, earlier, kept):
+    """The offer can restate what an earlier answer read, so that answer's run is checked too; one whose run is gone cannot be."""
+    assert _kept_after(mem, "yes", OFFER, between=lambda conn, session: _an_earlier_turn(conn, session, **earlier) or _offer_again(conn, session)) is kept
+
+
+def _offer_again(conn, session) -> None:
+    from core.sessions import store as sessions_mod
+    sessions_mod.append(conn, session, "assistant", OFFER, trace_id="r-yes-before")
+
+
+@pytest.mark.parametrize("table", ["run_inbox", "messages"])
+def test_words_that_cannot_be_read_keep_nothing(mem, table):
+    _a_chat_run(mem, "r-no", "no thanks")
+    mem.execute(f"ALTER TABLE {table} RENAME TO gone")
+    assert door_for(mem).memory_write("Wren is coming in April.", turn=door_mod.Turn(run="r-no", id="c1"), posture=Seen()).startswith("Refused")

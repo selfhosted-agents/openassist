@@ -106,7 +106,7 @@ def _unclosed(text: str) -> bool:
 
 def keep_offered(answer: str) -> bool:
     """Does this answer end by offering to keep something in memory? Its last sentence is the offer, in a last line that quotes nothing, after lines that leave no quote open,
-    and it is a plain offer: not one that names another action or a condition beside the saving."""
+    and it is a plain offer: not one with a condition or an alternative to the saving."""
     earlier, _, last = (answer or "").rstrip().rpartition("\n")
     offer = re.split(r"(?<=[.!?])\s", last)[-1]
     return (not _QUOTES.search(last) and not _unclosed(earlier) and len(offer) <= _OFFER_CHARS and not _EITHER.search(offer)
