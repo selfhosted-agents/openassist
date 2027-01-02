@@ -7,7 +7,9 @@ it stays one round trip, one small file (the owner's tasks) and whatever a contr
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
+from collections.abc import Callable
 
 from core.views.reads import contributed
 from core.views.reads.schedule import own_task_count
@@ -19,6 +21,10 @@ from core.security import parks as parks_mod
 from core.security import rails
 
 __all__ = ["counts", "done_window_ms"]
+
+logger = logging.getLogger(__name__)
+#: The kind of failure each term of the frame is in now, so a read that keeps failing is said once and not twice a second (`contributed._safely` stays silent for the same reason).
+_failing: dict[str, str] = {}
 
 #: The policy key for how far back a finished job counts as news on the badge.
 NEWS_WINDOW_KEY = "news_done_window_secs"
@@ -35,6 +41,20 @@ def done_window_ms() -> int:
             f"agent.{NEWS_WINDOW_KEY} is required in {rails.policy_path()} and the file "
             "does not carry it")
     return value * 1000
+
+
+def _term(name: str, read: Callable[[], int]) -> int | None:
+    """`read()`, or None when it raises: the frame goes without this term. The kind of failure is logged once while it lasts, and never its message, which can hold a path."""
+    try:
+        value = read()
+    except Exception as exc:                                               # noqa: BLE001
+        kind = type(exc).__name__
+        if _failing.get(name) != kind:
+            _failing[name] = kind
+            logger.warning("the %s count could not be read (%s), so the frame goes without it", name, kind)
+        return None
+    _failing.pop(name, None)
+    return value
 
 
 def counts(conn: sqlite3.Connection) -> dict:
@@ -93,16 +113,12 @@ def counts(conn: sqlite3.Connection) -> dict:
             "jobs", "runs", "permissions")}
     # A RUN LEFT PAUSED BY A DENY THAT COULD NOT CARRY IT ON is waiting on the owner's second Deny, and it is no pending row, so the SQL above cannot see it: it joins the
     # count here and is listed on the Approvals page (`GET /approvals?state=paused`). A read that fails loses this term and not the frame.
-    try:
-        out["approvals"] += len(approvals_mod.paused_after_deny_ids(conn))
-    except Exception:                                                      # noqa: BLE001
-        pass
+    if (paused := _term("paused approvals", lambda: len(approvals_mod.paused_after_deny_ids(conn)))) is not None:
+        out["approvals"] += paused
     # THE OWNER'S OWN TASKS, never the shipped jobs: the rail draws Tasks once there is one (`frontend/src/kernel/shell/doors.ts`). No badge, and in no sum below. They are a
     # file and not a table; one that cannot be read leaves the key out, which the rail takes as "not known" and not as none.
-    try:
-        out["tasks"] = own_task_count()
-    except Exception:                                                      # noqa: BLE001
-        pass
+    if (tasks := _term("tasks", own_task_count)) is not None:
+        out["tasks"] = tasks
     # What the rail badge shows: everything that is blocked on a human. Work in flight is
     # not a badge — a number that ticks up whenever the machine is busy trains you to
     # ignore the number that means "you are the blocker".
