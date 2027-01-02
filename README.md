@@ -13,7 +13,7 @@ connectors, built on the assumption that the model will sometimes be steered by 
 [![Docs](https://img.shields.io/badge/docs-site-blue.svg)](https://selfhosted-agents.github.io/openassist/)
 [![Discussions](https://img.shields.io/badge/discussions-GitHub-blue.svg)](https://github.com/selfhosted-agents/openassist/discussions)
 
-Pre-release. One maintainer. Docs: <https://selfhosted-agents.github.io/openassist/>
+Pre-release. Two maintainers. Docs: <https://selfhosted-agents.github.io/openassist/>
 
 ![A web page tells the assistant to delete the workspace; a card shows the exact command, the owner says no, and nothing runs.](docs/assets/demo.gif)
 
