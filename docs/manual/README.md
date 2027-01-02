@@ -10,7 +10,7 @@ ideas they share, then pick the question you have.
 | see or fix what it remembers | [Memory](memory.md) |
 | have it do things on a schedule | [Tasks](tasks.md) |
 | check what it did, and what left the machine | [Activity](activity.md) |
-| check that its walls are up | [Security screen](security-screen.md) |
+| check that its walls are up | [How it works](security-screen.md) |
 | add tools: GitHub, a browser, your files | [Connectors](plugins.md) |
 | let it read your Gmail and Calendar | [Accounts](connectors.md) |
 | talk to it from Discord or Telegram | [Discord](discord.md), [Telegram](telegram.md) |
