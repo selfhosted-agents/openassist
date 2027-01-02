@@ -74,7 +74,7 @@ function touchesOf(job: Job): Touch[] {
   return [
     { label: TASK.reads, value: reads || TASK.nothing }, { label: TASK.writes, value: writes || TASK.nothing },
     sends.length ? { label: TASK.sends, value: sends.join(", "), tone: "sent" }
-      : job.authored && job.asks_model ? { label: TASK.sends, value: TASK.sendsAsk, tone: "here" } : { label: TASK.sends, value: TASK.nothing },
+      : job.authored && job.asks_model ? { label: TASK.sends, value: TASK.sendsAsk } : { label: TASK.sends, value: TASK.nothing },
     model,
   ];
 }

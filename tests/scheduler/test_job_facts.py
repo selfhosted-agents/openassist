@@ -54,6 +54,21 @@ def test_a_shipped_job_that_asks_no_model_says_none_and_one_that_asks_follows_th
     served = _jobs(api)
     assert served["topics"]["model_use"] == "cloud" and served["analyst"]["model_use"] == "cloud"
     assert served["verify-chain"]["model_use"] == "none"
+    # A cloud model is sent what the job reads, so "Sends" says so over what its card lists, and is empty for a job that asks no model.
+    assert served["topics"]["touches"]["sends"] == [manifest_mod.CLOUD_SEND]
+    assert served["analyst"]["touches"]["sends"] == [manifest_mod.SENDS[k] for k in manifest_mod.CARDS["analyst"].sends] + [manifest_mod.CLOUD_SEND]
+    assert manifest_mod.CLOUD_SEND not in served["verify-chain"]["touches"]["sends"]
+
+
+def test_a_task_the_owner_wrote_sends_what_it_reads_only_when_a_cloud_model_runs_it(api):
+    a_model_runs_tasks()
+    api.post("/api/v1/schedule/tasks", json={"name": "weekly_roundup", "task": "Say what changed this week.", "tz": "UTC"})
+    assert _jobs(api)["weekly_roundup"]["touches"]["sends"] == [], "on the chat chain, held to this machine"
+    assert api.put("/api/v1/schedule/tasks/weekly_roundup/model", json={"model": CLOUD}).status_code == 200
+    job = _jobs(api)["weekly_roundup"]
+    assert (job["model_use"], job["touches"]["sends"]) == ("cloud", [manifest_mod.CLOUD_SEND])
+    assert api.put("/api/v1/schedule/tasks/weekly_roundup/model", json={"model": "ollama-local/qwen3.8"}).status_code == 200
+    assert _jobs(api)["weekly_roundup"]["touches"]["sends"] == []
 
 
 def test_a_task_the_owner_wrote_is_served_in_the_same_shape(api):

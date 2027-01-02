@@ -428,7 +428,7 @@ describe("a task's page", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Morning brief");
     expect(screen.getByText("Tell me what needs a reply")).toBeTruthy();
     const touches = within(screen.getByRole("list", { name: "What it touches" })).getAllByRole("listitem").map((li) => li.textContent);
-    expect(touches).toEqual(["ReadsAs allowed per run", "WritesWaits for your OK", "SendsNothing without asking", "ModelOn this machine"]);
+    expect(touches).toEqual(["ReadsAs allowed per run", "WritesWaits for your OK", "SendsWeb reads need no tap; nothing else without asking", "ModelOn this machine"]);
     const when = screen.getByRole("region", { name: "Schedule" });
     expect(when.textContent).toContain("Every day at 07:00 AM · America/Los_Angeles");
     expect(when.textContent).toContain("Next run");
@@ -471,6 +471,14 @@ describe("a task's page", () => {
     expect(account.textContent).toContain("“every morning at 7, tell me what needs a reply”");
     expect(account.textContent).toContain(LINES);
     expect(account.querySelector("p.whitespace-pre-wrap")?.textContent, "the breaks are the owner's: drawn, not run together").toBe(LINES);
+  });
+
+  it("says what a cloud model is sent in the purple Sends cell, as the route serves it, and not the words for a task held to this machine", async () => {
+    serve({ jobs: [job("morning_brief", { model_use: "cloud", allow_cloud: true, model: "anthropic/claude-haiku", touches: { reads: "As allowed per run", writes: "Waits for your OK", sends: ["What it reads, to a cloud model"] } })] });
+    await open("/tasks/morning_brief");
+    const cells = within(screen.getByRole("list", { name: "What it touches" })).getAllByRole("listitem");
+    expect(cells.map((li) => li.textContent)).toEqual(["ReadsAs allowed per run", "WritesWaits for your OK", "SendsWhat it reads, to a cloud model", "ModelCloud models"]);
+    expect(cells[2]!.innerHTML).toContain("text-sent");
   });
 
   it("folds the same words away once the task is on, and draws them once under How it works", async () => {

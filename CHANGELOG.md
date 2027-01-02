@@ -44,6 +44,10 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - A connector tool whose name has a send word behind a change word (`create_message`, `add_comment`, `update_post`), or says `dm`, `sms`,
   `dispatch`, `deliver` or `text_user`, now counts as a send: it can only be Ask or Off. An Allow you set on one returns to Ask at the next
   start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still a write.
+- The card that turns a task on says which model runs it. A task made with a cloud model used to show a card that said it stayed on
+  this machine. The card now names the model and says where it runs, and for a cloud one that the instructions and what it reads are
+  sent there and it may bill you. A model picked after the card was filed makes it Deny-only. The New task sheet says it under Model,
+  and a task's page says what a cloud model is sent under Sends. A saved task takes its leave to spend from the model you pick, not from the request.
 - A route limited to this machine no longer admits a custom endpoint on a model router's port. The gate, the Models page, the model
   menu and the receipt read one rule for what is on this machine, so none of them calls that endpoint local.
 ### Changed

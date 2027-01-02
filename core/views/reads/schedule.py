@@ -32,7 +32,7 @@ from core.security import jobledger, rails
 from core.types import now_ms
 from core.util.parkfiles import TASK_LEG_PREFIX
 from core.jobs.scheduler import liveness as liveness_mod
-from core.jobs.manifest import GROUPS, SENDS, card_for
+from core.jobs.manifest import CLOUD_SEND, GROUPS, SENDS, card_for
 from core.inference import taskmodel as taskmodel_mod
 
 
@@ -212,16 +212,21 @@ def _facts(job, background: str) -> dict:
     (`background`, asked once for the payload), a task the owner's leave to use models that bill them (`allow_cloud`)."""
     if job.handler:
         card = card_for(job.name)
-        return {"title": title_of(job.name), "summary": card.summary, "group": card.group, "icon": card.icon,
-                "touches": {"reads": card.reads, "writes": card.writes, "sends": [SENDS[key] for key in card.sends]},
-                "asks_model": card.asks_model, "model_use": background if card.asks_model else "none",
-                "how": card.how, "produces": card.produces}
-    icon, reads, writes = _OWN[job.kind]
-    asks = not job.kind
-    return {"title": title_of(job.name), "summary": _gist(job), "group": "", "icon": icon,
-            "touches": {"reads": reads, "writes": writes, "sends": []},
-            "asks_model": asks, "model_use": ("cloud" if job.allow_cloud else "here") if asks else "none",
-            "how": "", "produces": ""}
+        facts = {"title": title_of(job.name), "summary": card.summary, "group": card.group, "icon": card.icon,
+                 "touches": {"reads": card.reads, "writes": card.writes, "sends": [SENDS[key] for key in card.sends]},
+                 "asks_model": card.asks_model, "model_use": background if card.asks_model else "none",
+                 "how": card.how, "produces": card.produces}
+    else:
+        icon, reads, writes = _OWN[job.kind]
+        asks = not job.kind
+        facts = {"title": title_of(job.name), "summary": _gist(job), "group": "", "icon": icon,
+                 "touches": {"reads": reads, "writes": writes, "sends": []},
+                 "asks_model": asks, "model_use": ("cloud" if job.allow_cloud else "here") if asks else "none",
+                 "how": "", "produces": ""}
+    # A MODEL NOT ON THIS MACHINE IS SENT WHAT THE JOB READS: said once for both kinds, so "Sends" never says nothing over a cloud model.
+    if facts["model_use"] == "cloud":
+        facts["touches"]["sends"].append(CLOUD_SEND)
+    return facts
 
 
 def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:

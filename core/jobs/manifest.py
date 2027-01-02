@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-__all__ = ["CARDS", "GROUPS", "SENDS", "JOB_NAMES", "JobCard", "card_for"]
+__all__ = ["CARDS", "GROUPS", "SENDS", "CLOUD_SEND", "JOB_NAMES", "JobCard", "card_for"]
 
 
 #: The groups the Tasks page folds the shipped jobs into, in order: key and label.
@@ -17,6 +17,8 @@ GROUPS = (("memory", "Memory"), ("suggest", "Suggestions"), ("security", "Securi
 
 #: What can leave the machine from a job, in a reader's words; a card's `sends` holds keys of this.
 SENDS = {"phone-alert": "Alert to your phone", "vuln-lookup": "Package versions, for a vulnerability lookup"}
+#: What a job sends whatever its card says, when the model it asks is not on this machine (`core.views.reads.schedule._facts` adds it, for a shipped job and a task alike).
+CLOUD_SEND = "What it reads, to a cloud model"
 
 
 @dataclass(frozen=True)

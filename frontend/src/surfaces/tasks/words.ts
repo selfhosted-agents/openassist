@@ -267,7 +267,7 @@ export const TASK = {
   /** The last line of a built-in job's account, and the only place its key is said. */
   source: (key: string): string => `Built in · core/jobs/manifest.py · ${key}`,
   /** The four cells under the head (`kernel/ui/Touches`): what it reads, writes and sends, and whether it asks a model and where. */
-  touches: "What it touches", reads: "Reads", writes: "Writes", sends: "Sends", nothing: "Nothing", sendsAsk: "Nothing without asking",
+  touches: "What it touches", reads: "Reads", writes: "Writes", sends: "Sends", nothing: "Nothing", sendsAsk: "Web reads need no tap; nothing else without asking",
   model: "Model", modelNone: "None", modelHere: "On this machine", modelCloud: "Cloud models",
   delivers: "Shows up in", space: "Space", modelHint: "Chosen here. A task can't switch its own model.",
   modelLocal: "Runs on your network, so what it reads stays home.", modelMore: "A cloud model lets this task use models that bill you, up to its budget.",
