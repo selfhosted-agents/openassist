@@ -6,6 +6,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -332,6 +333,49 @@ def test_an_importer_no_command_line_can_carry_runs_the_whole_suite(alpha):
 def test_a_test_file_that_cannot_be_read_is_passed_over(alpha):
     _tree(alpha, {"tests/zeta/test_broken.py": "def (:\n", "tests/zeta/test_binary.py": b"\xff\xfe import core.alpha.door"})
     assert repo_sets.pr_tests(["core/alpha/door.py"], alpha) == _suite("tests/alpha", *NAMES_THE_DOOR)
+
+
+def test_a_long_word_in_a_test_is_read_in_linear_time(alpha):
+    """Inline Base64 is one long word with no dot: a name pattern that starts at every letter scans to its end each time."""
+    _tree(alpha, {"tests/zeta/test_blob.py": f"BLOB = '{'A' * 200_000}'\nimport core.alpha.door\n"})
+    started = time.monotonic()
+    assert "tests/zeta/test_blob.py" in repo_sets.pr_tests(["core/alpha/door.py"], alpha)
+    assert time.monotonic() - started < 5
+
+
+def test_a_module_in_a_folder_a_test_puts_on_the_path_is_found_by_its_bare_name(tmp_path):
+    """`tools/bench` has no `__init__.py`: a test adds it to `sys.path` and imports `turn_bench`, not `tools.bench.turn_bench`."""
+    _tree(tmp_path, {"tools/bench/turn_bench.py": "", "tests/api/test_compact.py": "import sys\nsys.path.insert(0, 'tools/bench')\nfrom turn_bench import x\n"})
+    assert repo_sets.pr_tests(["tools/bench/turn_bench.py"], tmp_path) == _suite("tests/api/test_compact.py", "tests/tools")
+
+
+def test_this_repository_s_bench_module_is_found_by_the_test_that_imports_it_by_its_bare_name():
+    assert "tests/api/test_compact_route.py" in repo_sets.pr_tests(["tools/bench/turn_bench.py"], REPO)
+
+
+def test_a_name_the_init_binds_and_a_module_of_the_same_name_are_both_reached(tmp_path):
+    """`from core.gamma import chat` is the function when `__init__` defines one, and the module when it does not."""
+    _tree(tmp_path, {
+        "core/gamma/__init__.py": "def chat():\n    pass\n", "core/gamma/chat.py": "", "core/gamma/other.py": "", "tests/gamma/test_g.py": "",
+        "tests/zeta/test_function.py": "from core.gamma import chat\n",
+    })
+    assert repo_sets.pr_tests(["core/gamma/__init__.py"], tmp_path) == _suite("tests/gamma", "tests/zeta/test_function.py")
+    assert repo_sets.pr_tests(["core/gamma/chat.py"], tmp_path) == _suite("tests/gamma", "tests/zeta/test_function.py")
+    assert repo_sets.pr_tests(["core/gamma/other.py"], tmp_path) == _suite("tests/gamma")
+
+
+def test_a_test_with_a_byte_order_mark_or_a_declared_encoding_is_read(alpha):
+    _tree(alpha, {
+        "tests/zeta/test_bom.py": b"\xef\xbb\xbfimport core.alpha.door\n",
+        "tests/zeta/test_latin.py": b"# -*- coding: latin-1 -*-\nimport core.alpha.door\nx = '\xe9'\n",
+    })
+    assert repo_sets.pr_tests(["core/alpha/door.py"], alpha) == _suite("tests/alpha", *NAMES_THE_DOOR, "tests/zeta/test_bom.py", "tests/zeta/test_latin.py")
+
+
+def test_a_link_among_the_tests_runs_the_whole_suite_not_what_it_points_to(alpha, tmp_path_factory):
+    outside = _tree(tmp_path_factory.mktemp("outside"), {"elsewhere.py": "import core.alpha.door\n"})
+    (alpha / "tests/zeta/test_link.py").symlink_to(outside / "elsewhere.py")
+    assert repo_sets.pr_tests(["core/alpha/door.py"], alpha) == repo_sets.WHOLE_SUITE
 
 
 def test_this_repository_s_door_is_found_by_the_test_that_broke_in_240():
