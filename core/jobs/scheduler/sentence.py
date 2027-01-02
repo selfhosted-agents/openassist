@@ -355,6 +355,7 @@ def _rest(text: str, cut: list[tuple[int, int]]) -> str:
 
 def _one_off(text: str, now: datetime, tz: str) -> Reading | None:
     """The one-off from now that `text` says (`_SOON`), or None where it says none in its place."""
+    text = re.sub(r"^(?:can|could|would|will) you |,? please[.!?]*$|\?$", "", text, flags=re.I)
     head = re.split(r":(?!\d)", text)[0]
     m, head = next(((m, said) for said in (head, text) if (m := _FIRST.match(said) or _LAST.search(said))), (None, head))
     if m is None:

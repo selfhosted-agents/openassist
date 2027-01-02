@@ -161,6 +161,9 @@ def test_what_a_task_cannot_hold_is_refused_and_not_half_read(text, said):
     ("at 10am on next Friday call the bank", "2026-11-13", "10:00", "Call the bank"),
     ("on next Friday at 10am call the bank", "2026-11-13", "10:00", "Call the bank"),
     ("call the bank next Monday at 10", "2026-11-09", "10:00", "Call the bank"),
+    # Manners around it are not the instruction's.
+    ("could you please remind me in 2 hours to stretch?", "2026-11-06", "12:00", "Remind me to stretch"),
+    ("remind me to call mum at 8pm, please.", "2026-11-06", "20:00", "Remind me to call mum"),
     # What follows a colon is the instruction's.
     ("at 8pm: send the Friday report", "2026-11-06", "20:00", "Send the Friday report"),
     ("next Friday at 10: list what is due today", "2026-11-13", "10:00", "List what is due today"),
