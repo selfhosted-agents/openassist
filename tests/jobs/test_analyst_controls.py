@@ -11,21 +11,10 @@ import pytest
 
 from core.jobs import analyst_controls as controls_mod
 from core.jobs import analyst_rules, analyst_config
-from tests.doubles import fresh_db
 from tests.jobs import analyst_kit
 from tests.jobs.analyst_kit import JOBS, NOW, drive, policy, reader, row
 
 OWN = {"analyst_controls"}
-
-
-@pytest.fixture
-def conn(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_AUDIT_DIR", str(tmp_path / "audit"))
-    monkeypatch.setenv("OPENASSIST_VAULT_AUDIT_DIR", str(tmp_path / "vault"))
-    db = fresh_db(tmp_path / "t.db")
-    yield db
-    db.close()
 
 
 def _clock(*ticks: int):

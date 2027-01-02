@@ -7,7 +7,6 @@ import re
 
 import pytest
 
-from tests.doubles import fresh_db
 from core.inference.model import ChatResult
 from core.memory.app import candidates as candidates_mod
 from core.memory.domain import caps as caps_mod
@@ -20,14 +19,6 @@ OWN = "CODEWORD-CURATE9K is the name of my sister's cat"
 DERIVED = "CODEWORD-DERIVED7 is the name of the harbour my boat sails from"
 BOAT = "CODEWORD-B0ATNAME is the name of my boat"
 _D_LINE = re.compile(r"^(D\d+): (.*)$", re.M)
-
-
-@pytest.fixture
-def mem(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
-    conn = fresh_db(tmp_path / "m.db")
-    yield conn
-    conn.close()
 
 
 def _day(*lines: str) -> None:

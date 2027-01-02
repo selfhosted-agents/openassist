@@ -8,7 +8,7 @@ import pytest
 
 from core.memory.adapters import access
 from core.memory.wiring import door_for
-from tests.doubles import fresh_db, write_note
+from tests.doubles import write_note
 
 ACCESS = "/api/v1/memory/access"
 CARD = "The library card renews on the first of March; notice is due sixty days before"
@@ -18,23 +18,6 @@ CARD = "The library card renews on the first of March; notice is due sixty days 
 class Seen:
     memory: bool = False
     internet: bool = False
-
-
-@pytest.fixture
-def api(tmp_path, monkeypatch):
-    from fastapi.testclient import TestClient
-
-    from core.api import create_app
-
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", "test-token-abc")
-    monkeypatch.setenv("OPENASSIST_SCHEDULER", "1")
-    db = tmp_path / "openassist.db"
-    fresh_db(db).close()
-    client = TestClient(create_app(db))
-    client.headers.update({"Authorization": "Bearer test-token-abc"})
-    return client
 
 
 @pytest.fixture

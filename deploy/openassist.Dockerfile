@@ -79,6 +79,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY core/ ./core/
 COPY hostd/ ./hostd/
 COPY config/ ./config/
+COPY gateway/vocabulary/words.json ./gateway/vocabulary/words.json
 # First-party plugin source (`plugins/<name>/<package>`): the rooms broker reads it to build a `bundled` image (`core/rooms/adapters/sources.py`).
 COPY plugins/ ./plugins/
 

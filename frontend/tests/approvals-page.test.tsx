@@ -279,7 +279,7 @@ describe("the queue", () => {
     expect(hint()).toBe("JK move");
     fireEvent.click(option(1));
     expect(within(screen.getByTestId("queue-detail")).getByTestId("approval-verbs")).toBeTruthy();
-    expect(hint()).toBe("JK moveY allow onceN don't allow");
+    expect(hint()).toBe("JK moveY allowN don't allow");
   });
 
   it("says the tool once: as the title where the server gave no sentence, beside the connector where it did", async () => {
@@ -972,7 +972,7 @@ describe("the single-key switch", () => {
     open();
     await waitFor(() => expect(items().length).toBe(1));
     expect(screen.getByTestId("approval-verbs").textContent).toBe("Allow once YAllow for this task TDon't allow NMore");
-    expect(screen.getByTestId("queue-keys").textContent).toBe("JK moveY allow onceN don't allow");
+    expect(screen.getByTestId("queue-keys").textContent).toBe("JK moveY allowN don't allow");
     expect(screen.getByText("move")).toBeTruthy();
   });
 

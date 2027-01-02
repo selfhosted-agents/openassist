@@ -2,27 +2,11 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
-import sys
-from pathlib import Path
 
 import pytest
 
-REPO = Path(__file__).resolve().parents[2]
-SCRIPT = REPO / "tools" / "bench" / "memory_bench.py"
-
 pytestmark = pytest.mark.xdist_group("memory-bench-push")
-
-
-@pytest.fixture(scope="module")
-def mb():
-    spec = importlib.util.spec_from_file_location("memory_bench", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["memory_bench"] = module
-    spec.loader.exec_module(module)
-    yield module
-    sys.modules.pop("memory_bench", None)
 
 
 @pytest.fixture(scope="module")

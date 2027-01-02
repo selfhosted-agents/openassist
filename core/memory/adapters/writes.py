@@ -16,7 +16,7 @@ from core.types import now_ms
 from core.util.fingerprint import sha256_hex
 
 __all__ = ["ingest_memory_writes", "memory_writes", "memory_write_detail",
-           "write_counts", "abandoned_intents", "ABANDONED_AFTER_MS",
+           "abandoned_intents", "ABANDONED_AFTER_MS",
            "MalformedAuditLine", "OPS"]
 
 
@@ -218,30 +218,6 @@ def memory_writes(conn: sqlite3.Connection, *,
         f"{clause.replace(' WHERE ', ' WHERE w.').replace(' AND ', ' AND w.')} "
         f"ORDER BY w.intent_ms DESC, w.rowid DESC LIMIT ?", params).fetchall()
     return [_memwrite_dict(r) for r in rows]
-
-
-def write_counts(conn: sqlite3.Connection, *, days: int = 0) -> dict:
-    """The whole history in four numbers, and every writer, ranked.
-
-    `undone` is counted from `reverts_audit_id`, not the verb: a restore is an ordinary write. Other counts
-    group by `op`. `days` of 0 is the whole history.
-    """
-    where, params = "", []
-    if days:
-        where = " WHERE intent_ms >= ?"
-        params = [now_ms() - days * 86_400_000]
-    ops = {r["op"]: r["n"] for r in conn.execute(
-        f"SELECT op, COUNT(*) AS n FROM memory_writes{where} GROUP BY op", params)}
-    undone = conn.execute(
-        f"SELECT COUNT(*) AS n FROM memory_writes{where}"
-        f"{' AND' if where else ' WHERE'} reverts_audit_id IS NOT NULL",
-        params).fetchone()["n"]
-    # Ranked and CAPPED: the list is a legend for the feed beside it, not a census.
-    writers = [{"actor": r["actor"], "writes": r["n"]} for r in conn.execute(
-        f"SELECT actor, COUNT(*) AS n FROM memory_writes{where} "
-        f"GROUP BY actor ORDER BY n DESC, actor LIMIT 12", params)]
-    return {"ops": ops, "total": sum(ops.values()), "undone": undone,
-            "writers": writers, "days": days}
 
 
 def _memwrite_dict(row) -> dict:

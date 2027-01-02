@@ -1,5 +1,5 @@
-"""The repository's own supply-chain checks, as files: .github/dependabot.yml, dependency-review.yml, scorecard.yml and the
-zizmor job of security-scan.yml. The hygiene wall (test_workflow_hygiene.py, test_workflow_pins.py) already holds each of
+"""The repository's own supply-chain checks, as files: .github/dependabot.yml, dependency-review.yml, scorecard.yml and
+security-scan.yml's CodeQL triggers and zizmor job. The hygiene wall (test_workflow_hygiene.py, test_workflow_pins.py) already holds each of
 these workflows to the pin, permission, checkout and timeout rules; this file holds what is specific to them."""
 
 from __future__ import annotations
@@ -216,6 +216,27 @@ def test_scorecard_job_runs_only_the_four_actions_its_publishing_rules_allow_and
         "actions/checkout", "ossf/scorecard-action", "actions/upload-artifact", "github/codeql-action/upload-sarif"}
     scorecard = next(s for s in steps if s["uses"].startswith("ossf/scorecard-action@"))
     assert scorecard["with"]["results_format"] == "sarif" and scorecard["with"]["publish_results"] is True
+
+
+# --- security-scan.yml ------------------------------------------------------------------------------------------------
+
+
+def test_codeql_scans_master_on_each_push_and_weekly_as_well_as_each_pull_request():
+    """A PR's scan reads only around what it changed; master's own scan is the baseline its alerts are compared with."""
+    doc = _workflow("security-scan.yml")
+    assert {"pull_request", "push", "schedule"} <= set(_on(doc))
+    assert _on(doc)["push"] == {"branches": ["master"]}
+    assert len(_on(doc)["schedule"]) == 1
+    assert re.fullmatch(r"\S+ \S+ \S+ \S+ [0-6]", _on(doc)["schedule"][0]["cron"]), "weekly: one day of the week, not every day"
+    assert "if" not in doc["jobs"]["codeql"] or "event_name" not in doc["jobs"]["codeql"]["if"], "the job runs on every trigger"
+    assert doc["jobs"]["gitleaks"]["if"] == "github.event_name == 'pull_request'", "weekly.yml scans every commit; a push has no PR range"
+
+
+def test_a_new_pull_request_cancels_its_own_older_scan_but_master_s_scan_runs_to_the_end():
+    concurrency = _workflow("security-scan.yml")["concurrency"]
+    assert "github.ref" in concurrency["group"]
+    assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}", (
+        "a cancelled master scan leaves the baseline one push behind")
 
 
 def _holders(permission: str) -> set[tuple[str, str]]:

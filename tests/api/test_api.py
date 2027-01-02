@@ -617,7 +617,7 @@ def test_an_empty_api_token_cannot_be_signed_around(monkeypatch):
 
 
 def test_the_names_the_server_answers_to_come_from_the_bind_and_the_env(monkeypatch):
-    """`trusted_host_names` is the seam `_serve` feeds the gate from."""
+    """`trusted_host_names` is the seam `serve` feeds the gate from."""
     from core.api import trusted_host_names
 
     monkeypatch.delenv("OPENASSIST_TRUSTED_HOSTS", raising=False)

@@ -154,7 +154,7 @@ export const PLUGINS = {
 
 export const OPENED = {
   label: "About memory areas",
-  says: "Every chat can find a space's memory unless you seal it; areas that were private stay sealed.",
+  says: "Every chat can find a space's memory unless you seal it.",
   seal: "Seal an area",
   dismiss: "Got it",
 };

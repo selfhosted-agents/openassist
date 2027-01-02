@@ -42,10 +42,13 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   becomes a claim, tags are single words, a merged note's left-out text is listed, and a line over 2,000 characters is held
   unread. A folder with over 50 held lines is refused (`memory.caps.import_held` raises it). Only English is checked.
 - A connector tool whose name has a send word behind a change word (`create_message`, `add_comment`, `update_post`), or says `dm`, `sms`,
-  `dispatch`, `deliver` or `text_user`, now counts as a send: it can only be Ask or Off. An Allow you set on one returns to Ask at the next
-  start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still a write.
+  `dispatch`, `deliver` or `text_user`, or a plural (`create_messages`), now counts as a send: it can only be Ask or Off. An Allow you set
+  on one returns to Ask at the next start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still
+  a write, unless the name also sends it (`draft_and_send_email`).
 - A route limited to this machine no longer admits a custom endpoint on a model router's port. The gate, the Models page, the model
   menu and the receipt read one rule for what is on this machine, so none of them calls that endpoint local.
+- A connector tool with a long dashed name no longer freezes the page that shows it while its title is worked out. CodeQL now
+  also scans master on each push and weekly, so its alerts are read against master and not only against a pull request.
 ### Changed
 - A new install's rail has five doors. Tasks and Spaces join it once you have a task or a space, or open the page from Settings,
   the phone's More or the command palette; then they stay.
@@ -80,6 +83,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - A backup of a running stack (`make backup`) can no longer hold a damaged spend ledger. A call that opened and closed the ledger
   while the backup read it could leave a copy with half of that call in it, reported as good, or stop the backup with "unable to
   open database file". The copy is now checked and made again. If a backup was taken while the assistant was in use, take a new one.
+- "Please update your memory, ..." saves the correction at once, and so does a short "yes please" when the assistant itself offered
+  to save. A yes saves nothing when the chat had read a page or a file that could have written the offer. The overnight pass no
+  longer passes over a fact you asked to have remembered: it skips only one that was saved.
 - Editing a question or a fact keeps keyboard focus. The question's box opens with it; closing an edit gives it back to the button that
   opened it, and sending an edited question moves it to the message box.
 - `restore.sh` runs with the python3 a Mac ships (3.9); it refused every backup there and blamed the file. A check that cannot run now
@@ -140,6 +146,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   server down, the mark's panel says "Can't reach your OpenAssist; this opens when it is back", not an error screen that
   blames the browser. The mark no longer waits again on a card you just decided, and a task refused for a model off this machine
   says to pick one for it in Tasks.
+- Tidy says it left out facts read from outside, and where they are. It said it held them for you, and Suggestions had
+  nothing to check.
 - Tab rows no longer show a stray grey scrollbar at their end or under them.
 - An answer no longer reads as success when its tools did not run. A turn whose calls were all refused or failed says "None of the steps ran: 5 refused, 1 failed" above the answer, and a request to open a page that opened none says "No page was opened in this turn". A Refused row gives its reason in plain words, a tool refused three times for the same reason is not offered again in that turn, and every refused call is listed under Activity › Refused.
 - `deploy/reset.sh` and its docs say that your tasks stay, that one switched on stays on, and how to remove one. They said a reset drops them.
@@ -147,6 +155,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   alone let nothing more through.
 - An answer that says "I've updated my record" (or notes, or memory) when nothing was kept says so underneath. The last setup step's
   "Remember ..." example is a fact the next chat can use, not a preference that waits for the night.
+- Shorter words on Memory, Limits, Settings, setup, Approvals and Spaces.
+- Today's card says a task's answer in plain words, without Markdown's stars and hash signs. An answer keeps the stars of a
+  sum or a file pattern (`5*3 and 4*2`, `*.log`) instead of reading them as italics.
 - The Usage table no longer counts a connector call waiting for you as refused, nor one you were asked about and allowed as two. The
   nightly analyst's summary counts the same way.
 - A second install keeps its project name in `.env`, so a plain `docker compose` in its folder reaches it and not the first install, and the
