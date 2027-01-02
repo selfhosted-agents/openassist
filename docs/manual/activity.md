@@ -1,63 +1,70 @@
 ---
-last_reviewed: 2026-09-30
+last_reviewed: 2027-01-02
 ---
 
 # Activity
 
-The Activity screen, under Advanced: what this machine did and what it cost. Three numbers at the top, filter chips,
-and one row per thing that happened, newest first, arriving live (`● live` says whether the stream is open). A row
-opens its turn in Chat; a turn in a conversation opens the whole conversation.
+What it did for you, and what you allowed: one screen under Advanced, with a status line and seven tabs. Each tab is an
+address, so a refresh or a link lands on the same rows, and rows arrive live.
 
-## the three numbers
+## the status line
 
-- **the honest number**: how many runs the room started, not what a screen showed.
-- **shown, never checked**: tool results the model saw and nothing verified. A tool's output is the least
-  trustworthy string on the screen, and the tile says so.
-- **today's cost**: what today's calls cost on their endpoints. A day on a local model reads $0.00, a correct
-  measurement: the hardware is yours.
+Above the tabs: **Idle** or **Working: …** with a **Watch** link to the running chat, then four figures:
+**waiting on you**, **calls allowed today**, **refused** and **spent**. The calls figure counts the tool calls from your
+chats and tasks that the safety check let through, the ones listed under Tool calls; the product's own background reads
+are not in it.
 
-## the filters
+## tool calls
 
-`all`, `decisions`, `spends`, `errors`, and a task chip when you came from a job card (`/activity/task/<name>`),
-kept until you clear it. The connector picker narrows the page to the gateway's decisions on one connector's tools
-(`/activity/plugin/<name>`); a removed connector keeps its calls here. Every filter is a path you can refresh or send.
-The page shows the newest 100 rows; the footer names the total.
+One row per call, newest first, from the gateway's own record: the time, the call and its connector, the rule that
+decided it in a few words ("Allowed · searched memory", "You allowed it once"), the host it reached and a tag:
+**Allowed**, **Asked**, **Approved**, **Denied**, **Refused** or **Off**. A tap opens the call's sheet: the verdict, the rule
+whole, where it ran and the way on to the turn.
 
-## the rows
+- **All**, **Asked you** and **Refused, off or blocked** narrow the list; the connector picker narrows it to one.
+- **Show background reads** adds the product's own reads, a room starting or a state check; the line under the list
+  counts what is held back.
+- A change you made to a connector's switch stands among the calls it changed.
 
-time · kind · model or tool · verdict · cost.
+## chats and runs
 
-- **turn**: a chat turn or a terminal command, the prompt as typed.
-- **job**: a scheduled task. The origin column tells "you asked" from "this happened at 3am".
-- **tool**: a tool call with the gate's verdict: allowed, refused, or no gate decision.
-- **held / you**: an approval the gateway parked, waiting on a human.
+Every turn and task run, failed ones included. Two tiles, **Runs** and **Today's cost**, then the chips **runs** and
+**errors**, and one row each: when, what, result, cost. A row opens its turn in Chat; **Details** shows the system's own
+names. A task's **Runs** button lands on that task's rows.
 
-Verdicts: **answered** (it ran; a thin answer may carry the `constrained` flag, since a denied tool call does not
-fail a run), **held · waiting on you** (it waited instead of deciding), **refused** (the reason is the rule),
-**blocked** (a job that could not reach a local model; the reason is on the row).
+## full record
 
-Each run's row says "stayed on this machine" or "left this machine".
+Every call as a sentence ("You approved it, once"), the product's own reads included. The card on top is the daily
+check of the decision ledger's hash chain: **Record checked, nothing altered**, **Record not checked yet**, or **Record
+altered** with where it no longer matches. It is as old as its last run, and it says when. Filter by connector, verdict
+or who made the call; **Export CSV** downloads the calls, without their arguments.
 
-## inside a run
+## keys
 
-A row opens the turn in Chat, where the inspector holds the trace: prompt, model calls, thinking, tool calls, the
-answer (`GET /runs/{trace_id}/trace`). The header restates the route (the rules that fired, in order), the router's
-sentence for why, adapter and model, origin, start time and status, with a denied or held call spelled out.
+The access log of every read and write of a key or token, by name, never a value. To add, replace or forget one, open
+**Settings > Safety > Vault**. What each key may do: [Connectors](plugins.md).
 
-**compiled spec** (folded) holds your words as the model received them (nothing rewrites them) and, for a plan,
-its steps. **memory handed to this run** is the note text injected, if any.
+## permissions
 
-## the ledger rows
+Everything you allowed that still stands: a call allowed for a task, a private mark allowed in a chat (until Start
+clean) and each model address you allowed, with **Revoke** (an address asks first, since it drops the key too). An
+"Allow once" is spent, so it is in Tool calls instead.
 
-One row per model and tool call, from `/events`: events, value at market, paid, tokens in, cache read. `value` is
-what the call would cost at published API rates; `paid` is what it cost (a local model reads $0.00). Read
-[the numbers](the-numbers.md) before judging a low total.
+## usage
+
+**Today** against the daily cap (the cap field saves without a button), the last seven days, **prompt cache hits** and the
+median cost per task; then the last 14 days as bars, cost by model this week, and the cost of each task. Connectors
+show calls, failures and tokens sent back to the model, not money. Read [the numbers](the-numbers.md) before judging a low total.
+
+## nightly check
+
+A read-only agent reads last night's logs and ledger and files what looks wrong, critical first. **Run now** asks for a
+run; it acts on nothing, and a finding's button is a link to the page that fixes it.
 
 ## when it looks wrong
 
-- **A run says `ok` but the answer is thin**: check for the `constrained` flag.
-- **value is $0.00 on a real run**: the pricebook has no market price for that local model, or the run made no
-  model call.
-- **"No such run"**: the trace id is from another database or instance; each instance keeps its own ledger.
-- **A ledger total disagrees with the home screen**: expected; the event table totals every row ever and home the
-  current month. Filtered to one run they must agree exactly; if not, report it.
+- **A chat failed and Tool calls has nothing**: a run that made no tool call is in Chats and runs only.
+- **A cost reads "local" or "not priced"**: a model on this machine says local; an endpoint you declared free says not
+  priced and adds nothing to the totals.
+- **A call refused that you expected to ask**: the row's rule says why; **Settings > Privacy and asking** changes it.
+- **The Record card says it has not run**: the check runs once a day; it has not yet.
