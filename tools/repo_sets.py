@@ -126,6 +126,7 @@ WHOLE_SUITE = ("tests",)
 #: `core/<pkg>/` and `tests/<dir>/` is `tests/<pkg>` or `tests/<dir>` when that folder exists, else the whole suite; a path
 #: matching nothing runs the whole suite too. The frontend is vitest's and the gateway Go's, so neither adds a folder.
 AREA_TESTS: dict[str, tuple[str, ...] | None] = {
+    "gateway/vocabulary/": None,  # core/vocabulary.py reads it; before `gateway/`, as the first match wins
     "frontend/": (), "gateway/": (), ".github/": (), "contracts/": (),
     "hostd/": ("tests/hostd",), "security/": ("tests/security",), "plugins/": ("tests/plugins",),
     "examples/": ("tests/examples",), "tools/": ("tests/tools",), "config/": ("tests/config",),

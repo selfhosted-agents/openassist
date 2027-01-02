@@ -231,6 +231,7 @@ def test_lanes_prints_one_github_output_line_a_lane_then_the_pr_tiers_tests(move
     (["core/memory/store.py", "hostd/chosen.py", "tests/api/test_health_checks.py"],
      (*repo_sets.PR_TESTS, "tests/api", "tests/hostd", "tests/memory")),
     (["install.sh", "deploy/no-identity.py", "tools/premerge.py"], (*repo_sets.PR_TESTS, "tests/deploy", "tests/tools")),
+    (["gateway/vocabulary/words.json"], ("tests",)),       # the console reads it too
     (["core/runtime.py"], ("tests",)),                     # no area of its own: the whole suite
     (["core/ui/static/app.css"], ("tests",)),              # an area with no test folder: the whole suite
     (["tests/fixtures/mail/one.eml"], ("tests",)),         # shared fixtures

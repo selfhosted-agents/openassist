@@ -18,17 +18,9 @@ from core.agent.subagents import retry as retry_mod
 from core.agent.subagents import tasks as subagents
 from core.types import Caps, Context, Task, now_ms
 from tests.agent.test_loop import ScriptedClient, turn
-from tests.doubles import fresh_db, parent_run
+from tests.doubles import parent_run
 
 WRITE = "memory_write"
-
-
-@pytest.fixture
-def brain(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_BRAINS_DIR", str(tmp_path / "brains"))
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    conn = fresh_db(tmp_path / "m.db")
-    return conn
 
 
 @pytest.fixture

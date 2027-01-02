@@ -17,7 +17,7 @@ from core.jobs.scheduler import honest
 from core.security import jobledger
 
 __all__ = ["BUDGET_SLACK_S", "budget_s", "claim", "finish", "finish_running", "record_failed", "record_ok", "record_skip", "state_of", "recent", "running_rows",
-           "pending_count", "start_now"]
+           "start_now"]
 
 #: What an occurrence is given beyond its attempts' own wall clocks: the sentinel's asks (`daemon.MINT_RETRY_WAITS_S`) and the row's writes.
 BUDGET_SLACK_S = 600.0
@@ -358,13 +358,6 @@ def recent(conn: sqlite3.Connection, limit: int = 20, job: str | None = None) ->
 def last_outcome(conn: sqlite3.Connection, job: str) -> dict | None:
     rows = recent(conn, limit=1, job=job)
     return rows[0] if rows else None
-
-
-def pending_count(conn: sqlite3.Connection) -> int:
-    row = conn.execute(
-        "SELECT COUNT(*) FROM job_runs WHERE status IN ('queued', 'running')"
-    ).fetchone()
-    return int(row[0])
 
 
 def since(conn: sqlite3.Connection, since_ms: int) -> list[dict]:

@@ -39,8 +39,22 @@ _SCOPE = {
     "days": "c.kind IN ('day', 'note')",
 }
 
+
+
+def _again(cut: str, *, people: bool) -> str:
+    """The condition that a claim `c` is a fact a copy in the same listing (`cut`) already shows: a day's line with a filed copy and,
+    with `people`, a person's copy of a line in the head. A copy the listing leaves out (a sealed area's) hides nothing."""
+    copy = (f"EXISTS (SELECT 1 FROM claims f WHERE f.state = 'live' AND {cut.replace('c.', 'f.')} AND f.kind IN ('head', 'area', 'person') AND ")
+    again = f"(c.kind = 'day' AND {copy}f.parent = c.claim_id))"
+    if not people:
+        return again
+    return f"({again} OR (c.kind = 'person' AND c.parent != '' AND {copy}f.kind = 'head' AND f.parent = c.parent AND f.text_key = c.text_key)))"
+
+
 #: How deep "built on" is followed; a longer chain is a loop or a mistake.
 _DEPTH = 6
+#: The scope of a listing that leaves nothing out.
+_EVERYTHING = Scope((), inside=False)
 
 
 def _view(row: sqlite3.Row, derived: int = 0, pin: str = "") -> ClaimView:
@@ -79,9 +93,11 @@ class SqlClaims:
                 args.append(folder.person_path(view.arg))
             except ValueError:      # a name with no letter or digit in it names no file
                 return []
-        if scope is not None:
-            cut, cut_args = _in_areas(scope)
-            where.append(cut)
+        cut, cut_args = _in_areas(scope or _EVERYTHING)
+        where.append(cut)
+        args.extend(cut_args)
+        if view.name == "days" and not q:       # a search still finds the day's own line
+            where.append(f"NOT {_again(cut, people=False)}")
             args.extend(cut_args)
         join = ""
         if q:
@@ -144,14 +160,10 @@ class SqlClaims:
         return out
 
     def totals(self, scope: Scope | None = None) -> Totals:
-        """The live claims of the page's tiers, counted by label. The persona note is no tier."""
-        where, args = ["state = 'live'", "kind != 'persona'"], []
-        if scope is not None:
-            cut, cut_args = _in_areas(scope)
-            where.append(cut.replace("c.", ""))
-            args.extend(cut_args)
-        rows = self._conn.execute(
-            f"SELECT source FROM claims WHERE {' AND '.join(where)}", args)
+        """The live facts of the page's tiers, counted by label: one a tidy filed is counted once. The persona note is no tier."""
+        cut, args = _in_areas(scope or _EVERYTHING)
+        rows = self._conn.execute(f"SELECT c.source FROM claims c WHERE c.state = 'live' AND c.kind != 'persona' AND {cut} "
+                                  f"AND NOT {_again(cut, people=True)}", args * 3)
         counts = {label: 0 for label in (*lineage.LABELS, lineage.UNLABELED)}
         total = 0
         for (source,) in rows:

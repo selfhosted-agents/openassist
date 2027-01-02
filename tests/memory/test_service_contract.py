@@ -165,9 +165,9 @@ def test_memory_block_and_memory_writes_read_back_what_was_written(service):
         assert detail is None or isinstance(detail, dict)
 
 
-def test_fact_in_and_forget_in(service):
-    assert service.fact_in("remember: the gate code is 4471") == "The gate code is 4471."
-    assert service.fact_in("what time is it") is None
+def test_facts_in_and_forget_in(service):
+    assert service.facts_in("remember: the gate code is 4471") == ["The gate code is 4471."]
+    assert service.facts_in("what time is it") == []
     assert service.forget_in("forget: the gate code") == "the gate code"
     assert service.forget_in("hello") is None
 

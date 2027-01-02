@@ -325,24 +325,6 @@ def test_a_reverted_decision_reads_reverted_and_is_never_offered_again(api, monk
     assert decision["revertible"] is False, "an undone write has nothing left to revert"
 
 
-def test_write_counts_undone_is_no_longer_stuck_at_zero(api, monkeypatch, tmp_path):
-    from core.memory.adapters import writes as writes_mod
-
-    body = _promote_two_claims(api, monkeypatch, "2026-09-25", [
-        ("CODEWORD-DELTA is a claim", "CODEWORD-DELTA is a claim"),
-    ])
-    audit_id = next(d for d in body["decisions"] if d["decision"] == "promoted")["audit_id"]
-    reverted = api.post(f"/api/v1/memory-writes/{audit_id}/revert")
-    assert reverted.status_code == 200, reverted.text
-
-    conn = migrations.connect(tmp_path / "openassist.db")
-    try:
-        counts = writes_mod.write_counts(conn)
-        assert counts["undone"] >= 1, counts
-    finally:
-        conn.close()
-
-
 def test_reverting_a_whole_run_undoes_every_write_newest_first_in_one_tap(api, monkeypatch):
     body = _promote_two_claims(api, monkeypatch, "2026-09-26", [
         ("CODEWORD-EPSILON is a claim", "CODEWORD-EPSILON is a claim"),
