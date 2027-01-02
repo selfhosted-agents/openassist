@@ -368,20 +368,19 @@ def _remember_or_forget(conn: sqlite3.Connection, text: str, *, trace_id: str, s
     """
 
     memory = memory_service(conn)
-    fact = memory.fact_in(text)
+    facts = memory.facts_in(text)
     # A MACHINE'S CHAT KEEPS AND FORGETS NOTHING (`core.sessions.automation`): the turn is told, so its answer does not say it kept anything.
-    if (fact or memory.forget_in(text)) and automation_mod.by_automation(conn, session_id=session_id, trace_id=trace_id):
+    if (facts or memory.forget_in(text)) and automation_mod.by_automation(conn, session_id=session_id, trace_id=trace_id):
         return "(This conversation was started by automation, so nothing was kept or forgotten in memory. Say so.)"
-    if fact:
+    if facts:
         try:
-            done = memory.append_claim(memory.today(), fact,
-                                    memory.area_tagged(f"you, chat {session_id[:8]}" if session_id else "you, chat", session=session_id),
-                                    actor=ASKED_BY_THE_OWNER, trace_id=trace_id,
-                                    lineage=memory_types.LINEAGE_OWN)
+            source = memory.area_tagged(f"you, chat {session_id[:8]}" if session_id else "you, chat", session=session_id)
+            done = [memory.append_claim(memory.today(), fact, source, actor=ASKED_BY_THE_OWNER, trace_id=trace_id,
+                                        lineage=memory_types.LINEAGE_OWN) for fact in facts]
         except Exception as exc:                                          # noqa: BLE001
-            return f"(The system could not keep that: {type(exc).__name__}: {exc}. Say so.)"
-        kept = "already kept" if not done.audit_id else "kept"
-        return (f"(Before this turn the system {kept} it in memory: {fact} {SAY_ONCE})")
+            return f"(The system could not keep {"all of that" if facts[1:] else "that"}: {type(exc).__name__}: {exc}. Say so.)"
+        kept = "kept" if any(d.audit_id for d in done) else "already kept"
+        return (f"(Before this turn the system {kept} it in memory: {' '.join(facts)} {SAY_ONCE})")
     what = memory.forget_in(text)
     if not what:
         return ""
