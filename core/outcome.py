@@ -1,7 +1,7 @@
-"""What became of a tool call, said once: the `outcome` on every `tool_call` row of `events` (migration 169) and the one derivation and the one set of questions every reader asks it.
+"""What became of a tool call, said once: the `outcome` on every `tool_call` row of `events` (migration 170) and the one derivation and the one set of questions every reader asks it.
 
-`of` is the only place `allowed` and `status` are read together to say what a call came to; `Event` calls it when a call is recorded and the audit fold when it moves a row.
-`CASE_SQL` is the same rule for a row that has none (migration 169 holds a frozen copy, a test holds the two equal; the door's boot fills a row an older build left bare).
+`of` is the only place `allowed`, `status` and the failure `reason` are read together to say what a call came to; `Event` calls it when a call is recorded and the audit fold when it moves a row.
+`CASE_SQL` is the same rule for a row that has none (migration 170 holds a frozen copy, a test holds the two equal; the door's boot fills a row an older build left bare).
 A reader names the outcomes it means (`REFUSALS`, `WAITS`, `PERFORMED`) and filters with `sql`; none re-derives them from `allowed` or `status`
 (`tests/repo/test_one_outcome.py`). A reader that keeps a call out of a taint or egress decision asks `performed`, which also keeps a row with no outcome.
 The browser holds the same nine words in `frontend/src/kernel/lib/calls.ts`.
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-__all__ = ["Outcome", "REFUSALS", "WAITS", "PERFORMED", "FAILURES", "CASE_SQL", "of", "sql", "not_sql", "performed"]
+__all__ = ["Outcome", "REFUSALS", "WAITS", "PERFORMED", "FAILURES", "NOT_RUN_REASON", "REASON_SQL", "CASE_SQL", "of", "sql", "not_sql", "performed"]
 
 
 class Outcome(StrEnum):
@@ -23,7 +23,7 @@ class Outcome(StrEnum):
     RAN = "ran"
     #: It ran and went wrong: a tool error, a non-zero exit, a service that said no.
     FAILED = "failed"
-    #: It could not start: nobody decided it and its tool's room was down, so it never reached its tool.
+    #: It ended in an error and the tool itself said nothing was done (failure reason `not_run`). An error with no such word is `failed`: nothing else proves it did not run.
     NOT_RUN = "not_run"
     #: It did not run: the safety check, the console's own gate or the owner said no.
     REFUSED = "refused"
@@ -48,26 +48,34 @@ PERFORMED = (Outcome.RAN, Outcome.FAILED)
 #: Calls that ended in an error, reached or not: what a connector's failure count says.
 FAILURES = (Outcome.FAILED, Outcome.NOT_RUN)
 
+#: The failure reason (`core.runs.record.TOOL_FAILURES`, filed on `tool_outputs.reason`) that says the call did nothing: the only proof an errored call did not run.
+NOT_RUN_REASON = "not_run"
+
+#: The failure reason a row's `tool_outputs` holds, as SQL over `events` (its key is `(trace_id, event_id)`, unique): what `of` is given for a row read back from the database.
+REASON_SQL = "(SELECT o.reason FROM tool_outputs o WHERE o.trace_id = events.trace_id AND o.event_id = events.id)"
+
 #: The statuses the loop writes that name an outcome whatever `allowed` says (a held or parked call writes `allowed = 0` too).
 _BY_STATUS = {"loaded": Outcome.LOADED, "parked": Outcome.PARKED, "needs_approval": Outcome.HELD, "challenged": Outcome.SENT_BACK, "denied": Outcome.REFUSED,
               "skipped": Outcome.SKIPPED}
 
 
-def of(allowed: int | None, status: str | None) -> Outcome:
-    """The outcome of a call recorded with this `allowed` (1 let, 0 said no, NULL nobody decided) and `status`."""
+def of(allowed: int | None, status: str | None, reason: str | None = None) -> Outcome:
+    """The outcome of a call recorded with this `allowed` (1 let, 0 said no, NULL nobody decided), `status` and failure `reason` (`tool_outputs.reason`).
+    An error is `failed` unless `reason` proves it never ran: a call nobody decided may still have executed (a broker that failed after taking the request)."""
     if named := _BY_STATUS.get(status or ""):
         return named
     if allowed == 0:
         return Outcome.REFUSED
     if status == "error":
-        return Outcome.NOT_RUN if allowed is None else Outcome.FAILED
+        return Outcome.NOT_RUN if reason == NOT_RUN_REASON else Outcome.FAILED
     return Outcome.RAN
 
 
 def _case() -> str:
-    """`of` as SQL over an `events` row's `allowed` and `status`, built from the same table, for a row that has no outcome."""
+    """`of` as SQL over an `events` row's `allowed` and `status` and the `reason` filed on its `tool_outputs` row, built from the same table, for a row that has no outcome.
+    Only for `UPDATE events`: it names the row being updated as `events`."""
     named = "".join(f"\n  WHEN status = '{status}' THEN '{outcome.value}'" for status, outcome in _BY_STATUS.items())
-    return (f"CASE{named}\n  WHEN allowed = 0 THEN '{Outcome.REFUSED.value}'\n  WHEN status = 'error' AND allowed IS NULL THEN '{Outcome.NOT_RUN.value}'"
+    return (f"CASE{named}\n  WHEN allowed = 0 THEN '{Outcome.REFUSED.value}'\n  WHEN status = 'error' AND {REASON_SQL} = '{NOT_RUN_REASON}' THEN '{Outcome.NOT_RUN.value}'"
             f"\n  WHEN status = 'error' THEN '{Outcome.FAILED.value}'\n  ELSE '{Outcome.RAN.value}' END")
 
 

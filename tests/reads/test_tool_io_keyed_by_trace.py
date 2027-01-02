@@ -183,7 +183,7 @@ def test_the_094_backfill_is_correct_on_pre_094_data_and_every_reader_agrees(tmp
     conn = migrations.connect(tmp_path / "pre094.db")
     migrations.migrate(conn)
     assert migrations.applied_version(conn) == 93
-    conn.execute("ALTER TABLE events ADD COLUMN outcome TEXT")   # the sink writes today's columns: this database is behind 169 only in what the test is about
+    conn.execute("ALTER TABLE events ADD COLUMN outcome TEXT")   # the sink writes today's columns: this database is behind 170 only in what the test is about
 
     def _event_id(trace: str, ts: int) -> int:
         return conn.execute("SELECT id FROM events WHERE trace_id = ? AND ts = ?",

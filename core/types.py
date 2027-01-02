@@ -249,7 +249,7 @@ class Event:
     allowed: int | None = 1
     latency_ms: int = 0
     status: str = "ok"
-    #: WHAT A TOOL CALL CAME TO (`core.outcome`, migration 169), on a `tool_call` only: filled from `allowed` and `status` when the call is built, unless a writer names it.
+    #: WHAT A TOOL CALL CAME TO (`core.outcome`, migration 170), on a `tool_call` only: filled from `allowed`, `status` and `reason` when the call is built, unless a writer names it.
     #: The sink writes it and refuses a `tool_call` without one.
     outcome: str | None = None
     # NOT A COLUMN — and the reason it is here rather than there.
@@ -361,7 +361,7 @@ class Event:
 
     def __post_init__(self) -> None:
         if self.kind == "tool_call" and self.outcome is None:
-            self.outcome = outcome_of(self.allowed, self.status).value
+            self.outcome = outcome_of(self.allowed, self.status, self.reason).value
 
     @property
     def total_input(self) -> int:

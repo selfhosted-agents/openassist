@@ -413,7 +413,7 @@ def create_app(db: Path | str | None = None, *,
             print(f"approvals: {len(closed)} card(s) nothing can act on withdrawn", flush=True)
 
     def _fill_tool_outcomes(db) -> None:
-        """A tool call an older build wrote after migration 169 has no outcome, and a reader that asks for one would not see it. Filled at boot from what `allowed` and `status` say (`events_db.fill_missing_outcomes`)."""
+        """A tool call an older build wrote after migration 170 has no outcome, and a reader that asks for one would not see it. Filled at boot from what `allowed` and `status` say (`events_db.fill_missing_outcomes`)."""
         try:
             with closing(migrate_mod.connect(db)) as conn:
                 filled = events_db.fill_missing_outcomes(conn)

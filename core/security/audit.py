@@ -301,10 +301,12 @@ def verify_chain(conn: sqlite3.Connection) -> list[str]:
 
 
 def _restate_outcomes(conn: sqlite3.Connection, span_id: str, trace: str | None) -> None:
-    """A decision moved `allowed` and `status` on the span's rows; their `outcome` follows (`core.outcome.of`), so no reader sees the two disagree."""
+    """A decision moved `allowed` and `status` on the span's rows; their `outcome` follows (`core.outcome.of`), so no reader sees the two disagree. The failure reason the loop filed
+    on the row's `tool_outputs` is read with them: it is what says a call never ran, and a fold that left it out would turn that call into a failed one."""
     where = "WHERE span_id = ? AND kind = 'tool_call'" + (" AND trace_id = ?" if trace else "")
-    for row_id, allowed, status, outcome in conn.execute(f"SELECT id, allowed, status, outcome FROM events {where}", (span_id, *((trace,) if trace else ()))).fetchall():
-        if (now := outcome_mod.of(allowed, status)) != outcome:
+    rows = conn.execute(f"SELECT id, allowed, status, outcome, {outcome_mod.REASON_SQL} AS reason FROM events {where}", (span_id, *((trace,) if trace else ()))).fetchall()
+    for row_id, allowed, status, outcome, reason in rows:
+        if (now := outcome_mod.of(allowed, status, reason)) != outcome:
             conn.execute("UPDATE events SET outcome = ? WHERE id = ?", (now.value, row_id))
 
 

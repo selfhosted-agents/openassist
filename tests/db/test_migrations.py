@@ -10,7 +10,7 @@ from core.db import migrate as migrations
 
 #: The canonical set from CLAUDE.md, plus every column a numbered migration has added since.
 EVENT_COLUMNS = {
-    # 169. What a tool call came to (`core/outcome.py`); NULL on a row that is no tool call.
+    # 170. What a tool call came to (`core/outcome.py`); NULL on a row that is no tool call.
     "outcome",
     # 149. What the call weighs against the run's budget (output + fresh input + a tenth of the cached read), the sum a resumed run continues from.
     "units",
