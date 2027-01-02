@@ -10,7 +10,7 @@
  * says it. Both are quiet and neutral, facts about the turn and not warnings.
  */
 import type { SpanFrame, TraceStep } from "../../contract/wire";
-import { callsOf, outcomeOf, WAITS, type Call } from "../../kernel/lib/calls";
+import { callsOf, isWait, outcomeOf, type Call } from "../../kernel/lib/calls";
 import type { Message, Turn } from "../../kernel/lib/turntypes";
 
 import { opensAPage } from "./NoToolRan";
@@ -24,7 +24,7 @@ const ran = (call: Call): boolean => outcomeOf(call).word === "Allowed" || outco
 export function noneRan(rows: readonly (SpanFrame | TraceStep)[] | undefined): { refused: number; failed: number } | null {
   let refused = 0, failed = 0;
   for (const call of callsOf(rows)) {
-    if (WAITS.includes(call.status ?? "")) continue;
+    if (isWait(call)) continue;
     if (ran(call)) return null;                                          // one call ran: not a turn where nothing did
     const said = outcomeOf(call);
     if (said.word === "Refused") refused += 1;

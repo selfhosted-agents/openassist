@@ -54,7 +54,7 @@ describe("reattach", () => {
       onFrame("span", { kind: "model_call", span_id: "a", ts: 1, latency_ms: 10,
                         model: "stub-large", provider: "custom" });
       onFrame("span", { kind: "tool_call", span_id: "b", parent_id: "a", ts: 2, tool: "memory_search",
-                        says: "1 file(s) match", allowed: 1, status: "ok", latency_ms: 5 });
+                        says: "1 file(s) match", outcome: "ran", allowed: 1, status: "ok", latency_ms: 5 });
       onFrame("done", { status: "ok", output: "It is called the Falcon." });
     });
 
@@ -121,7 +121,7 @@ describe("reattach", () => {
     const turn = turnFixture();
     mocks.follow.mockImplementation(async (_path: string, onFrame: FrameHandler) => {
       onFrame("span", { kind: "tool_call", span_id: "call-1", tool: "web_search",
-                        status: "needs_approval", allowed: 0, says: "", ts: 1, latency_ms: 0 });
+                        outcome: "held", status: "needs_approval", allowed: 0, says: "", ts: 1, latency_ms: 0 });
       onFrame("done", { status: "needs_approval" });
       onFrame("resumed", { trace_id: "t-whole", approval_id: 7, decision: "approved",
                            decided_at: 1_760_000_001_200, decided_via: "single",

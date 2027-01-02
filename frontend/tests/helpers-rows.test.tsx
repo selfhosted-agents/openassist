@@ -22,7 +22,7 @@ const NODE = (over: Partial<SubagentNode>): SubagentNode => ({
   provider: null, local: null, why: null, started: 1_000, ended: 3_300, tokens_in: 10, tokens_out: 5, cost: 0, depth: 1, pending_card: null,
   escalated_from: null, ...over });
 const call = (seq: number, tool: string, over: Record<string, unknown> = {}): TraceStep => ({
-  seq, kind: "tool_call", ts: seq, span_id: `c${seq}`, parent_id: null, tool, input: null, says: "61 items", allowed: 1, status: "ok", latency_ms: 5, step: seq,
+  seq, kind: "tool_call", ts: seq, span_id: `c${seq}`, parent_id: null, tool, input: null, says: "61 items", outcome: "ran", allowed: 1, status: "ok", latency_ms: 5, step: seq,
   input_summary: "items since Jan 22", ...over }) as TraceStep;
 const TRACE = (steps: TraceStep[]) => ({ contract: "trace/2", trace_id: "t-kid", status: "ok", started_ts: 1, ended_ts: 2, model: null,
   steps: [{ seq: 0, kind: "prompt", ts: 0, text: "Show what keep-daily=7 would delete.\nDelete nothing." } as TraceStep,
@@ -170,7 +170,7 @@ describe("a helper's row", () => {
     expect(screen.getByTestId("helper").textContent).toContain("1 step");
     expect(screen.getByTestId("helper-toggle").textContent!.endsWith(" · bash")).toBe(true);
     // ITS OWN SPAN TAKES ITS PLACE when it ends: one row, with what came back.
-    act(() => push("span", { kind: "tool_call", span_id: "c1", tool: "bash", status: "ok", allowed: 1, says: "up 7 days", input_summary: "sleep 40; uptime" }));
+    act(() => push("span", { outcome: "ran", kind: "tool_call", span_id: "c1", tool: "bash", status: "ok", allowed: 1, says: "up 7 days", input_summary: "sleep 40; uptime" }));
     await waitFor(() => expect(screen.queryByTestId("helper-going")).toBeNull());
     const did = within(screen.getByRole("list", { name: "transcript" })).getAllByRole("listitem");
     expect(did.map((li) => li.getAttribute("data-kind"))).toEqual(["tool_call"]);

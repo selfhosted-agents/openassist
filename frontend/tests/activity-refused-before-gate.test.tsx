@@ -15,17 +15,17 @@ vi.mock("../src/kernel/lib/api", async (real) => ({ ...(await real<object>()), a
 
 const NOON = new Date(2026, 10, 5, 13, 0).getTime();
 const TOLD = "Denied by policy [confinement]: create_standing_task cannot run with the name '!!!': a task name needs at least one letter or digit, like \"daily_summary\". Give it a name and call again — no approval was asked.";
-const event = (over: Record<string, unknown> = {}) => ({ id: 1, kind: "tool_call", ts: NOON - 60_000, trace_id: "t1", span_id: "e1", tool: "create_standing_task", ns: "work", allowed: 0, status: "denied", says: TOLD, ...over });
+const event = (over: Record<string, unknown> = {}) => ({ outcome: "refused", id: 1, kind: "tool_call", ts: NOON - 60_000, trace_id: "t1", span_id: "e1", tool: "create_standing_task", ns: "work", allowed: 0, status: "denied", says: TOLD, ...over });
 const gateway = (over: Record<string, unknown> = {}) => ({ ts_ms: NOON - 120_000, tool: "mcp__filesystem__read_file", decision: "deny", rule: "no-secret-paths", span_id: "g1", trace_id: "t1", known: true, ...over });
 
 let lines: Record<string, unknown[]>;
 let events: ReturnType<typeof event>[];
 
-/** `GET /events?refused=1` as the door answers it (`core/runs/toolrefused.sql`): newest first, only the calls refused (`allowed` 0, no wait), `plugin` and `since_ms` filter before `limit` cuts, `total` is every match. */
+/** `GET /events?refused=1` as the door answers it (`core.outcome.REFUSALS`): newest first, only the calls whose outcome is a refusal, `plugin` and `since_ms` filter before `limit` cuts, `total` is every match. */
 function door(path: string) {
   const query = new URLSearchParams(path.split("?")[1]);
   const plugin = query.get("plugin"), since = Number(query.get("since_ms") || 0), limit = Number(query.get("limit") || 100);
-  const match = events.filter((e) => query.get("refused") === "1" && e.allowed === 0 && !["needs_approval", "parked"].includes(e.status) && (!plugin || e.tool.startsWith(`mcp__${plugin}__`)) && e.ts >= since).sort((a, b) => b.ts - a.ts);
+  const match = events.filter((e) => query.get("refused") === "1" && ["refused", "sent_back"].includes(e.outcome) && (!plugin || e.tool.startsWith(`mcp__${plugin}__`)) && e.ts >= since).sort((a, b) => b.ts - a.ts);
   return { events: match.slice(0, limit), total: match.length };
 }
 

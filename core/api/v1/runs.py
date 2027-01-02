@@ -19,6 +19,7 @@ from core.api.v1._base import _conn, _decider, _sse, _writable, guarded, router
 from core.agent.loop import presenter as presenter_mod
 from core.agent.loop import frames as frames_mod
 from core import version as version_mod
+from core.runs import ack as ack_mod
 from core.runs import cancel as cancel_mod
 from core.runs import kept as kept_mod
 from core.agent.loop import runbus as runbus_mod
@@ -260,6 +261,21 @@ def cancel_run(request: Request, trace_id: str,
     # this run had parked for the morning go with it.
     parks_mod.close_run(trace_id, "the run was stopped")
     return {**stopped, **_the_agent_is_away(request, trace_id)}
+
+
+@guarded.post("/operations/{operation_id}/ack")
+def acknowledge_operation(operation_id: int, request: Request) -> dict[str, list[int]]:
+    """Dismiss on a failed operation's card (`core.views.surfaces.activity.operations`): it and the other failures of its conversation, which the feed draws as one card.
+    `acknowledged` is the ids this call marked, none when it was dismissed already. Behind the owner's bearer; it marks news seen and grants nothing."""
+    with contextlib.closing(_writable(request)) as conn:
+        row = ack_mod.failed(conn, operation_id)
+        if row is None:
+            raise HTTPException(404, {"error": "no_such_operation", "detail": "No failed operation by that id."})
+        if row["acked_ms"] is not None:
+            # A repeat changes nothing: a failure that came after the first dismissal was not on the card it dismissed.
+            return {"acknowledged": []}
+        siblings = activity_mod.unacked_siblings(conn, row["trace_id"], operation_id)
+        return {"acknowledged": ack_mod.stamp(conn, [operation_id, *siblings])}
 
 
 #: How long a Stop waits on the agent's health before it answers: the stop is already recorded, and this only chooses the words of the answer.

@@ -7,6 +7,8 @@ import json
 
 import pytest
 
+from core import outcome as outcome_mod
+
 from core.jobs import analyst as analyst_mod
 from core.security import rails as rails_mod
 from tests.doubles import fresh_db
@@ -176,9 +178,10 @@ def test_a_broken_page_timeout_knob_fails_the_run_and_names_its_key(conn, monkey
 
 
 def test_the_summary_counts_a_call_that_waited_once_and_never_as_refused(conn):
-    """A wait writes `allowed = 0` and its answer is a second row (`core.types.WAITS`). The rows read are still every row."""
+    """A wait writes `allowed = 0` and its answer is a second row (`core.outcome.WAITS`). The rows read are still every row."""
     for status, allowed in (("needs_approval", 0), ("ok", 1), ("parked", 0), ("denied", 0)):
-        conn.execute("INSERT INTO events (trace_id, ts, kind, tool, allowed, status) VALUES ('t', ?, 'tool_call', 'bash', ?, ?)", (NOW - HOUR, allowed, status))
+        conn.execute("INSERT INTO events (trace_id, ts, kind, tool, allowed, status, outcome) VALUES ('t', ?, 'tool_call', 'bash', ?, ?, ?)",
+                     (NOW - HOUR, allowed, status, outcome_mod.of(allowed, status)))
     conn.execute("INSERT INTO events (trace_id, ts, kind, model) VALUES ('t', ?, 'model_call', 'm')", (NOW - HOUR,))
     conn.commit()
     _, found, _ = drive(conn)

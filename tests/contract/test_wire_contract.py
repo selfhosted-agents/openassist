@@ -108,7 +108,7 @@ def client(db):
 
 #: A parent-directory reference to a sibling of core outside an import specifier (`join(root, "..",
 #: "core", …)` or `"../core/…"`); one capture group so `findall` returns a flat list.
-_FS_ESCAPE_NAMES = ("core", "gateway", "hostd", "config", "deploy")
+_FS_ESCAPE_NAMES = ("core", "gateway", "hostd", "config", "deploy", "contracts")
 FS_ESCAPE = re.compile(
     r'\.\.(?:/|["\'],\s*["\'])(' + "|".join(_FS_ESCAPE_NAMES) + r')\b'
 )
@@ -119,7 +119,7 @@ FS_ESCAPE = re.compile(
 #: buildinfo write beside it, the one frontend test that reads `core/ui/`'s static asset
 #: off disk, and the copy wall that holds the server's card words to the read-check promise, and the twin wall that holds the console's lookalike
 #: spelling to the gateway's shared fixture, and the wall that holds the Act sentences the wizard and composer draw to the fixture the sentinel test runs, and the
-#: wall that holds the Private chip's reworded phrase to the sentinel's own. A row that stops
+#: fixture that holds the Private chip's words to the codes the sentinel sends. A row that stops
 #: matching was fixed, and should shrink rather than approve a ghost.
 FS_ESCAPE_ALLOWLIST: dict[Path, list[str]] = {
     FRONTEND / "vite.config.ts": ["core"],
@@ -129,7 +129,7 @@ FS_ESCAPE_ALLOWLIST: dict[Path, list[str]] = {
     FRONTEND / "tests" / "approval-card.test.tsx": ["gateway"],
     FRONTEND / "tests" / "act-promise.test.ts": ["gateway"],
     FRONTEND / "tests" / "receipt-honesty.test.tsx": ["config"],
-    FRONTEND / "tests" / "private-chip.test.tsx": ["gateway"],
+    FRONTEND / "tests" / "private-chip.test.tsx": ["contracts"],
 }
 FS_ESCAPE_NEEDLE = {
     FRONTEND / "vite.config.ts": "outDir:",
@@ -139,7 +139,7 @@ FS_ESCAPE_NEEDLE = {
     FRONTEND / "tests" / "approval-card.test.tsx": "card-characters.json",
     FRONTEND / "tests" / "act-promise.test.ts": "act-promise.json",
     FRONTEND / "tests" / "receipt-honesty.test.tsx": "checked/browser.json",
-    FRONTEND / "tests" / "private-chip.test.tsx": "taint_session.go",
+    FRONTEND / "tests" / "private-chip.test.tsx": "private-sources.vectors.json",
 }
 
 #: The types the wire may declare, read off `contract/wire.ts` so the list cannot drift.
@@ -875,7 +875,7 @@ def test_every_key_the_overview_read_emits_is_declared_and_every_required_field_
         for row in rows:
             check(name, row)
     check("OverviewFacts", read["facts"])
-    check("OverviewToday", read["facts"]["today"])
+    check("OverviewToday", read["facts"]["today"], least=2)
     check("OverviewSpend", read["spend"])
     check("OverviewKey", walled["m1"]["key"])
     check("OverviewNextJob", read["next_job"], least=2)

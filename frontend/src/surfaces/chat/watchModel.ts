@@ -11,6 +11,7 @@
 import type { SubagentNode, TraceStep } from "../../contract/wire";
 import { formatDuration, usd } from "../../kernel/lib/format";
 import { clockOrDate } from "../../kernel/ui/clock";
+import { wordsOf } from "../../kernel/lib/calls";
 import { MORNING, taskTitle } from "../../kernel/lib/morning";
 import { clock24 } from "../../kernel/ui/clock";
 import { plainText } from "../../kernel/ui/Markdown";
@@ -122,7 +123,7 @@ export function taskLog(steps: TraceStep[], rows: TraceRow[], node: SubagentNode
     } else if (step.kind === "tool_call") {
       const row = verdictOf.get(step.seq);
       out.push({ key: `s${step.seq}`, at: step.ts, text: [step.tool || "a tool", step.input_summary].filter(Boolean).join(" · "),
-                 verdict: row?.verdict ?? (step.allowed === 0 ? "refused" : "allowed"), stop: row?.stop === true,
+                 verdict: row?.verdict ?? wordsOf(step.outcome).verdict, stop: row?.stop === true,
                  wait: row?.needs === true && row.stop !== true });
     } else if (step.kind === "model_call" && step.purpose === "reader") {
       out.push({ key: `s${step.seq}`, at: step.ts, text: `page reader · ${step.model || "a model"}${step.local ? " · local" : ""}`,

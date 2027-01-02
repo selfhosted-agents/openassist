@@ -404,6 +404,7 @@ ROUTES: dict[str, Gated | Exempt] = {
     "POST /api/v1/spaces/{name}/rules/{rule}/retry": _A_TURN,
     "POST /api/v1/analyst/run": _A_TURN,
     "POST /api/v1/runs/{trace_id}/cancel": _TIGHTENS,
+    "POST /api/v1/operations/{operation_id}/ack": _NOT_A_PERMISSION,
     "POST /api/v1/sessions": Gated("a new chat named a mode wider than the new conversation's default at `approvals.reauth` risky or always; "
                                    "no mode, or a narrower one, never asks", "Change this chat's mode"),
     "DELETE /api/v1/sessions/{session_id}": _NOT_A_PERMISSION,

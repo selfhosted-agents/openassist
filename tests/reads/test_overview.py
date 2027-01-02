@@ -9,6 +9,7 @@ import pytest
 
 from core.db.events import SqliteEventSink
 from core.views.reads import overview
+from core.outcome import Outcome
 from core.views.reads.overview import SPAN_CAP, WINDOW_MS, verdict_of
 from core.settings.budget import start_of_today_ms
 from core.types import Caps, Event
@@ -59,7 +60,7 @@ def test_a_quiet_machine_reads_as_zeros_and_empty_lists_so_the_page_can_say_what
     assert got["cursor"] == 0 and got["rooms_read"] is True and got["window_ms"] == WINDOW_MS
     assert got["span_cap"] == SPAN_CAP and got["audit_partial"] is False
     assert got["facts"] == {"runs": 0, "model_calls": 0, "tool_calls": 0, "allowed": 0, "held": 0, "approved": 0, "denied": 0, "tokens_in": 0,
-                            "tokens_out": 0, "cache_read": 0, "cache_write": 0, "cache_pct": None, "hosts": 0, "last_run_ts": None, "reached": [], "reached_partial": True, "today": {"runs": 0, "refused": 0, "sent_back": 0}, "today_runs": []}
+                            "tokens_out": 0, "cache_read": 0, "cache_write": 0, "cache_pct": None, "hosts": 0, "last_run_ts": None, "reached": [], "reached_partial": True, "today": {"runs": 0, "refused": 0}, "today_runs": []}
     assert got["egress_read"] is False and got["forwards_read"] is False and got["unwitnessed"] == [] and got["between_calls"] == [] and got["next_job"] is None
     assert got["wall_marks"] == {"sentinel": [], "smokescreen": []}
     assert got["skips"] == [] and got["decided"] == [] and got["spend"] == {"spent": 0.0, "hint_ceiling": None, "since": start_of_today_ms(NOW)}
@@ -67,10 +68,9 @@ def test_a_quiet_machine_reads_as_zeros_and_empty_lists_so_the_page_can_say_what
 
 
 def test_a_verdict_is_what_the_sentinel_did_with_a_tool_call_and_a_model_call_is_never_held():
-    assert verdict_of("model_call", 0, "needs_approval") == "allowed"
-    assert [verdict_of("tool_call", a, s) for a, s in [(1, "ok"), (None, "ok"), (1, "error"), (0, "denied"), (0, "ok"), (1, "challenged"),
-                                                       (1, "needs_approval"), (0, "needs_approval"), (1, "parked")]] == [
-        "allowed", "allowed", "allowed", "denied", "denied", "denied", "held", "held", "held"]
+    assert verdict_of("model_call", None) == "allowed"
+    assert [verdict_of("tool_call", o) for o in [Outcome.RAN, None, Outcome.FAILED, Outcome.REFUSED, Outcome.SENT_BACK, Outcome.HELD, Outcome.PARKED, Outcome.SKIPPED]] == [
+        "allowed", "allowed", "allowed", "denied", "denied", "held", "held", "allowed"]
 
 
 def test_the_window_holds_the_last_hour_oldest_first_and_each_call_joins_its_audit_line_by_span(conn):
@@ -271,7 +271,7 @@ def test_the_days_facts_count_calls_by_verdict_and_say_how_much_input_the_cache_
     got = _read(conn, audit=audit)
 
     assert got["facts"] == {"runs": 1, "model_calls": 1, "tool_calls": 3, "allowed": 1, "held": 1, "approved": 0, "denied": 1, "tokens_in": 100,
-                            "tokens_out": 50, "cache_read": 300, "cache_write": 100, "cache_pct": 60, "hosts": 2, "last_run_ts": NOW - 5 * MIN, "reached": [], "reached_partial": True, "today": {"runs": 1, "refused": 1, "sent_back": 0},
+                            "tokens_out": 50, "cache_read": 300, "cache_write": 100, "cache_pct": 60, "hosts": 2, "last_run_ts": NOW - 5 * MIN, "reached": [], "reached_partial": True, "today": {"runs": 1, "refused": 1},
                             "today_runs": [{"trace_id": "t1", "title": "what is on my calendar", "state": "ok", "started_ts": NOW - 5 * MIN, "ended_ts": NOW - MIN}]}
     assert [(h["host"], h["calls"], h["via"]) for h in got["hosts"]] == [("a.example", 1, ["edge"]), ("b.example", 1, ["gmail"])]
 

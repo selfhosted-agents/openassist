@@ -505,8 +505,8 @@ describe("layer two: the line, this turn's steps and the way to a card", () => {
   const call = (span: string, over: Record<string, unknown>) => ({ kind: "tool_call", tool: "web_fetch", span_id: span, ...over });
   const turn = (over: Record<string, unknown> = {}) => ({
     key: 1, traceId: "t1", session: "c1", prompt: "Look up the school run\nand tell me", state: "running", startedMs: Date.now(), tookMs: 0,
-    steps: [call("s1", { allowed: 1, input_summary: "example.com/school" }), call("s2", { tool: "mcp__mail__send_message", allowed: 0, status: "error" }),
-            call("s3", { tool: "mcp__mail__draft_message", status: "needs_approval" }), call("s4", { tool: "bash", status: "error", exit: 1 })],
+    steps: [call("s1", { outcome: "ran", allowed: 1, input_summary: "example.com/school" }), call("s2", { outcome: "refused", tool: "mcp__mail__send_message", allowed: 0, status: "error" }),
+            call("s3", { tool: "mcp__mail__draft_message", outcome: "held", status: "needs_approval" }), call("s4", { tool: "bash", outcome: "failed", status: "error", exit: 1 })],
     ...over,
   });
   const frame = (name: string, payload: Record<string, unknown> = {}) => feed({ on: "frame", name, payload: { trace_id: "t1", ...payload } });
@@ -540,7 +540,7 @@ describe("layer two: the line, this turn's steps and the way to a card", () => {
     world.running = [{ trace_id: "t9", raw_prompt: "sort the receipts" }];
     const base = mocks.api.getMockImplementation()!;
     mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/runs/t9/trace"
-      ? Promise.resolve({ steps: [call("k1", { tool: "web_search", allowed: 1, input_summary: "receipts" })] }) : base(path, init)));
+      ? Promise.resolve({ steps: [call("k1", { outcome: "ran", tool: "web_search", allowed: 1, input_summary: "receipts" })] }) : base(path, init)));
     const view = await mount("/memory");
     const panel = await open(view);
     await waitFor(() => expect(within(panel).getByTestId("tray-now").textContent).toBe("Working on: sort the receipts"));
@@ -564,7 +564,7 @@ describe("layer two: the line, this turn's steps and the way to a card", () => {
   });
 
   it("draws a tool name with markup as text", async () => {
-    mocks.turns = [turn({ steps: [call("s1", { tool: "mcp__x__<img src=x onerror=alert(1)>", allowed: 1 })] })];
+    mocks.turns = [turn({ steps: [call("s1", { outcome: "ran", tool: "mcp__x__<img src=x onerror=alert(1)>", allowed: 1 })] })];
     const view = await mount("/memory");
     act(() => frame("accepted", { message_id: 3 }));
     const panel = await open(view);

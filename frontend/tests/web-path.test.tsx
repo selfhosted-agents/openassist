@@ -7,7 +7,7 @@ import type { TraceStep } from "../src/contract/wire";
 import { WebPath, webPath } from "../src/surfaces/chat/WebPath";
 
 const tool = (seq: number, name: string, input: unknown = null): TraceStep => ({
-  seq, kind: "tool_call", ts: 1_000 + seq, span_id: `c${seq}`, parent_id: null, tool: name, input, says: "", allowed: 1, status: "ok", latency_ms: 5, step: seq,
+  seq, kind: "tool_call", ts: 1_000 + seq, span_id: `c${seq}`, parent_id: null, tool: name, input, says: "", outcome: "ran", allowed: 1, status: "ok", latency_ms: 5, step: seq,
 });
 const reader = (seq: number, over: Partial<Extract<TraceStep, { kind: "model_call" }>> = {}): TraceStep => ({
   seq, kind: "model_call", ts: 1_000 + seq, span_id: `m${seq}`, parent_id: null, provider: "ollama-local", model: "llama3.2:3b", tier: null,
