@@ -13,10 +13,11 @@ from __future__ import annotations
 import re
 import sqlite3
 
+from core.memory.app import extract as extract_mod
 from core.memory.domain import claimtext, oneoff
 from core.sessions import clean as clean_mod
 
-__all__ = ["FACTS_MAX", "fact_in", "facts_in", "forget_in", "owner_words", "answered", "PREAMBLES", "FORGETS"]
+__all__ = ["FACTS_MAX", "fact_in", "facts_in", "forget_in", "owner_words", "owner_said", "answered", "PREAMBLES", "FORGETS"]
 
 #: The imperatives, anchored at the start ("I should remember to…" does not match); the rest is the note.
 PREAMBLES = (
@@ -182,13 +183,61 @@ def forget_in(text: str) -> str | None:
 
 
 def owner_words(conn: sqlite3.Connection, trace_id: str) -> str | None:
-    """What the owner said to this run (its anchor message and `run_inbox`); None for a run answering no owner message. A read that fails raises: the caller refuses."""
-    asked = conn.execute("SELECT m.content FROM runs r JOIN messages m ON m.id = r.anchor_message_id "
-                         "WHERE r.trace_id = ? AND m.role = 'user'", (trace_id,)).fetchone()
-    if asked is None:
+    """What the owner said to this run: the message that started it, and the messages they steered in while it worked that the sentinel vouches for (`extract.vouched`, the
+    rule the flush reads the conversation by). None for a run answering no owner message. `run_inbox` is no source: the agent can write it.
+    A read that fails raises, and every caller refuses: None would read as "no owner message" and let a write through."""
+    started = conn.execute("SELECT m.content FROM runs r JOIN messages m ON m.id = r.anchor_message_id "
+                           "WHERE r.trace_id = ? AND m.role = 'user'", (trace_id,)).fetchone()
+    if started is None:
         return None
-    sent = conn.execute("SELECT text FROM run_inbox WHERE trace_id = ? ORDER BY id", (trace_id,)).fetchall()
-    return "\n".join(str(said[0] or "") for said in (asked, *sent))
+    steered = [dict(row) for row in conn.execute(
+        "SELECT id, session_id, role, content, kind, origin FROM messages WHERE trace_id = ? AND role = 'user' AND kind = 'steer' "
+        "AND origin IS NOT NULL AND content != '' ORDER BY id", (trace_id,))]
+    sent = extract_mod.vouched(steered) if steered else []
+    return "\n".join((str(started[0] or ""), *(row["content"] for row in sent)))
+
+
+#: The most an owner message may hold and still be taken for their own typing, not a paste; a `>` quote line is never theirs.
+OWNER_SAID_CHARS_MAX = 2000
+#: What stands before a colon that says "keep what follows": "save this", "then remember that", "please note it". Nothing else before a colon (a quote, an attribution, a
+#: "not true") makes the words after it the owner's, and a negation or a question in front of it is no such instruction.
+_KEEP_BEFORE_COLON = re.compile(
+    r"(?:(?:please|also|then|and|just)\s+)*(?:remember|save|store|keep|note|record|add|write\s+down)(?:\s+(?:this|that|it|down|the\s+following))*"
+    r"(?:\s+(?:to|in|into)\s+(?:my\s+)?memory)?", re.IGNORECASE)
+
+
+def _plain(text: str) -> str:
+    """`text` with case, white space and its final punctuation set aside."""
+    return " ".join((text or "").split()).casefold().rstrip(".!? ")
+
+
+def _kept_after_colon(sentence: str) -> str:
+    """What follows a colon when what stands before it (its last comma-clause) only says to keep it; "" otherwise."""
+    before, colon, after = sentence.partition(":")
+    return after.strip() if colon and _KEEP_BEFORE_COLON.fullmatch(before.rsplit(",", 1)[-1].strip()) else ""
+
+
+def owner_said(text: str, words: str | None) -> bool:
+    """Is `text` word for word what the owner typed in `words` (`owner_words`): one or more consecutive whole sentences of it, or what a keep instruction ("remember: ...",
+    "save this: ...") introduces?
+
+    Not from a paste (`OWNER_SAID_CHARS_MAX`, no quote line), never a question, and a part of a sentence is never theirs: "not on Fridays" cut from "class is not on
+    Fridays" is the opposite of what they said. This is the one test that lets a chat that read outside text keep a line as `[own]`."""
+    want = _plain(text)
+    if not want or str(text).rstrip().endswith("?") or not words or len(words) > OWNER_SAID_CHARS_MAX or any(line.lstrip().startswith(">") for line in words.splitlines()):
+        return False
+    sentences = [s for line in words.splitlines() for s in _sentences(line)]
+    for i, sentence in enumerate(sentences):
+        governed = _ASKED.match(sentence)
+        for head in (sentence, _kept_after_colon(sentence), governed.group("fact") if governed else ""):
+            run = head
+            for later in (*sentences[i + 1:], None):
+                if not run or "?" in run:
+                    break
+                if _plain(run) == want:
+                    return True
+                run = f"{run} {later}" if later else ""
+    return False
 
 
 def answered(conn: sqlite3.Connection, trace_id: str) -> tuple[str, tuple[str, ...]]:

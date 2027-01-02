@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 __all__ = ["SUPERSEDED", "GONE", "FORGOT", "FORGOT_IN_CHAT", "UNDONE", "WRONG", "STRUCK_IN", "REPEAT_PIN", "of", "forgot", "owner_word",
-           "superseded_by", "superseded_reason", "routine"]
+           "superseded_by", "superseded_parts", "superseded_reason", "change_of", "CORRECTED", "NEWER", "routine"]
 
 #: A strike that replaced the claim with another: what a `Before` question and `memory_search(history=true)` may show, with its successor.
 SUPERSEDED = "superseded"
@@ -43,7 +43,10 @@ UNDONE, WRONG = "undone", "wrong"
 FORGOT_IN_CHAT = "the owner asked to forget it"
 
 _OWNER_WORD = re.compile(rf"^{FORGOT}: (?P<word>{UNDONE}|{WRONG})$")
-_SUPERSEDED_BY = re.compile(r"^superseded by \S+\.md, claim (?P<id>[0-9a-f]{16})$")
+_SUPERSEDED_BY = re.compile(r"^superseded by \S+\.md, claim (?P<id>[0-9a-f]{16})(?:, chat (?P<chat>[0-9a-f]{8}))?(?:: (?P<why>corrected|newer))?$")
+#: How a replacing claim was made: the owner's own words, or an extracted claim.
+CORRECTED, NEWER = "corrected", "newer"
+_CHAT_OF = re.compile(r"\b(?P<said>you, chat|extracted from conversation) (?P<chat>[0-9a-f]{8})\b")
 
 
 def forgot(word: str = "") -> str:
@@ -63,12 +66,29 @@ def routine(why: str) -> bool:
     return said.startswith(STRUCK_IN) or said == REPEAT_PIN
 
 
-def superseded_reason(day_note: str, claim_id: str) -> str:
-    """What curation writes when a day claim replaces a standing line: the note and the claim, so the digest can pair them."""
-    return f"superseded by {day_note}, claim {claim_id}"
+def superseded_reason(day_note: str, claim_id: str = "", chat: str = "", why: str = "") -> str:
+    """What every writer of a replacement strikes with, the one place it is worded: the note, the claim so the digest can pair them, the chat it was said in and
+    whether it `CORRECTED` the line or is a `NEWER` extracted claim, so a search can say when and where a fact changed."""
+    if not claim_id:
+        return f"superseded by {day_note}"
+    return f"superseded by {day_note}, claim {claim_id}" + (f", chat {chat}" if chat else "") + (f": {why}" if chat and why else "")
+
+
+def change_of(source: str) -> tuple[str, str]:
+    """`(chat, how)` of the claim a line was replaced by, from its source: `("1a2b3c4d", CORRECTED)` for the owner's own words (`you, chat <id8>`), `NEWER` for an extracted
+    claim (`extracted from conversation <id8>`), `("", "")` for any other."""
+    found = _CHAT_OF.search(source or "")
+    if found is None:
+        return "", ""
+    return found["chat"], CORRECTED if found["said"] == "you, chat" and (source or "").lstrip().startswith("[own]") else NEWER
+
+
+def superseded_parts(why: str) -> tuple[str, str, str]:
+    """`(claim id, chat, how)` a strike's reason names; each "" when it names none."""
+    found = _SUPERSEDED_BY.match(" ".join((why or "").split()))
+    return (found["id"], found["chat"] or "", found["why"] or "") if found else ("", "", "")
 
 
 def superseded_by(why: str) -> str:
     """The id of the day claim a curate strike names as the one that replaced the line (`superseded by <day note>, claim <id>`), else ''."""
-    found = _SUPERSEDED_BY.match(" ".join((why or "").split()))
-    return found.group("id") if found else ""
+    return superseded_parts(why)[0]

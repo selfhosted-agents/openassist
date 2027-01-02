@@ -9,6 +9,7 @@ import pytest
 
 from core.jobs import builtin, flush as flush_mod
 from core.memory.domain import caps as caps_mod
+from core.memory.adapters import index as index_mod
 from core.memory.adapters import folder
 from core.memory.domain import lineage
 from core.memory.app import retrieval as retrieval_mod
@@ -329,3 +330,52 @@ def test_no_model_for_the_class_is_a_blocked_run_that_names_why(mem, monkeypatch
     use_job_model(monkeypatch, _answer(), down=why)
     outcome = builtin.flush_idle(mem)
     assert outcome.status == "blocked" and outcome.detail.startswith(why), outcome.detail
+
+
+TUESDAYS, FRIDAYS, CLASS_CHAT = "My climbing class is on Tuesdays", "My climbing class is on Fridays now", "1a2b3c4d-a-chat-of-fridays"
+
+
+class _Both(Scripted):
+    """One model for the two asks the flush makes: the extraction's answer, then the curation's, told apart by the recipe that frames them."""
+
+    def __init__(self, extract: dict, curate: dict):
+        super().__init__(extract)
+        self.extract, self.curate = extract, curate
+
+    def chat(self, messages, **kwargs):
+        self.answer = self.curate if '"supersede"' in messages[0]["content"] else self.extract
+        return super().chat(messages, **kwargs)
+
+
+def _change_of_day(conn, *, fridays_source: str):
+    """Tuesdays stands in an older note as the owner's word; a chat says Fridays and goes quiet."""
+    from tests.doubles import write_note
+
+    write_note("memory/2026-09-20.md", f"# 2026-09-20\n- {TUESDAYS} — [own] you, chat 9f8e7d6c, 2026-09-20\n")
+    write_note(folder.daily_path(folder.today()), f"# {folder.today()}\n- {FRIDAYS} — {fridays_source}, {folder.today()}\n")
+    index_mod.reindex(conn, force=True)
+    _say(conn, CLASS_CHAT, "user", FRIDAYS, ago_min=30)
+    model = _Both({"claims": []}, {"promote": [{"from": "D1", "claim": FRIDAYS, "quote": FRIDAYS, "person": ""}], "supersede": [{"memory": "M1", "by": "D1"}]})
+    return flush_mod.flush(conn, "t-flush", scripted_asker(model), flush_mod.due(conn))
+
+
+def test_the_flush_strikes_what_the_owner_just_corrected_and_the_next_search_says_so(mem):
+    """Said in a chat, struck when it goes quiet, handed over as a change: not at 03:00."""
+    from core.memory.domain import claimid, fate
+
+    _, _, trouble = _change_of_day(mem, fridays_source="[own] you, chat 1a2b3c4d")
+    assert trouble is None
+    [old] = [c for c in folder.claims("memory/2026-09-20.md")]
+    [new_id] = claimid.claim_ids(folder.daily_path(folder.today()), [FRIDAYS])
+    assert old.struck and old.struck_why == fate.superseded_reason(folder.daily_path(folder.today()), new_id, "1a2b3c4d", fate.CORRECTED)
+    assert not folder.claims(folder.MEMORY_FILE), "the flush promotes nothing: curation alone does"
+    [hit] = retrieval_mod.search(mem, "climbing class Fridays")
+    assert retrieval_mod.replaced(hit).startswith(f' (replaces "{TUESDAYS}"') and "chat 1a2b3c4d" in retrieval_mod.replaced(hit)
+    [past] = [h for h in index_mod.search_claims(mem, "climbing class Tuesdays", limit=5, history=True) if h.text == TUESDAYS]
+    assert FRIDAYS in retrieval_mod.fate(past)
+
+
+def test_a_flush_of_a_chat_that_read_the_web_strikes_no_line_of_the_owners(mem):
+    """The chat said the opposite on a page it read: that line is `[tainted-derived]` and replaces nothing."""
+    _change_of_day(mem, fridays_source="[tainted-derived] extracted from conversation 1a2b3c4d")
+    assert [c.struck for c in folder.claims("memory/2026-09-20.md")] == [False]

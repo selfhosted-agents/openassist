@@ -404,7 +404,7 @@ class FakeMemoryService:
     def extract(self, *, day, trace_id, asker=None):
         return t.ExtractionSummary(day=day, why="" if asker is not None else t.NO_MODEL_EXTRACT)
 
-    def curate(self, *, trace_id, day=None, asker=None, attended=True, snapshot=True, preview=False):
+    def curate(self, *, trace_id, day=None, asker=None, attended=True, snapshot=True, preview=False, session="", promote=True):
         day = day or self.today()
         return t.CurationSummary(day=day, why="" if asker is not None else t.NO_MODEL_CURATE)
 
@@ -513,7 +513,7 @@ class FakeMemoryService:
     def tool_specs(self):
         return [{"type": "function", "function": {"name": name}} for name in self.tool_names()]
 
-    def handle_tool(self, name, args, *, trace_id="", lineage=t.LINEAGE_DERIVED, readable=None):
+    def handle_tool(self, name, args, *, trace_id="", lineage=t.LINEAGE_DERIVED, readable=None, owner=False):
         return f"fake {name} answered"
 
     def lineage_of_run(self, trace_id, is_outside):

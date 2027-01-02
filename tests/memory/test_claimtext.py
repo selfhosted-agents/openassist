@@ -276,3 +276,19 @@ def test_the_owner_told_in_either_person_is_one_word_when_a_claim_is_weighed_aga
     assert claimtext.containment("Your sister visits you in May.", "The owner's sister visits the owner in May.") == 1.0
     assert claimtext.containment("Dana is allergic to penicillin.", "You are allergic to penicillin.") < 0.9, "another person is not the owner"
     assert claimtext.containment("You are allergic to latex.", "The owner is allergic to penicillin.") < 0.9
+
+
+@pytest.mark.parametrize(("quote", "claim", "denied"), [
+    ("Actually not Oslo, Bergen.", "You live in Oslo", True),
+    ("I don't live in Oslo now", "You live in Oslo", True),
+    ("no longer in Oslo", "You live in Oslo", True),
+    ("Oslo, not Bergen", "You live in Oslo", False),                  # the denied word is not the claim's
+    ("I live in Oslo, and that is not a secret at all", "You live in Oslo", False),   # the negation is past its reach
+    ("I live in Oslo", "You live in Oslo", False),
+])
+def test_a_quote_takes_back_a_word_of_a_claim_only_when_a_negation_stands_just_before_it(quote, claim, denied):
+    assert claimtext.negates(quote, claim) is denied
+
+
+def test_the_words_of_a_claim_a_text_carries():
+    assert claimtext.carried("You are planning a 6 day trip to Bergen", "actually 6 days, and Bergen, not Oslo") == {"6", "bergen"}, "an ending counts from four letters"

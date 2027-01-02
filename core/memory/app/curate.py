@@ -309,18 +309,20 @@ def _copy_paths() -> list[str]:  # people files and area notes: copies besides `
 
 def curate(conn: sqlite3.Connection | None, *, trace_id: str, day: str | None = None,
            attended: bool = True, snapshot: bool = True,
-           asker: ports.Asker | None = None, preview: bool = False) -> Curated:
+           asker: ports.Asker | None = None, preview: bool = False,
+           session: str = "", promote: bool = True) -> Curated:
     """Curate one day's note into `MEMORY.md`.
 
     `asker` None is `NO_MODEL`. `preview=True` writes nothing. `attended=False` holds every head write
     (`_hold_pending`) except an `[own]` promotion; `core/jobs/builtin.py` sets it from the run's
-    provenance, never from a note or a model's answer.
+    provenance, never from a note or a model's answer. `session` keeps only the day claims one conversation said, and `promote=False` runs
+    the supersede step alone: the flush's pass after a chat goes idle, so a corrected fact is corrected in minutes, not at 03:00.
     """
     day = day or yesterday()
     report = Curated(day=day, preview=preview)
     try:
         return _curate_day(conn, report, trace_id=trace_id, day=day, attended=attended,
-                           snapshot=snapshot and not preview, asker=asker)
+                           snapshot=snapshot and not preview, asker=asker, session=session, promote=promote)
     except Exception as exc:                                              # noqa: BLE001
         # What the run decided before the write that raised still reaches `memory_decisions`.
         report.failed = report.why = f"curation failed: {type(exc).__name__}: {exc}"[:240]
@@ -328,7 +330,7 @@ def curate(conn: sqlite3.Connection | None, *, trace_id: str, day: str | None = 
 
 
 def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: bool,
-                snapshot: bool, asker: ports.Asker | None) -> Curated:
+                snapshot: bool, asker: ports.Asker | None, session: str = "", promote: bool = True) -> Curated:
     if snapshot and (refusal := snapshot_mod.before_curate("manual curate")):
         report.why = report.failed = refusal
         return report
@@ -336,8 +338,9 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
     head = [c for c in folder.claims(folder.MEMORY_FILE) if not c.struck], _over_cap()
     source_path = folder.daily_path(day)
     in_day = folder.claims(source_path)
-    day_claims = [c for c in in_day if not c.struck]
-    struck_today = [c for c in in_day if c.struck]
+    # The flush's pass (`promote=False`) only keeps a supersede, which only the owner's own claims may make.
+    day_claims = [c for c in in_day if not c.struck and (not session or _said_in(c, session)) and (promote or c.lineage == lineage_mod.OWN)]
+    struck_today = [c for c in in_day if c.struck] if promote else []
 
     # A struck day-note claim strikes every copy promoted from it, no model: the owner's "forget …".
     copies = [c for path in (folder.MEMORY_FILE, *_copy_paths())
@@ -363,6 +366,8 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
         pending_mod.strike_held(conn, day=day, trace_id=trace_id, judged=judged)
 
     if not day_claims:
+        if not promote:
+            return report
         if attended:
             _strike_repeated_pins(conn, report, trace_id=trace_id)
         report.why = report.why or (f"nothing to curate in {source_path}"
@@ -392,7 +397,13 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
     report.echoes += len(known)
     report.decisions += [{"claim": c.text, "decision": "echo", "audit_id": ""} for c in known]
     supersede_list, promote_list = [], []
-    for user in candidates_mod.asks(memory, day_claims, caps_mod.caps()["ask_claims"], areas_mod.slugs(conn)):
+    # What a newer claim may make false is MEMORY.md and every other line of the owner's that a search for it finds (`candidates.related`).
+    # An unattended run lists older lines only for the owner's own day claims: what a page said cannot choose which of the owner's lines are put up for striking.
+    seeking = day_claims if attended else [c for c in day_claims if c.lineage == lineage_mod.OWN]
+    older = [folder.Claim(h.path, h.line_no, h.text, h.source) for h in candidates_mod.related(conn, seeking, source_path=source_path)]
+    if not promote and not (memory or older):       # the flush's pass: nothing stands that a new claim could make false, so the model is not asked
+        return report
+    for user in candidates_mod.asks(memory, day_claims, caps_mod.caps()["ask_claims"], areas_mod.slugs(conn), older):
         plan, failure = asker.ask("curate", system, user)
         more_super = usable_list(plan.get("supersede")) if plan is not None else None
         more_promote = usable_list(plan.get("promote")) if plan is not None else None
@@ -409,7 +420,9 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
     day_ids = dict(zip((c.line_no for c in in_day),
                        claimid_mod.claim_ids(source_path, [c.text for c in in_day]), strict=True))
     by_day = {f"D{i}": c for i, c in enumerate(day_claims, start=1)}
-    by_memory = {f"M{i}": c for i, c in enumerate(memory, start=1)}
+    by_memory = {f"M{i}": c for i, c in enumerate([*memory, *older], start=1)}
+    struck_now: set[tuple[str, int]] = set()
+    left_to_strike = caps_mod.caps()["facts_per_day"]      # what an unattended run may strike outside the head: the rest waits for the next pass or the owner
     for item in supersede_list:
         # A non-dict item is no proposal (skipped); a dict whose refs resolve to nothing is, and is said.
         if not isinstance(item, dict):
@@ -425,17 +438,34 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
                                         if memory_ref or day_ref else MALFORMED_ITEM),
                                      "decision": "dropped-unreferenced", "audit_id": ""})
             continue
-        if not related(held.text, newer.text):
+        if not related(held.text, newer.text) or _cannot_replace(held, newer, source_path=source_path, day=day):
             report.decisions.append({"claim": held.text, "decision": "dropped-unrelated",
                                      "audit_id": ""})
             continue
-        if not attended:
-            _hold_pending(conn, report, kind="supersede", claim=held.text, day=day,
-                          source_path=source_path, trace_id=trace_id, by=newer.text, label=newer.lineage)
+        # ONLY THE OWNER'S OWN WORDS REPLACE THE OWNER'S OWN: a doubtful or unlabeled claim replaces no `[own]` line. A head line is the owner's card (an attended run
+        # strikes it, else it is held); a line elsewhere is struck by an `[own]` claim only, and unattended only when the line is `[own]` too.
+        owns = held.lineage == lineage_mod.OWN
+        allowed = not owns or newer.lineage == lineage_mod.OWN
+        if held.path == folder.MEMORY_FILE:
+            if not (attended and allowed):
+                _hold_pending(conn, report, kind="supersede", claim=held.text, day=day,
+                              source_path=source_path, trace_id=trace_id, by=newer.text, label=newer.lineage)
+                continue
+        elif not (allowed and newer.lineage == lineage_mod.OWN and (attended or owns)):
+            report.decisions.append({"claim": held.text, "decision": "dropped-not-owner", "audit_id": ""})
             continue
-        _strike(conn, held, fate_mod.superseded_reason(source_path, day_ids[newer.line_no]), trace_id, report)
+        elif not attended and left_to_strike <= 0:
+            report.decisions.append({"claim": held.text, "decision": "dropped-beyond-cap", "audit_id": ""})
+            continue
+        else:
+            left_to_strike -= 1
+        struck_now.add((held.path, held.line_no))
+        _strike(conn, held, fate_mod.superseded_reason(source_path, day_ids[newer.line_no], *fate_mod.change_of(newer.source)), trace_id, report)
         if not report.preview:
             pending_mod.strike_one(conn, "supersede", held.text, day, trace_id)
+
+    if not promote:
+        return report
 
     # The echo is asked of each standing claim, never of the file (dates and struck lines add tokens).
     standing = [c.text for c in folder.claims(folder.MEMORY_FILE) if not c.struck]
@@ -448,6 +478,9 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
         quote = candidates_mod.quote_of(item)
         origin = candidates_mod.origin(by_day, str(item.get("from") or ""), quote)
         claim = _WS.sub(" ", str(item.get("claim") or "")).strip()
+        if origin is not None and (origin.path, origin.line_no) in struck_now:      # a line this run just replaced is not filed
+            report.decisions.append({"claim": claim, "decision": "dropped-struck", "audit_id": ""})
+            continue
         if is_sensitive(claim):
             report.decisions.append({"claim": SENSITIVE_PLACEHOLDER,
                                      "decision": "dropped-sensitive", "audit_id": ""})
@@ -483,7 +516,7 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
             continue
         if area and not hold:
             areas_mod.place(conn, report, slug=area, claim=claim, label=origin.lineage, day=day,
-                            source_path=source_path, trace_id=trace_id, parent=parent)
+                            source_path=source_path, trace_id=trace_id, parent=parent, said_in=origin.source)
             continue            # an area note, never the head
         person = str(item.get("person") or "").strip()
         # Tokenised as `personfile.mentions()` counts; a tokenless name must not file.
@@ -516,6 +549,22 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
 
     _consolidate_or_block(conn, trace_id, report, attended=attended, asker=asker, head=head)
     return report
+
+
+def _said_in(claim: folder.Claim, session: str) -> bool:
+    """Was `claim` said in conversation `session`: its source names the first eight characters of the id in the form a writer gives (`fate.change_of`), not anywhere in it."""
+    return bool(session) and fate_mod.change_of(claim.source)[0] == session[:8]
+
+
+def _cannot_replace(held: folder.Claim, newer: folder.Claim, *, source_path: str, day: str) -> bool:
+    """Is `newer` the same line as `held`, the same words again, or not the later of the two? In one note the later line is the newer; across notes the held line's day may
+    not come after the claim's. A line whose day is unknown is not shown to be newer."""
+    if (held.path, held.line_no) == (source_path, newer.line_no) or claimtext.repeats(held.text, newer.text):
+        return True
+    if held.path == source_path:
+        return held.line_no > newer.line_no
+    held_day = lineage_mod.day_of(held.source)
+    return bool(held_day) and held_day > (lineage_mod.day_of(newer.source) or day)
 
 
 def _made(report: Curated) -> int:

@@ -31,7 +31,7 @@ from core.memory.domain import claimedit, claimtext
 from core.memory.domain import lineage as lineage_mod
 from core.memory.domain.when import Window
 
-__all__ = ["NO_MATCH", "without_repeats", "without_thin_doubtful", "without_thin_keyword", "loose", "RECALL_WORDS", "PUSH_SHARE", "PUSH_WORDS", "RRF_K", "POOL", "VEC_FLOOR", "VEC_SPREAD", "VEC_BAND", "W_KEYWORD", "W_MEANING", "SPACE_BONUS", "WINDOW_BONUS", "HISTORY_BONUS", "FAST_FLOOR", "FAST_TAU_DAYS", "OUTSIDE_SHARE", "OUTSIDE_FACTOR", "admit", "fuse", "outside_cap", "cap_doubtful"]
+__all__ = ["NO_MATCH", "without_repeats", "without_thin_doubtful", "without_thin_keyword", "loose", "changes_own", "RECALL_WORDS", "PUSH_SHARE", "PUSH_WORDS", "RRF_K", "POOL", "VEC_FLOOR", "VEC_SPREAD", "VEC_BAND", "W_KEYWORD", "W_MEANING", "SPACE_BONUS", "WINDOW_BONUS", "HISTORY_BONUS", "FAST_FLOOR", "FAST_TAU_DAYS", "OUTSIDE_SHARE", "OUTSIDE_FACTOR", "admit", "fuse", "outside_cap", "cap_doubtful"]
 
 RRF_K = 60
 #: How deep each arm is read before fusing.
@@ -150,6 +150,15 @@ def loose(hit: H, *, backed: Collection[tuple[str, int]], asked: int, carried: C
     need = min(PUSH_WORDS, max(RECALL_WORDS, math.ceil(asked * PUSH_SHARE - 1e-9)), asked) - (1 if _key(hit) in backed else 0)
     count = rare if rare is not None and _restated(hit) else carried
     return count(hit) < max(1, need)
+
+
+def changes_own(hit: H, handed: Sequence[H]) -> bool:
+    """Is `hit` a doubtful line, newer than and about an `[own]` line among `handed`? Such a line is handed, not only named (`loose`): the turn sees what a page or a tool
+    said against what the owner said, each labelled, and a model never answers from the page's version unknowingly."""
+    if not _doubtful(hit) or not hit.day:
+        return False
+    return any(lineage_mod.of(own.source) == lineage_mod.OWN and own.day and own.day < hit.day and claimtext.related(own.text, hit.text)   # type: ignore[attr-defined]
+               for own in handed)
 
 
 def without_repeats(hits: Sequence[H]) -> list[H]:

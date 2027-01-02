@@ -113,10 +113,11 @@ NAMES: tuple[str, ...] = tuple(spec["function"]["name"] for spec in SPECS)
 
 def handle(name: str, args: dict, *, conn: sqlite3.Connection, trace_id: str = "",
            lineage: str = lineage_mod.DERIVED,
-           readable: Callable[[str], bool] | None = None) -> str:
+           readable: Callable[[str], bool] | None = None, owner: bool = False) -> str:
     """One memory tool call; a failure is a result the model reads, never a crashed run.
 
-    `lineage` labels what this call writes (`tainted-derived` when unknown). `readable` says which notes a
+    `lineage` labels what this call writes (`tainted-derived` when unknown); `owner` says a write is the owner's own words, sourced to their chat
+    (`core.memory.app.asked.owner_said`). `readable` says which notes a
     search may show; the sealed areas are read here (`_sealed_for`), never taken from the caller."""
     args = args or {}
     try:
@@ -131,7 +132,7 @@ def handle(name: str, args: dict, *, conn: sqlite3.Connection, trace_id: str = "
         if name in NAMES and automation.by_automation(conn, trace_id=trace_id):
             return FailedAnswer(automation.NOT_KEPT, "not_run")
         if name == "memory_write":
-            return _write(conn, args, trace_id=trace_id, lineage=lineage)
+            return _write(conn, args, trace_id=trace_id, lineage=lineage, owner=owner)
         if name == "memory_edit_head":
             return _edit_head(conn, args, trace_id=trace_id, lineage=lineage)
         if name == "delete_note":
@@ -356,7 +357,16 @@ PERMISSION_NOT_KEPT = ("Refused: what a tool may do is decided by the safety che
                        "Nothing was written.")
 
 
-def _write(conn, args: dict, *, trace_id: str, lineage: str) -> str:
+def _source(conn, trace_id: str) -> str:
+    """`you, chat <id8>`: the source of a line that is the owner's own words, as the script's own save writes it."""
+    try:
+        row = conn.execute("SELECT conversation_id FROM runs WHERE trace_id = ?", (trace_id,)).fetchone()
+    except sqlite3.Error:
+        row = None
+    return f"you, chat {str(row[0])[:8]}" if row and row[0] else "you, chat"
+
+
+def _write(conn, args: dict, *, trace_id: str, lineage: str, owner: bool = False) -> str:
     if not_a_string(args.get("text")):
         return FailedAnswer(TEXT_NOT_A_STRING, "malformed_call")
     text = str(args.get("text") or "").strip()
@@ -367,7 +377,7 @@ def _write(conn, args: dict, *, trace_id: str, lineage: str) -> str:
     person = str(args.get("person") or "").strip() or None
     if person and not folder.person_file(person):
         person = None           # only curation opens a person's file; the claim goes to today
-    written = folder.append_claim(conn, folder.today(), text, spacescope.tagged(conn, MODEL_SOURCE, run=trace_id), person=person,
+    written = folder.append_claim(conn, folder.today(), text, spacescope.tagged(conn, _source(conn, trace_id) if owner else MODEL_SOURCE, run=trace_id), person=person,
                                   actor="assistant", trace_id=trace_id or "unattributed",
                                   lineage=lineage)
     if not written.audit_id:

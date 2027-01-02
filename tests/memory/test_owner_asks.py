@@ -113,6 +113,22 @@ def test_a_chat_turn_keeps_a_fact_only_when_the_owner_asked_and_a_task_still_kee
         "Quokkas are known for their smiling faces.", "The loft light switch is the left one."]
 
 
+def test_a_chat_turn_whose_owner_words_cannot_be_read_writes_nothing(mem, monkeypatch):
+    """A read of the owner's words that fails refuses the write: it is never taken for a run that answers no owner message."""
+    import sqlite3
+    from core.memory.app import asked as asked_mod
+    door = door_for(mem)
+    _a_chat_run(mem, "r-broken", "Remember that the loft key is under the blue pot.")
+
+    def broken(_conn, _trace):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(asked_mod, "owner_words", broken)
+    said = door.memory_write("The loft key is under the blue pot.", turn=door_mod.Turn(run="r-broken", id="c1"), posture=Seen())
+    assert said.startswith("Refused")
+    assert folder.claims(folder.daily_path(folder.today())) == []
+
+
 @pytest.mark.parametrize("said", [
     "Please update your memory, Wren is coming in April, not March",
     "Correct my memory: the dentist is Dr Wen",

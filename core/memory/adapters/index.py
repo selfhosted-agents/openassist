@@ -100,6 +100,10 @@ class ClaimHit:
     struck_on: str = ""
     successor: str = ""
     successor_path: str = ""
+    #: On a live claim that replaced a struck one: that line's text, the day it was struck and the chat the change was said in (`_replaced`). All "" otherwise.
+    replaces: str = ""
+    changed_on: str = ""
+    changed_in: str = ""
     #: Found by the claim's own keys alone (`claim_keys_fts`), not by its words: a model's paraphrase matched, which the push holds to more (`retrieval.search`).
     via_keys: bool = False
     #: A pushed claim too loose a match to be about the question (`rank.loose`), set only by a push (`retrieval.search` with a `share`): its note is named to the turn, never handed over (`hint`).
@@ -148,14 +152,7 @@ def _row(note: Note) -> tuple:
             INDEXER_STAMP)
 
 
-_TRAILING_DAY = re.compile(r"(\d{4}-\d{2}-\d{2})\s*$")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-
-
-def _claim_day(source: str) -> str | None:
-    """The `YYYY-MM-DD` a claim's tag ends with, or `None`."""
-    found = _TRAILING_DAY.search(source or "")
-    return found.group(1) if found else None
 
 
 def _keys_of(note: Note) -> str:
@@ -190,21 +187,22 @@ def _reindex_claims(conn: sqlite3.Connection, path: str, note: Note | None = Non
         own_keys = keyfile.read(path)       # the sidecar the keys pass wrote, by claim id
         as_of = note.as_of[:10] if _DATE.fullmatch(note.as_of[:10]) else None
         # A live claim carries its own keys in their own column (`OWN_KEYS_WEIGHT`); a struck one carries none, so a paraphrase never brings back a replaced line.
-        rows = [(path, c.line_no, _claim_day(c.source), c.text, c.source, int(c.struck), keys,
+        rows = [(path, c.line_no, lineage_mod.day_of(c.source), c.text, c.source, int(c.struck), keys,
                  as_of, note.volatility, *identity, claimid.text_key(c.text), c.struck_on,
-                 fate_mod.of(c.struck_why) if c.struck else "", "" if c.struck else " ".join(own_keys.get(identity[0], ())))
+                 fate_mod.of(c.struck_why) if c.struck else "", "" if c.struck else " ".join(own_keys.get(identity[0], ())),
+                 *(fate_mod.superseded_parts(c.struck_why) if c.struck else ("", "", "")))
                 for c, identity in zip(found, _identity(path, found), strict=True)]
     held = [tuple(r) for r in conn.execute(
         "SELECT path, line_no, day, text, source, struck, keys, as_of, volatility, claim_id, "
-        "kind, area, pinned, state, parent, text_key, struck_on, fate, own_keys FROM claims WHERE path = ? ORDER BY line_no", (path,))]
+        "kind, area, pinned, state, parent, text_key, struck_on, fate, own_keys, successor_id, changed_in, change_why FROM claims WHERE path = ? ORDER BY line_no", (path,))]
     if held == rows:
         return
     conn.execute("DELETE FROM claims WHERE path = ?", (path,))
     if rows:
         conn.executemany(
             "INSERT INTO claims (path, line_no, day, text, source, struck, keys, as_of, "
-            "volatility, claim_id, kind, area, pinned, state, parent, text_key, struck_on, fate, own_keys) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+            "volatility, claim_id, kind, area, pinned, state, parent, text_key, struck_on, fate, own_keys, successor_id, changed_in, change_why) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
 
 
 #: A claim-shaped line (`LIKE`, so the `—` is matched as written): what `backfill_claims` looks for.
@@ -473,7 +471,7 @@ def search_claims(conn: sqlite3.Connection, query: str, *, limit: int = 5,
                claims.as_of AS as_of, bm25(claims_fts, 1.0, ?) AS score,
                COALESCE(claims.volatility = 'fast' AND claims.as_of < ?, 0) AS stale,
                claims.area AS area, claims.volatility = 'fast' AS fast,
-               claims.struck AS struck, claims.struck_on AS struck_on
+               claims.struck AS struck, claims.struck_on AS struck_on, claims.successor_id AS successor_id
         FROM claims_fts
         JOIN claims ON claims.id = claims_fts.rowid
         LEFT JOIN notes ON notes.path = claims.path
@@ -493,7 +491,7 @@ def search_claims(conn: sqlite3.Connection, query: str, *, limit: int = 5,
                    claims.as_of AS as_of, bm25(claim_keys_fts) AS score,
                    COALESCE(claims.volatility = 'fast' AND claims.as_of < ?, 0) AS stale,
                    claims.area AS area, claims.volatility = 'fast' AS fast,
-                   claims.struck AS struck, claims.struck_on AS struck_on, 1 AS via_keys
+                   claims.struck AS struck, claims.struck_on AS struck_on, '' AS successor_id, 1 AS via_keys
             FROM claim_keys_fts
             JOIN claims ON claims.id = claim_keys_fts.rowid
             LEFT JOIN notes ON notes.path = claims.path
@@ -511,11 +509,13 @@ def search_claims(conn: sqlite3.Connection, query: str, *, limit: int = 5,
         successor = _successor(conn, r, exclude_paths) if r["struck"] else None
         if r["struck"] and successor is None:
             continue
+        old = None if r["struck"] else _replaced(conn, r["id"], exclude_paths)
         out.append(ClaimHit(path=r["path"], line_no=r["line_no"], day=r["day"], text=r["text"],
                             source=r["source"] or "", score=float(r["score"]),
                             title=r["title"], terms=matched, as_of=r["as_of"] or "",
                             stale=bool(r["stale"]), area=r["area"] or "", fast=bool(r["fast"]),
                             struck_on=r["struck_on"] or "", successor=successor[0] if successor else "", successor_path=successor[1] if successor else "",
+                            replaces=old[0] if old else "", changed_on=old[1] or "" if old else "", changed_in=old[2] if old else "",
                             via_keys=via_keys))
         if len(out) >= limit:
             break
@@ -529,14 +529,33 @@ _ELIGIBLE = {False: "claims.struck = 0", True: f"(claims.struck = 0 OR claims.fa
 _SUCCESSOR_POOL = 10
 
 
+def _replaced(conn: sqlite3.Connection, claim_row_id: int, exclude_paths: Sequence[str]) -> tuple[str, str | None, str] | None:
+    """`(text, struck_on, chat)` of the struck claim a live claim replaced, as its strike names it (`successor_id`), or `None`; never from a sealed note, and never words that
+    were a page's or a tool's: they would ride on the live line with none of their own label."""
+    leave_out, args = open_clause(conn, exclude_paths, "p")
+    row = conn.execute(
+        "SELECT p.text, p.struck_on, p.changed_in FROM claims c JOIN claims p ON p.struck = 1 AND p.fate = ? AND p.successor_id != '' "
+        f"AND p.successor_id IN (c.claim_id, c.parent) WHERE c.id = ? AND p.source NOT LIKE '[tainted-derived]%' AND p.source NOT LIKE '[outside]%'{leave_out} "
+        "ORDER BY p.struck_on DESC LIMIT 1",
+        (fate_mod.SUPERSEDED, claim_row_id, *args)).fetchone()
+    return (row[0], row[1], row[2]) if row else None
+
+
 def _successor(conn: sqlite3.Connection, struck: sqlite3.Row, exclude_paths: Sequence[str]) -> tuple[str, str] | None:
     """`(text, path)` of the live claim that replaced `struck`, or `None`.
 
-    Picked from the owner's related live claims dated up to the strike; never a sealed or doubtful claim."""
+    The claim its strike names (`successor_id`); for an older strike that names none, picked from the owner's related live claims dated up to the strike.
+    Never a sealed or doubtful claim."""
+    leave_out, args = open_clause(conn, exclude_paths)
+    if struck["successor_id"]:
+        named = conn.execute(
+            f"SELECT text, path, source FROM claims WHERE struck = 0 AND (claim_id = ? OR parent = ?){leave_out} ORDER BY claim_id = ? DESC LIMIT 1",
+            (struck["successor_id"], struck["successor_id"], *args, struck["successor_id"])).fetchone()
+        if named is not None:
+            return None if lineage_mod.of(named["source"] or "") in (lineage_mod.OUTSIDE, lineage_mod.DERIVED) else (named["text"], named["path"])
     match = escape_fts(struck["text"])
     if not match:
         return None
-    leave_out, args = open_clause(conn, exclude_paths)
     rows = conn.execute(
         f"""
         SELECT claims.text AS text, claims.path AS path, claims.source AS source FROM claims_fts JOIN claims ON claims.id = claims_fts.rowid

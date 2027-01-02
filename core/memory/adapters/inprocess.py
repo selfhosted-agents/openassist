@@ -416,9 +416,9 @@ class InProcessMemoryService:
 
     @_translated()
     def curate(self, *, trace_id: str, day: str | None = None, asker: Any = None,
-              attended: bool = True, snapshot: bool = True, preview: bool = False) -> t.CurationSummary:
-        curated = curate_mod.curate(self._db(), trace_id=trace_id, day=day, asker=asker,
-                                    attended=attended, snapshot=snapshot, preview=preview)
+              attended: bool = True, snapshot: bool = True, preview: bool = False, session: str = "", promote: bool = True) -> t.CurationSummary:
+        curated = curate_mod.curate(self._db(), trace_id=trace_id, day=day, asker=asker, attended=attended,
+                                    snapshot=snapshot, preview=preview, session=session, promote=promote)
         return _cast(t.CurationSummary, curated)
 
     @_translated()
@@ -569,9 +569,9 @@ class InProcessMemoryService:
     @_translated()
     def handle_tool(self, name: str, args: dict, *, trace_id: str = "",
                     lineage: str = lineage_mod.DERIVED,
-                    readable: Callable[[str], bool] | None = None) -> str:
+                    readable: Callable[[str], bool] | None = None, owner: bool = False) -> str:
         return tools_mod.handle(name, args, conn=self._conn, trace_id=trace_id, lineage=lineage,
-                                readable=readable)
+                                readable=readable, owner=owner)
 
     @_translated()
     def lineage_of_run(self, trace_id: str, is_outside: Callable[[str, str], bool]) -> str:

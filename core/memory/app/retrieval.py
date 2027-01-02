@@ -27,7 +27,7 @@ from core.memory.domain import ownerfacts
 from core.memory.domain import when as when_mod
 from core.memory.adapters import registry as registry_mod
 
-__all__ = ["Semantic", "Pools", "keys_wanted", "asked", "fate", "may_show", "memory_block", "memory_parts", "pools", "search", "dated", "provenance", "defuse",
+__all__ = ["Semantic", "Pools", "keys_wanted", "asked", "fate", "replaced", "similar", "may_show", "memory_block", "memory_parts", "pools", "search", "dated", "provenance", "defuse",
            "closed_paths", "found_nothing", "UNTRUSTED_BANNER", "EMPTY_MEMORY", "MEMORY_HEAD_BYTES", "HITS_LIMIT",
            "CLAIMS_LIMIT", "CLAIM_BYTES", "RETRIEVED_HEADING", "PAST_CHATS"]
 
@@ -167,7 +167,15 @@ def search(conn: sqlite3.Connection, query: str, *, limit: int = HITS_LIMIT,
         found = rank_mod.fuse(keyword, admitted, limit=limit, area=area, today=folder.today(), window=when.window)
     # A PUSHED CLAIM TOO LOOSE TO BE ABOUT THE QUESTION IS MARKED (`rank.loose`): `memory_parts` names its note instead of handing it over (`hint`).
     rare = index_mod.rare_words(query) if share > 0 else None
-    return [replace(h, loose=True) if share > 0 and rank_mod.loose(h, backed=backed, asked=words, carried=carried, rare=rare) else h for h in found]
+    if share <= 0:
+        return found
+    tight = [h for h in found if not rank_mod.loose(h, backed=backed, asked=words, carried=carried, rare=rare)]
+    return [h if h in tight or rank_mod.changes_own(h, tight) else replace(h, loose=True) for h in found]
+
+
+def similar(conn: sqlite3.Connection, text: str, *, limit: int) -> list[index_mod.ClaimHit]:
+    """The live claims outside `MEMORY.md` that a keyword search for `text` finds, with no time or meaning lens: what curation sets a new claim beside."""
+    return index_mod.search_claims(conn, text, limit=limit, exclude_path=folder.MEMORY_FILE)
 
 
 def dated(conn: sqlite3.Connection, *, since: str | None, until: str | None, limit: int,
@@ -340,6 +348,19 @@ def _carried(claim: index_mod.ClaimHit, text: str) -> bool:
     return defuse(line) in text
 
 
+#: How much of the replaced line a live claim repeats: the line stays inside `CLAIM_BYTES`.
+_REPLACED_CHARS = 60
+
+
+def replaced(claim: index_mod.ClaimHit) -> str:
+    """` (replaces "<old>", changed <day> in chat <id8>)` after a live claim that replaced another, "" for any other: the answer to "when did this change" is in the line handed over."""
+    if not claim.replaces:
+        return ""
+    old = " ".join(claim.replaces.split())
+    old = old if len(old) <= _REPLACED_CHARS else old[:_REPLACED_CHARS - 1].rstrip() + "…"
+    return f' (replaces "{old}", changed {claim.changed_on}' + (f" in chat {claim.changed_in}" if claim.changed_in else "") + ")"
+
+
 def fate(claim: index_mod.ClaimHit) -> str:
     """` (superseded <day> by: <replacement>)` after a history hit, "" for a live claim."""
     return f" (superseded {claim.struck_on} by: {claim.successor})" if claim.successor else ""
@@ -386,7 +407,7 @@ def _claim_line(claim: index_mod.ClaimHit) -> tuple[str, int]:
     line = f"- {claim.text} — {claim.source}" if claim.source else f"- {claim.text}"
     if claim.stale:             # nothing is hidden: a stale line says when it was last confirmed
         line = f"- (last confirmed {claim.as_of}) {line[2:]}"
-    line += fate(claim)
+    line += replaced(claim) + fate(claim)
     raw = line.encode("utf-8")
     if len(raw) <= CLAIM_BYTES:
         return defuse(line), len(raw)

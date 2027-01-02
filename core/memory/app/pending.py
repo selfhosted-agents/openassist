@@ -278,8 +278,8 @@ def _strike_replaced(conn, mine: Held, *, actor: str, trace_id: str) -> str:
     day = folder.claims(mine.source_path)
     ids = claimid.claim_ids(mine.source_path, [c.text for c in day])        # a struck line counts as a copy, as curate numbers them
     newer = claimid.normalise(mine.by).casefold()
-    named = next((i for i, c in zip(ids, day, strict=True) if not c.struck and claimid.normalise(c.text).casefold() == newer), "")
-    why = fate.superseded_reason(mine.source_path, named) if named else f"superseded by {mine.source_path}"
+    named, said = next(((i, c.source) for i, c in zip(ids, day, strict=True) if not c.struck and claimid.normalise(c.text).casefold() == newer), ("", ""))
+    why = fate.superseded_reason(mine.source_path, named, *fate.change_of(said))
     return folder.supersede(conn, folder.MEMORY_FILE, old.line_no, why, actor=actor, trace_id=trace_id, expect=old.text).audit_id
 
 

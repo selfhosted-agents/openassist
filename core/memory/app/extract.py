@@ -37,7 +37,7 @@ from core.memory.adapters import safe_write as sw
 from core.security import provenance as provenance_mod
 from core.sessions import store as sessions_mod
 
-__all__ = ["Extracted", "extract", "transcript", "cut_listing", "ASSISTANT_WORDS", "MAX_EXTRACTED", "MAX_TRANSCRIPT_CHARS",
+__all__ = ["Extracted", "extract", "transcript", "vouched", "cut_listing", "ASSISTANT_WORDS", "MAX_EXTRACTED", "MAX_TRANSCRIPT_CHARS",
            "NO_MODEL", "UNUSABLE"]
 
 log = logging.getLogger(__name__)
@@ -109,20 +109,20 @@ class Extracted:
         return " · ".join(parts)
 
 
-def _vouched(rows: list[dict]) -> list[dict]:
+def vouched(rows: list[dict]) -> list[dict]:
     """`rows`, with a steered message kept only where the sentinel positively vouches for it (`provenance.vouched`).
 
     A receipt is a claim until checked, and an unvouched agent row would otherwise read as the owner's."""
     steered = [r for r in rows if r["kind"] == "steer"]
-    vouched: set[int] = set()
+    kept: set[int] = set()
     for session_id in {r["session_id"] for r in steered}:
         found = provenance_mod.vouched(session_id, [r for r in steered if r["session_id"] == session_id])
         if found is None:
             log.warning("the sentinel could not be asked about the messages the owner steered into a run of conversation %s: they are left out of memory this pass", session_id[:8])
-        vouched |= found or set()
+        kept |= found or set()
     # `receipt` is the sentinel's receipt; `prefs` reads it, extraction does not.
     return [{**{k: v for k, v in r.items() if k not in ("kind", "origin")}, "receipt": r["origin"] is not None}
-            for r in rows if r["kind"] != "steer" or r["id"] in vouched]
+            for r in rows if r["kind"] != "steer" or r["id"] in kept]
 
 
 def _day_messages(conn: sqlite3.Connection, start_ms: int, end_ms: int) -> list[dict]:
@@ -135,7 +135,7 @@ def _day_messages(conn: sqlite3.Connection, start_ms: int, end_ms: int) -> list[
         f"AND {sessions_mod.OWN_WORDS} AND COALESCE(s.overhead, 0) = 0 "
         "ORDER BY m.created_ms ASC",
         (start_ms, end_ms)).fetchall()
-    return _vouched([dict(r) for r in rows])
+    return vouched([dict(r) for r in rows])
 
 
 def _session_messages(conn: sqlite3.Connection, session_id: str, since_ms: int) -> list[dict]:
@@ -148,7 +148,7 @@ def _session_messages(conn: sqlite3.Connection, session_id: str, since_ms: int) 
         f"AND {sessions_mod.OWN_WORDS} AND COALESCE(s.overhead, 0) = 0 "
         "ORDER BY m.created_ms ASC, m.id ASC",
         (session_id, since_ms)).fetchall()
-    return _vouched([dict(r) for r in rows])
+    return vouched([dict(r) for r in rows])
 
 
 def transcript(conn: sqlite3.Connection, *, day: str, session_id: str = "",
@@ -195,6 +195,7 @@ def extract(conn: sqlite3.Connection, *, day: str, trace_id: str,
         return report
 
     by_message = {f"M{i}": m for i, m in enumerate(messages, start=1)}
+    turns = _owner_turns(by_message)
     in_day = folder.claims(folder.daily_path(day))
     # The places a fact the owner asked to have remembered is saved: the day's note, MEMORY.md, a person's file.
     people = [e["path"] for e in folder.tree() if e["path"].startswith(f"{folder.PEOPLE_DIR}/")]
@@ -209,7 +210,7 @@ def extract(conn: sqlite3.Connection, *, day: str, trace_id: str,
     try:
         for item in claims_list[:facts_per_day]:
             _decide(conn, item, day=day, trace_id=trace_id, by_message=by_message,
-                    standing=standing, forgotten=forgotten, report=report, read_outside=read_outside)
+                    standing=standing, forgotten=forgotten, report=report, read_outside=read_outside, turns=turns)
         for item in claims_list[facts_per_day:]:
             item = item if isinstance(item, dict) else {}
             claim = _WS.sub(" ", str(item.get("claim") or "")).strip()
@@ -223,13 +224,14 @@ def extract(conn: sqlite3.Connection, *, day: str, trace_id: str,
 
 
 def _decide(conn, item, *, day: str, trace_id: str, by_message: dict, standing: list[str],
-            forgotten: list[str], report: Extracted, read_outside: Callable[[str], bool] = lambda _session: False) -> None:
+            forgotten: list[str], report: Extracted, read_outside: Callable[[str], bool] = lambda _session: False,
+            turns: dict[str, tuple[str, int]] | None = None) -> None:
     """One proposed claim through the checks, written when it passes; appends one decision to `report`."""
     item = item if isinstance(item, dict) else {}
     origin = by_message.get(str(item.get("message") or ""))
+    quotes = _quotes(item, by_message, turns or {})
     # A claim is told to the owner whose page it lands on: "You are allergic to penicillin". The prompt asks for it, and a model that wrote "The owner is ..." is read here (`secondperson.second_person`).
     claim = secondperson.second_person(_WS.sub(" ", str(item.get("claim") or "")).strip())
-    quote = str(item.get("quote") or "")
     if curate_mod.is_sensitive(claim):
         report.decisions.append({"claim": curate_mod.SENSITIVE_PLACEHOLDER,
                                  "decision": "dropped-sensitive", "audit_id": ""})
@@ -238,14 +240,14 @@ def _decide(conn, item, *, day: str, trace_id: str, by_message: dict, standing: 
         # ABOUT THE BOX, NOT THE OWNER: a pinned line of it is read as something the owner said, and a line on what a tool may do as the policy.
         report.decisions.append({"claim": claim, "decision": "dropped-trivia", "audit_id": ""})
         return
-    if origin is None or not claim \
-            or not curate_mod.grounded(quote, str(origin.get("content") or "")) \
-            or not curate_mod.faithful(claim, quote):
+    quote = " ".join(said for said, _ in quotes or ())
+    if origin is None or not claim or quotes is None or not curate_mod.faithful(claim, quote) or not _one_thing(claim, quotes) \
+            or not all(curate_mod.grounded(said, str(where.get("content") or "")) for said, where in quotes):
         report.ungrounded += 1
         report.decisions.append({"claim": claim, "decision": "dropped-ungrounded",
                                  "audit_id": ""})
         return
-    if claimtext.asked(quote, str(origin.get("content") or "")) or oneoff.requested(quote, str(origin.get("content") or "")):
+    if any(claimtext.asked(said, str(where.get("content") or "")) or oneoff.requested(said, str(where.get("content") or "")) for said, where in quotes):
         # A question's presupposition is not a fact, whoever asked it, nor is a one-off task ("create a file ...").
         report.asked += 1
         report.decisions.append({"claim": claim, "decision": "dropped-question", "audit_id": ""})
@@ -265,7 +267,7 @@ def _decide(conn, item, *, day: str, trace_id: str, by_message: dict, standing: 
     session = str(origin.get("session_id") or "")
     # Only the owner's own message is the owner's word; an assistant's may paraphrase a page. Where the chat read none, the source says whose words it is: no page is blamed.
     outside = read_outside(session)
-    owners_word = origin.get("role") == "user" and not outside
+    owners_word = all(where.get("role") == "user" for _, where in quotes) and not outside
     said_by = "" if owners_word or outside else f", {ASSISTANT_WORDS}"
     source = spacescope.tagged(conn, f"extracted from conversation {_short(session)}{said_by}", session=session)
     try:
@@ -282,6 +284,57 @@ def _decide(conn, item, *, day: str, trace_id: str, by_message: dict, standing: 
     report.extracted.append(claim)
     report.decisions.append({"claim": claim, "decision": "extracted",
                              "audit_id": written.audit_id})
+
+
+def _owner_turns(by_message: dict[str, dict]) -> dict[str, tuple[str, int]]:
+    """Each owner message's `(conversation, place among that conversation's owner messages)`: what says two of them are consecutive."""
+    seen: dict[str, int] = {}
+    turns = {}
+    for label, message in by_message.items():
+        if message.get("role") == "user":
+            session = str(message.get("session_id") or "")
+            turns[label] = (session, seen.get(session, 0))
+            seen[session] = seen.get(session, 0) + 1
+    return turns
+
+
+def _quotes(item: dict, by_message: dict, turns: dict[str, tuple[str, int]]) -> list[tuple[str, dict]] | None:
+    """`(quote, its message)` for each quote the claim leans on, or `None` when the set is not allowed.
+
+    One quote is the rule. A fact told over more owner messages may add `also` (at most two more), ONLY IF every quote is from a message the
+    owner typed in the same conversation and no other message of theirs sits between them: the 60% test then runs on the quotes together
+    (`faithful`), as strict as for one. An assistant's message is never one of several, and tool and imported text is not in `by_message`."""
+    label = str(item.get("message") or "")
+    first = by_message.get(label)
+    if first is None:
+        return None
+    chosen = [(str(item.get("quote") or ""), first)]
+    labels = [label]
+    for one in item.get("also") or ():
+        more = str(one.get("message") or "") if isinstance(one, dict) else ""
+        if by_message.get(more) is None:
+            return None
+        chosen.append((str(one.get("quote") or ""), by_message[more]))
+        labels.append(more)
+    if len(chosen) == 1:
+        return chosen
+    places = [turns.get(one) for one in labels]
+    if None in places or len({session for session, _ in places}) != 1:
+        return None
+    at = sorted({place for _, place in places})
+    return chosen if at == list(range(at[0], at[-1] + 1)) else None
+
+
+def _one_thing(claim: str, quotes: list[tuple[str, dict]]) -> bool:
+    """Do the quotes of a claim that leans on several say one thing? Each is about the one before it (`claimtext.related`), each gives the claim a word no other quote gives,
+    and none takes a word of the claim back ("not Oslo"): the 60% test counts words in the quotes put together, and two unrelated messages can add up to a claim neither says."""
+    said = [quote for quote, _ in quotes]
+    if len(said) < 2:
+        return True
+    gives = [claimtext.carried(claim, quote) for quote in said]
+    return (all(claimtext.related(a, b) for a, b in zip(said, said[1:], strict=False))
+            and all(give - set().union(*(other for j, other in enumerate(gives) if j != i)) for i, give in enumerate(gives))
+            and not any(claimtext.negates(quote, claim) for quote in said))
 
 
 def _listing(messages: list[dict]) -> str:

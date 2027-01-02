@@ -22,7 +22,8 @@ nothing to memory. A write is indexed in the same call, so the next session find
 `MEMORY.md` waits for the nightly pass. Unattended, the nightly run promotes an `[own]` claim straight into the
 head or its area note (snapshot first, audited, revertible, actor `curation:unattended`); a `[tainted-derived]`,
 `[outside]` or unlabeled claim waits in `PENDING-HEAD.md` with a card, and a replace or strike of a head line
-stays staged. The weekly agreement line counts unattended promotions the owner later struck.
+stays staged. An idle chat runs only the supersede step, so a correction lands in minutes: unattended, `[own]` replaces `[own]`
+outside `MEMORY.md`; a doubtful claim replaces nothing. The weekly agreement line counts unattended promotions the owner later struck.
 
 **A turn gets back a bounded block** (`retrieval.py`, through the door): the head of `MEMORY.md` (`head_bytes`),
 then at most `lines_per_turn` ranked claim lines, each fenced by its file. An undo tombstones the write
@@ -66,7 +67,7 @@ writable; an unreadable policy file makes the door refuse what it cannot judge.
 - **Read:** `always`, `clean` (only while the session has read no internet content; no shipped row uses it) or
   `none`. Every session reads all of memory: the walls are on what is written and what leaves (the gateway's
   private-data check, `3-gateway.md`), because the risk is memory leaving, not memory being read.
-- **Write:** `always` (a tainted turn's line is labelled `tainted-derived`), `held` (every loop write waits in
+- **Write:** `always` (a tainted turn's line is labelled `tainted-derived`, unless the owner typed it, `asked.owner_said`), `held` (every loop write waits in
   Held), `owner` (the owner's surfaces, the curator, or a loop call the owner approved on its card in a session
   with no internet taint; a tainted session's call is refused before any card), `none`.
 - `memory_edit_head`, `delete_note` and `move_note` are irreversible in the spec, so each is a card in every
@@ -98,13 +99,12 @@ that read the internet, or carries no posture, is refused the approved edit too.
 
 **A full `MEMORY.md` is consolidated, not trimmed.** When a promotion would pass `memory_md_bytes`, the curator
 holds the claim (`held-for-space`), asks the utility model once to merge or supersede older lines
-(`consolidated`), and if still full stops with `MEMORY.md is full — consolidate by hand`. Nothing is cut from
-the top.
+(`consolidated`), and if still full stops with `MEMORY.md is full — consolidate by hand`.
 
 **Ranking knows a note's question and its age.** `claims_fts` indexes a note's `question:` line, title and
 `aliases:` beside each claim (`keys`); a key counts once per note against the relevance floor. Ties go newest
 `as_of` first; claims of a `fast` note unconfirmed past `fast_days` rank lower and read "last confirmed <date>".
-Nothing is hidden: search still finds a stale line. A note past its `review` date, or a stale `fast` one,
+A note past its `review` date, or a stale `fast` one,
 becomes one `review-due` proposal in `PENDING-HEAD.md`; moving `as_of` confirms it and a strike retires it.
 
 **A claim carries keys written at save time.** After nightly curation the jobs model (the background role's,
@@ -112,8 +112,7 @@ whatever the owner set) proposes up to three other phrasings of each new `[own]`
 for a sealed area's; a key that adds a name, a number or more than two new content words is refused. Keys go
 to the note's sidecar `.keys/<note>.json` (`adapters/keyfile.py`) and a keys index of their own
 (`claim_keys_fts`), searched only when no claim carries a third of the question's words and ranked after every
-text hit. A sidecar is refused to every turn tool and pruned with its note. The bench fixture's sidecars were
-written once (`tools/bench/fixture_keys.py`), so `make check` asks no model.
+text hit. A sidecar is refused to every turn tool, pruned with its note.
 
 **Past chats come back as conversations; the push only points.** `memory_search` with `scope="conversations"`
 groups hits by conversation with two messages either side of the best one; `memory_read("conversation:<id8>#<message>")`
@@ -152,14 +151,13 @@ row carries its `banner`.
 **What ships on.** Keyword search (SQLite FTS5, `domain/fts.py`, `adapters/index.py`) always runs. Meaning
 search is on by default (`models.embedder_on`, model `nomic-embed-text`: `core/inference/embeddings.py`,
 `chosen()`, `DEFAULT_EMBED_MODEL`), ranked by `sqlite-vec` (pinned in `pyproject.toml`), and runs only when this
-machine's Ollama (`ollama-local`) serves the model and the extension loads. Settings › Models holds the switch.
+machine's Ollama (`ollama-local`) serves the model and the extension loads.
 
 **A question is searched by words and meaning, and a weak match is no hit.** No chat model is asked before the
 first token. Each claim has a vector in `claim_vectors` (`adapters/vectors.py`, `adapters/embedder.py`), made
 by `core.jobs.embed` at write, at start and after curation, only by this machine's embedder through hostd's
 `ollama-local` route: never a cloud model, never an `ollama-local` endpoint on another machine (core and hostd
-each refuse; a vector is the owner's text in another form). The question's vector is waited for
-`embed_wait_ms`. The lists merge by reciprocal rank fusion (`app/rank.py`, `RRF_K` 60), then:
+each refuse; a vector is the owner's text in another form). The lists merge by reciprocal rank fusion (`app/rank.py`, `RRF_K` 60), then:
 
 - Claims in the area of the chat's space get a small bonus; an area is a lens, not a wall, unless sealed (to its
   own space, or to none), and a sealed area is shut in that space's day lines and conversation search too.
@@ -179,9 +177,9 @@ each refuse; a vector is the owner's text in another form). The question's vecto
 "since 2025" as a window and "originally", "her old job" as a question about before a change; no model is
 asked. A claim dated inside the window, or naming it, gets `rank.WINDOW_BONUS` (a lens: a wrong reading costs a
 bonus, never a claim). A before-a-change question, and `memory_search` with `history`, may be answered by a
-REPLACED claim (`domain/fate.py`), shown with its replacement as `(superseded <day> by: <text>)`; a claim the
+REPLACED claim (`domain/fate.py`), shown with its replacement as `(superseded <day> by: <text>)`, and the live claim names what it replaced, when, in which chat; a claim the
 owner forgot, moved or unpinned never comes back, nor one whose successor this chat may not read or is of
-doubtful origin. The index keeps each strike's day and fate (`154_claim_fate.sql`); `memory_search` takes
+doubtful origin. The index keeps each strike's day and fate (`154_claim_fate.sql`, `171_claim_supersede.sql`); `memory_search` takes
 `since` and `until`.
 
 ## Every cap is a setting

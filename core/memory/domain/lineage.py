@@ -22,7 +22,7 @@ from core.memory.adapters import store
 from core.skills import registry
 from core.util import redact
 
-__all__ = ["OWN", "OUTSIDE", "DERIVED", "IMPORTED", "LABELS", "UNLABELED", "stamp", "of", "bare", "of_run", "weakest", "mark_source_read",
+__all__ = ["OWN", "OUTSIDE", "DERIVED", "IMPORTED", "LABELS", "UNLABELED", "stamp", "of", "bare", "day_of", "of_run", "weakest", "mark_source_read",
            "tainting_label_in", "mark_doubtful_read", "handed_a_doubtful_claim"]
 
 OWN = "own"
@@ -33,6 +33,15 @@ LABELS = (OWN, OUTSIDE, DERIVED, IMPORTED)
 UNLABELED = ""
 
 _LABEL = re.compile(r"^\[(?P<label>own|outside|tainted-derived|imported)\](?:\s+|$)")
+
+
+_TRAILING_DAY = re.compile(r"(\d{4}-\d{2}-\d{2})\s*$")
+
+
+def day_of(source: str) -> str | None:
+    """The `YYYY-MM-DD` a claim's source tag ends with, or `None`."""
+    found = _TRAILING_DAY.search(source or "")
+    return found.group(1) if found else None
 
 
 def of(source: str) -> str:

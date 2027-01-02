@@ -142,3 +142,113 @@ def test_a_fact_beside_a_request_in_one_sentence_is_judged_alone_and_a_recurring
     assert not oneoff.requested("Write a budget summary every month", "Write a budget summary every month.")
     assert not oneoff.requested("Send me the news digest on Mondays", "Send me the news digest on Mondays.")
 
+
+
+TRIP = "I'm planning a 4 day trip to Oslo in May"
+CHANGE = "actually 6 days, and Bergen, not Oslo"
+BERGEN = "You are planning a 6 day trip to Bergen in May."
+
+
+def _two_messages(mem, *, between: str | None = None, role: str = "user") -> None:
+    _say(mem, DAY, "s1", "user", TRIP)
+    if between:
+        _say(mem, DAY, "s1", "assistant", between, minute=1)
+    _say(mem, DAY, "s1", role, CHANGE, minute=2)
+
+
+def _trip(message: str, **also) -> list[dict]:
+    return [{"claim": BERGEN.rstrip("."), "quote": TRIP, "message": "M1",
+             "also": [{"quote": CHANGE, "message": message}], **also}]
+
+
+def test_a_fact_told_over_two_owner_messages_is_filed_as_theirs(mem):
+    _two_messages(mem, between="Oslo in May is lovely. How many people?")
+    done = _extract(mem, _trip("M3"), tainted=False)
+    assert done.extracted == [BERGEN.rstrip(".")] and [d["decision"] for d in done.decisions] == ["extracted"]
+    [claim] = _written()
+    assert claim.lineage == lineage.OWN and claim.source.startswith("[own] extracted from conversation s1")
+
+
+def test_the_same_fact_in_a_chat_that_read_outside_text_is_filed_as_doubtful(mem):
+    _two_messages(mem)
+    _extract(mem, _trip("M2"), tainted=True)
+    assert [c.lineage for c in _written()] == [lineage.DERIVED]
+
+
+def test_a_second_quote_taken_from_an_assistant_message_is_refused(mem):
+    _say(mem, DAY, "s1", "user", TRIP)
+    _say(mem, DAY, "s1", "assistant", CHANGE, minute=1)
+    done = _extract(mem, _trip("M2"))
+    assert not done.extracted and done.ungrounded == 1 and _written() == []
+    assert [d["decision"] for d in done.decisions] == ["dropped-ungrounded"]
+
+
+def test_a_claim_whose_first_quote_is_the_assistants_keeps_exactly_one_quote(mem):
+    _say(mem, DAY, "s1", "assistant", TRIP)
+    _say(mem, DAY, "s1", "user", CHANGE, minute=1)
+    done = _extract(mem, _trip("M2"))
+    assert not done.extracted and [d["decision"] for d in done.decisions] == ["dropped-ungrounded"]
+
+
+def test_quotes_from_owner_messages_with_another_between_them_are_refused(mem):
+    _say(mem, DAY, "s1", "user", TRIP)
+    _say(mem, DAY, "s1", "user", "Can you recommend a good cafe near the fjord?", minute=1)
+    _say(mem, DAY, "s1", "user", CHANGE, minute=2)
+    done = _extract(mem, _trip("M3"))
+    assert not done.extracted and [d["decision"] for d in done.decisions] == ["dropped-ungrounded"]
+
+
+def test_quotes_from_two_conversations_are_refused(mem):
+    _say(mem, DAY, "s1", "user", TRIP)
+    _say(mem, DAY, "s2", "user", CHANGE, minute=1)
+    assert [d["decision"] for d in _extract(mem, _trip("M2")).decisions] == ["dropped-ungrounded"]
+
+
+def test_a_claim_the_joined_quotes_do_not_carry_is_still_refused(mem):
+    _two_messages(mem)
+    done = _extract(mem, [{"claim": "You are buying a house in Lisbon in October.", "quote": TRIP, "message": "M1",
+                           "also": [{"quote": CHANGE, "message": "M2"}]}])
+    assert not done.extracted and [d["decision"] for d in done.decisions] == ["dropped-ungrounded"]
+
+
+def test_a_quote_that_is_not_in_its_own_message_is_refused(mem):
+    _two_messages(mem)
+    done = _extract(mem, [{"claim": BERGEN.rstrip("."), "quote": TRIP, "message": "M1",
+                           "also": [{"quote": CHANGE, "message": "M1"}]}])
+    assert not done.extracted and [d["decision"] for d in done.decisions] == ["dropped-ungrounded"]
+
+
+def test_no_more_than_two_more_quotes_are_accepted(mem):
+    _two_messages(mem)
+    more = {"quote": CHANGE, "message": "M2"}
+    done = _extract(mem, [{"claim": BERGEN.rstrip("."), "quote": TRIP, "message": "M1", "also": [more, more, more]}])
+    assert not done.extracted
+
+
+def _joined(mem, first: str, second: str, claim: str):
+    _say(mem, DAY, "s1", "user", first)
+    _say(mem, DAY, "s1", "user", second, minute=1)
+    return _extract(mem, [{"claim": claim, "quote": first, "message": "M1", "also": [{"quote": second, "message": "M2"}]}])
+
+
+@pytest.mark.parametrize(("first", "second", "claim"), [
+    # two facts about two people, joined into a third the owner never said
+    ("My sister is visiting next week.", "My boss lives in Paris.", "Your sister lives in Paris"),
+    # a second message about something else that adds nothing to the claim
+    (TRIP, "Bring an umbrella to the station.", "You are planning a 4 day trip to Oslo in May."),
+    # related, and still adding nothing to the claim
+    (TRIP, "I'm planning dinner on Friday.", "You are planning a 4 day trip to Oslo in May."),
+    # a later message takes back a word of the claim
+    ("I live in Oslo.", "Actually not Oslo, Bergen.", "You live in Oslo"),
+    ("I live in Oslo.", "Actually I don't live in Oslo now, Bergen.", "You live in Oslo"),
+])
+def test_joined_quotes_must_be_about_one_thing_each_add_to_the_claim_and_take_nothing_back(mem, first, second, claim):
+    done = _joined(mem, first, second, claim)
+    assert not done.extracted and _written() == []
+    assert [d["decision"] for d in done.decisions] == ["dropped-ungrounded"]
+
+
+def test_the_conflation_the_sixty_percent_test_alone_lets_through(mem):
+    """The control for the test above: the claim IS 60% in the two quotes put together."""
+    from core.memory.domain import claimtext
+    assert claimtext.faithful("Your sister lives in Paris", "My sister is visiting next week. My boss lives in Paris")
