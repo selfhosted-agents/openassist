@@ -323,12 +323,12 @@ def test_every_script_install_sh_runs_from_the_install_directory_is_in_the_bundl
 
 def test_the_files_the_doctor_loads_by_path_are_in_the_bundle():
     doctor = (REPO / "deploy" / "doctor.py").read_text(encoding="utf-8")
-    loaded = set(re.findall(r'"core" / "inference" / "(\w+\.py)"', doctor))
-    assert loaded == {"ollama_reach.py", "proxy_refusal.py"}
-    assert {f"core/inference/{name}" for name in loaded} <= set(rb.RUNTIME_FILES)
+    loaded = {f"core/{area}/{name}" for area, name in re.findall(r'"core" / "(inference|util)" / "(\w+\.py)"', doctor)}
+    assert loaded == {"core/inference/ollama_reach.py", "core/inference/proxy_refusal.py", "core/util/stack.py"}
+    assert loaded <= set(rb.RUNTIME_FILES)
     assert 'HOSTD_ACL = Path("config") / "smokescreen" / "hostd.acl.yaml"' in doctor and "config/smokescreen/hostd.acl.yaml" in rb.RUNTIME_FILES
-    for module in loaded:
-        text = (REPO / "core" / "inference" / module).read_text(encoding="utf-8")
+    for module in sorted(loaded):
+        text = (REPO / module).read_text(encoding="utf-8")
         assert not re.search(r"^(?:from|import) (?:core|hostd)\b", text, re.M), f"{module} is loaded alone, so it imports no other file of the tree"
 
 
@@ -337,7 +337,7 @@ def test_nothing_else_is_in_the_list():
     explained = {"LICENSE": "the MIT notice travels with the code", "deploy/backup.sh": "no `make` in a release's directory",
                  "deploy/reset.sh": "no `make` in a release's directory", "deploy/restore.sh": "no `make` in a release's directory"}
     mounted = {entry["file"] for entry in yaml.safe_load(COMPOSE)["configs"].values()}
-    doctor_loads = {"core/inference/ollama_reach.py", "core/inference/proxy_refusal.py", "config/smokescreen/hostd.acl.yaml"}
+    doctor_loads = {"core/inference/ollama_reach.py", "core/inference/proxy_refusal.py", "core/util/stack.py", "config/smokescreen/hostd.acl.yaml"}
     scripts = {"deploy/mint-secrets.sh", "deploy/keep-logs.sh", "deploy/doctor.py"}
     restore_reads = {"deploy/archive_members.py", "core/db/backup/archive.py"}
     assert set(rb.RUNTIME_FILES) == set(explained) | mounted | doctor_loads | scripts | restore_reads

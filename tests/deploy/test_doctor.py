@@ -459,6 +459,7 @@ def test_every_fix_printed_for_a_second_stack_names_it_and_the_default_stacks_ar
     assert any("fix: docker compose -p oa2 up -d --wait (or COMPOSE_PROJECT_NAME=oa2 ./install.sh)" in line for line in named)
     assert all(line.count("docker compose") == line.count("docker compose -p oa2 ") for line in named), named
     assert not any("-p oa2 -p oa2" in line for line in named), "a row the console already named is named once"
+    assert fixes("Not A Name") == fixes(None), "a value that is no project name compose could have made is never printed in a command"
 
 
 def test_the_project_is_composes_own_name_when_none_is_given(monkeypatch):

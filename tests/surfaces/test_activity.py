@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 
 import pytest
@@ -1029,3 +1030,31 @@ def test_the_counts_frame_says_how_many_tasks_the_owner_has_and_nothing_when_it_
         store.write_text(broken, encoding="utf-8")
         counts = activity.counts(db)
         assert "tasks" not in counts and "approvals" in counts, "the key is left out and the frame stands"
+
+
+def test_a_count_the_frame_goes_without_is_logged_once_by_kind_while_it_keeps_failing(db, tmp_path, monkeypatch, caplog):
+    """`counts` runs twice a second, so a read that fails is said once per kind for as long as it lasts, and again when it fails anew; the message never carries the file's words."""
+    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
+    store = authored.path()
+    store.parent.mkdir(parents=True, exist_ok=True)
+    store.write_text(json.dumps({"tasks": [{"name": "weekly_roundup", "task": "sum up my week"}]}), encoding="utf-8")
+
+    def said() -> list[str]:
+        return [r.getMessage() for r in caplog.records if r.name == "core.views.surfaces.activity.counts"]
+
+    with caplog.at_level(logging.WARNING):
+        assert "tasks" in activity.counts(db) and said() == [], "a read that works says nothing"
+        store.write_text("{not json: Alice's private plan", encoding="utf-8")
+        for _ in range(3):
+            assert "tasks" not in activity.counts(db)
+        assert len(said()) == 1 and "tasks" in said()[0] and "JSONDecodeError" in said()[0] and "Alice" not in said()[0]
+        store.write_text(json.dumps({"tasks": []}), encoding="utf-8")
+        activity.counts(db)
+        store.write_text("7", encoding="utf-8")
+        activity.counts(db)
+        assert len(said()) == 2, "it failed again after it read, so it is said again"
+
+        monkeypatch.setattr("core.security.approvals.paused_after_deny_ids", lambda conn: (_ for _ in ()).throw(sqlite3.OperationalError("locked")))
+        for _ in range(2):
+            assert "approvals" in activity.counts(db)
+        assert len([m for m in said() if "OperationalError" in m]) == 1
