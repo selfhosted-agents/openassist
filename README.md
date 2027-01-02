@@ -124,4 +124,4 @@ Questions and ideas: [Discussions](https://github.com/selfhosted-agents/openassi
 Setup and the policy on AI-assisted pull requests: [`CONTRIBUTING.md`](CONTRIBUTING.md). Vulnerabilities: report
 privately, per [`SECURITY.md`](SECURITY.md). Licence: [MIT](LICENSE). What is next: [roadmap](docs/project/roadmap.md).
 
-AI coding agents wrote most of the code, directed and reviewed by the maintainer.
+AI coding agents wrote most of the code, directed and reviewed by the maintainers.

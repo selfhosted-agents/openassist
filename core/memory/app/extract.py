@@ -196,10 +196,12 @@ def extract(conn: sqlite3.Connection, *, day: str, trace_id: str,
 
     by_message = {f"M{i}": m for i, m in enumerate(messages, start=1)}
     in_day = folder.claims(folder.daily_path(day))
-    in_memory = folder.claims(folder.MEMORY_FILE)
-    standing = [c.text for c in (*in_day, *in_memory) if not c.struck]
+    # The places a fact the owner asked to have remembered is saved: the day's note, MEMORY.md, a person's file.
+    people = [e["path"] for e in folder.tree() if e["path"].startswith(f"{folder.PEOPLE_DIR}/")]
+    lasting = [c for path in (folder.MEMORY_FILE, *people) for c in folder.claims(path)]
+    standing = [c.text for c in (*in_day, *lasting) if not c.struck]
     # A pass-start snapshot: an owner strike landing mid-pass never stops a write in flight.
-    forgotten = [c.text for c in (*in_day, *in_memory)
+    forgotten = [c.text for c in (*in_day, *lasting)
                  if c.struck and (c.struck_on or "") >= day]
 
     facts_per_day = caps_mod.caps()["facts_per_day"]

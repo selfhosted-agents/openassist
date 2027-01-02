@@ -14,8 +14,9 @@ import re
 import sqlite3
 
 from core.memory.domain import claimtext, oneoff
+from core.sessions import clean as clean_mod
 
-__all__ = ["FACTS_MAX", "fact_in", "facts_in", "forget_in", "owner_words", "PREAMBLES", "FORGETS"]
+__all__ = ["FACTS_MAX", "fact_in", "facts_in", "forget_in", "owner_words", "answered", "PREAMBLES", "FORGETS"]
 
 #: The imperatives, anchored at the start ("I should remember to…" does not match); the rest is the note.
 PREAMBLES = (
@@ -181,13 +182,27 @@ def forget_in(text: str) -> str | None:
 
 
 def owner_words(conn: sqlite3.Connection, trace_id: str) -> str | None:
-    """What the owner said to this run (its anchor message and `run_inbox`); None for a run answering no owner message."""
-    try:
-        asked = conn.execute("SELECT m.content FROM runs r JOIN messages m ON m.id = r.anchor_message_id "
-                             "WHERE r.trace_id = ? AND m.role = 'user'", (trace_id,)).fetchone()
-        if asked is None:
-            return None
-        sent = conn.execute("SELECT text FROM run_inbox WHERE trace_id = ? ORDER BY id", (trace_id,)).fetchall()
-    except sqlite3.Error:
+    """What the owner said to this run (its anchor message and `run_inbox`); None for a run answering no owner message. A read that fails raises: the caller refuses."""
+    asked = conn.execute("SELECT m.content FROM runs r JOIN messages m ON m.id = r.anchor_message_id "
+                         "WHERE r.trace_id = ? AND m.role = 'user'", (trace_id,)).fetchone()
+    if asked is None:
         return None
+    sent = conn.execute("SELECT text FROM run_inbox WHERE trace_id = ? ORDER BY id", (trace_id,)).fetchall()
     return "\n".join(str(said[0] or "") for said in (asked, *sent))
+
+
+def answered(conn: sqlite3.Connection, trace_id: str) -> tuple[str, tuple[str, ...]]:
+    """`(text, runs)`: the assistant's own message the owner's message of this run replies to, and the run of every answer of the chat the model may
+    still see, on any branch, since the offer can restate what one of them read. A run that is gone is `""`, which nothing vouches for.
+    A summary has no run of its own: the messages it covers answer for it, while the last of them is above Start clean's line.
+    `("", ())` when there is no such message, or Start clean has since hidden it (`core/sessions/thread.py`): an offer the model cannot see is no offer."""
+    row = conn.execute("SELECT p.content, p.session_id, p.seq FROM runs r JOIN messages m ON m.id = r.anchor_message_id "
+                       "JOIN messages p ON p.id = m.parent_id "
+                       "WHERE r.trace_id = ? AND p.role = 'assistant' AND p.kind IS NULL", (trace_id,)).fetchone()
+    cut = clean_mod.floor(conn, str(row[1])) if row else 0
+    if not row or int(row[2]) <= cut:
+        return "", ()
+    runs = conn.execute("SELECT DISTINCT r.trace_id FROM messages m LEFT JOIN runs r ON r.trace_id = m.trace_id "
+                        "WHERE m.session_id = ?1 AND m.seq > ?2 AND m.role <> 'user' AND NOT (m.kind IS 'compaction' AND m.trace_id IS NULL AND EXISTS "
+                        "(SELECT 1 FROM messages b WHERE b.id = m.compaction_boundary_id AND b.session_id = ?1 AND b.seq > ?2))", (row[1], cut))
+    return str(row[0] or ""), tuple(str(run or "") for (run,) in runs)
