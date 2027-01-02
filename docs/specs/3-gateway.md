@@ -7,7 +7,7 @@ refuse it, and writes the row that decision leaves. Terms: [glossary](../glossar
 
 **Owns:** `gateway/` (Go), `config/policy.json`, `config/connectors/`.
 **Does not own:** prompts, model choice, memory, credentials. It holds no model client and no secret but its own bearer.
-**Contracts:** [`policy.schema.json`](../../contracts/policy.schema.json), [`private-marks.md`](../../contracts/private-marks.md), [`private-marks.vectors.json`](../../contracts/private-marks.vectors.json), [`gateway/api/v1/schema.json`](../../gateway/api/v1/schema.json).
+**Contracts:** [`policy.schema.json`](../../contracts/policy.schema.json), [`private-marks.md`](../../contracts/private-marks.md), [`private-marks.vectors.json`](../../contracts/private-marks.vectors.json), [`private-sources.vectors.json`](../../contracts/private-sources.vectors.json), [`gateway/api/v1/schema.json`](../../gateway/api/v1/schema.json).
 
 It is its own project: one Go module whose only dependency beyond the standard library is the shell parser
 `mvdan.cc/sh/v3` (pinned in `go.mod`), with no dependency on the Python beside it. Point another harness at it and
