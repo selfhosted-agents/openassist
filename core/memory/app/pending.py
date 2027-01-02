@@ -15,7 +15,7 @@ from core.memory.domain import claimedit, claimid, claimtext, fate, lineage, mem
 from core.memory.adapters import safe_write as sw
 
 __all__ = ["CURATION_POSTURE", "HEADER", "IMPORT_KIND", "PENDING_HELD", "PERSON_KIND", "UNATTENDED_ACTOR", "Held", "decide", "held", "hold",
-           "standing", "strike_held", "strike_one", "would_strike"]
+           "origin_label", "standing", "strike_held", "strike_one", "would_strike"]
 
 #: The decision a held candidate is recorded with: held, not refused.
 PENDING_HELD = "pending-head"
@@ -156,7 +156,7 @@ def held() -> list[Held]:
         kind, claim = _split(c.text)
         by = _replacement(c.text)
         out.append(Held(c.line_no, kind, claim, found["path"], found["day"],
-                        _origin_label(kind, claim, found["path"], c.lineage, by), c.text,
+                        origin_label(kind, claim, found["path"], c.lineage, by), c.text,
                         _posture(kind), by))
     return out
 
@@ -168,8 +168,10 @@ def _posture(kind: str) -> str:
     return ""
 
 
-def _origin_label(kind: str, claim: str, path: str, stamped: str, by: str = "") -> str:
+def origin_label(kind: str, claim: str, path: str, stamped: str, by: str = "") -> str:
     """The claim's original label, the weakest of the day-note lines that say it (`DERIVED` when none).
+
+    This is the label Suggestions reads a held line with, so `hold`'s callers stamp it and a preview counts by it: one answer for "read from outside".
 
     A held supersede is the NEWER claim's (`by`): that is the line a keep acts on, and the old one is not in the day note.
     A keep never launders a label upward; a held person write or import keeps the label it was stamped."""

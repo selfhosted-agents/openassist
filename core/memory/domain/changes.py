@@ -148,16 +148,17 @@ def _system_sentence(notes: tuple[str, ...]) -> str:
 def _curator_sentence(edit: Edit, by: str, notes: tuple[str, ...] = ()) -> str:
     added, removed = len(edit.added), len(edit.removed)
     if removed >= 2 and added == 1:
-        return f"Merged {removed} claims into one"
-    if removed == 1 and added == 1:
-        return "Updated a claim"
-    if not added and removed == 1:
-        return "Dropped a stale claim"
-    parts = []
-    if added:
-        parts.append(f"Kept {plural(added, 'new thing')} about you")
-    if removed:
-        parts.append(f"dropped {removed}")
+        parts = [f"Merged {removed} claims into one"]
+    elif removed == 1 and added == 1:
+        parts = ["Updated a claim"]
+    elif not added and removed == 1:
+        parts = ["Dropped a stale claim"]
+    else:
+        parts = []
+        if added:
+            parts.append(f"Kept {plural(added, 'new thing')} about you")
+        if removed:
+            parts.append(f"dropped {removed}")
     if mine := edit.held - edit.outside:
         parts.append(f"held {mine} for you")
     if edit.outside:

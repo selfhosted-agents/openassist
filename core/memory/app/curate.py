@@ -546,6 +546,7 @@ def _refused(report: Curated, claim: str) -> None:
 def _hold_pending(conn, report: Curated, *, kind: str, claim: str, day: str, source_path: str,
                   trace_id: str, by: str = "", label: str = "") -> None:
     """Hold a head or person-file write an unattended run may not make (`pending-head`, else `dropped-diverged`)."""
+    label = pending_mod.origin_label(kind, claim, source_path, label, by)   # as Suggestions will read this line, whatever the caller knew of it
     if report.preview:
         report.pending += 1
         report.decisions.append({"claim": claim, "decision": PENDING_HELD, "audit_id": "", "outside": changes_mod.left_out(kind, label)})

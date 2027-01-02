@@ -18,6 +18,7 @@ from core.memory.domain import caps as caps_mod
 from core.memory.domain import claimtext
 from core.memory.adapters import folder
 from core.memory.app import spacescope
+from core.memory.domain import changes as changes_mod
 from core.memory.domain import claimedit
 from core.memory.domain import fate as fate_mod
 from core.memory.domain import lineage as lineage_mod
@@ -129,14 +130,15 @@ def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_p
     `parent` is the day claim's id, written into the source."""
     path = path_of(slug)
     held = label != lineage_mod.OWN and (not attended or label == lineage_mod.DERIVED)
+    kind = f"area {slug}"
+    read_as = pending_mod.origin_label(kind, claim, source_path, label)     # as Suggestions will read a held line
     if getattr(report, "preview", False):       # a preview books what it would do and writes nothing
-        report.decisions.append({"claim": claim, "audit_id": "", "outside": held and label == lineage_mod.DERIVED,
+        report.decisions.append({"claim": claim, "audit_id": "", "outside": held and changes_mod.left_out(kind, read_as),
                                  "decision": pending_mod.PENDING_HELD if held else "area-file"})
         return
     if held:
-        kind = f"area {slug}"
         if pending_mod.hold(conn, kind=kind, claim=claim, day=day,
-                            source_path=source_path, trace_id=trace_id, label=label):
+                            source_path=source_path, trace_id=trace_id, label=read_as):
             report.pending += 1
             decision = pending_mod.PENDING_HELD
         elif pending_mod.standing(kind=kind, claim=claim):

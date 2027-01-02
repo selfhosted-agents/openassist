@@ -113,6 +113,56 @@ def test_facts_read_from_outside_are_left_out_not_held_for_you_and_the_count_is_
     assert what == "Held 1 for you, left out 2 facts read from outside (in Suggestions, under Read from outside)"
 
 
+def test_a_private_fact_said_both_by_you_and_from_outside_is_left_out_as_suggestions_reads_it(api, monkeypatch):
+    """Suggestions reads a held line by the weakest day line that says it, so the preview and the row say the same, not the first line's label."""
+    day = clock.memory_day(days_ago=0)
+    lines = "\n".join([f"- {PASSPORT} — [own] you, chat, {day}", f"- {PASSPORT} — [tainted-derived] you, chat, {day}"])
+    assert api.put(f"/api/v1/memory/notes/memory/{day}.md", json={"text": f"# {day}\n{lines}\n"}).status_code == 200
+    model = Scripted()
+    model.promote = [{"from": "D1", "claim": PASSPORT, "quote": PASSPORT}]
+    use_job_model(monkeypatch, model)
+    seen = _tidy(api, {"preview": True})
+    assert {d["claim"]: d.get("outside", False) for d in seen["decisions"]} == {PASSPORT: True}
+    made = _tidy(api, {"plan": seen["plan"]})
+    assert [h["lineage"] for h in api.get("/api/v1/memory/pending").json()["held"]] == ["tainted-derived"]
+    what = next(r["what"] for r in api.get("/api/v1/memory/changes").json() if r["run"] == made["trace_id"])
+    assert what == "Left out 1 fact read from outside (in Suggestions, under Read from outside)"
+
+
+def test_a_held_strike_is_read_from_outside_as_suggestions_reads_it(tmp_path, monkeypatch):
+    """The struck day line is not there to vouch for the copy, so Suggestions files it under Read from outside; the preview and the stored line say so too."""
+    from core.memory.app import curate as curate_mod
+    from core.memory.app import pending as pending_mod
+    from core.memory.domain import lineage
+    from tests.doubles import write_note
+
+    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
+    conn = fresh_db(tmp_path / "m.db")
+    day = "2026-09-23"
+    write_note("MEMORY.md", f"# MEMORY\n- The NAS is called wrenlow — curation, from memory/{day}.md")
+    write_note(f"memory/{day}.md", f"# {day}\n- The NAS is called wrenlow — [own] you, chat, {day}\n")
+    [claim] = folder.claims(f"memory/{day}.md")
+    folder.supersede(conn, claim.path, claim.line_no, actor="owner:chat", trace_id="f")
+    seen = curate_mod.curate(conn, trace_id="c0", day=day, asker=None, attended=False, preview=True)
+    assert [d.get("outside") for d in seen.decisions] == [True]
+    curate_mod.curate(conn, trace_id="c1", day=day, asker=None, attended=False)
+    assert [h.lineage for h in pending_mod.held()] == [lineage.DERIVED]
+    assert [c.lineage for c in folder.claims(folder.PENDING_FILE)] == [lineage.DERIVED]
+    conn.close()
+
+
+def test_the_row_counts_what_was_held_and_left_out_beside_a_drop_an_update_or_a_merge():
+    from core.memory.domain import changes
+
+    held = ", held 1 for you, left out 2 facts read from outside (in Suggestions, under Read from outside)"
+    for edit, said in ((changes.Edit(removed=[("old", "stale")]), "Dropped a stale claim"),
+                       (changes.Edit(added=[("new", "s")], removed=[("old", "why")]), "Updated a claim"),
+                       (changes.Edit(added=[("new", "s")], removed=[("a", "why"), ("b", "why")]), "Merged 2 claims into one")):
+        edit.held, edit.outside = 3, 2
+        assert changes.sentence("curator", edit) == said + held
+    assert changes.sentence("curator", changes.Edit(held=1, outside=1)) == "Left out 1 fact read from outside (in Suggestions, under Read from outside)"
+
+
 def test_a_day_with_nothing_in_its_note_is_named_so_the_page_can_say_what_it_read(api, monkeypatch):
     """A fact added yesterday is the night's, so "Nothing needs tidying" has to say which notes it looked at."""
     model = Scripted()
