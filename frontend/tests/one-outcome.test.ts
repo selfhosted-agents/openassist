@@ -47,11 +47,23 @@ describe("a call with no outcome, or one this build does not know, is not record
     }
   });
 
+  it("a non-zero exit or a reason does not make a call with no outcome a failure: the word is read before any execution metadata", () => {
+    for (const outcome of [undefined, null, "", "sideways"]) {
+      for (const meta of [{ exit: 1 }, { exit: 127, reason: "exception" }, { reason: "room_unavailable" }, { exit: 2, ran_ms: 40, allowed: 1 }]) {
+        const said = outcomeOf({ tool: "bash", outcome, ...meta } as never);
+        expect(said, `${String(outcome)}/${JSON.stringify(meta)}`).toEqual({ word: "Not recorded", tone: "neutral" });
+      }
+    }
+    const [call] = callsOf([{ kind: "tool_call", tool: "bash", span_id: "s1", exit: 1, status: "error" } as never]);
+    expect(outcomeOf(call!)).toEqual({ word: "Not recorded", tone: "neutral" });
+  });
+
   it("a known outcome is still worded by the table, and a call that could not start is Not run, in the stop hue", () => {
     expect(wordsOf("refused").word).toBe("Refused");
     expect(wordsOf("not_run")).toMatchObject({ word: "Not run", tone: "stop" });
     expect(outcomeOf({ tool: "bash", outcome: "not_run", reason: "room_unavailable" })).toEqual({ word: "Not run", tone: "stop", note: "room unavailable" });
     expect(outcomeOf({ tool: "bash", outcome: "ran", allowed: 1 }).word).toBe("Allowed");
+    expect(outcomeOf({ tool: "bash", outcome: "failed", exit: 1 })).toEqual({ word: "Failed", tone: "stop", note: "exit 1" });
   });
 
   it("a live span that names none is a step that names none, and neither the run view nor the task's log says it ran", () => {

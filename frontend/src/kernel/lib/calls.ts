@@ -29,8 +29,10 @@ export const isRefusal = (call: Said): boolean => REFUSALS.includes(call.outcome
 export const isWait = (call: Said): boolean => WAITS.includes(call.outcome as CallOutcome);
 export const isHeldCall = (call: Said): boolean => call.outcome === "held";
 export const isParkedCall = (call: Said): boolean => call.outcome === "parked";
-/** Did the call go wrong, reaching its tool or not (`failed`, or `not_run`: its tool's room was down)? */
+/** Did the call go wrong, reaching its tool or not (`failed`, or `not_run`: its tool said it did nothing)? */
 export const isFailure = (call: Said): boolean => call.outcome === "failed" || call.outcome === "not_run";
+/** Did the call never reach its tool though nobody refused it: the tool said it did nothing (`not_run`), or the owner spoke first (`skipped`)? Neither went anywhere, so neither has a reach. */
+export const neverStarted = (call: Said): boolean => call.outcome === "not_run" || call.outcome === "skipped";
 /** Did the call reach its tool, ran or failed? */
 export const wasPerformed = (call: Said): boolean => call.outcome === "ran" || call.outcome === "failed";
 /** Was this step refused: a tool call by its outcome, a model call (it has none: only a tool call does) by the sentinel's own `allowed` 0. The one place `allowed` is read as a refusal. */
@@ -95,6 +97,8 @@ export function reasonOf(call: Pick<Call, "why" | "reason">): string | undefined
 /** What became of a call, from its row and never the model's words: the tag, its hue, a short why beside it, and how long it ran when the row recorded it
  *  (an older row did not: it reads as before). */
 export function outcomeOf(call: Call, waiting = false): { word: string; tone: Tone; note?: string; took?: string } {
+  // A ROW THAT NAMES NO OUTCOME (or one this build does not know) SAYS NOTHING ELSE: its exit code or reason is read only once the word is, so a non-zero exit never turns it into "Failed".
+  if (!isRecorded(call)) return { word: NOT_RECORDED.word, tone: NOT_RECORDED.tone };
   if (isHeldCall(call)) return waiting ? { word: "Waiting", tone: "signal" } : { word: OUTCOMES.held.word, tone: OUTCOMES.held.tone };
   if (isParkedCall(call)) return { word: OUTCOMES.parked.word, tone: OUTCOMES.parked.tone, note: OUTCOMES.parked.note };
   if (isRefusal(call)) return { word: OUTCOMES.refused.word, tone: OUTCOMES.refused.tone, note: reasonOf(call) ?? NOT_RUN };
@@ -107,6 +111,5 @@ export function outcomeOf(call: Call, waiting = false): { word: string; tone: To
     if (call.reason === KEY_REFUSED_REASON) return { word: KEY_REFUSED.tag, tone: "stop" };
     return { word: OUTCOMES.failed.word, tone: OUTCOMES.failed.tone, ...(call.reason ? { note: call.reason.replace(/_/g, " ") } : {}), ...took };
   }
-  if (call.outcome !== "ran") return { word: NOT_RECORDED.word, tone: NOT_RECORDED.tone };          // no word on the row, or one this build does not know: never "Allowed", never "Ran"
   return { word: call.allowed === 1 && !took.took ? "Allowed" : OUTCOMES.ran.word, tone: OUTCOMES.ran.tone, ...took };
 }

@@ -24,7 +24,7 @@
  * then decided; it is waiting only while the card is pending.
  */
 import type { CallOutcome } from "../../contract/wire";
-import { isHeldCall, isRefusal, isWait } from "../../kernel/lib/calls";
+import { isHeldCall, isRefusal, isWait, neverStarted } from "../../kernel/lib/calls";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 import { madeCall, NOT_PRICED, noPrice, notPricedWhy } from "../../kernel/lib/price";
 import { contextOf, usageMissing, type ContextFacts } from "./contextFacts";
@@ -239,9 +239,9 @@ function modelCall(out: Facts, row: Row): void {
   }
 }
 
-/** Where a call that RAN could have gone. A call held on a card or refused reached nothing, so it names no host. */
+/** Where a call that RAN could have gone. A call held on a card, refused, stepped over or that never started reached nothing, so it names no host and a web call among them searched and fetched nothing. */
 function reached(out: Facts, row: Row): void {
-  if (isWait(row) || isRefusal(row) || isLoaded(row)) return;
+  if (isWait(row) || isRefusal(row) || isLoaded(row) || neverStarted(row)) return;
   if (row.tool && WEB.has(row.tool)) {
     added(out.left, "web");
     if (row.tool === "web_search") out.searched = true;

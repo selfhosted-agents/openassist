@@ -97,12 +97,13 @@ function verdictOf(step: CallStep | ToolStep): { word: string; tone: string } {
   // A TASK'S STEP KEPT FOR THE MORNING also carries `allowed: 0`: it waits on the owner, and is neither refused nor failed.
   if (step.kind === "tool_call" && isParkedCall(step)) return { word: OUTCOMES.parked.verdict, tone: "text-signal" };
   if (step.kind === "tool_call" && isLoaded(step)) return { word: OUTCOMES.loaded.verdict, tone: "text-fg-dimmer" };
+  // A TOOL CALL THAT NAMES NO OUTCOME (or one this build does not know) is not recorded, whatever its status says: read before the status, or an "error" draws red for a call nobody can say failed.
+  if (step.kind === "tool_call" && !isRecorded(step)) return { word: NOT_RECORDED.verdict, tone: "text-fg-dimmer" };
   if (wasRefused(step)) return { word: "refused", tone: "text-stop" };
   if (step.status && step.status !== "ok" && step.status !== "running") {
     return { word: step.status.replace(/_/g, " "), tone: "text-stop" };
   }
   if (step.kind === "tool_call") {
-    if (!isRecorded(step)) return { word: NOT_RECORDED.verdict, tone: "text-fg-dimmer" };
     return step.allowed === 1 ? { word: "allowed", tone: "text-fg-dim" }
       : { word: "no gate decision", tone: "text-fg-dimmer" };
   }
