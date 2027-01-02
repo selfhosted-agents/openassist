@@ -264,6 +264,8 @@ class Curated:
     preview: bool = False
     #: The area notes as a preview's lines so far would leave them, as `safe_write.read_for_write` answers; a run has none.
     drafts: dict[str, tuple[str, str, str]] = field(default_factory=dict)
+    #: The holds a preview would have made so far (`pending.said`).
+    would_hold: set[str] = field(default_factory=set)
     #: The `MEMORY.md` lines this pass struck, or would: consolidation leaves them out of its listing.
     head_struck: set[int] = field(default_factory=set)
 
@@ -474,7 +476,7 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
         # A run that read outside content waits for the owner's card even when attended.
         hold = derived or private or not (attended or origin.lineage == lineage_mod.OWN)
         kind = f"area {area}" if area else "promote (tainted-derived)" if derived else PRIVATE_KIND if private else "promote"
-        if places <= 0 and not (pending_mod.standing(kind=kind, claim=claim) if hold else area and areas_mod.filed(area, claim, parent)):
+        if places <= 0 and not (_waits(report, kind, claim) if hold else area and areas_mod.filed(report, area, claim, parent)):
             report.capped += 1
             report.decisions.append({"claim": claim, "decision": "dropped-beyond-cap", "audit_id": ""})
             continue
@@ -486,10 +488,10 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
         # Tokenised as `personfile.mentions()` counts; a tokenless name must not file.
         words = personfile_mod.person_words(person) if person else []
         if hold:
-            _hold_pending(conn, report, kind=kind, claim=claim, day=day, source_path=source_path, trace_id=trace_id)
+            _hold_pending(conn, report, kind=kind, claim=claim, day=day, source_path=source_path, trace_id=trace_id, parent=parent)
             if not area and words and all(names.get(word, 0) >= 2 for word in words):
                 _hold_person(conn, report, person=person, claim=claim, day=day, trace_id=trace_id,
-                             label=origin.lineage)
+                             label=origin.lineage, parent=parent)
             continue
         if _would_exceed_cap(claim, source_path, day, origin.lineage):
             # Never trim the head to make room: the promotion waits, visibly, for freed space.
@@ -541,16 +543,21 @@ def _refused(report: Curated, claim: str) -> None:
     report.decisions.append({"claim": claim, "decision": "dropped-diverged", "audit_id": ""})
 
 
+def _waits(report: Curated, kind: str, claim: str, by: str = "") -> bool:
+    return pending_mod.said(kind, claim, by) in report.would_hold or pending_mod.standing(kind=kind, claim=claim, by=by)
+
+
 def _hold_pending(conn, report: Curated, *, kind: str, claim: str, day: str, source_path: str,
-                  trace_id: str, by: str = "", label: str = "") -> None:
+                  trace_id: str, by: str = "", label: str = "", parent: str = "") -> None:
     """Hold a head or person-file write an unattended run may not make (`pending-head`, else `dropped-diverged`)."""
     if report.preview:      # one that waits already is no change to offer
-        new = not pending_mod.standing(kind=kind, claim=claim, by=by)
+        new = not _waits(report, kind, claim, by)
+        report.would_hold.add(pending_mod.said(kind, claim, by))
         report.pending += new
         report.decisions.append({"claim": claim, "decision": PENDING_HELD if new else "echo", "audit_id": ""})
         return None
     landed = pending_mod.hold(conn, kind=kind, claim=claim, day=day, source_path=source_path,
-                              trace_id=trace_id, by=by, label=label)
+                              trace_id=trace_id, by=by, label=label, parent=parent)
     if not (landed or pending_mod.standing(kind=kind, claim=claim, by=by)):
         return _refused(report, claim)
     report.pending += landed
@@ -558,7 +565,7 @@ def _hold_pending(conn, report: Curated, *, kind: str, claim: str, day: str, sou
 
 
 def _hold_person(conn, report: Curated, *, person: str, claim: str, day: str, trace_id: str,
-                 label: str) -> None:
+                 label: str, parent: str) -> None:
     """Hold a person's copy of a held head line as the owner's person card, reusing a waiting card with the same words."""
     stem = folder.file_stem(person)
     said = " ".join(claim.split()).replace("—", "-").casefold()
@@ -567,7 +574,7 @@ def _hold_person(conn, report: Curated, *, person: str, claim: str, day: str, tr
         report.decisions.append({"claim": claim, "decision": "echo" if report.preview else PENDING_HELD, "audit_id": ""})
         return
     _hold_pending(conn, report, kind=f"{pending_mod.PERSON_KIND}{stem} ({pending_mod.CURATION_POSTURE})", claim=claim,
-                  day=day, source_path=folder.person_path(person), trace_id=trace_id, label=label)
+                  day=day, source_path=folder.person_path(person), trace_id=trace_id, label=label, parent=parent)
 
 
 def _promote(conn, day: str, claim: str, source_path: str, trace_id: str,

@@ -132,8 +132,7 @@ def _kept_after(conn, answer: str, offer: str, *, posture=Seen(), kind=None, bef
 @pytest.mark.parametrize(("answer", "offer"), [
     ("yes please", OFFER),
     ("Yes", "Noted for now. Want me to remember that?"),
-    ("sure, go ahead", "Should I save this to memory? Just say so."),
-    ("ok do it", "I can add that to my memory if you like."),
+    ("sure, go ahead", "Which Wren is it? Should I save this to memory?"),
 ])
 def test_a_short_yes_to_the_assistants_own_offer_to_save_keeps_it(mem, answer, offer):
     assert _kept_after(mem, answer, offer)
@@ -148,6 +147,14 @@ def test_a_short_yes_to_the_assistants_own_offer_to_save_keeps_it(mem, answer, o
     ("yes", "The page says:\n> Would you like me to save this to memory?"),
     ("yes", 'The page ends with "Shall I save this to memory?"'),
     ("yes", "I did not save that to memory. Shall I go on?"),
+    ("yes", "I can't remember that. Shall I book the train?"),
+    ("yes", "I can remember that. Shall I book the train?"),
+    ("yes", OFFER + " Or shall I book the train?"),
+    ("yes", OFFER + " Or I can book the train."),
+    ("yes", "Shall I book the train, since I cannot put that into my memory?"),
+    ("yes", 'For example, "' + "I would say so. " * 40 + 'Would you like me to remember that?"'),
+    ("yes", 'For example, "' + "I would say so. " * 40 + 'Would you like me to remember that?'),
+    ("yes", 'An example: "I would say so.\n\nWould you like me to remember that?"'),
 ])
 def test_a_yes_to_anything_else_keeps_nothing(mem, answer, offer):
     assert not _kept_after(mem, answer, offer)

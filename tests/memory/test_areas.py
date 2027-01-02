@@ -314,3 +314,24 @@ def test_a_preview_checks_what_already_stands_under_a_person(mem):
     write_note(folder.daily_path(DAY), f"# {DAY}\n" + "\n".join(f"- {c} — [own] you, chat, {DAY}" for c in lines))
     told, made = _previewed_then_made(mem, model)
     assert told == made == [("promoted", lines[0]), ("person-already-present", lines[0])]
+
+
+@pytest.mark.parametrize("claims", [["Ana waters the ferns", "The mortgage is 410000"], ["My passport number is X7731904", "My account number is 47731904"]])
+def test_a_preview_counts_a_fact_told_twice_once_against_the_cap(mem, monkeypatch, claims):
+    """What an earlier line of the preview would file or hold stands for the later ones, as it does in the run."""
+    set_cap(monkeypatch, "ask_claims", 1000)
+    set_cap(monkeypatch, "facts_per_day", 1)
+    _day(claims)
+    told, made = (_tidy(mem, _plan((1, "home", claims[0]), (1, "home", claims[0]), (2, "money", claims[1])), preview=p) for p in (True, False))
+    assert told.capped == made.capped == 1
+    beyond = [d["claim"] for d in told.decisions if d["decision"] == "dropped-beyond-cap"]
+    assert beyond == [d["claim"] for d in made.decisions if d["decision"] == "dropped-beyond-cap"] == [claims[1]]
+
+
+def test_a_hold_told_twice_leaves_room_for_the_next_in_the_preview_too(mem, monkeypatch):
+    set_cap(monkeypatch, "ask_claims", 1000)
+    set_cap(monkeypatch, "facts_per_day", 2)
+    a, b = "My passport number is X7731904", "My account number is 47731904"
+    _day([a, b])
+    told, made = (_tidy(mem, _plan((1, "home", a), (1, "home", a), (2, "home", b)), preview=p) for p in (True, False))
+    assert (told.pending, told.capped) == (made.pending, made.capped) == (2, 0)

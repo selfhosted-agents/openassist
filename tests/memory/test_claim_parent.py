@@ -10,11 +10,13 @@ from core.memory.adapters import folder
 from core.memory.adapters import index as index_mod
 from core.memory.adapters.claimrows import SqlClaims
 from core.memory.app import curate as curate_mod
+from core.memory.app import pending as pending_mod
 from core.memory.app.list_claims import ListClaims
 from core.memory.domain import claimedit, claimid
 from core.memory.domain.claimview import Scope
 from core.memory.factory import service as memory_service
 from tests.doubles import fresh_db, scripted_asker, write_note
+from tests.memory.test_curate import Scripted
 
 DAY = "2026-09-23"
 SAID = f"you, chat, {DAY}"
@@ -265,3 +267,25 @@ def test_a_forgotten_copy_goes_with_its_day_line_and_undo_brings_back_one_row(me
     assert (SqlClaims(mem).totals().claims, _texts(mem, "days")) == (1, ["Ran 5 km"])
     memory.restore_claim([copy.id], trace_id="t2", why="undone")
     assert (SqlClaims(mem).totals().claims, _texts(mem, "areas")) == (2, [AREA[1]])
+
+
+def test_forgetting_only_the_copy_leaves_its_source_and_says_so_by_listing_it(mem):
+    """The sheet promises "Its source stays", and the line may hold another fact: while it stands in the notes, Recent shows it."""
+    _filed(mem, AREA)
+    (copy,) = ListClaims(SqlClaims(mem))("areas").claims
+    memory_service(mem).forget_claim(copy.id, trace_id="t")
+    assert (SqlClaims(mem).totals().claims, sorted(_texts(mem, "days"))) == (2, ["Ran 5 km", "The rent is 1900 a month"])
+
+
+@pytest.mark.parametrize("person", ["", "Ana"])
+def test_a_fact_the_tidy_held_and_the_owner_kept_is_one_row_and_one_count(mem, person):
+    """The kept copy names the day's line, as one filed at once does."""
+    facts = ["Ana has passport number X7731904", "Ana has a bike"]
+    write_note(f"memory/{DAY}.md", f"# {DAY}\n" + "\n".join(f"- {f} — [own] {SAID}" for f in facts))
+    curate_mod.curate(mem, trace_id="t", day=DAY, asker=scripted_asker(Scripted(
+        {"supersede": [], "promote": [{"from": "D1", "claim": facts[0], "quote": facts[0], "person": person}]})))
+    held = pending_mod.held()
+    assert len(held) == (2 if person else 1)
+    pending_mod.decide(mem, [{"line": h.line, "text": h.claim, "decision": "keep"} for h in held], trace_id="t2")
+    index_mod.reindex(mem)
+    assert (SqlClaims(mem).totals().claims, _texts(mem, "days")) == (2, [facts[1]])

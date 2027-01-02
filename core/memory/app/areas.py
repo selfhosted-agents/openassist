@@ -112,9 +112,13 @@ def _stands(body: str, claim: str, parent: str) -> bool:
                for c in folder.claims("", body))
 
 
-def filed(slug: str, claim: str, parent: str) -> bool:
-    """Would filing `claim` under `slug` add nothing?"""
-    return _stands(sw.read_for_write(path_of(slug))[2], _fact(claim), parent)
+def filed(report, slug: str, claim: str, parent: str) -> bool:
+    """Would filing `claim` under `slug` add nothing, after what a preview would have filed?"""
+    return _stands(_note(report, path_of(slug))[2], _fact(claim), parent)
+
+
+def _note(report, path: str) -> tuple[str, str, str]:
+    return report.drafts.get(path) or sw.read_for_write(path)
 
 
 def _fact(claim: str) -> str:
@@ -149,7 +153,7 @@ def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_p
     line = f"- {fact} — {source}, {day}"
     why = fate_mod.superseded_reason(source_path, parent) if parent else f"superseded by {source_path}"
     for _attempt in range(folder.APPEND_ATTEMPTS):
-        expected, block, body = report.drafts.get(path) or sw.read_for_write(path)
+        expected, block, body = _note(report, path)
         after, rewrote = _compose(body, slug, line, fact, why, parent)
         meta = {"as_of": day} if block else new_meta(slug, day)
         if after == body and meta_of(block).get("as_of") == day:

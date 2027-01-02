@@ -43,13 +43,13 @@ _KEEP = re.compile(
     r"|\b(?:(?:to|into)\s+(?:my\s+|your\s+|the\s+)?|in\s+(?:my|your)\s+)(?:memory|memories|notes)\b|\bmemory\.md\b"
     r"|" + _CHANGE + r"|\bmake\s+a\s+note\b|\btake\s+note\b|\bfor\s+(?:future\s+)?reference\b|\bfrom\s+now\s+on\b", re.IGNORECASE)
 
-#: The assistant's offer to keep something in memory, with no other question after it: "Would you like me to update my memory with that?"
+#: The assistant's offer to keep something in memory, a question of its own: "Would you like me to update my memory with that?" Narrow on
+#: purpose: a yes that is missed costs a repeat, and one that is wrong keeps what nobody asked for.
 _OFFER = re.compile(
-    r"\b(?:(?:want|like)\s+me\s+to|(?:shall|should|may|can|could)\s+i|i\s+(?:can|could))\b[^.!?]*?"
-    r"(?:\bremember\b|\b(?:to|in|into)\s+(?:my\s+|your\s+)?memor(?:y|ies)\b|" + _CHANGE + r")[^?]*\??[^?]*$", re.IGNORECASE)
-_QUOTED = re.compile(r"[\"\u201c\u201d`][^\"\u201c\u201d`]*[\"\u201c\u201d`]|(?<!\w)['\u2018][^'\u2019]*['\u2019](?!\w)")
-#: An offer stands at the end of an answer: this much of its last line is read.
+    r"(?:(?:(?:would|do)\s+you\s+)?(?:like|want)\s+me\s+to|(?:shall|should|can|may)\s+i)\s+(?:remember\b"
+    r"|(?:save|store|keep|note|record|add|put|write)\b[^.!?]*\b(?:to|in|into)\s+(?:my\s+|your\s+)?memory\b|" + _CHANGE + r")[^.!?]*\?", re.IGNORECASE)
 _OFFER_CHARS = 400
+_QUOTES = re.compile(r"[>`\"\u201c\u201d]|(?<!\w)['\u2018]")
 _YES_WORD = (r"(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|go\s+ahead|do\s+(?:it|that|so)|save\s+(?:it|that)|update\s+it|absolutely|definitely"
              r"|of\s+course|sounds\s+good|thanks|thank\s+you)")
 _YES = re.compile(rf"\s*{_YES_WORD}(?:[\s,.!]+{_YES_WORD})*[\s.!]*", re.IGNORECASE)
@@ -93,6 +93,7 @@ def said_yes(text: str) -> bool:
 
 
 def keep_offered(answer: str) -> bool:
-    """Does this answer of the assistant's end by offering, in its own words, to keep something in memory? A quoted line is not its words."""
+    """Does this answer end by offering to keep something in memory? Its last sentence is the offer, in a last line that quotes nothing."""
     last = (answer or "").rstrip().rsplit("\n", 1)[-1]
-    return not last.lstrip().startswith(">") and bool(_OFFER.search(_QUOTED.sub("", last[-_OFFER_CHARS:])))
+    offer = re.split(r"(?<=[.!?])\s", last)[-1]
+    return not _QUOTES.search(last) and len(offer) <= _OFFER_CHARS and bool(_OFFER.fullmatch(offer.strip()))

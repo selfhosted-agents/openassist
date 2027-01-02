@@ -8,6 +8,7 @@ from tests.doubles import fresh_db
 from core.memory.adapters import folder
 from core.memory.app import pending as pending_mod
 from core.memory.adapters import safe_write as sw
+from core.memory.domain import claimid
 from tests.security.attacks import attack
 
 DAY = "2026-09-23"
@@ -98,7 +99,8 @@ def test_decide_keep_writes_the_claim_to_the_head_with_its_outside_label_and_str
                               trace_id="d1")
     (head,) = folder.claims(folder.MEMORY_FILE)
     assert head.lineage == "outside"
-    assert head.source == f"[outside] curation, from {folder.daily_path(DAY)}, {DAY}"
+    parent = claimid.claim_ids(folder.daily_path(DAY), ["The NAS is called wrenlow"])[0]
+    assert head.source == f"[outside] built on {parent}, curation, from {folder.daily_path(DAY)}, {DAY}"
     assert [(d["decision"], d["path"]) for d in done] == [("keep", folder.MEMORY_FILE)]
     assert done[0]["audit_id"]
     assert pending_mod.held() == []

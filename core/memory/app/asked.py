@@ -85,11 +85,13 @@ def _said_before_a_closing_ask(text: str) -> str | None:
 
 
 def fact_in(text: str) -> str | None:
-    """The fact in an explicit remember instruction, as one sentence, or `None`.
+    """The fact in an explicit remember instruction, as one sentence, or `None`. A question is never a fact, even behind the imperative."""
+    fact = _payload(text)
+    return None if fact is None or fact.endswith("?") else _sentence(fact)
 
-    The person's own words without the imperative, its asides or a closing "just save it"; never
-    rephrased.
-    """
+
+def _payload(text: str) -> str | None:
+    """The person's own words without the imperative, its asides or a closing "just save it"; never rephrased."""
     match = _ASKED.match(text or "")
     said = match.group("fact") if match else _said_before_a_closing_ask(text or "")
     if said is None:
@@ -98,52 +100,60 @@ def fact_in(text: str) -> str | None:
     # A MESSAGE THAT IS ONLY AN INSTRUCTION HAS NO FACT IN IT: "remember: just save it" keeps nothing, and the turn goes to the model as it would have.
     if claimtext.only_tells_how_to_save(fact):
         return None
-    # A question is never a fact, even behind the imperative.
-    if fact.endswith("?"):
-        return None
-    return _sentence(fact) if len(fact) >= MIN_FACT_CHARS else None
+    return fact if len(fact) >= MIN_FACT_CHARS else None
 
 
 #: More facts than this in one message is a pasted text, kept as one line.
 FACTS_MAX = 5
-#: Where a next sentence may start, and the words whose full stop ends none ("St. Mary's", "5 p.m. on Mondays", "J. Voss").
-_NEXT = re.compile(r"(?<=[.!?])\s+(?=[^a-z\s]|(?:oh|and|also|please|i|my|our|we)\b)")
-_SHORTENED = re.compile(r"(?:^|[\s(.])(?:[a-z]|st|dr|mrs?|ms|prof|jr|sr|mt|ft|no|vs|etc|approx|apt|ave|rd|blvd|ext|inc|ltd|co|dept)\.$", re.IGNORECASE)
-#: A sentence that leans on the one before it, and one that says nothing.
-_LEANS = re.compile(r"(?:he|she|it|they|his|her|hers|its|their|(?:this|that|these|those)(?=['’\s]+(?:s|is|are|was|were)\b))(?:['’]\w+)?\b", re.IGNORECASE)
-_THANKS = re.compile(r"(?:many\s+)?(?:thanks|thank\s+you|cheers)(?:\s+(?:a\s+lot|so\s+much))?[.!]*", re.IGNORECASE)
-
+#: Words whose full stop ends no sentence ("St. Mary's"); a single letter or a word with a stop inside it ("5 p.m.") ends none either.
+_SHORTENED = frozenset("st dr mr mrs ms prof jr sr mt ft no vs etc approx apt ave rd blvd bldg ext inc ltd co dept".split())
+#: What a later sentence may open with before its fact, the words that lean on the sentence before, and one that says nothing.
+_OPENS = frozenset(("oh", "and", "also", "please", "remember"))
+_LEANS = frozenset("he she it they his her hers its their this that these those".split())
+_THANKS = frozenset(("thanks", "thank you", "many thanks", "thanks a lot", "thank you so much", "cheers"))
 #: "remember to call Ada. Book the dentist.": a list of the owner's own errands, so the next one is no request to the assistant.
-_ERRAND = re.compile(r"(?:to|call|ring|text|buy|pay|get|pick\s+up|drop\s+off|cancel|renew|return|finish)\s", re.IGNORECASE)
+_ERRAND = re.compile(r"(?:to|call|ring|text|buy|pay|get|pick up|drop off|cancel|renew|return|finish) ", re.IGNORECASE)
+
+
+def _sentences(fact: str) -> list[str]:
+    said: list[list[str]] = [[]]
+    for word in fact.split():
+        said[-1].append(word)
+        bare = word.strip("(.").lower()
+        if word[-1] in "!?" or (word[-1] == "." and not (bare in _SHORTENED or "." in bare or (len(bare) == 1 and bare.isalpha()))):
+            said.append([])
+    return [" ".join(words) for words in said if words]
+
+
+def _opened(sentence: str) -> str:
+    """`sentence` without what it opens with: "Oh, and", "Also remember that"."""
+    words, at = sentence.split(), 0
+    while at < len(words) and ((word := words[at].strip(",:").lower()) in _OPENS or (word == "that" and at and words[at - 1].lower() == "remember")):
+        at += 1
+    return " ".join(words[at:])
 
 
 def facts_in(text: str) -> list[str]:
     """The facts in an explicit remember instruction, one for each sentence, so each can be corrected or forgotten alone; `[]` for none.
 
-    A later sentence that asks or orders something is the turn's, not a fact. What cannot be cut safely is kept whole: a quote, a
-    sentence too short or leaning on the one before it, more than `FACTS_MAX`. Cut here and not by the model, which may skip the
-    write and, in a chat that read the internet, cannot keep the owner's words as their own."""
-    if (fact := fact_in(text)) is None:
-        return []
-    said, start = [], 0
-    for gap in _NEXT.finditer(fact):
-        if not _SHORTENED.search(fact[:gap.start()]):
-            said.append(fact[start:gap.start()])
-            start = gap.end()
-    said.append(fact[start:])
-    if len(said) > FACTS_MAX or any(mark in fact for mark in '"“('):
-        return [fact]
-    facts, kept = said[:1], True
-    errands = bool(_ERRAND.match(said[0]))
-    for sentence in said[1:]:
-        again = _ASKED.match(sentence)
-        sentence = again.group("fact") if again else re.sub(rf"^{_LEAD_IN}", "", sentence, flags=re.IGNORECASE)
-        if _LEANS.match(sentence) or (len(sentence) < MIN_FACT_CHARS and not _THANKS.fullmatch(sentence)):
-            if kept or not _LEANS.match(sentence):
-                facts[-1] += f" {sentence}"
+    A question, and a later sentence that orders something, is the turn's and not a fact. In doubt a sentence is kept: a short one, or one
+    leaning on the sentence before, joins it, and a quote or more than `FACTS_MAX` sentences stay whole. Cut here and not by the model, which
+    may skip the write and, in a chat that read the internet, cannot keep the owner's words as their own."""
+    said = _sentences(_payload(text) or "")
+    if len(said) > FACTS_MAX or any(mark in sentence for sentence in said for mark in '"“('):
+        return [fact] if (fact := fact_in(text)) else []
+    facts: list[str] = []
+    errands = bool(said and _ERRAND.match(said[0]))
+    for i, sentence in enumerate(said):
+        if i:
+            sentence = _opened(sentence)
+            if sentence.rstrip(".!").lower() in _THANKS or (oneoff.requested(sentence, sentence) and not errands):
+                continue
+        if not sentence or sentence.endswith("?"):
             continue
-        kept = not (sentence.endswith("?") or _THANKS.fullmatch(sentence) or (oneoff.requested(sentence, sentence) and not errands))
-        if kept:
+        if facts and (len(sentence) < MIN_FACT_CHARS or re.split("['’ ]", sentence, maxsplit=1)[0].lower() in _LEANS):
+            facts[-1] = _sentence(f"{facts[-1]} {sentence}")
+        else:
             facts.append(_sentence(sentence))
     return facts
 

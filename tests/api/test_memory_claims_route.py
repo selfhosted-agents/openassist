@@ -292,13 +292,6 @@ def test_forgetting_a_claim_names_those_taken_with_it_and_one_revert_brings_them
     assert "printer is a Brother" not in " ".join(_texts(seeded, q="Brother"))
     assert seeded.post(f"/api/v1/memory/changes/{done['trace_id']}/revert").status_code == 200
     assert len(_texts(seeded, q="Brother")) == 2
-    # The page shows the filed copy alone, so forgetting that takes the day's line too: it would come back under Recent.
-    assert "The printer is a Brother" not in _texts(seeded, view="days")
-    [copy] = [c for c in seeded.get(CLAIMS, params={"view": "head", "q": "printer"}).json()["claims"]]
-    done = seeded.post(f"{CLAIMS}/{copy['id']}/forget").json()
-    assert _texts(seeded, q="Brother") == []
-    assert seeded.post(f"/api/v1/memory/changes/{done['trace_id']}/revert").status_code == 200
-    assert len(_texts(seeded, q="Brother")) == 2
 
 
 def test_nothing_built_on_a_claim_lists_empty(seeded):
