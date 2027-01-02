@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 
 from core import runtime
 from core.clients import web as web_client
-from core.jobs.scheduler import authored as authored_mod
+from core.jobs.scheduler import authored as authored_mod, sentence as sentence_mod
 from core.agent.bash import (DEFAULT_WORKSPACE, MAX_OUTPUT_BYTES,
                              WORKSPACE_ENV, _bash, _bash_cwd, workspace)
 from core.security import gateway_client, taskcard
@@ -287,26 +287,35 @@ def create_task(ns: str, arguments: dict, *, conn: sqlite3.Connection | None = N
 
     `ns` is the run's, never the model's. Arguments are picked by name, so a smuggled `allow_cloud`,
     `handler` or `tier` never reaches the store, which trusts its callers about form fields. `on` is
-    never taken from the call: a one-off's date rides in `every` ("once YYYY-MM-DD").
+    never taken from the call: a one-off's date rides in `every` ("once YYYY-MM-DD"), or is read here from
+    the owner's words in `at` ("in 20 minutes", counted from this call and not from the tap on the card).
     """
     instructions = str(arguments.get("instructions") or "").strip()
     if not instructions:
         return FailedAnswer(
             "create_standing_task needs the instructions, in the user's own words.",
             "malformed_call")
-    every_raw = str(arguments.get("every") or "day")
+    every_raw, at = str(arguments.get("every") or "day"), str(arguments.get("at") or "08:00")
+    # The owner's zone, not the box's.
+    tz = wiring.door_for().owner_tz()
     if every_raw.strip().lower() == "once":
-        return FailedAnswer(
-            "a one-off needs its date: pass `every` as \"once YYYY-MM-DD\".",
-            "malformed_call")
+        try:
+            said = sentence_mod.read(f"{at}: run it", tz=tz)
+        except sentence_mod.Unclear as exc:
+            said, why = None, f" ({exc})"
+        if said is None or (said.every, said.rest) != ("once", "Run it"):
+            return FailedAnswer(
+                "a one-off needs its date: pass `every` as \"once YYYY-MM-DD\" with `at` as HH:MM, or `every` as \"once\" with `at` in the user's words, like "
+                f"\"in 20 minutes\" or \"tomorrow at 9\".{why if said is None else ''}",
+                "malformed_call")
+        every_raw, at = f"once {said.on}", said.at
     fields = dict(
         # "Daily Summary" is filed as `daily_summary`: the name is a key the queue uses, not a label (`authored.as_name`).
         name=authored_mod.as_name(arguments.get("name")) or str(arguments.get("name") or ""),
         task=instructions,
         every=every_raw,
-        at=str(arguments.get("at") or "08:00"),
-        # The owner's zone, not the box's.
-        tz=wiring.door_for().owner_tz(),
+        at=at,
+        tz=tz,
         ns=ns,
     )
     if arguments.get("max_attempts") is not None:
@@ -318,6 +327,10 @@ def create_task(ns: str, arguments: dict, *, conn: sqlite3.Connection | None = N
         if offline := offline_mod.needs_network(instructions):
             return FailedAnswer(f"Refused: a script task runs with no network. {offline} Make it an ordinary task instead.", "not_run")
         fields["kind"] = "script"
+    once = every_raw.strip().lower().startswith("once")
+    if once and (twin := authored_mod.one_off_ahead(instructions)) is not None:
+        return FailedAnswer(f"Not filed: the task {twin.name!r} already has these instructions, to run {twin.when_text}. Tell them that time; if it is wrong, they change it on "
+                            "the task's page in Tasks. If they asked for both, give each its own instructions.", "not_run")
     try:
         job = _file_the_task(fields, conn, trace_id)
     except authored_mod.TaskRefused as exc:
@@ -331,7 +344,8 @@ def create_task(ns: str, arguments: dict, *, conn: sqlite3.Connection | None = N
             f"and one card is waiting for the tap of the person you work for (on Today and in Approvals) that shows its "
             f"instructions and turns it on. Nothing happens until they approve it. "
             f"Report that state plainly — never tell them it is scheduled. To pause or remove it later they open Tasks, then the task, and use "
-            f"its On switch or Delete: say that, never a tool name or command.")
+            f"its On switch or Delete: say that, never a tool name or command."
+            + (" If that time is wrong, do not file it again: they change it on the task's page." if once else ""))
 
 
 def _file_the_task(fields: dict, conn: sqlite3.Connection | None = None, trace_id: str | None = None) -> dict:

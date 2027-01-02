@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -10,6 +11,7 @@ import pytest
 
 from core.agent import toolbox
 from core.jobs.scheduler import authored as authored_mod
+from core.types import FailedAnswer
 
 
 @pytest.fixture
@@ -90,6 +92,65 @@ def test_a_one_off_from_chat_carries_its_date(data_dir, monkeypatch) -> None:
     refused = _create(name="dateless_check", every="once")
     assert "once YYYY-MM-DD" in str(refused)
     assert [t for t in authored_mod.read() if t["name"] == "dateless_check"] == []
+
+
+@pytest.fixture
+def ten_in_la(data_dir, monkeypatch):
+    """Friday 10:00 in the owner's zone, which is 18:00 UTC."""
+    now = datetime(2026, 11, 6, 10, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
+
+    class At(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz)
+
+    monkeypatch.setattr("core.jobs.scheduler.sentence.datetime", At)
+    monkeypatch.setattr(authored_mod, "now_ms", lambda: int(now.timestamp() * 1000))
+    return now
+
+
+@pytest.mark.parametrize("at, on, clock", [
+    ("in 20 minutes", "2026-11-06", "10:20"), ("In 2 hours", "2026-11-06", "12:00"), ("in 20 hours", "2026-11-07", "06:00"),
+    ("tomorrow at 9", "2026-11-07", "09:00"), ("tonight at 8", "2026-11-06", "20:00"),
+])
+def test_a_one_off_in_the_owners_own_words_is_worked_out_here_in_the_owners_zone(ten_in_la, at, on, clock) -> None:
+    assert f"once on {on} at {clock} America/Los_Angeles" in str(_create(every="once", at=at))
+    (entry,) = authored_mod.read()
+    assert (entry["every"], entry["on"], entry["at"], entry["tz"]) == ("once", on, clock, "America/Los_Angeles")
+
+
+@pytest.mark.parametrize("over", [
+    {"every": "once", "at": "09:00"}, {"every": "once", "at": "every day at 9"}, {"every": "once", "at": "soon"}, {"every": "once", "at": "in 20 minutes call mum"},
+    {"every": "day", "at": "in 20 minutes"}, {"every": "once 2026-11-07", "at": "in 20 minutes"}, {"every": "once", "at": "today at 9am"},
+])
+def test_a_time_that_is_not_one_plain_phrase_files_nothing(ten_in_la, over) -> None:
+    said = _create(**over)
+    assert isinstance(said, FailedAnswer)
+    assert authored_mod.read() == []
+
+
+def test_the_same_one_off_is_filed_once_and_the_answer_says_how_a_wrong_time_is_put_right(ten_in_la) -> None:
+    """A model that doubts the time files the task again under another name: both stayed, and the owner had two cards."""
+    assert "do not file it again" in str(_create(every="once", at="in 20 minutes"))
+    again = _create(name="second_try", instructions="check the  walkthrough results.", every="once 2026-11-06", at="18:20")
+    assert isinstance(again, FailedAnswer) and "'walkthrough_check'" in again and "2026-11-06 at 10:20" in again
+    assert [t["name"] for t in authored_mod.read()] == ["walkthrough_check"]
+    _create(name="daily_one", at="08:00")
+    _create(name="evening_one", at="20:00")
+    assert len(authored_mod.read()) == 3, "a task that repeats may have the same words at two times"
+
+
+def test_a_one_off_switched_on_late_runs_at_once_and_not_twenty_minutes_from_the_tap(ten_in_la) -> None:
+    from core.jobs.scheduler import schedule as schedule_mod
+
+    _create(every="once", at="in 20 minutes")
+    (job,) = [replace(j, enabled=True) for j in authored_mod.tasks()]
+    asked = int(ten_in_la.timestamp() * 1000)
+    minute = 60_000
+    (due,) = schedule_mod.occurrences_due([job], asked + 50 * minute)
+    assert due.scheduled_for == asked + 20 * minute and due.within_grace
+    (gone,) = schedule_mod.occurrences_due([job], asked + 200 * minute, last_beat_ms=asked + 200 * minute)
+    assert not gone.within_grace
 
 
 # ---- a call that carries a word its schema does not declare ------------------------------------------------------------------------------------

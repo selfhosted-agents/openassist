@@ -349,11 +349,11 @@ Use your tools rather than guessing; when you have the answer, say it plainly an
      },
      "every": {
       "type": "string",
-      "description": "day, weekdays, monday, once YYYY-MM-DD, every N minutes"
+      "description": "day, weekdays, monday, once [YYYY-MM-DD], every N minutes"
      },
      "at": {
       "type": "string",
-      "description": "HH:MM"
+      "description": "HH:MM, or in N minutes"
      },
      "max_attempts": {
       "type": "integer"

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -70,6 +72,26 @@ def test_a_question_that_matches_sends_only_the_claims_it_matched(brain, sent):
 
     (prompt,) = sent
     assert [claim for claim in CLAIMS if claim in prompt] == [PAYROLL]
+
+
+def test_every_turn_is_told_the_owners_local_time_after_the_question_and_never_in_the_cached_prefix(brain, monkeypatch):
+    calls = []
+
+    async def fake_provider(task, route, ctx, sink, **_):
+        calls.append((ctx.system_prompt, task.prompt, task.context))
+        return "ok", "answered", 1
+
+    monkeypatch.setattr(run_mod, "execute_provider", fake_provider)
+    monkeypatch.setenv("OPENASSIST_TZ", "America/Los_Angeles")
+    session = sessions_mod.create(brain, ns="work").id
+    for minute in (0, 7):
+        monkeypatch.setattr(run_mod.tz_mod, "now", lambda minute=minute: datetime(2026, 11, 6, 10, minute, tzinfo=ZoneInfo("America/Los_Angeles")))
+        ask(brain, "What is the capital of Mongolia?", session)
+
+    assert [context.split("\n\n")[-1] for *_, context in calls] == [
+        f"The user's local time as this turn began: Friday 2026-11-06 10:0{minute} (America/Los_Angeles)." for minute in (0, 7)]
+    (first, question, _), (second, *_) = calls
+    assert first == second and "10:0" not in first and "10:0" not in question
 
 
 def test_a_conversation_pinned_with_the_old_digest_sends_none_of_its_claims_and_drops_the_pin(brain, sent):
