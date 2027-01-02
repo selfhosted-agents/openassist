@@ -79,6 +79,26 @@ function touchesOf(job: Job): Touch[] {
   ];
 }
 
+/** What a task the owner wrote will do, word for word: what they said (when they said it), then its instructions with their own line breaks (a script is monospace). */
+function Said({ job, label }: { job: Job; label: string }) {
+  return (
+    <>
+      {job.said ? (
+        <div>
+          <p className="m-0 font-semibold">{TASK.youSaid}</p>
+          <p className="m-0 mt-1 text-head text-fg [overflow-wrap:anywhere]">“<Shown text={job.said} />”</p>
+          {job.made_in ? <p className="m-0 mt-1.5 text-meta text-fg-dimmer"><Shown text={job.made_in} /></p> : null}
+        </div>
+      ) : null}
+      <div>
+        <p className="m-0 font-semibold">{label}</p>
+        {job.kind === "script" ? <pre className="m-0 mt-1 whitespace-pre-wrap font-mono text-meta [overflow-wrap:anywhere]"><Shown text={job.instructions || "—"} lines /></pre>
+          : <p className="m-0 mt-1 whitespace-pre-wrap text-fg [overflow-wrap:anywhere]"><Shown text={job.instructions || "—"} lines /></p>}
+      </div>
+    </>
+  );
+}
+
 function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
   const navigate = useNavigate();
   const [on, setOn] = useState<boolean | null>(null);
@@ -125,6 +145,13 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
         {off ? <p className="m-0 text-meta text-signal">{OFF_WORDS}</p> : null}
         <RunProgress phase={phase} line={ended?.bar === "failed" || ended?.bar === "unfinished" ? ended.line : TASK.finished} bad={ended?.tone === "stop" && phase === "done"} />
         <Touches items={touchesOf(job)} label={TASK.touches} />
+        {/* BEFORE THE SWITCH THE WORDS ARE IN THE OPEN: what the owner agrees to by turning a task on is what it says, so it is not behind a fold until it is on. */}
+        {job.authored && !shown ? (
+          <section aria-label={TASK.willDo}>
+            <h2 className="m-0 mb-3 text-title font-semibold text-fg">{TASK.willDo}</h2>
+            <div className="card card-pad grid gap-3 text-body text-fg-dim"><Said job={job} label={job.kind === "script" ? TASK.script : reminds ? TASK.shows : TASK.instructions} /></div>
+          </section>
+        ) : null}
         <section aria-label={TASK.schedule}>
           <h2 className="m-0 mb-3 text-title font-semibold text-fg">{TASK.schedule}</h2>
           <div className="overflow-hidden rounded-card bg-surface shadow-rest">
@@ -198,18 +225,7 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
             <div className="card card-pad grid gap-3 text-body text-fg-dim">
               {job.authored ? (
                 <>
-                  {job.said ? (
-                    <div>
-                      <p className="m-0 font-semibold">{TASK.youSaid}</p>
-                      <p className="m-0 mt-1 text-head text-fg [overflow-wrap:anywhere]">“<Shown text={job.said} />”</p>
-                      {job.made_in ? <p className="m-0 mt-1.5 text-meta text-fg-dimmer"><Shown text={job.made_in} /></p> : null}
-                    </div>
-                  ) : null}
-                  <div>
-                    <p className="m-0 font-semibold">{job.kind === "script" ? TASK.script : reminds ? TASK.shows : job.said ? TASK.instructions : TASK.willDo}</p>
-                    {job.kind === "script" ? <pre className="m-0 mt-1 whitespace-pre-wrap font-mono text-meta [overflow-wrap:anywhere]"><Shown text={job.instructions || "—"} /></pre>
-                      : <p className="m-0 mt-1 text-fg [overflow-wrap:anywhere]"><Shown text={job.instructions || "—"} /></p>}
-                  </div>
+                  {shown ? <Said job={job} label={job.kind === "script" ? TASK.script : reminds ? TASK.shows : job.said ? TASK.instructions : TASK.willDo} /> : null}
                   {reminds ? null : (
                     <ul aria-label={TASK.rules} className="m-0 grid list-none gap-0.5 p-0 pl-4 text-meta text-fg-dimmer">
                       {TASK.rule.map((line) => <li key={line} className="list-disc">{line}</li>)}

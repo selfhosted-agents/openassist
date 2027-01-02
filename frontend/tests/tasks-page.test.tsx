@@ -462,6 +462,26 @@ describe("a task's page", () => {
     expect(said.textContent).toContain("Tell me what needs a reply.");
   });
 
+  it("shows the owner's words and the whole of the instructions, with their line breaks, before the switch is on and without opening anything", async () => {
+    const LINES = "Read the inbox.\nList what needs a reply.\nDraft each reply, and stop there.";
+    serve({ jobs: [job("morning_brief", { enabled: false, said: "every morning at 7, tell me what needs a reply", instructions: LINES })] });
+    await open("/tasks/morning_brief");
+    expect(screen.getByRole("button", { name: "How it works" }).getAttribute("aria-expanded")).toBe("false");
+    const account = screen.getByRole("region", { name: "What it will do" });
+    expect(account.textContent).toContain("“every morning at 7, tell me what needs a reply”");
+    expect(account.textContent).toContain(LINES);
+    expect(account.querySelector("p.whitespace-pre-wrap")?.textContent, "the breaks are the owner's: drawn, not run together").toBe(LINES);
+  });
+
+  it("folds the same words away once the task is on, and draws them once under How it works", async () => {
+    serve({ jobs: [job("morning_brief", { enabled: true, instructions: "Read the inbox.\nList what needs a reply." })] });
+    await open("/tasks/morning_brief");
+    expect(screen.queryByRole("region", { name: "What it will do" })).toBeNull();
+    expect(screen.queryByText(/List what needs a reply/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "How it works" }));
+    expect(screen.getAllByText(/List what needs a reply/)).toHaveLength(1);
+  });
+
   it("prices a script task's run as local and free: it calls no model", async () => {
     const SCRIPT = job("morning_brief", { kind: "script", instructions: "#!/bin/sh\necho hi", said: "" });
     serve({ jobs: [SCRIPT], history: [{ ...RUNS[0]!, cost_usd: null, price: "none" }] });
