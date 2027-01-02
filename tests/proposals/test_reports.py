@@ -125,10 +125,10 @@ def test_what_does_not_earn_a_report(output, status, interactive, tools, why):
 def test_a_run_that_only_loaded_a_held_back_tool_is_not_counted_as_work(tmp_path):
     """A `loaded` tool_call row is a tool made callable, not a tool run: a long answer behind it is still a long message."""
     conn = fresh_db(tmp_path / "openassist.db")
-    conn.execute("INSERT INTO events (trace_id, ts, kind, tool, status) VALUES ('t-load', 1, 'tool_call', 'mcp__notes__search', 'loaded')")
+    conn.execute("INSERT INTO events (trace_id, ts, kind, tool, status, outcome) VALUES ('t-load', 1, 'tool_call', 'mcp__notes__search', 'loaded', 'loaded')")
     conn.commit()
     assert reports_mod.file_if_earned(conn, trace_id="t-load", question="q", output=LONG, status="ok", interactive=True) == ""
-    conn.execute("INSERT INTO events (trace_id, ts, kind, tool, allowed, status) VALUES ('t-load', 2, 'tool_call', 'mcp__notes__search', 1, 'ok')")
+    conn.execute("INSERT INTO events (trace_id, ts, kind, tool, allowed, status, outcome) VALUES ('t-load', 2, 'tool_call', 'mcp__notes__search', 1, 'ok', 'ran')")
     conn.commit()
     assert reports_mod.file_if_earned(conn, trace_id="t-load", question="q", output=LONG, status="ok", interactive=True)
     conn.close()

@@ -6,6 +6,7 @@
  * `traceLineForSpan` would be a second vocabulary for the same events, and it would drift
  * on the first span kind somebody adds.
  */
+import { wasRefused } from "./calls";
 import { formatDuration, usd } from "./format";
 
 import type { SpanFrame, TraceLine } from "./turntypes";
@@ -40,7 +41,7 @@ export function traceLineForSpan(d: SpanFrame & { local?: boolean }): TraceLine 
   if (d.tokens_in || d.tokens_out) bits.push(`${d.tokens_in}→${d.tokens_out} tok`);
   if (d.cache_read) bits.push(`${d.cache_read} cached`);
   if (d.cost) bits.push(usd(d.cost));
-  if (d.allowed === 0) bits.push("DENIED");
+  if (wasRefused(d)) bits.push("DENIED");
   return {
     label: machine ? (d.says || d.purpose || "our own thinking")
       : d.kind === "tool_call" ? (d.tool || "tool") : (d.model || "model"),
@@ -56,7 +57,7 @@ export function traceLineForSpan(d: SpanFrame & { local?: boolean }): TraceLine 
     tookMs: d.latency_ms,
     atMs: d.ts,
     step: d.step,
-    bad: d.allowed === 0,
+    bad: wasRefused(d),
     /* WHERE A MODEL CALL RAN IS SAID ONLY WHEN THE SPAN RECORDED IT: a span with no `local` is neither, and drawing it "cloud" asserts a fact nobody wrote. */
     ...(d.kind === "tool_call" ? { source: "tool" as const } : d.local === true ? { source: "local" as const } : d.local === false ? { source: "cloud" as const } : {}),
     id: d.span_id,

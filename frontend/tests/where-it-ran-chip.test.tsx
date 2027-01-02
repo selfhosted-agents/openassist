@@ -57,7 +57,7 @@ describe("the where-it-ran chip", () => {
 
 const call = (seq: number, extra: Partial<TraceStep>): TraceStep => ({
   seq, kind: "tool_call", ts: 1_000 + seq, span_id: `c${seq}`, parent_id: null, tool: `tool${seq}`,
-  input: null, says: "", allowed: 1, status: "ok", latency_ms: 5, step: seq,
+  input: null, says: "", outcome: "ran", allowed: 1, status: "ok", latency_ms: 5, step: seq,
   input_summary: "", ...extra,
 } as TraceStep);
 

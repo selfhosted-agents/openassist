@@ -173,8 +173,8 @@ class MemoryService(Protocol):
     def forgotten_before(self, what: str, *, session_id: str) -> bool:
         """Whether this conversation already struck a line for the same words, and it was not undone: a retry is a new run."""
 
-    def fact_in(self, text: str) -> str | None:
-        """The fact in an explicit "remember …" (`core.memory.app.asked.fact_in`)."""
+    def facts_in(self, text: str) -> list[str]:
+        """The facts in an explicit "remember …" (`core.memory.app.asked.facts_in`)."""
 
     def forget_in(self, text: str) -> str | None:
         """The words an explicit "forget …" names (`core.memory.app.asked.forget_in`)."""

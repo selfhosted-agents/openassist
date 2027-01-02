@@ -626,7 +626,7 @@
           "items": {
             "type": "string"
           },
-          "description": "on an ask by session: what the chat read since Start clean that keeps it private, in a card's words"
+          "description": "on an ask by session: what the chat read since Start clean that keeps it private, one code per kind of read (notes, recalled, shell, connector:<server>, record_lost), never a sentence"
         },
         "error": {
           "type": "string"

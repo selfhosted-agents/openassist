@@ -1,10 +1,7 @@
 """`GET /events` for Activity's Refused reading: a refused tool call carries the words it was refused with (`says`, off `tool_outputs.output`), `plugin` keeps one connector's calls before the page is cut,
-and `refused` keeps the calls the chat calls "Refused": `allowed = 0` whatever the status, no wait (`core/runs/toolrefused.py`)."""
+and `refused` keeps the calls the chat calls "Refused": the `outcome`s `core.outcome.REFUSALS` names."""
 
 from __future__ import annotations
-
-import json
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,7 +9,7 @@ from fastapi.testclient import TestClient
 from core.api import create_app
 from core.db.events import SqliteEventSink
 from core.runs import toolrefused
-from core.types import WAITS, Event, now_ms
+from core.types import Event, now_ms
 from tests.doubles import fresh_db
 
 pytestmark = pytest.mark.filterwarnings("ignore::DeprecationWarning")
@@ -83,29 +80,33 @@ def test_the_window_can_start_where_the_gateways_record_does(client):
     assert page["total"] == len(page["events"]) == 1
 
 
-RULE = json.loads((Path(__file__).resolve().parents[2] / "frontend" / "tests" / "fixtures" / "refused-rule.json").read_text(encoding="utf-8"))
-
-
-def test_the_waits_are_the_ones_the_browser_says():
-    assert list(WAITS) == RULE["waits"]
-
-
-@pytest.mark.parametrize("row", RULE["rows"], ids=[row["case"] for row in RULE["rows"]])
-def test_a_row_is_refused_by_the_rule_the_browser_holds(row):
-    assert toolrefused.is_refused(row["allowed"], row["status"]) is row["refused"]
+#: What each stored call came to, and whether the chat calls it "Refused".
+ROWS = [
+    {"case": "refused by the safety check", "status": "denied", "allowed": 0, "refused": True},
+    {"case": "sent back by the reviewer, so it never ran", "status": "challenged", "allowed": 0, "refused": True},
+    {"case": "refused with no status written", "status": None, "allowed": 0, "refused": True},
+    {"case": "held on a card for the owner", "status": "needs_approval", "allowed": 0, "refused": False},
+    {"case": "parked for the owner's morning", "status": "parked", "allowed": 0, "refused": False},
+    {"case": "ran", "status": "ok", "allowed": 1, "refused": False},
+    {"case": "ran and failed on its own", "status": "error", "allowed": 1, "refused": False},
+    {"case": "stepped over because the owner spoke", "status": "skipped", "allowed": None, "refused": False},
+    {"case": "a held-back tool only loaded", "status": "loaded", "allowed": None, "refused": False},
+    {"case": "no gate decision recorded", "status": "ok", "allowed": None, "refused": False},
+]
 
 
 def test_the_refused_reading_lists_what_the_chat_calls_refused_and_nothing_else(tmp_path):
     conn = fresh_db(tmp_path / "rule.db")
     sink = SqliteEventSink(conn)
-    for n, row in enumerate(RULE["rows"]):
+    for n, row in enumerate(ROWS):
         sink.emit(Event(trace_id="t", span_id=f"s{n}", kind="tool_call", tool="mcp__gmail__send", ns="work", ts=now_ms() + n, allowed=row["allowed"], status=row["status"],
                         says=f"Not run [rule]: {row['case']}." if row["refused"] else ""))
     sink.emit(Event(trace_id="t", span_id="m", kind="model_call", ns="work", ts=now_ms() + 99, allowed=0, status="refused"))
     conn.close()
     page = TestClient(create_app(tmp_path / "rule.db")).get("/api/v1/events?refused=true&limit=200").json()
-    assert sorted(e["span_id"] for e in page["events"]) == sorted(f"s{n}" for n, row in enumerate(RULE["rows"]) if row["refused"]) and page["total"] == len(page["events"])
+    assert sorted(e["span_id"] for e in page["events"]) == sorted(f"s{n}" for n, row in enumerate(ROWS) if row["refused"]) and page["total"] == len(page["events"])
     assert all(e.get("says") for e in page["events"]), "every refused call carries the words it was refused with, whatever its status"
+    assert all(e["outcome"] in ("refused", "sent_back") for e in page["events"])
 
 
 @pytest.mark.parametrize(("said", "why"), [

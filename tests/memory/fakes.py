@@ -179,12 +179,12 @@ class FakeMemoryService:
     def forgotten_before(self, what, *, session_id):
         return False
 
-    def fact_in(self, text):
+    def facts_in(self, text):
         low = (text or "").strip().lower()
         if not low.startswith("remember"):
-            return None
+            return []
         fact = text.split(":", 1)[-1].strip().rstrip(".")
-        return f"{fact[:1].upper()}{fact[1:]}."
+        return [f"{fact[:1].upper()}{fact[1:]}."]
 
     def forget_in(self, text):
         low = (text or "").strip().lower()

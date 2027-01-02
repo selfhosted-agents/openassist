@@ -304,7 +304,7 @@ class DispatchMixin:
                 return
 
             if not decision.allowed and getattr(decision, "transport", False):
-                # A ROOM THE BROKER COULD NOT START FOR AN OUTAGE: the policy decided nothing, so the row is an error with no `allowed` and the model reads no denial.
+                # A ROOM THE BROKER COULD NOT START FOR AN OUTAGE: the policy decided nothing, so the row is an error with no `allowed` and the model reads no denial. It is `failed`, not `not_run`: a broker that failed after taking the request may have run it (`core.outcome.of`).
                 told = f"Not run [{decision.rule}]: {decision.reason}"
                 yield self._tool_event(call, task, ctx, turn_span, call_began,
                                        allowed=None, status="error", says=told, reason="room_unavailable")

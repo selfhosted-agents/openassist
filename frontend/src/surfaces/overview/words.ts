@@ -28,7 +28,7 @@ export const NEED = {
 } as const;
 
 export const TODAY = {
-  lead: "Today", runs: (n: number) => `${n} run${n === 1 ? "" : "s"}`, refused: (n: number) => `${n} refused`, sentBack: (n: number) => `${n} sent back`,
+  lead: "Today", runs: (n: number) => `${n} run${n === 1 ? "" : "s"}`, refused: (n: number) => `${n} refused`,
   hosts: (n: number) => `${n} host${n === 1 ? "" : "s"} reached`, spend: (usd: number) => `$${usd.toFixed(2)}`,
   open: "Open the report of what crossed the walls", ask: "Ask something", partial: "Not all of what crossed could be read, so this is at least",
 } as const;
@@ -78,12 +78,10 @@ export const REPLAY = { cut: "This replay was cut at its limit, so some runs und
 
 /** What the sentinel did with a tool call, in words that stay true after the owner has answered a hold (a card still waiting is Needs you's to say). */
 const VERDICT: Record<OverviewSpan["verdict"], string> = { allowed: "Allowed", held: "Held for you", denied: "Refused" };
-const SENT_BACK = "Sent back";
 
-/** The word for a span's verdict, or none: the sentinel never sees a model call, so none is said of one. A call the critic returned to the model (`challenged`) was
- *  sent back, not refused. */
-export const verdictWord = (s: Pick<OverviewSpan, "kind" | "verdict" | "status">): string | null =>
-  s.kind === "model_call" ? null : s.status === "challenged" ? SENT_BACK : VERDICT[s.verdict];
+/** The word for a span's verdict, or none: the sentinel never sees a model call, so none is said of one. A call the critic returned to the model is Refused here as in the chat; the route line
+ *  and the mark say it was sent back. */
+export const verdictWord = (s: Pick<OverviewSpan, "kind" | "verdict">): string | null => (s.kind === "model_call" ? null : VERDICT[s.verdict]);
 export const KIND: Record<OverviewSpan["kind"], string> = { model_call: "Model call", tool_call: "Tool call" };
 
 /** A mark's word, with what the owner did where a card was involved. */
@@ -138,7 +136,7 @@ export function spanTitle(s: OverviewSpan): string {
 export function spanRoute(s: OverviewSpan, providerName: (slug: string) => string, pluginTitle: (name: string) => string): string {
   if (s.kind === "model_call") return `Assistant → Keys · hostd → ${s.provider ? providerName(s.provider) : "a provider"}`;
   const door = s.origin === "edge" ? "Edge" : !s.origin || s.origin === "built-in" ? "Built-in tools" : pluginTitle(s.origin);
-  const stopped = s.status === "challenged" ? "sent back to the model" : "refused";
+  const stopped = s.came_to === "sent_back" ? "sent back to the model" : "refused";
   return `Assistant → Sentinel${s.verdict === "allowed" ? ` → ${door}${s.host ? ` → ${s.host}` : ""}` : s.verdict === "held" ? ", held for you" : `, ${stopped}`}`;
 }
 

@@ -41,13 +41,13 @@ const call = (seq: number, id: string, at: number, ms: number, tokens: [number, 
 const tool = (seq: number, id: string, at: number, ms: number, name: string, summary: string,
               over: Partial<Extract<TraceStep, { kind: "tool_call" }>> = {}): TraceStep => ({
   seq, kind: "tool_call", ts: T0 + at + ms, span_id: id, parent_id: null, tool: name,
-  input: { q: summary }, says: `${name} output`, allowed: 1, status: "ok", latency_ms: ms,
+  input: { q: summary }, says: `${name} output`, outcome: "ran", allowed: 1, status: "ok", latency_ms: ms,
   step: seq, input_summary: summary, ...over,
 });
 
 const ASKED: TraceStep = { seq: 0, kind: "prompt", ts: T0, text: "Find the X100 specs" };
 const HELD = tool(2, "c1", 600, 500, "web_search", '"Example Widget X100 specs"',
-  { status: "needs_approval", allowed: 0, says: "" });
+  { outcome: "held", status: "needs_approval", allowed: 0, says: "" });
 const STEPS: TraceStep[] = [
   ASKED,
   call(1, "m1", 0, 1100, [210, 102]),
@@ -267,7 +267,7 @@ describe("the unfolded trace", () => {
 
   it("opens a failed step on its own and says why it failed", async () => {
     const failed = tool(2, "c1", 600, 180, "web_search", "Example Widget X100 recall",
-      { status: "error", reason: "search_refused", says: "the search engine refused (HTTP 403)" });
+      { outcome: "failed", status: "error", reason: "search_refused", says: "the search engine refused (HTTP 403)" });
     const trace = await unfolded([ASKED, call(1, "m1", 0, 500, [1, 1]), failed]);
     const row = within(trace).getAllByTestId("trace-row")[1]!;
     expect(row.querySelector("button")!.getAttribute("aria-expanded")).toBe("true");
@@ -528,10 +528,10 @@ describe("the row derivation", () => {
 
   it("asks for the reader when a turn ends in error or a model call fails, not for a stop", () => {
     const end = (status: string): TraceStep => ({ seq: 9, kind: "answer", ts: null, text: null, status });
-    const bad = traceRows([ASKED, call(1, "m1", 0, 100, [1, 1], { status: "error" }), end("error")],
+    const bad = traceRows([ASKED, call(1, "m1", 0, 100, [1, 1], { outcome: "failed", status: "error" }), end("error")],
       "normal").rows;
     expect(bad.map((r) => r.needs)).toEqual([true, true]);
-    const refused = traceRows([ASKED, call(1, "m1", 0, 100, [1, 1], { allowed: 0 })], "normal").rows;
+    const refused = traceRows([ASKED, call(1, "m1", 0, 100, [1, 1], { outcome: "refused", allowed: 0 })], "normal").rows;
     expect(refused[0]!.needs).toBe(true);
     expect(traceRows([ASKED, end("stopped")], "normal").rows[0]!.needs).toBe(false);
   });
@@ -686,14 +686,14 @@ describe("panel walls", () => {
 
   const tool = (seq: number, span: string, extra: Partial<Extract<TraceStep, { kind: "tool_call" }>>): TraceStep => ({
     seq, kind: "tool_call", ts: 1_000 + seq, span_id: span, parent_id: null, tool: "web_fetch", input: null, says: "",
-    allowed: 1, status: "ok", latency_ms: 10, step: seq, ...extra });
+    outcome: "ran", allowed: 1, status: "ok", latency_ms: 10, step: seq, ...extra });
 
   /* What this tab built while it watched: no rule, no reason, as the live frames carry none. */
   const WATCHED: TraceStep[] = [
     { seq: 0, kind: "prompt", ts: 1_000, text: "read the page, then look up my card" },
     tool(1, "read", { says: FETCHED }),
-    tool(2, "held", { allowed: 0, status: "needs_approval", decision: "denied", decided_at: 2_000, decided_by: "you", decided_via: "single" }),
-    tool(3, "held", { allowed: 0, status: "denied", says: TOLD }),
+    tool(2, "held", { outcome: "held", allowed: 0, status: "needs_approval", decision: "denied", decided_at: 2_000, decided_by: "you", decided_via: "single" }),
+    tool(3, "held", { outcome: "refused", allowed: 0, status: "denied", says: TOLD }),
   ];
   /* The stored record of the same run: the held step carries its wall. */
   const STORED = WATCHED.map((step) => (step.kind === "tool_call" && step.status === "needs_approval"
@@ -830,9 +830,9 @@ describe("turn trace", () => {
     { seq: 0, kind: "prompt", ts: T0, text: "check node2" },
     { seq: 1, kind: "model_call", ts: T0 + 1_000, span_id: "m1", parent_id: null, provider: "custom", model: "stub", tier: "fast", tokens_in: 1200,
       tokens_out: 300, cache_read: 600, cost: 0.004, allowed: 1, latency_ms: 800, status: "ok" },
-    { seq: 2, kind: "tool_call", ts: T0 + 2_000, span_id: "c1", parent_id: null, tool: "mcp__proxmox__list_tasks", input: {}, says: "ok", allowed: 1,
+    { seq: 2, kind: "tool_call", ts: T0 + 2_000, span_id: "c1", parent_id: null, tool: "mcp__proxmox__list_tasks", input: {}, says: "ok", outcome: "ran", allowed: 1,
       status: "ok", latency_ms: 300, step: 1, hosts: ["node1.home.arpa"] },
-    { seq: 3, kind: "tool_call", ts: T0 + 3_000, span_id: "c2", parent_id: null, tool: "bash", input: {}, says: "", allowed: 0, status: "denied",
+    { seq: 3, kind: "tool_call", ts: T0 + 3_000, span_id: "c2", parent_id: null, tool: "bash", input: {}, says: "", outcome: "refused", allowed: 0, status: "denied",
       latency_ms: 10, step: 2 },
   ] as unknown as TraceStep[];
   const TRACE = { contract: "trace/2", trace_id: "t1", status: "ok", started_ts: T0, ended_ts: T0 + 3_000, model: "stub", steps: STEPS };

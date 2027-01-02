@@ -68,7 +68,7 @@ func TestPostureReadAnswersWhatTheSentinelHoldsForATrace(t *testing.T) {
 	}
 }
 
-// THE CONSOLE ASKS WHAT A CHAT HAS READ THAT KEEPS IT PRIVATE, by its session, to say so by the composer: the words a card uses, none for a chat that read
+// THE CONSOLE ASKS WHAT A CHAT HAS READ THAT KEEPS IT PRIVATE, by its session, to say so by the composer: a code per kind of read, none for a chat that read
 // only the web or nothing, and none again once Start clean released the session.
 func TestPostureReadOfASessionSaysWhatKeepsTheChatPrivate(t *testing.T) {
 	srv, _, _ := grantsServer(t, &policy.Policy{Version: 1, MaxSubagentDepth: 1})
@@ -78,7 +78,7 @@ func TestPostureReadOfASessionSaysWhatKeepsTheChatPrivate(t *testing.T) {
 		session string
 		want    string
 	}{
-		{"chat-notes", "your notes or mail"},
+		{"chat-notes", "notes"},
 		{"chat-web", ""},
 		{"chat-new", ""},
 	} {

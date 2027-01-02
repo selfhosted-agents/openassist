@@ -295,7 +295,7 @@ def test_the_conversation_says_where_it_was_started_clean_so_the_thread_can_draw
 
 
 def test_the_composer_reads_from_the_sentinel_what_keeps_a_chat_private(wired, monkeypatch):
-    """The chip by the composer says why a chat is private: the sentinel's own words for what the chat read since Start clean, asked by its session."""
+    """The chip by the composer says why a chat is private: the sentinel's codes for what the chat read since Start clean (`contracts/private-sources.vectors.json`), asked by its session."""
     client, conn = wired
     session = sessions_mod.create(conn, title="chat").id
     conn.commit()
@@ -303,10 +303,10 @@ def test_the_composer_reads_from_the_sentinel_what_keeps_a_chat_private(wired, m
 
     def post(path, body, timeout_s, *, bearer):
         sent.append((path, body))
-        return {"version": 1, "private": ["your notes or mail"]}
+        return {"version": 1, "private": ["notes"]}
 
     monkeypatch.setattr(gateway_client, "_post", post)
-    assert client.get(f"/api/v1/sessions/{session}/private").json() == {"private": ["your notes or mail"]}
+    assert client.get(f"/api/v1/sessions/{session}/private").json() == {"private": ["notes"]}
     assert sent == [("/posture/read", {"session": session})]
     monkeypatch.setattr(gateway_client, "_post", lambda *a, **k: {"version": 1})
     assert client.get(f"/api/v1/sessions/{session}/private").json() == {"private": []}
