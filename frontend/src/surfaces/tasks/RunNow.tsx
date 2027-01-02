@@ -3,6 +3,7 @@
  * figure while the run goes because the scheduler reports none: it is an indeterminate progressbar, and full once the run is over. */
 import { Icon } from "../../kernel/ui/Icon";
 import { Button } from "../../kernel/ui/kit";
+import { Shown } from "../../kernel/ui/Shown";
 
 /** Said where a task that is off is asked to run: the sentinel mints a task no capability while it is off, so the run could only fail. */
 export const OFF_WORDS = "It is off, so it will not run. Switch it on first.";
@@ -30,7 +31,7 @@ export function RunProgress({ phase, line, bad = false }: { phase: Phase; line: 
         </div>
       )}
       <div aria-live="polite" className={`mt-1.5 flex items-center gap-1.5 text-meta ${bad ? "text-stop" : "text-fg-dim"}`}>
-        {phase === "idle" ? null : phase === "running" ? "Running" : <><Icon name={bad ? "alert" : "check"} size={13} />{line}</>}
+        {phase === "idle" ? null : phase === "running" ? "Running" : <><Icon name={bad ? "alert" : "check"} size={13} /><Shown text={line} /></>}
       </div>
     </div>
   );

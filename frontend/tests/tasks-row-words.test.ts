@@ -15,6 +15,15 @@ describe("a schedule in the room of a row", () => {
     expect(whenShort(job({ every: "interval", on: "30", at: undefined, when: "every 30 minutes" }))).toBe("Every 30 minutes");
   });
 
+  it("names the zone as it is on the day a run falls on, not today's: a July run in Los Angeles is PDT whatever today is", () => {
+    const la = { tz: "America/Los_Angeles", at: "09:00" };
+    expect(whenShort(job({ ...la, every: "once", on: "2026-07-15" }))).toBe("Jul 15 09:00 AM PDT");
+    expect(whenShort(job({ ...la, every: "once", on: "2026-12-01" }))).toBe("Dec 1 09:00 AM PST");
+    expect(whenShort(job({ ...la, next_ms: Date.UTC(2026, 6, 15, 16) }))).toBe("09:00 AM PDT");
+    expect(whenShort(job({ ...la, next_ms: Date.UTC(2026, 11, 1, 17) }))).toBe("09:00 AM PST");
+    expect(whenSaid(job({ ...la, every: "once", on: "2026-07-15" }))).toBe("once, Jul 15 at 09:00 AM PDT");
+  });
+
   it("is On tap for a job with no clock, and a clause of a sentence in the button's name", () => {
     expect(whenShort(job({ trigger: "tap" }))).toBe("On tap");
     expect(whenSaid(job({ trigger: "tap" }))).toBe("on tap");

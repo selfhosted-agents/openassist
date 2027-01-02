@@ -11,16 +11,17 @@ from __future__ import annotations
 from core.inference import resolve as resolve_mod
 from core.inference import rows as rows_mod
 
-__all__ = ["NO_MODEL", "HELD_HERE", "pick", "why_not", "background_reach"]
+__all__ = ["NO_MODEL", "NOT_LISTED", "HELD_HERE", "pick", "why_not", "background_reach"]
 
 NO_MODEL = "No model is set up yet, so nothing can run it."
+NOT_LISTED = "Its model is not listed or not available now, so nothing can run it. Pick another for it."
 HELD_HERE = "It stays on this machine, and none of your models is on it. Pick one for it."
 
 
 def pick(model: str) -> dict:
     """`{"model", "allow_cloud"}` for an owner's pick: `<provider>/<model>` or `""` for the chat chain. A cloud model is the owner's say-so to
-    use models that bill them; a local one or the chain takes it back. `ValueError` for a model no enrolled provider lists now, so a typo
-    is not stored as a task that fails every night."""
+    use models that bill them; a local one or the chain takes it back. It goes by the row's group and not by where the endpoint is: what a task may spend does not move with a
+    label. `ValueError` for a model no enrolled provider lists now, so a typo is not stored as a task that fails every night."""
     model = model.strip()
     rows = rows_mod.provider_rows()
     if model and model not in rows:
@@ -29,17 +30,32 @@ def pick(model: str) -> dict:
 
 
 def why_not(entry: dict) -> str:
-    """Why no model can run this task, in a line; "" when one can. Reads the task's own pick and cloud leave, else the chat chain. A script and a
-    reminder ask no model."""
+    """Why no model can run this task, in a line; "" when one can. Reads the task's own pick and cloud leave, else the chat chain: a member counts only while its provider
+    lists it and it is available, and a task held to this machine needs one that is on it (by the endpoint, as a run is admitted). A script and a reminder ask no model."""
     if entry.get("kind"):
         return ""
     members = [entry["model"]] if entry.get("model") else ["/".join(m) for m in resolve_mod.resolve("chat").members]
     if not members:
         return NO_MODEL
+    rows = rows_mod.provider_rows()
+    usable = [rows[m] for m in members if m in rows and rows[m].get("available", True)]
+    if not usable:
+        return NOT_LISTED
     if entry.get("allow_cloud"):
         return ""
-    rows = rows_mod.provider_rows()
-    return "" if any((rows.get(m) or {}).get("group") == "local" for m in members) else HELD_HERE
+    return "" if _any_here(usable) else HELD_HERE
+
+
+def _any_here(specs: list[dict]) -> bool:
+    """Whether any of these rows runs on this machine, each provider's address read once."""
+    places: dict[str, tuple[str, dict] | None] = {}
+    for spec in specs:
+        slug = str(spec.get("provider") or "")
+        if slug not in places:
+            places[slug] = rows_mod.place_of(slug) if slug else None
+        if rows_mod.here(spec, places[slug]):
+            return True
+    return False
 
 
 def background_reach() -> str:
@@ -49,4 +65,4 @@ def background_reach() -> str:
     members = resolve_mod.resolve("background").members
     if not members:
         return "unset"
-    return "cloud" if any((rows.get("/".join(m)) or {}).get("group") != "local" for m in members) else "here"
+    return "cloud" if any(not rows_mod.here(rows.get("/".join(m)) or {}) for m in members) else "here"

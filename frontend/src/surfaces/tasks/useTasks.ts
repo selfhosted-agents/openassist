@@ -32,6 +32,8 @@ export type Tasks = {
   opened: MutableRefObject<string | null>;
   /** Whether a run of this task is going or about to: its button is busy and starts nothing. */
   busy: (name: string) => boolean;
+  /** Whether a press of Run now is still on its way: no run has been made for it yet, and the route may refuse it. */
+  starting: (name: string) => boolean;
   run: (job: Job) => void;
   /** Switch a task on or off; the schedule is read again. Switching on names the most one run may spend when the screen shows an amount: that
    *  is what the owner agrees to with the tap. Resolves to whether the route took it. */
@@ -80,6 +82,8 @@ export function useTasks(): Tasks {
        after this one was made, so a run missing from it has left the page. */
     return row ? LIVE.has(String(row.status)) : !history?.some((o) => o.id > id);
   }, [history]);
+
+  const starting = useCallback((name: string) => pressed.current.get(name) === null, []);
 
   const run = useCallback((job: Job) => {
     if (busy(job.name)) return;
@@ -135,5 +139,5 @@ export function useTasks(): Tasks {
   }, [schedule, titled]);
 
   return { schedule, toast, clearToast: useCallback(() => setToast(null), []), failed, opened,
-           spent, ledger: ledgerState, busy, run, enable, setBudget, setModel, remove, say: setToast };
+           spent, ledger: ledgerState, busy, starting, run, enable, setBudget, setModel, remove, say: setToast };
 }

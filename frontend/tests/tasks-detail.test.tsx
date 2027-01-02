@@ -111,6 +111,31 @@ describe("Run now", () => {
     expect(screen.getByRole("button", { name: "Run again" })).toBeTruthy();
   });
 
+  it("goes back to quiet when the route refuses the press: no run was made, so nothing finished", async () => {
+    const was = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation((path: string, options?: { method?: string }) => (path === "/schedule/jobs/verify-chain/run" && options?.method === "POST"
+      ? Promise.reject(new Error("a run of this task is already going")) : was(path, options)));
+    history = [run("ok", { reason: "Chain intact", id: 5 })];
+    await open("verify-chain");
+    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+    await act(async () => {});
+    expect(await screen.findByText(/did not start — a run of this task is already going/)).toBeTruthy();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(document.querySelector("[aria-live=polite]")!.textContent).toBe("");
+    expect(screen.getByRole("button", { name: "Run now" })).toBeTruthy();
+  });
+
+  it("writes out a character that acts in a failed run's reason, as the history row does", async () => {
+    await open("verify-chain");
+    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+    await act(async () => {});
+    history = [run("failed", { reason: "The log could not be read \u202Eand this was hidden" })];
+    await moved();
+    const said = document.querySelector("[aria-live=polite]") as HTMLElement;
+    expect(said.textContent).not.toContain("\u202E");
+    expect(said.querySelector("[title]")).toBeTruthy();
+  });
+
   it("says a run that failed in red and in words, under the same bar", async () => {
     await open("verify-chain");
     fireEvent.click(screen.getByRole("button", { name: "Run now" }));

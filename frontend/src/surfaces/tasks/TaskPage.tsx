@@ -125,8 +125,11 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
   const ownerZone = useOwnerZone();
   /* A RUN GOING, OR ONE THAT WENT WHILE THE PAGE WAS OPEN: the bar under the head is quiet before any, pulses while one goes, and is full after with what it came to. */
   const running = tasks.busy(job.name);
+  /* A RUN IS SEEN ONCE THE ROUTE HAS MADE IT, not while the press is on its way: a press the route refuses made none, so the bar returns to quiet rather than to a full one
+     that says "Finished", and a press clears what an earlier run left until its own is made. */
+  const starting = tasks.starting(job.name);
   const [saw, setSaw] = useState(false);
-  useEffect(() => { if (running) setSaw(true); }, [running]);
+  useEffect(() => { if (running && !starting) setSaw(true); }, [running, starting]);
   const phase: Phase = running ? "running" : saw ? "done" : "idle";
   const ended = runs[0] ? outcome(runs[0]) : null;
   const off = !shown && !tapped;
@@ -134,7 +137,7 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
   return (
     <Page title={job.title} eyebrow={job.authored ? undefined : TASK.builtIn} lead={<Tile icon={job.icon} big off={off} />} subtitle={job.summary}
       actions={<span className="flex items-center gap-3">
-        <RunNow phase={phase} onPress={() => tasks.run(job)} off={off} />
+        <RunNow phase={phase} onPress={() => { if (!running) setSaw(false); tasks.run(job); }} off={off} />
         {tapped ? null : (
           <Toggle label={job.title} labelHidden checked={shown} disabled={!shown && (!!job.no_model || (budgeted && typed === null))} disabledReason={job.no_model || TASK.budgetBad} reasonShown={!job.no_model}
             onChange={(next) => { setOn(next); void tasks.enable(job.name, next, budgeted && typed !== null ? typed : undefined).then((took) => { if (!took) setOn(null); }); }} />

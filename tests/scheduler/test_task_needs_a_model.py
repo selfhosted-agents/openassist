@@ -6,7 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from core.api import create_app
-from core.inference import modelcache, taskmodel
+from core.inference import chosen as chosen_mod
+from core.inference import modelcache, rows as rows_mod, taskmodel
 from core.security import taskterms
 from core.tools import overlay as overlay_mod
 from tests.doubles import fresh_db
@@ -160,3 +161,67 @@ def test_the_cards_tap_switches_the_same_task_on_once_a_model_can_run_it(api):
     _chain(LOCAL)
     assert _tap(api, card).json()["status"] == "enabled"
     assert _row(api)["enabled"] is True and "weekly_roundup" in taskterms.read()
+
+
+def test_a_task_saved_with_an_empty_kind_gets_the_pick_as_an_unsent_kind_does(api):
+    """An agent task's kind is empty, so sending `kind: ""` is the same as sending none: the cloud pick still carries its leave, and an unlisted name is still refused."""
+    _make(api, model=CLOUD, kind="")
+    assert (_row(api)["allow_cloud"], _row(api)["no_model"]) == (True, "")
+    refused = api.post("/api/v1/schedule/tasks", json={"name": "typo", "task": "t", "tz": "UTC", "model": "ollama-local/not-listed", "kind": ""})
+    assert refused.status_code == 400 and refused.json()["error"] == "bad_value"
+
+
+@pytest.fixture
+def told(monkeypatch):
+    """What the vault is told the owner chose: `(pairs, source)` for each call."""
+    heard: list[tuple[list, str]] = []
+    monkeypatch.setattr(chosen_mod, "owner_chose", lambda pairs, *, source, **_: heard.append(([p for p in pairs if p], source)) or True)
+    return heard
+
+
+def test_the_model_a_task_was_made_with_is_the_owners_choice_once_they_switch_it_on_and_not_before(api, told):
+    _make(api, model=LOCAL)
+    assert told == [], "saving writes the task off and is no choice"
+    assert _on(api).status_code == 200
+    assert told == [([("ollama-local", "qwen3.8")], "task")]
+
+
+def test_the_cards_tap_tells_the_vault_the_tasks_model_is_the_owners_choice_too(api, told):
+    _make(api, model=LOCAL)
+    assert told == []
+    assert _tap(api, _card(api)).json()["status"] == "enabled"
+    assert told == [([("ollama-local", "qwen3.8")], "task")]
+
+
+def test_a_task_on_the_chat_chain_names_no_model_to_tell(api, told):
+    _chain(LOCAL)
+    _make(api)
+    assert _on(api).status_code == 200
+    assert told == [([], "task")]
+
+
+def test_a_model_its_provider_no_longer_lists_runs_nothing_and_says_so_whatever_leave_it_has(api):
+    modelcache.remember("anthropic", [])
+    assert taskmodel.why_not({"model": CLOUD, "allow_cloud": True}) == taskmodel.NOT_LISTED
+    assert taskmodel.why_not({"model": "gone/model", "allow_cloud": True}) == taskmodel.NOT_LISTED
+
+
+def test_a_model_the_endpoint_says_it_cannot_serve_counts_for_nothing(api, monkeypatch):
+    real = rows_mod.provider_rows
+    monkeypatch.setattr(taskmodel.rows_mod, "provider_rows", lambda **kw: {k: {**v, "available": False} if k == LOCAL else v for k, v in real(**kw).items()})
+    assert taskmodel.why_not({"model": LOCAL}) == taskmodel.NOT_LISTED
+    assert taskmodel.why_not({"model": CLOUD, "allow_cloud": True}) == ""
+
+
+def test_where_a_model_runs_is_its_endpoint_and_not_its_catalog_group(api, monkeypatch):
+    """A local provider whose endpoint is another machine's is not on this one, and a custom endpoint on this machine is."""
+    modelcache.remember("custom", ["mine"])
+    elsewhere = {"ollama-local": None, "custom": ("http://127.0.0.1:9", {})}
+    monkeypatch.setattr(taskmodel.rows_mod, "place_of", lambda slug: elsewhere.get(slug))
+    assert taskmodel.why_not({"model": LOCAL}) == taskmodel.HELD_HERE, "an Ollama at someone else's address is not on this machine"
+    assert taskmodel.why_not({"model": "custom/mine"}) == "", "a custom endpoint on this machine is"
+    assert taskmodel.pick("custom/mine")["allow_cloud"] is True, "what a task may spend goes by the row's group, as the Models label does not move it"
+    overlay_mod.write_key("routing", "background", ["custom/mine"], nest="models")
+    assert taskmodel.background_reach() == "here"
+    overlay_mod.write_key("routing", "background", [LOCAL], nest="models")
+    assert taskmodel.background_reach() == "cloud"

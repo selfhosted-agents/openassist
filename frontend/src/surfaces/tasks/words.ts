@@ -124,15 +124,24 @@ export function whenWords(job: Job): string {
 
 const DAY_SHORT: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 
-/** A zone as a row has room for it: "UTC", "PST", "GMT+9", or its own name where the runtime does not know it. */
-function zoneShort(tz: string): string {
+/** A zone as a row has room for it, as it is on the day a run falls on ("PST" in winter, "PDT" in summer): "UTC", "PST", "GMT+9", or its own name where the runtime does not know it. */
+function zoneShort(tz: string, on: Date): string {
   try {
-    return new Intl.DateTimeFormat(undefined, { timeZone: tz, timeZoneName: "short" }).formatToParts(new Date()).find((part) => part.type === "timeZoneName")?.value ?? tz;
+    return new Intl.DateTimeFormat(undefined, { timeZone: tz, timeZoneName: "short" }).formatToParts(on).find((part) => part.type === "timeZoneName")?.value ?? tz;
   } catch { return tz; }
 }
 
+/** The day the zone is read on: a one-off's own date, else its next run, else today, because the abbreviation follows daylight saving and a run in July is not in January's. */
+function runDay(job: Job): Date {
+  if (job.every === "once" && job.on) {
+    const day = new Date(`${job.on}T12:00:00Z`);
+    if (!Number.isNaN(day.getTime())) return day;
+  }
+  return typeof job.next_ms === "number" ? new Date(job.next_ms) : new Date();
+}
+
 /** The zone a time is in, after it, when it is not the owner's own: a job at 07:30 UTC runs at another hour where the owner is, and the task's page says its zone beside the time too. */
-const zoneAfter = (job: Job): string => (job.tz && job.tz !== "owner" ? ` ${zoneShort(job.tz)}` : "");
+const zoneAfter = (job: Job): string => (job.tz && job.tz !== "owner" ? ` ${zoneShort(job.tz, runDay(job))}` : "");
 
 /** A schedule in the room a row has for it: "03:00 AM", "Sun 07:00 AM", "Weekdays 07:00 AM", "Dec 1 09:00 AM", each with its zone ("07:30 AM UTC") when it is not the owner's, "Every 30 minutes",
  *  and "On tap" for a job with no clock. */

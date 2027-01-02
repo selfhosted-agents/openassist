@@ -58,7 +58,8 @@ def create_task(request: Request, body: dict = Body(default={})) -> dict:
     # THE PICK DECIDES THE BILL: an agent task's `allow_cloud` comes from `taskmodel.pick` alone (as on `set_task_model`), so a body with no model, or with its own `allow_cloud`, cannot widen it.
     # No password here: saving writes the task off, and the card shows its model and where it runs. Presence is asked where it is switched on (`set_job_enabled`, the card's tap), the act that lets it run unattended.
     fields = {k: v for k, v in body.items() if k != "allow_cloud"}
-    if fields.get("kind", "agent") == "agent" and isinstance(fields.get("model", ""), str):
+    # An agent task's kind is empty (`Job.kind`), sent or not: the pick applies to it whichever way the body says so.
+    if not str(fields.get("kind") or "").strip() and isinstance(fields.get("model", ""), str):
         fields.update(_picked(fields.get("model", "")))
     try:
         job = authored_mod.create(**fields)
@@ -240,7 +241,14 @@ def switch_on(name: str, budget_usd: float) -> None:
     if why := taskmodel_mod.why_not(authored):
         raise ValueError(why)
     taskterms.agree(authored, budget_usd=budget_usd)
+    _chosen(authored)
     overlay_mod.write_key("schedule", name, True, default=declared[name], nest="jobs")
+
+
+def _chosen(entry: dict) -> None:
+    """The model a task is pinned to, told to the vault as the owner's choice: switching the task on is the owner's act (it asks for their presence), so a task saved by a sentence or a
+    body that named a model can call it once it is on, as on `set_task_model`. A task on the chat chain names none."""
+    chosen_mod.owner_chose([chosen_mod.pair_of(entry.get("model"))], source="task")
 
 
 def _agreed_budget(name: str) -> float:
@@ -299,6 +307,7 @@ def set_job_enabled(request: Request, name: str, body: dict = Body(default={})) 
         except OSError as exc:
             raise HTTPException(503, {"error": "terms_unwritable",
                                       "detail": f"the task's terms could not be written, so it was not switched on ({exc.strerror or type(exc).__name__})"}) from None
+        _chosen(authored)
     overlay_mod.write_key("schedule", name, enabled, default=declared[name], nest="jobs")
     if authored is not None and enabled:
         # THE SWITCH IS THE SAME AGREEMENT THE TURN-ON CARD ASKS FOR: the card would only find the task already on, and a waiting card counts as needing the owner.
