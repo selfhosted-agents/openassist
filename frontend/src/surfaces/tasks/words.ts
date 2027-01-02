@@ -41,6 +41,8 @@ export type Job = {
   /** What one run of a task the owner wrote may spend on a model that bills you: the amount agreed to at the switch when it is on, else what a switch-on naming none agrees to.
    *  Absent for a job the product ships. */
   budget_usd?: number;
+  /** Why no model is able to run the task, as a line; empty when one is (`taskmodel.why_not`). A task with a reason cannot be switched on. */
+  no_model?: string;
   /** The task's instructions, for an authored task; and, newest first, how its last firings ended. */
   instructions?: string; recent?: string[];
   /** `script`: the instructions are a shell script run with no model; `reminder`: words shown as they stand; empty for an agent task. */
@@ -237,6 +239,7 @@ export const NEW = {
   placeholder: "every Friday at 17:00, list my open tasks and draft a short note to the team",
   understood: "Understood as", schedule: "Schedule", does: "Does", delivers: "Shows up in", space: "Space", noSpace: "No space", starts: "Starts",
   budget: "Budget", preAllowed: "Pre-allowed", none: "None",
+  model: "Model", pickModel: "Choose a model", modelTitle: "The model this task runs on. Any model you have set up, on this machine or not.",
   budgetWords: (usd: number): string => (usd > 0 ? `$${usd.toFixed(2)} per run` : "Stays on this machine"),
   startsOff: "Off, until you approve its card", reading: "Reading it…", cancel: "Cancel", save: "Save task",
   saved: (name: string): string => `${name} is saved, and off. One card is waiting for your tap to turn it on.`, notSaved: "That was not saved",

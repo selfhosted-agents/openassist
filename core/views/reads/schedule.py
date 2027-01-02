@@ -44,6 +44,12 @@ def own_task_count() -> int:
     return authored_mod.count()
 
 
+def tasks_on() -> list[dict]:
+    """The tasks the owner wrote that are switched on, as the fields `taskmodel.why_not` reads: what Health asks of them."""
+    return [{"name": job.name, "model": job.model, "allow_cloud": job.allow_cloud, "kind": job.kind}
+            for job in running_jobs() if job.enabled and not job.handler]
+
+
 def _writes_by_job(conn: sqlite3.Connection) -> dict[str, int]:
     """`actor -> notes changed in the last 7 days`, one query for every card.
 

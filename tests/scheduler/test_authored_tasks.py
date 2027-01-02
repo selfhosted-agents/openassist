@@ -21,7 +21,7 @@ from core.jobs.scheduler.schedule import (
 from core.tools import overlay as overlay_mod
 from core.types import Caps, now_ms
 from tests.security.attacks import attack
-from tests.doubles import fresh_db
+from tests.doubles import a_model_runs_tasks, fresh_db
 from core.agent.loop.bootstrap import SCHEDULER_LOOP
 
 
@@ -437,6 +437,7 @@ def test_the_switch_on_a_written_task_is_a_real_override(store: Path, monkeypatc
     db = store.parent / "openassist.db"
     fresh_db(db).close()
     monkeypatch.setenv("OPENASSIST_API_TOKEN", "tasks-token")
+    a_model_runs_tasks()
     door = TestClient(create_app(db))
     door.headers["Authorization"] = "Bearer tasks-token"
     authored.create(**_task())

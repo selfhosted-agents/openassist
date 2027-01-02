@@ -1,0 +1,126 @@
+"""A task no model is able to run is not switched on (#217): the schedule says why, the switch and the card's tap refuse, and a model picked when the task is made is what lets it on."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from core.api import create_app
+from core.inference import modelcache, taskmodel
+from core.tools import overlay as overlay_mod
+from tests.doubles import fresh_db
+
+LOCAL = "ollama-local/qwen3.8"
+CLOUD = "anthropic/claude-haiku-5"
+
+
+@pytest.fixture
+def api(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("OPENASSIST_SCHEDULER", "1")
+    modelcache.remember("ollama-local", ["qwen3.8"])
+    modelcache.remember("anthropic", ["claude-haiku-5"])
+    fresh_db(tmp_path / "openassist.db").close()
+    return TestClient(create_app(tmp_path / "openassist.db"))
+
+
+def _chain(*models: str) -> None:
+    overlay_mod.write_key("routing", "chain", list(models), nest="models")
+
+
+def _make(api, name="weekly_roundup", **over):
+    made = api.post("/api/v1/schedule/tasks", json={"name": name, "task": "Say what changed this week.", "tz": "UTC", **over})
+    assert made.status_code == 201, made.text
+
+
+def _row(api, name="weekly_roundup"):
+    return next(j for j in api.get("/api/v1/schedule").json()["jobs"] if j["name"] == name)
+
+
+def _on(api, name="weekly_roundup"):
+    return api.put(f"/api/v1/schedule/jobs/{name}/enabled", json={"enabled": True, "budget_usd": 0.5})
+
+
+def test_with_no_model_set_up_nothing_can_run_a_task():
+    assert taskmodel.why_not({}) == taskmodel.NO_MODEL
+
+
+def test_a_task_held_to_this_machine_needs_a_model_on_it_and_a_cloud_pick_is_the_way_out(api):
+    """Only a cloud model is set up: the chain cannot run a task held here, and the owner's pick of a cloud model is their leave to spend."""
+    _chain(CLOUD)
+    assert taskmodel.why_not({}) == taskmodel.HELD_HERE
+    assert taskmodel.why_not({"model": CLOUD, "allow_cloud": True}) == ""
+    assert taskmodel.why_not({"model": CLOUD, "allow_cloud": False}) == taskmodel.HELD_HERE
+
+
+def test_a_model_on_this_machine_is_enough_for_a_task_held_there(api):
+    _chain(LOCAL)
+    assert taskmodel.why_not({}) == ""
+    assert taskmodel.why_not({"model": LOCAL}) == ""
+    _chain(LOCAL, CLOUD)
+    assert taskmodel.why_not({}) == "", "the member asked first is on this machine"
+
+
+def test_a_reminder_and_a_script_ask_no_model():
+    assert taskmodel.why_not({"kind": "reminder"}) == "" and taskmodel.why_not({"kind": "script"}) == ""
+
+
+def test_the_schedule_says_why_an_authored_task_cannot_be_switched_on_and_is_quiet_for_the_rest(api):
+    _make(api)
+    _make(api, name="remind_me", kind="reminder")
+    assert _row(api)["no_model"] == taskmodel.NO_MODEL
+    assert _row(api, "remind_me")["no_model"] == ""
+    assert _row(api, "curate")["no_model"] == "", "a job the product ships is not the owner's to switch on by a model"
+    _chain(LOCAL)
+    assert _row(api)["no_model"] == ""
+
+
+def test_the_switch_refuses_a_task_no_model_can_run_and_it_stays_off_and_off_is_never_refused(api):
+    _make(api)
+    refused = _on(api)
+    assert refused.status_code == 409
+    assert refused.json() == {"error": "no_model", "detail": taskmodel.NO_MODEL}
+    assert _row(api)["enabled"] is False
+    _chain(LOCAL)
+    assert _on(api).status_code == 200 and _row(api)["enabled"] is True
+    overlay_mod.write_key("routing", "chain", [], nest="models")
+    assert api.put("/api/v1/schedule/jobs/weekly_roundup/enabled", json={"enabled": False}).status_code == 200
+    assert _row(api)["enabled"] is False
+
+
+def test_a_cloud_only_install_switches_a_task_on_once_a_cloud_model_is_picked_for_it(api):
+    _chain(CLOUD)
+    _make(api)
+    assert _on(api).status_code == 409
+    assert api.put("/api/v1/schedule/tasks/weekly_roundup/model", json={"model": CLOUD}).json()["allow_cloud"] is True
+    assert _row(api)["no_model"] == "" and _on(api).status_code == 200
+
+
+def test_a_model_picked_when_the_task_is_made_is_stored_with_the_leave_to_spend_it_carries(api):
+    _chain(CLOUD)
+    _make(api, model=CLOUD)
+    assert (_row(api)["model"], _row(api)["allow_cloud"], _row(api)["no_model"]) == (CLOUD, True, "")
+    _make(api, name="stays_home", model=LOCAL)
+    assert (_row(api, "stays_home")["model"], _row(api, "stays_home")["allow_cloud"]) == (LOCAL, False)
+    assert _on(api).status_code == 200
+
+
+def test_a_cloud_model_named_with_no_leave_in_the_body_still_carries_it_and_a_local_one_cannot_smuggle_it(api):
+    """The body's own `allow_cloud` does not outrank the pick: the model decides the bill."""
+    _make(api, model=LOCAL, allow_cloud=True)
+    assert _row(api)["allow_cloud"] is False
+    _make(api, name="cloudy", model=CLOUD, allow_cloud=False)
+    assert _row(api, "cloudy")["allow_cloud"] is True
+
+
+def test_a_model_no_provider_lists_is_refused_when_the_task_is_made_and_nothing_is_written(api):
+    refused = api.post("/api/v1/schedule/tasks", json={"name": "typo", "task": "t", "tz": "UTC", "model": "ollama-local/not-listed"})
+    assert refused.status_code == 400 and refused.json()["error"] == "bad_value"
+    assert all(j["name"] != "typo" for j in api.get("/api/v1/schedule").json()["jobs"])
+
+
+def test_the_sentence_sheet_is_told_when_the_chain_cannot_run_a_task_so_it_asks_for_a_model(api):
+    body = {"sentence": "every Friday at 17:00, list my open tasks", "tz": "UTC"}
+    assert api.post("/api/v1/schedule/tasks/understand", json=body).json()["no_model"] == taskmodel.NO_MODEL
+    _chain(LOCAL)
+    assert api.post("/api/v1/schedule/tasks/understand", json=body).json()["no_model"] == ""

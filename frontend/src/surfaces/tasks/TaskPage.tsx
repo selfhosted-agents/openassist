@@ -18,6 +18,7 @@ import { Toggle } from "../../kernel/ui/Field";
 import { Button, Page } from "../../kernel/ui/kit";
 import { Shown } from "../../kernel/ui/Shown";
 import { Empty, Loaded } from "../../kernel/ui/State";
+import { NoModel } from "./NoModel";
 import { RunNow } from "./RunNow";
 import { ScheduleRows } from "./ScheduleEditor";
 import { TASK, budgetOf, dayOf, deliverWords, humanName, outcomeWhy, runCost, whenWords, type Bar, type Job, type Occurrence } from "./words";
@@ -94,11 +95,12 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
     <Page title={humanName(job.name)} subtitle={`${whenWords(job)}${job.space ? ` · ${job.space}` : ""}`}
       actions={<span className="flex items-center gap-3">
         <RunNow busy={tasks.busy(job.name)} onPress={() => tasks.run(job)} off={!shown} big />
-        <Toggle label={shown ? TASK.on : TASK.off} checked={shown} disabled={budgeted && !shown && typed === null} disabledReason={TASK.budgetBad}
+        <Toggle label={shown ? TASK.on : TASK.off} checked={shown} disabled={!shown && (!!job.no_model || (budgeted && typed === null))} disabledReason={job.no_model || TASK.budgetBad} reasonShown={!job.no_model}
           onChange={(next) => { setOn(next); void tasks.enable(job.name, next, budgeted && typed !== null ? typed : undefined).then((took) => { if (!took) setOn(null); }); }} />
       </span>}>
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
         {tasks.failed ? <p role="alert" className="m-0 text-body text-stop">{tasks.failed}</p> : null}
+        {job.no_model ? <NoModel why={job.no_model} /> : null}
         {job.authored && said ? (
           /* "You said" only over the owner's own sentence (`said`, the New task form's): a task made in chat holds the model's instructions, which are what it will do. */
           <section className="card card-pad" aria-label={job.said ? TASK.youSaid : TASK.willDo}>

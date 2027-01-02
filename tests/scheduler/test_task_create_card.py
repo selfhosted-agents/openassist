@@ -16,7 +16,7 @@ from core.jobs.scheduler import authored
 from core.jobs.scheduler.schedule import load_jobs
 from core.security import taskcard, taskterms
 from core.security.cardframe import CONTINUES
-from tests.doubles import fresh_db
+from tests.doubles import a_model_runs_tasks, fresh_db
 
 OWNER = {"Authorization": "Bearer the-owners-bearer-not-a-real-secret"}
 ROOM = {"Authorization": "Bearer a-live-turn-capability-not-a-real-secret"}
@@ -35,6 +35,7 @@ def volumes(tmp_path, monkeypatch):
     (tmp_path / "audit").mkdir()
     monkeypatch.setattr("core.security.turn.check_turn", lambda token, **_kw: (token == "a-live-turn-capability-not-a-real-secret", "t-1"))
     fresh_db(state / "openassist.db").close()
+    a_model_runs_tasks()
     return state
 
 

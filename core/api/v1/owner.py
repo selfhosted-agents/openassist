@@ -9,6 +9,7 @@ from fastapi import Body, Depends, HTTPException, Request
 
 from core.views import reads
 from core.inference import chosen as chosen_mod
+from core.inference import taskmodel as taskmodel_mod
 from core.views.surfaces.chrome import CHROME
 from core.jobs.scheduler import authored as authored_mod
 from core.security import parks as parks_mod
@@ -26,8 +27,6 @@ from core.jobs.scheduler import queue as queue_mod
 from core.tools import overlay as overlay_mod
 from core.settings import bounds as bounds_mod
 from core.settings import store as settings_mod
-from core.inference import rows as rows_mod
-from core.tools import rolelevers as rolelevers_mod
 from core.settings import api_store as ui_prefs_store
 
 _log = logging.getLogger(__name__)
@@ -42,6 +41,8 @@ def schedule(request: Request) -> dict:
     for job in read.get("jobs", []):
         if job.get("authored") and job.get("kind") != "reminder":      # a reminder asks no model, so it has no amount
             job["budget_usd"] = _agreed_budget(str(job["name"]))
+        # WHY NO MODEL CAN RUN IT, so the switch says so before it is pressed ("" when one can): a script and a reminder ask no model.
+        job["no_model"] = taskmodel_mod.why_not(job) if job.get("authored") else ""
     return read
 
 
@@ -54,8 +55,10 @@ def create_task(request: Request, body: dict = Body(default={})) -> dict:
     # An authored task has no `handler`, so the scheduler runs its `task` as an ordinary prompt
     # through `execute_task`, the door `openassist run` uses, with the router, the caps and the
     # gateway in front of it.
+    # A MODEL PICKED ON THE SHEET is the owner's say-so about spend, as on the task's page (`set_task_model`): it carries its own `allow_cloud`.
+    fields = {**body, **_picked(body["model"])} if isinstance(body.get("model"), str) else dict(body)
     try:
-        job = authored_mod.create(**{k: v for k, v in body.items()})
+        job = authored_mod.create(**fields)
     except TypeError as exc:
         raise HTTPException(400, {"error": "unknown_field", "detail": str(exc),
                                   "hint": "A task carries a name, instructions, a cadence, "
@@ -68,6 +71,14 @@ def create_task(request: Request, body: dict = Body(default={})) -> dict:
         return {"name": job.name, "enabled": True, "approval": None, "hint": "It runs nothing: its words show on Today at that time."}
     return {"name": job.name, "enabled": False, "approval": card,
             "hint": "It is written and switched off. One card is waiting for your tap to turn it on."}
+
+
+def _picked(model: str) -> dict:
+    """`taskmodel.pick` as the routes say it: a model no enrolled provider lists now is a 400."""
+    try:
+        return taskmodel_mod.pick(model)
+    except ValueError as exc:
+        raise HTTPException(400, {"error": "bad_value", "detail": str(exc)}) from None
 
 
 def _file_the_card(request: Request, name: str) -> int | None:
@@ -101,7 +112,8 @@ def understand_task(request: Request, body: dict = Body(default={})) -> dict:
     except (ValueError, KeyError):                                  # a zone the system does not know
         raise HTTPException(400, {"error": "bad_value", "detail": f"{tz!r} is not a time zone"}) from None
     # WHAT THE CARD WILL SAY, so the sheet shows no less than the card it files (W6): the budget a run is held to, and nothing pre-allowed.
-    answer = {**_as_saved(said, said.rest, sentence, tz), "budget_usd": DEFAULT_TASK_BUDGET_USD, "pre_allows": []}
+    # `no_model`: why a task saved with no model picked (the chat chain, held to this machine) could not be switched on, for the sheet to ask for one.
+    answer = {**_as_saved(said, said.rest, sentence, tz), "budget_usd": DEFAULT_TASK_BUDGET_USD, "pre_allows": [], "no_model": taskmodel_mod.why_not({})}
     # THE SAME SENTENCE AS A REMINDER, when it can be one: the sheet says which it will save. `plain` is false where the words alone may not be enough.
     if (asked := sentence_mod.reminder(said.rest)) is not None:
         words, plain = asked
@@ -139,16 +151,13 @@ def set_task_model(name: str, body: dict = Body(default={})) -> dict:
     model = (body or {}).get("model")
     if not isinstance(model, str):
         raise HTTPException(400, {"error": "bad_value", "detail": "expected {\"model\": \"<provider>/<model>\"}, or \"\" for the chat chain"})
-    model = model.strip()
-    if model and model not in rolelevers_mod.choices():
-        raise HTTPException(400, {"error": "bad_value", "detail": f"{model!r} is not a model an enrolled provider lists now"})
-    cloud = bool(model) and (rows_mod.provider_rows().get(model) or {}).get("group") != "local"
+    fields = _picked(model)
     try:
-        job = authored_mod.update(name, model=model, allow_cloud=cloud)
+        job = authored_mod.update(name, **fields)
     except authored_mod.TaskRefused as exc:
         status = 404 if "no task called" in str(exc) else 400
         raise HTTPException(status, {"error": "no_such_task" if status == 404 else "task_refused", "detail": str(exc)}) from exc
-    chosen_mod.owner_chose([chosen_mod.pair_of(model)], source="task")
+    chosen_mod.owner_chose([chosen_mod.pair_of(fields["model"])], source="task")
     return {"name": job.name, "model": job.model, "allow_cloud": job.allow_cloud}
 
 
@@ -218,11 +227,14 @@ MAX_TASK_BUDGET_USD = taskcard.MAX_BUDGET_USD
 
 def switch_on(name: str, budget_usd: float) -> None:
     """Agree to a task's terms and switch it on: the act the switch route and the tap on its `TASK:create` card both are, so the terms the sentinel reads are
-    written the same way whichever the owner used. `LookupError` for a task the store no longer holds; `OSError` when the terms cannot be written (it stays off)."""
+    written the same way whichever the owner used. `LookupError` for a task the store no longer holds; `ValueError` for one no model can run; `OSError` when the terms
+    cannot be written (it stays off)."""
     declared = _declared_enabled()
     authored = next((e for e in authored_mod.entries() if str(e.get("name")) == name), None)
     if authored is None or name not in declared:
         raise LookupError(name)
+    if why := taskmodel_mod.why_not(authored):
+        raise ValueError(why)
     taskterms.agree(authored, budget_usd=budget_usd)
     overlay_mod.write_key("schedule", name, True, default=declared[name], nest="jobs")
 
@@ -266,6 +278,9 @@ def set_job_enabled(request: Request, name: str, body: dict = Body(default={})) 
     # THE TAP IS THE AGREEMENT: switching a task the owner wrote on writes its terms for the sentinel (the instructions as they stand now),
     # and switching it off takes them away. A shipped job has no terms and needs none.
     authored = next((e for e in authored_mod.entries() if str(e.get("name")) == name), None)
+    # A TASK NO MODEL CAN RUN IS NOT SWITCHED ON: it would say it is on and fail at its first run (`taskmodel.why_not`). Off is never refused.
+    if authored is not None and enabled and (why := taskmodel_mod.why_not(authored)):
+        raise HTTPException(409, {"error": "no_model", "detail": why})
     if authored is not None and enabled:
         try:
             taskterms.agree(authored, budget_usd=_budget_of(body, name))

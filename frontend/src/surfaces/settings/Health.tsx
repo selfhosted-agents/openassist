@@ -1,5 +1,5 @@
 /* `/settings/health`: one row per thing the assistant relies on, as `GET /health/checks` computes it (each service, the scheduler, the model of each job, memory search, each
- * plugin and each chat channel, the data folder's disk and the last backup), with the one fix under a row that is not ok (a link when the row says where it is made). `openassist doctor` prints the same rows. Unknown is a check that could not run from here: never drawn as ok. */
+ * plugin and each chat channel, the data folder's disk and the last backup), with the one fix under a row that is not ok (a link when the row says where it is made). `openassist doctor` prints the same rows. Unknown is a check that could not run from here: never drawn as ok. Not set is a choice nobody made, grey and no fault. */
 import { Link } from "react-router-dom";
 import { api } from "../../kernel/lib/api";
 import { useResource } from "../../kernel/lib/useResource";
@@ -7,10 +7,10 @@ import { Button, Page } from "../../kernel/ui/kit";
 import { Loaded } from "../../kernel/ui/State";
 import { Group, Item } from "./parts";
 
-export type HealthRow = { id: string; name: string; state: "ok" | "warn" | "fail" | "unknown"; sentence: string; fix?: string; to?: string };
+export type HealthRow = { id: string; name: string; state: "ok" | "warn" | "fail" | "unknown" | "unset"; sentence: string; fix?: string; to?: string };
 
-const WORD: Record<HealthRow["state"], string> = { ok: "OK", warn: "Check", fail: "Not working", unknown: "Not known" };
-const TONE: Record<HealthRow["state"], string> = { ok: "text-here", warn: "text-signal", fail: "text-stop", unknown: "text-fg-dim" };
+const WORD: Record<HealthRow["state"], string> = { ok: "OK", warn: "Check", fail: "Not working", unknown: "Not known", unset: "Not set" };
+const TONE: Record<HealthRow["state"], string> = { ok: "text-here", warn: "text-signal", fail: "text-stop", unknown: "text-fg-dim", unset: "text-fg-dim" };
 
 export default function Health() {
   const checks = useResource<{ rows: HealthRow[] }>(() => api("/health/checks"), []);

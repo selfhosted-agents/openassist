@@ -15,6 +15,7 @@ import { Shown } from "../../kernel/ui/Shown";
 import { Empty, Loaded } from "../../kernel/ui/State";
 import { Toast } from "../../kernel/ui/Toast";
 import { NewTask } from "./NewTask";
+import { NoModel } from "./NoModel";
 import { DecidedFold, Parked, useNight } from "./Parked";
 import { RunNow } from "./RunNow";
 import TaskPage from "./TaskPage";
@@ -59,8 +60,8 @@ function Row({ job, tasks, waiting }: { job: Job; tasks: TasksState; waiting: nu
   /* THE WORD IN ITS COLOUR, so a refused or failed run reads red where the strip is not drawn (a phone). */
   const last = lastParts(job);
   return (
-    <li data-testid="task" data-task={job.name} className="flex items-center gap-3 border-t border-line px-4 py-3 first:border-t-0 max-sm:flex-wrap">
-      <Toggle label={`${humanName(job.name)} on`} labelHidden checked={shown}
+    <li data-testid="task" data-task={job.name} className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 first:border-t-0">
+      <Toggle label={`${humanName(job.name)} on`} labelHidden checked={shown} disabled={!shown && !!job.no_model} disabledReason={job.no_model} reasonShown={false}
         onChange={(next) => { setOn(next); void tasks.enable(job.name, next, job.budget_usd).then((took) => { if (!took) setOn(null); }); }} />
       <Link to={`/tasks/${encodeURIComponent(job.name)}`} className="min-w-0 flex-1 text-inherit no-underline">
         <span className="flex flex-wrap items-center gap-2 text-ui font-semibold text-fg">
@@ -77,6 +78,7 @@ function Row({ job, tasks, waiting }: { job: Job; tasks: TasksState; waiting: nu
       {fix ? <Button size="xs" to={fix.to} label={`${fix.label} ${humanName(job.name)}`}>{fix.label}</Button> : null}
       {/* A task that is off does not run, so there is nothing to press: the button is not drawn (a greyed one asks what it is for). */}
       {shown ? <RunNow busy={tasks.busy(job.name)} onPress={() => tasks.run(job)} /> : null}
+      {job.no_model ? <NoModel why={job.no_model} className="basis-full sm:pl-14" /> : null}
     </li>
   );
 }

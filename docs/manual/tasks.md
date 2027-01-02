@@ -9,11 +9,11 @@ What this system does when you are not in the room. One table:
 | column | what it says |
 |---|---|
 | name | the job, and what it does |
-| schedule | when it fires — one plain sentence in your timezone, like "every day at 06:05 UTC" |
-| last run | when it last fired, and whether it ran, failed, or was skipped |
+| schedule | when it fires, in one plain sentence |
+| last run | when it last fired, and how it ended |
 | next run | when it fires next |
-| may do unattended | what the job may do without asking you first |
-| on | the switch — beside the schedule, the last firing and what it did, which is the evidence you are deciding on |
+| may do unattended | what it may do unasked |
+| on | the switch, beside the evidence you are deciding on |
 
 A missed occurrence appears exactly once, as a skip. It never becomes a burst of
 catch-up runs when the machine wakes up.
@@ -22,6 +22,9 @@ Shipped jobs are declared in `config/schedule.json`. A file that will not parse 
 an empty list.
 
 A typed "remind me to …" is a reminder: it starts on, runs no model and shows in Today.
+
+A new task asks which model runs it: any you have set up, on this machine or not. A task no model can run stays off, and its
+switch says why.
 
 ## when it looks wrong
 
