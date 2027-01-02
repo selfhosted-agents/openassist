@@ -15,6 +15,7 @@ from typing import Any
 from core.plugins.domain.block import ToolRule
 from core.plugins.domain.settings import Posture
 from core.plugins.domain.workload_spec import Direction, Tier
+from core.vocabulary import WORDS
 
 __all__ = ["CHANGE", "DOES", "Effect", "READ", "RUN", "SEND", "UNCHECKED_READ", "chosen", "direction", "does", "effects", "label", "sends", "start"]
 
@@ -26,18 +27,17 @@ DOES = (READ, CHANGE, SEND, RUN)
 #: Group reach, lowest first: a name raises a tool's group, never lowers it, so a sealed send stays a send.
 _REACH = (CHANGE, SEND, RUN)
 #: Name words for the last three groups. A shell word counts only as the first word; otherwise a send word anywhere makes a send (`_says_send`).
-#: A name never makes a tool a read. gateway/internal/policy/sendwords.go holds the same lists and rule (`test_send_words_parity.py`).
-_RUNS = frozenset({"run", "exec", "execute", "shell", "command", "cmd", "bash", "sh", "ssh", "script", "eval", "spawn"})
-_SENDS = frozenset({"send", "post", "publish", "share", "notify", "invite", "reply", "comment", "email", "mail", "message", "forward", "broadcast"})
-#: Send words that are also what a read fetches: `get_sms` and `get_dispatch_status` read, so after a verb of `_READS` they say nothing.
-_SENDS_UNLESS_READ = frozenset({"dm", "sms", "dispatch", "deliver"})
+#: A name never makes a tool a read. The sentinel applies the same rule (gateway/internal/policy/sendwords.go).
+_RUNS = frozenset(WORDS["run_words"])
+_SENDS = frozenset(WORDS["send_words"])
+#: Send words that are also what a read fetches: `get_sms`, `list_comments` and `get_dispatch_status` read, so after a verb of `_READS` they say nothing.
+_SENDS_UNLESS_READ = frozenset(WORDS["send_unless_read_words"])
+#: What a `draft` is of. Every other send word after it still sends (`draft_and_send`, `draft_publish`).
+_DRAFTED = frozenset(WORDS["drafted_words"])
 #: `text` is mostly a noun (`get_text`, `replace_text`, `text_to_speech`): it sends only in front of one of these, after no other verb, or alone.
-_PEOPLE = frozenset({"me", "user", "users", "contact", "contacts", "customer", "customers", "client", "clients", "person", "people", "someone", "everyone",
-                     "member", "members", "number", "numbers", "phone", "group", "team", "owner", "friend", "friends"})
-_READS = frozenset({"get", "list", "read", "search", "find", "fetch", "view", "show", "count", "query", "check", "lookup", "export", "download", "extract"})
-_CHANGES = frozenset({"create", "update", "delete", "remove", "edit", "write", "put", "move", "rename", "merge", "push", "fork", "set", "add", "draft",
-                      "assign", "close", "reopen", "archive", "upload", "apply", "patch", "insert", "modify", "copy", "save", "replace", "append",
-                      "clear", "reset", "enable", "disable", "start", "stop", "restart", "mark", "label", "tag", "star", "unstar"})
+_PEOPLE = frozenset(WORDS["people_words"])
+_READS = frozenset(WORDS["read_words"])
+_CHANGES = frozenset(WORDS["change_words"])
 _WORDS = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+")
 
 
@@ -76,17 +76,20 @@ def direction(tool: Mapping[str, Any], rule: ToolRule, ruled_by: str = "checked 
 
 
 def _says_send(words: Sequence[str]) -> bool:
-    """Whether a name's words say it sends: a change word in front never hides a send word, and `draft` in front of one does."""
-    verb = ""
+    """Whether a name's words say it sends. A change word in front never hides a send word. `draft` covers only what it drafts (`_DRAFTED`), up to the
+    next verb, `and` or `then`: `draft_email_reply` is a write, `draft_and_send_email` a send."""
+    verb, drafting = "", False
     for at, word in enumerate(words):
-        if word == "draft":
-            return False
+        if word in ("draft", "and", "then"):
+            drafting = word == "draft"
+        elif drafting and word in _DRAFTED:
+            continue
         if word in _SENDS or (word in _SENDS_UNLESS_READ and verb not in _READS):
             return True
-        if word == "text" and (len(words) == 1 or (not verb and at + 1 < len(words) and words[at + 1] in _PEOPLE)):
+        if word == "text" and not drafting and (len(words) == 1 or (not verb and at + 1 < len(words) and words[at + 1] in _PEOPLE)):
             return True
         if word in _READS or word in _CHANGES:
-            verb = word
+            verb, drafting = word, False
     return False
 
 

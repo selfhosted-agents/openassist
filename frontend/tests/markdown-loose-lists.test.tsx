@@ -123,6 +123,8 @@ describe("breaks", () => {
       expect(plainText("**System Information** [8]")).toBe("System Information");
       expect(plainText("## Ran `uname -a` on [the box](https://example.com) [Source 3]")).toBe("Ran uname -a on the box");
       expect(plainText("items[1] stays")).toBe("items[1] stays");
+      expect(plainText("1. Reply to Robin")).toBe("Reply to Robin");
+      expect(plainText("1985. A good year")).toBe("1985. A good year");
     });
   });
 });
@@ -160,6 +162,17 @@ describe("snake case", () => {
     it("is still italics at a word's edge", () => {
       expect(drawn("This is _very_ plain, and so is (_this_).")).toEqual({ text: "This is very plain, and so is (this).", italics: ["very", "this"] });
       expect(drawn("_whole line_")).toEqual({ text: "whole line", italics: ["whole line"] });
+    });
+
+    it.each(["Keep 5*3 and 4*2 separate", "logs/*.log and tmp/*.bak", "*.log and *.bak", "*.log,*.bak", "2 * 3 * 4", "x**2 + y**2", "f(*args, **kwargs) and g(*args)"])(
+      "keeps the stars of a sum, a file pattern or code: %s", (said) => {
+        expect(drawn(said)).toEqual({ text: said, italics: [] });
+        expect(plainText(said)).toBe(said);
+      });
+
+    it("still reads stars at a word's edge, and a bold start of a word", () => {
+      expect(drawn("This is *very* plain, (*this*) *too*.")).toEqual({ text: "This is very plain, (this) too.", italics: ["very", "this", "too"] });
+      expect(plainText("**S**un, **Note:** *go*")).toBe("Sun, Note: go");
     });
 
     it("keeps a name beside real italics", () => {
