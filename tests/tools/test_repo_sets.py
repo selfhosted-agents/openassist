@@ -25,7 +25,7 @@ def test_the_plugin_store_the_plugin_api_the_checked_list_and_the_risk_profile_a
                  "core/api/v1/plugins_install.py", "config/plugins/checked/filesystem.json", "config/plugins/known-hosts.json",
                  "config/risk-profile.json"):
         assert repo_sets.is_critical(path), path
-    for path in ("core/api/v1/providers.py", "core/api/v1/approvals.py", "config/routing.json", "tests/plugins/test_block.py",
+    for path in ("core/api/v1/providers.py", "config/routing.json", "tests/plugins/test_block.py",
                  "docs/specs/plug-and-play.md", "frontend/src/pages/plugins.tsx"):
         assert not repo_sets.is_critical(path), path
 
@@ -48,6 +48,15 @@ def test_the_room_s_door_to_the_console_is_critical():
     for path in ("core/api/v1/roomdoor.py", "core/api/v1/roomdoor_memory.py", "core/memory/adapters/remote.py"):
         assert repo_sets.is_critical(path), path
     assert not repo_sets.is_critical("core/memory/adapters/door.py")
+
+
+def test_the_approval_routes_and_the_restore_path_are_critical():
+    """A tap decides a card and a restore writes over what the owner keeps: the routes, the archive rule, and the scripts that run a restore with the stack down."""
+    for path in ("core/api/v1/approvals.py", "core/api/v1/approval_grants.py", "core/api/v1/approvals_always.py", "core/api/v1/backup.py",
+                 "core/db/backup/archive.py", "core/db/backup/restore.py", "deploy/backup.sh", "deploy/restore.sh", "deploy/archive_members.py"):
+        assert repo_sets.is_critical(path), path
+    for path in ("core/api/v1/providers.py", "deploy/reset.sh", "deploy/journey/restore.py", "tests/deploy/test_restore.py"):
+        assert not repo_sets.is_critical(path), path
 
 
 def test_every_critical_directory_exists():

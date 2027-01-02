@@ -842,7 +842,7 @@ describe("subagent", () => {
           <TimelineBody traceId="t-parent" live={false} steps={[
             { seq: 0, kind: "prompt", ts: 1, text: "look into bikes" },
             { seq: 1, kind: "tool_call", ts: 2, span_id: "call-a", parent_id: null, tool: "spawn",
-              input: null, says: "", allowed: null, status: "ok", latency_ms: 3, step: 1,
+              input: null, says: "", outcome: "ran", allowed: null, status: "ok", latency_ms: 3, step: 1,
               subagents: [task("t-kid", "bike name", "running"), task("t-kid2", "tyre prices", "ok")] },
             { seq: 2, kind: "answer", ts: 3, status: "ok" },
           ]} />

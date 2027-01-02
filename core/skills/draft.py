@@ -17,7 +17,7 @@ from typing import Any, Protocol
 
 from core.inference import unanswered
 from core.inference.model import ModelUnavailable
-from core.types import LOADED
+from core import outcome as outcome_mod
 from core.security.metered import metered_chat
 from core.tools.outputfilter import strip_secrets
 from core.util import redact
@@ -79,7 +79,7 @@ def evidence(conn: sqlite3.Connection, trace_ids: Sequence[str]) -> list[Trace]:
         calls = conn.execute(f"""
             SELECT e.tool, COALESCE(e.status, ''), COALESCE(i.input, ''), COALESCE(o.output, '')
               FROM events e LEFT JOIN tool_inputs i ON i.event_id = e.id LEFT JOIN tool_outputs o ON o.event_id = e.id
-             WHERE e.trace_id = ? AND e.kind = 'tool_call' AND COALESCE(e.allowed, 1) != 0 AND COALESCE(e.status, '') != '{LOADED}'
+             WHERE e.trace_id = ? AND e.kind = 'tool_call' AND {outcome_mod.sql(outcome_mod.PERFORMED, 'e')}
              ORDER BY e.id LIMIT ?""", (trace, _CALLS)).fetchall()
         found.append(Trace(trace, _clean(row[0] if row else "", _ARG_CHARS),
                            tuple(Call(str(t or ""), str(s), _clean(a, _ARG_CHARS), _clean(o, _OUT_CHARS)) for t, s, a, o in calls)))

@@ -40,8 +40,8 @@ def _run(conn, trace, task="Tidy the weekly inbox!", tools=TOOLS, *, status="ok"
                  (trace, task, ended - 1000, ended, status, source, job))
     for n, tool in enumerate(tools):
         args = json.dumps({"name": skill_loaded}) if tool == "load_skill" else ""
-        cur = conn.execute("INSERT INTO events (trace_id, ts, kind, tool, allowed, status) "
-                           "VALUES (?, ?, 'tool_call', ?, 1, 'ok')", (trace, ended - 900 + n, tool))
+        cur = conn.execute("INSERT INTO events (trace_id, ts, kind, tool, allowed, status, outcome) "
+                           "VALUES (?, ?, 'tool_call', ?, 1, 'ok', 'ran')", (trace, ended - 900 + n, tool))
         if args:
             conn.execute("INSERT INTO tool_inputs (trace_id, span_id, event_id, input) VALUES (?, ?, ?, ?)",
                          (trace, f"s{cur.lastrowid}", cur.lastrowid, args))
@@ -84,7 +84,7 @@ def test_a_call_that_only_loaded_a_held_back_tool_is_not_one_of_the_runs_calls(c
     """Three calls over two tools make a repeat; a row that only loaded a tool (`LOADED`, `allowed` NULL) is no call, so two real calls and a heal do not."""
     _repeat(conn, 5, tools=("memory_search", "memory_write"))
     for n in range(5):
-        conn.execute("INSERT INTO events (trace_id, ts, kind, tool, allowed, status) VALUES (?, ?, 'tool_call', 'mcp__mail__search', NULL, 'loaded')", (f"t{n}", NOW))
+        conn.execute("INSERT INTO events (trace_id, ts, kind, tool, allowed, status, outcome) VALUES (?, ?, 'tool_call', 'mcp__mail__search', NULL, 'loaded', 'loaded')", (f"t{n}", NOW))
     conn.commit()
     _learn(conn)
     assert _held(conn) == []

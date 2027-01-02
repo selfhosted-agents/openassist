@@ -8,7 +8,7 @@ import { wireWords, plainWire } from "../../kernel/lib/words";
 import type { Call } from "./callRows";
 import type { Finding } from "./types";
 import { titleOf, type Named } from "../../kernel/lib/pluginName";
-import { isLoaded } from "../../kernel/lib/loadedCall";
+import { wordsOf } from "../../kernel/lib/calls";
 import { isInstallCard } from "../../kernel/shell/cardWords";
 
 export const HEAD = { title: "Activity", sub: "What it did for you, and what you allowed." } as const;
@@ -260,13 +260,10 @@ export function toolTitle(wire: string | null | undefined, plugins: readonly Nam
   return wireWords(wire);
 }
 
-/** What a tool call did, as the call's own record says it. A call the gate refused is "refused"; a paused one is the card's story, not this; one that only loaded its tool
- *  (`isLoaded`) ran nothing, as the chat's own inspector says it. */
-export function toolVerdict(event: { allowed?: number | null; status?: string | null }): string {
-  if (isLoaded(event)) return "loaded, not run";
-  if (event.allowed === 0) return "refused";
-  if (event.allowed !== 0 && event.status === "error") return "failed";
-  return event.allowed === 1 ? "ran" : "not recorded";
+/** What a tool call did, as the call's own record says it: its outcome in the Steps row's word (`calls.OUTCOMES`), so a refused call is "refused", one that only loaded its tool "loaded, not run"
+ *  and a paused one "asked" (the card tells its story). */
+export function toolVerdict(event: { outcome?: string | null }): string {
+  return wordsOf(event.outcome).word.toLowerCase();
 }
 
 /** An install card's only no is its Cancel button: a denied one is cancelled, not a permission refused. */

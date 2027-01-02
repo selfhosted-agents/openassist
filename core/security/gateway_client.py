@@ -433,7 +433,7 @@ def read_posture(trace_id: str, timeout_s: float = 3.0, *, text: str = "") -> po
 
 
 def private_reads(session_id: str, timeout_s: float = 3.0) -> list[str] | None:
-    """What chat `session_id` has read since Start clean that keeps it private, in the sentinel's card words; `[]` when nothing. NEVER RAISES: `None` is an
+    """What chat `session_id` has read since Start clean that keeps it private, as the sentinel's codes (`contracts/private-sources.vectors.json`); `[]` when nothing. NEVER RAISES: `None` is an
     answer the console could not get, which a surface must not draw as a clean chat. Only the console may call it, as `read_posture`."""
     try:
         answer = _post("/posture/read", wire.encode(wire.ReadPostureRequest(session=session_id)), timeout_s, bearer=_standing_bearer())

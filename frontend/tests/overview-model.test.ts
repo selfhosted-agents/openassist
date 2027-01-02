@@ -63,7 +63,7 @@ describe("a call and its mark", () => {
     const kind = (over: Parameters<typeof span>[0]) => markKind(callsOf([span(over)])[0]!, none);
     expect(kind({ verdict: "held", status: "needs_approval" })).toBe("held");
     expect(kind({ verdict: "denied", status: "denied" })).toBe("denied");
-    expect(kind({ verdict: "denied", status: "challenged" })).toBe("sent-back");
+    expect(kind({ verdict: "denied", came_to: "sent_back" })).toBe("sent-back");
     expect(kind({})).toBe("allowed");
   });
 
