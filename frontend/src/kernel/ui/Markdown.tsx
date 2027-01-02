@@ -37,9 +37,10 @@ const LIST_ITEM = /^([ \t]*)([-*+]|\d+\.)\s+(.*)$/;
 const MAX_LIST_DEPTH = 8;
 const BULLETS = ["list-disc", "list-[circle]", "list-[square]"];
 /* `_` makes italics only at a word's edge, as CommonMark has it: `read_text_file` and `mcp__filesystem__read_text_file` are names, not `text` in italics with the
- * underscores gone. Neither side of the pair may touch a letter, a digit or another `_`. */
+ * underscores gone. Neither side of the pair may touch a letter, a digit or another `_`. Nor do the stars of `5*3 and 4*2`, `x**2 + y**2` or `logs/*.log and tmp/*.bak`
+ * mark anything: dropped, they change what was said. */
 const INLINE =
-  /(`+)([\s\S]+?)\1|\[([^\]]*)\]\(([^)]*)\)|\*\*([\s\S]+?)\*\*|\*([^*\n]+?)\*|(?<![A-Za-z0-9_])_([^_\n]+?)_(?![A-Za-z0-9_])|\[Source ([1-9]\d{0,2})\](?!\()|\[\/Source [1-9]\d{0,2}\]/g;
+  /(`+)([\s\S]+?)\1|\[([^\]]*)\]\(([^)]*)\)|(?<!\w)\*\*(?=\S)([\s\S]+?)\*\*|(?<![\w/*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?!\*|\.?\w)|(?<![A-Za-z0-9_])_([^_\n]+?)_(?![A-Za-z0-9_])|\[Source ([1-9]\d{0,2})\](?!\()|\[\/Source [1-9]\d{0,2}\]/g;
 
 /** A `[n]` mark in an answer: `Markdown` draws it as whatever the caller's `cite` returns for that
  *  number, or leaves the text as written when `cite` returns null. The renderer never decides what
@@ -519,7 +520,7 @@ export function citedMarks(source: string): number[] {
  *  heading, quote or list go, the words they hold stay, and a source mark (`[Source n]`, `[n]` not glued to a word) goes. Read with
  *  the renderer's own spans, so a preview never shows a mark the answer would not. */
 export function plainText(source: string, nest = 0): string {
-  const s = String(source ?? "").replace(/^\s*(?:#{1,6}\s+|>\s?|(?:[-*+]|\d+\.)\s+)/, "");
+  const s = String(source ?? "").replace(/^\s*(?:#{1,6}\s+|>\s?|(?:[-*+]|\d{1,3}\.)\s+)/, "");
   let out = "";
   let idx = 0;
   for (const m of s.matchAll(INLINE_CITES)) {
