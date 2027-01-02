@@ -8,6 +8,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
+from core import outcome as outcome_mod
 from core.api import create_app
 from core.api.v1 import ops
 from core.clients.hostd import HostdUnavailable
@@ -185,7 +186,7 @@ def test_a_plugins_last_good_and_last_failed_call_are_read_by_plugin(tmp_path):
     conn = fresh_db(tmp_path / "e.db")
     for ts, tool, status in ((10, "mcp__files__list", "ok"), (30, "mcp__files__read", "ok"), (20, "mcp__files__read", "error"),
                              (40, "mcp__mail__send", "needs_approval"), (50, "bash", "error")):
-        conn.execute("INSERT INTO events (ts, kind, tool, status) VALUES (?, 'tool_call', ?, ?)", (ts, tool, status))
+        conn.execute("INSERT INTO events (ts, kind, tool, status, outcome) VALUES (?, 'tool_call', ?, ?, ?)", (ts, tool, status, outcome_mod.of(None, status).value))
     assert reads.plugin_tool_outcomes(conn) == {"files": {"ok": 30, "error": 20}}
     conn.close()
 

@@ -44,6 +44,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - A connector tool whose name has a send word behind a change word (`create_message`, `add_comment`, `update_post`), or says `dm`, `sms`,
   `dispatch`, `deliver` or `text_user`, now counts as a send: it can only be Ask or Off. An Allow you set on one returns to Ask at the next
   start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still a write.
+- A route limited to this machine no longer admits a custom endpoint on a model router's port. The gate, the Models page, the model
+  menu and the receipt read one rule for what is on this machine, so none of them calls that endpoint local.
 ### Changed
 - A new install's rail has five doors. Tasks and Spaces join it once you have a task or a space, or open the page from Settings,
   the phone's More or the command palette; then they stay.
@@ -55,11 +57,15 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   "until you revoke it" is readable on the blue button. Models opens by naming the model that answers chat and explains Auto. The Filesystem card says
   "You pick a folder next". Phone tab rows show whole tabs with a chevron where more wait. Persona counts only the tone and instructions and says so,
   and the setup test line says whether the tool test passed before "Chat is ready."
+- Today, Overview and Usage count a refused call the same way: a call the critic sent back never ran, so it is counted as refused, and Today no longer shows a separate "sent back" figure.
 - "Remind me to call mum tomorrow at 9am" in New task makes a reminder: it starts on with no card, runs no model and shows its words in
   Today. The sheet says so before you save, and one press makes it an AI task instead. Where the words may need a model ("... and
   summarise it") it stays an AI task.
 
 ### Fixed
+- A chat with no model you have allowed says "No model can answer yet: none of the models you chose is allowed", with a link to Models
+  where one is allowed. It showed the gate's internal note, cut off in the middle of a word. The note is still under Why.
+- A step a task parked for your morning no longer reads "refused" in the run view. It reads "parked · becomes a morning card", and is not drawn as a failure.
 - "Forget …" in chat shows what it did. Under the answer, "Forgot: “I prefer short answers.” · Undo" quotes the struck lines from
   the record, under a stopped, failed or waiting turn too. The line of what the turn did says when nothing matched, when this
   chat had already forgotten it, and when a matching line was left or could not be struck. The model is told how many lines were struck, never what they said.
@@ -100,6 +106,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   which is the next time the clock says it. Each runs once, and the sheet shows its date. What is still refused says what to write.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
+- On a phone, tapping a note in Memory brings it into view; it opened below the screen.
 - Setup and the Receipt say what happened. A model the chat never reached is no longer listed under Left, and a stopped proxy or vault is named in setup
   instead of the model. Saving a model address in setup asks for your password at once, so the vault's proxy knows it, then names the one next step, after a reload too.
   Its Allow says "until you revoke it" and not "once", and Approvals no longer says nothing waits under a number that says something does.
@@ -108,11 +115,13 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   On a phone the pick's arrow no longer runs under Send either.
 - Models no longer shows `refuse-no-model` under "Your setting" on a fresh install. Chat reads "Not set" until you choose a model,
   the helper job reads "Auto", and a page reader you picked reads "Set by you" even while it cannot answer.
+- Setup brings the card that allows a model's address into view, and never says Ready while that address waits.
 - Skip and Back in setup no longer carry the tooltip "working" while nothing is being saved.
 - The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC
   follow; a time you set stays), Tasks says "your time zone", the footer counts what the card counts, a close hides only
   the lines it saw, area filings appear as Learned or Updated with Undo, and a held replacement asks "Replace … with …?"
   with a Keep. Run now on the curate task updates Memory › Changes; Today's card shows only the nightly run.
+- A reminder and a failed task stay on Today until you dismiss them in that browser, and a reminder's card says Reminder, not Finished.
 - Time zone, a task's schedule, New task, the notes search and editor, the daily cap and the Activity and Models pickers have their border, padding
   and background again.
 - A restore names the step that failed and prints its phases. A slow service no longer ends it as "the extraction failed" before the

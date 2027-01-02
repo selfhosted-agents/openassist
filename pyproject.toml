@@ -246,7 +246,7 @@ layers = [
     "core.agent : core.chat",
     "core.security : core.memory : core.skills : core.tools : core.jobs : core.proposals : core.profile : core.inference : core.settings : core.runs : core.sessions : core.plugins : core.spaces : core.compaction : core.fileindex : core.topics",
     "core.db : core.clients",
-    "core.util : core.cost : core.obs : core.types : core.datadir : core.runtime : core.version : core.config : core.sandbox : core.rooms : core.lab : core.workload",
+    "core.util : core.cost : core.obs : core.outcome : core.types : core.datadir : core.runtime : core.version : core.config : core.sandbox : core.rooms : core.lab : core.workload",
 ]
 # Every import `uv run lint-imports` reports today, one `importer -> imported` module-level
 # edge per line, sorted. This list only shrinks: an entry that matches no real import any

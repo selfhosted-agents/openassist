@@ -504,6 +504,16 @@ describe("failed turn", () => {
       expect(screen.getByRole("link", { name: /Check the model.s sign-in/ }).getAttribute("href")).toBe("/models#providers");
     });
 
+    it("leads a turn with no allowed model to Models, where one is allowed, and keeps the gate's own account behind Why", () => {
+      const text = "No model can answer yet: none of the models you chose is allowed, so nothing was sent.\n\ncustom-model: 'custom' has no endpoint. The catalog row leaves `base_url` null";
+      render(<MemoryRouter><FailedTurn text={text} refusal={{ reason: "no_model_allowed" }} /></MemoryRouter>);
+      expect(screen.getByRole("alert").textContent).toBe("No model can answer yet: none of the models you chose is allowed, so nothing was sent.");
+      expect(screen.getByRole("link", { name: /Allow a model in Models/ }).getAttribute("href")).toBe("/models#providers");
+      expect(screen.queryByText(/base_url/)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Why" }));
+      expect(screen.getByText(/base_url/)).toBeTruthy();
+    });
+
     it("draws no proxy line on a turn the proxy did not refuse", () => {
       render(<FailedTurn text="chat-model did not answer: openai could not be reached" />);
       expect(screen.queryByTestId("failed-proxy")).toBeNull();

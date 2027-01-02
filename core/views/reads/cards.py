@@ -5,6 +5,8 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Iterable
 
+from core import outcome as outcome_mod
+
 #: What a decision judges and an executor acts on; omitting `input_digest` or `cwd` breaks the endpoint and amendment arms.
 _DECIDED = ("id, trace_id, span_id, ns, tool, rule, reason, principal, input_digest, input_sha256, cwd, "
             "decided_at, sentinel_verdict")
@@ -49,10 +51,10 @@ def plugin_tool_outcomes(conn: sqlite3.Connection) -> dict[str, dict[str, int]]:
     """When each plugin's tools last ran `ok` and last ended in `error`: `{plugin: {"ok": ms, "error": ms}}`. The plugin is the wire name's
     part before its next `__` (`core.rooms.domain.ticket.plugin_of`)."""
     out: dict[str, dict[str, int]] = {}
-    for row in conn.execute("SELECT tool, status, MAX(ts) AS at FROM events WHERE kind = 'tool_call' AND substr(tool, 1, 5) = 'mcp__'"
-                            " AND status IN ('ok', 'error') GROUP BY tool, status"):
-        mine = out.setdefault(row["tool"][5:].partition("__")[0], {})
-        mine[row["status"]] = max(mine.get(row["status"], 0), int(row["at"] or 0))
+    for row in conn.execute("SELECT tool, outcome, MAX(ts) AS at FROM events WHERE kind = 'tool_call' AND substr(tool, 1, 5) = 'mcp__'"
+                            f" AND {outcome_mod.sql((outcome_mod.Outcome.RAN, *outcome_mod.FAILURES))} GROUP BY tool, outcome"):
+        mine, word = out.setdefault(row["tool"][5:].partition("__")[0], {}), "ok" if row["outcome"] == outcome_mod.Outcome.RAN else "error"
+        mine[word] = max(mine.get(word, 0), int(row["at"] or 0))
     return out
 
 
