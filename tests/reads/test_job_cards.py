@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import importlib
+import inspect
+import re
 from pathlib import Path
 
 import sqlite3
@@ -32,19 +35,82 @@ def test_every_job_in_the_schedule_file_is_one_of_these():
         assert job.name in manifest_mod.CARDS, f'{job.name} is scheduled but has no card'
 
 
-def test_a_card_says_what_it_writes_in_words_a_reader_owns():
+def test_a_card_says_what_it_does_in_words_a_reader_owns():
     """Not a shape assertion for its own sake."""
     for name, card in manifest_mod.CARDS.items():
-        assert card["writes"].strip(), f"{name} has no description"
-        assert card["writes"].strip().endswith("."), f"{name}: not a sentence"
-        assert card["produces"], f"{name} does not say what it produces"
+        assert card.how.strip(), f"{name} has no description"
+        assert card.how.strip().endswith("."), f"{name}: not a sentence"
+        assert card.produces, f"{name} does not say what it produces"
 
 
 def test_an_unknown_job_gets_a_blank_card_not_an_invented_one():
     """A guess here would be the surface claiming to know something it does not."""
-    card = manifest_mod.card_for("nonexistent")
+    assert manifest_mod.card_for("nonexistent") == manifest_mod.JobCard()
+    assert manifest_mod.card_for("") == manifest_mod.JobCard()
 
-    assert card == {"writes": "", "produces": ""}
+
+def _words(text: str) -> int:
+    return len(text.split())
+
+
+def test_a_card_stays_inside_the_words_budget_the_page_is_drawn_for():
+    """Row: a name of four words and a line of eight. Chips: four words each."""
+    for name, card in manifest_mod.CARDS.items():
+        assert 0 < _words(card.title) <= 4, f"{name}: title {card.title!r}"
+        assert 0 < _words(card.summary) <= 8, f"{name}: summary {card.summary!r}"
+        assert 0 < _words(card.reads) <= 4, f"{name}: reads {card.reads!r}"
+        assert 0 < _words(card.writes) <= 4, f"{name}: writes {card.writes!r}"
+    titles = [card.title for card in manifest_mod.CARDS.values()]
+    assert len(set(titles)) == len(titles), "two jobs share a title"
+
+
+def _icon_names() -> set[str]:
+    """The names of `IconName` in the console's contract, read from the file that names them."""
+    text = (Path(__file__).resolve().parents[2] / "frontend/src/contract/icons.ts").read_text()
+    code = "\n".join(line for line in text.split("export type IconName =", 1)[1].splitlines() if not line.strip().startswith("//"))
+    return set(re.findall(r'"([a-z-]+)"', code.split(";", 1)[0]))
+
+
+def test_a_card_points_only_at_things_that_exist():
+    icons, groups = _icon_names(), {key for key, _ in manifest_mod.GROUPS}
+    assert {"memory", "spark", "box", "bell"} <= icons, "the icon list did not parse"
+    for name, card in manifest_mod.CARDS.items():
+        assert card.icon in icons, f"{name}: no icon {card.icon!r}"
+        assert card.group in groups, f"{name}: no group {card.group!r}"
+        assert set(card.sends) <= set(manifest_mod.SENDS), f"{name}: sends {card.sends}"
+    assert {card.group for card in manifest_mod.CARDS.values()} == groups, "a group holds no job"
+
+
+#: Where each job's work lives besides its handler's own body: a helper in `builtin.py`, or the module it calls.
+_BEHIND = {
+    "curate": (builtin_mod._extract_then_curate,),
+    "analyst": (builtin_mod._analyst_work,), "analyst-controls": (builtin_mod._analyst_work,),
+    "curation-agreement": ("core.memory.app.agreement",), "topics": ("core.jobs.topics",), "ideas": ("core.jobs.ideas",),
+    "security-review": ("core.jobs.security",), "verify-chain": ("core.jobs.chain",), "security-reader": ("core.jobs.security_reader",),
+    "call-text-prune": ("core.jobs.call_text_prune",), "models-watch": ("core.jobs.modelswatch",), "ntfy-test": ("core.jobs.ntfy",),
+}
+#: How a job reaches the model of the jobs' class: the seam `core.jobs.asker`, or the client of a role.
+_SEAM = re.compile(r"\basker_mod\b|\bjobs import asker\b|\bclient_for(?:_role|_run)?\(")
+
+
+def _reaches_the_model(job: str) -> bool:
+    parts = [builtin_mod.HANDLERS[job], *_BEHIND.get(job, ())]
+    return any(_SEAM.search(inspect.getsource(importlib.import_module(p) if isinstance(p, str) else p)) for p in parts)
+
+
+def test_what_a_card_says_about_the_model_is_what_the_code_does():
+    """`asks_model` is a fact about the code. Read from the source, so a job that starts asking a model, or stops, fails here
+    until its card and its words say so; the two that once read otherwise (the skill draft, the weekly test of the analyst)
+    ask the model on the jobs' class."""
+    asked = {name for name in manifest_mod.CARDS if _reaches_the_model(name)}
+    assert asked == {name for name, card in manifest_mod.CARDS.items() if card.asks_model}
+    assert {"skill-learn", "analyst", "analyst-controls"} <= asked
+
+
+def test_a_card_that_says_no_model_is_asked_does_not_say_the_opposite_in_its_words():
+    for name, card in manifest_mod.CARDS.items():
+        said_no = "No model is asked" in card.how
+        assert said_no != card.asks_model, f"{name}: the card's words and its asks_model disagree"
 
 
 @pytest.fixture()

@@ -12,7 +12,7 @@ from core.agent import toolbox as tools_mod
 from core.api import create_app
 from core.clients import web as web_client
 from core.jobs.scheduler import authored
-from tests.doubles import fresh_db
+from tests.doubles import a_model_runs_tasks, fresh_db
 from tests.security.attacks import attack
 
 TURN = "a-live-turn-capability-not-a-real-secret"
@@ -35,6 +35,7 @@ def volumes(tmp_path, monkeypatch):
     (tmp_path / "audit").mkdir()
     monkeypatch.setattr("core.security.turn.check_turn", lambda token, **_kw: (token == TURN, "t-1"))
     fresh_db(state / "openassist.db").close()
+    a_model_runs_tasks()
     return state, policy
 
 

@@ -32,7 +32,8 @@ from core.security import jobledger, rails
 from core.types import now_ms
 from core.util.parkfiles import TASK_LEG_PREFIX
 from core.jobs.scheduler import liveness as liveness_mod
-from core.jobs.manifest import card_for
+from core.jobs.manifest import CLOUD_SEND, GROUPS, SENDS, card_for
+from core.inference import taskmodel as taskmodel_mod
 
 
 #: The actors live writers stamp, mapped to the job whose card owns them: the curate pass stamps `curation`.
@@ -42,6 +43,12 @@ _STAMPED_BY = {"curation": "job:curate"}
 def own_task_count() -> int:
     """How many tasks the owner wrote, off their store alone: for the `counts` frame, which cannot afford `schedule_dict`. Raises when the store cannot be read."""
     return authored_mod.count()
+
+
+def tasks_on() -> list[dict]:
+    """The tasks the owner wrote that are switched on, as the fields `taskmodel.why_not` reads: what Health asks of them."""
+    return [{"name": job.name, "model": job.model, "allow_cloud": job.allow_cloud, "kind": job.kind}
+            for job in running_jobs() if job.enabled and not job.handler]
 
 
 def _writes_by_job(conn: sqlite3.Connection) -> dict[str, int]:
@@ -176,6 +183,54 @@ def _newest_taken() -> Callable[[str], int | None]:
     return claims.newest if claims is not None else lambda _job: None
 
 
+#: What a task the owner wrote says of itself where a shipped job's card would: its glyph, what it reads and what it writes, by kind (`""` an
+#: agent task, `script`, `reminder`). The rule for every task is one (`words.ts` says it too): changes wait for the owner's OK.
+_OWN = {"": ("spark", "As allowed per run", "Waits for your OK"),
+        "script": ("box", "As allowed per run", "Waits for your OK"),
+        "reminder": ("bell", "Nothing", "A card on Today")}
+
+#: The longest the one line of a task's own row runs before it is cut at a word.
+_GIST_CHARS = 60
+
+
+def _gist(job) -> str:
+    """The one line a task the owner wrote says of itself: the first line of what it was told to do, cut at a word when long. A script says what it is, not its first command."""
+    if job.kind == "script":
+        return "Runs your script"
+    line = next((l.strip() for l in job.task.splitlines() if l.strip()), "")
+    return line if len(line) <= _GIST_CHARS else line[:_GIST_CHARS].rsplit(" ", 1)[0].rstrip(",.;:") + "…"
+
+
+def title_of(name: str) -> str:
+    """A job as a person reads its name: the shipped job's card title, else the name made readable (`_title`)."""
+    return card_for(name).title or _title(name)
+
+
+def _facts(job, background: str) -> dict:
+    """What a row says about a job, in one shape for both kinds: a shipped job's from its card (`core/jobs/manifest.py`), a task the owner
+    wrote from its own record. `model_use` is where its model asks go (`none` asks no model, `unset` asks one and none is set up, `here`, `cloud`): a shipped job asks the
+    background role's model (`background`, asked once for the payload), a task the owner's leave to use models that bill them (`allow_cloud`)."""
+    if job.handler:
+        card = card_for(job.name)
+        facts = {"title": title_of(job.name), "summary": card.summary, "group": card.group, "icon": card.icon,
+                 "touches": {"reads": card.reads, "writes": card.writes, "sends": [SENDS[key] for key in card.sends]},
+                 "asks_model": card.asks_model, "model_use": background if card.asks_model else "none",
+                 "how": card.how, "produces": card.produces}
+    else:
+        icon, reads, writes = _OWN[job.kind]
+        asks = not job.kind
+        # NO MODEL SET UP AT ALL IS NOT "ON THIS MACHINE": a task that asks one and finds none says so (`taskmodel.NO_MODEL`).
+        unset = asks and taskmodel_mod.why_not({"model": job.model, "allow_cloud": job.allow_cloud}) == taskmodel_mod.NO_MODEL
+        facts = {"title": title_of(job.name), "summary": _gist(job), "group": "", "icon": icon,
+                 "touches": {"reads": reads, "writes": writes, "sends": []},
+                 "asks_model": asks, "model_use": ("unset" if unset else "cloud" if job.allow_cloud else "here") if asks else "none",
+                 "how": "", "produces": ""}
+    # A MODEL NOT ON THIS MACHINE IS SENT WHAT THE JOB READS: said once for both kinds, so "Sends" never says nothing over a cloud model.
+    if facts["model_use"] == "cloud":
+        facts["touches"]["sends"].append(CLOUD_SEND)
+    return facts
+
+
 def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:
     """The clock, the queue, and what is waiting on a human.
 
@@ -211,19 +266,21 @@ def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:
         all_jobs = running_jobs()
         shipped = {job.name for job in all_jobs if job.handler}
         output_7d = job_output.by_job(conn, all_jobs, card_for, writes_7d)
+        background = taskmodel_mod.background_reach() if any(job.handler and card_for(job.name).asks_model for job in all_jobs) else "here"
         newest = _newest_taken()
         lasts = {job.name: queue_mod.last_outcome(conn, job.name) for job in all_jobs}
         called = honest_mod.tool_calls(conn, [str(last["trace_id"]) for last in lasts.values() if last and last.get("trace_id")])
         for job in all_jobs:
             last = lasts[job.name]
-            card = card_for(job.name)
             jobs.append({
                 "name": job.name,
                 # The sentence a person reads, and the fields a form edits — two shapes
                 # on purpose. The card used to split the sentence back apart to prefill
                 # its editor, so "Wednesdays at 06:30" could never have been said.
                 "when": job.when_text,
-                "every": job.every, "on": job.on, "at": job.at, "tz": job.tz, "zone": job.zone_name,
+                # A job with no clock (`trigger: tap`) has no cadence to draw: its fields are empty, not the defaults of a clock it does not have.
+                "every": job.every if job.trigger != "tap" else "", "on": job.on if job.trigger != "tap" else "", "at": job.at if job.trigger != "tap" else "",
+                "tz": job.tz, "zone": job.zone_name,
                 "max_attempts": job.max_attempts,
                 "enabled": job.enabled,
                 "box": job.box,
@@ -246,18 +303,15 @@ def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:
                 # fact, not the provenance.
                 "manual_approve": job.manual_approve,
                 # The instructions themselves, for the tasks whose instructions are prose.
-                # Withheld for builtins deliberately — their `task` string is a one-line
-                # summary of what a Python function does, and printing it beside `writes`
-                # would be two descriptions of one thing, disagreeing by next release.
+                # Withheld for builtins deliberately: their card says it (`how`), once.
                 "instructions": job.task if not job.handler else "",
                 # `script`: the instructions are a shell script, run in the runner with no model; `reminder`: words delivered as they stand.
                 "kind": job.kind,
-                # What it writes, and how many notes it has actually changed this week.
-                # The count is the honest half of the sentence: a pass can claim to file
-                # notes and have filed none for a fortnight, and the card that shows only
-                # the claim is the one that reads as working.
-                "writes": card["writes"],
-                "produces": card["produces"],
+                # WHAT IT IS AND WHAT IT TOUCHES, once (`_facts`): title, summary, group, icon, chips, whether it asks a model and the whole account in `how`.
+                # `trigger` is `tap` for a job that runs only when the owner taps it. The count below is the honest half of the sentence: a pass can claim to file
+                # notes and have filed none for a fortnight, and the card that shows only the claim is the one that reads as working.
+                **_facts(job, background),
+                "trigger": job.trigger,
                 "writes_7d": writes_7d.get(f"job:{job.name}", 0),
                 # WHATEVER IT PRODUCES, not only notes. Absent rather than zero when this
                 # kind has no counter, because on a card zero means "it produced nothing"
@@ -294,6 +348,8 @@ def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:
 
     return {
         "jobs": jobs,
+        # The groups the shipped jobs fold into, in the order the page shows them.
+        "groups": [{"key": key, "label": label} for key, label in GROUPS],
         "upcoming": _upcoming(days=7),
         "error": error,
         "scheduler": scheduler,
@@ -303,7 +359,7 @@ def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:
         # Each occurrence carries what its run cost, joined at read time from the
         # ledger — the only place the number is true — rather than stored on the row.
         # `builtin`: a shipped upkeep job's firing (the memory pass, a sweep), which the mark and the tray's Working group leave alone (`docs/specs/feel.md`).
-        "history": [{**row, "builtin": row["job"] in shipped}
+        "history": [{**row, "builtin": row["job"] in shipped, "title": title_of(str(row["job"]))}
                     for row in _said_by_the_record(conn, _with_outcome(conn, occurrence_cost.attach(conn, queue_mod.recent(conn, limit=limit))))],
         "history_limit": limit,  # a full page means older runs exist; a short one is all of them
         "approvals": pending_approvals(conn),
@@ -314,8 +370,7 @@ def schedule_dict(conn: sqlite3.Connection, limit: int | None = None) -> dict:
 
 
 def _title(name: str) -> str:
-    """A job's name as a person reads it: `morning_brief` is "Morning brief", and a name taken before (`write_the_file_2`) is "Write the file (2)", not a word of the name. The Tasks page says the same
-    (`frontend/src/surfaces/tasks/words.ts` `humanName`)."""
+    """A job's name as a person reads it: `morning_brief` is "Morning brief", and a name taken before (`write_the_file_2`) is "Write the file (2)", not a word of the name."""
     words = re.sub(r"^(.*[a-z])_(\d{1,2})$", r"\1 (\2)", name).replace("_", " ").strip()
     return words[:1].upper() + words[1:] if words else name
 
@@ -331,7 +386,7 @@ def next_job(conn: sqlite3.Connection, now: int) -> dict | None:
         at = next_run(job, now, newest(job.name)) if job.enabled else None
         if at is not None and (soonest is None or at < soonest[0]):
             soonest = (at, job.name)
-    return None if soonest is None else {"title": _title(soonest[1]), "at": soonest[0]}
+    return None if soonest is None else {"title": title_of(soonest[1]), "at": soonest[0]}
 
 
 #: How many occurrences of ONE job the week strip will carry. Nothing in the shipped

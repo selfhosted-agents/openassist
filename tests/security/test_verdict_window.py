@@ -40,6 +40,15 @@ def test_neither_module_spells_the_window_as_a_literal():
                 assert not literal, f"{rel} spells CVE_MAX_AGE_MS as a number"
 
 
+def test_the_daily_review_and_its_catch_up_land_inside_the_window():
+    """Why the review is daily: a weekly one, with its grace, would leave every vetted row stale for the gap each week."""
+    from core.jobs.scheduler import schedule as schedule_mod
+
+    [job] = [j for j in schedule_mod.load_jobs() if j.name == "security-review"]
+    period_ms = {"day": 86_400_000, "week": 7 * 86_400_000}[job.every]
+    assert period_ms + job.catch_up_grace_min * 60_000 < POLICY["security"]["verdict_max_age_secs"] * 1000
+
+
 def test_the_reader_follows_the_policy_file(tmp_path, monkeypatch):
     _policy_with(tmp_path, monkeypatch, {"verdict_max_age_secs": 3600})
     assert rails.verdict_max_age_ms() == 3_600_000

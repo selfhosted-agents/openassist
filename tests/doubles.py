@@ -36,6 +36,15 @@ def fresh_db(path: Path | str) -> sqlite3.Connection:
     return migrations.connect(target)
 
 
+def a_model_runs_tasks() -> None:
+    """A chat model on this machine, so a task can be switched on (`core.inference.taskmodel`): for a test of what the switch does, not of whether it may."""
+    from core.inference import modelcache
+    from core.tools import overlay
+
+    modelcache.remember("ollama-local", ["qwen3.8"])
+    overlay.write_key("routing", "chain", ["ollama-local/qwen3.8"], nest="models")
+
+
 #: `OPENASSIST_TEST_CLOCK=HH:MM` sets every test's wall clock to that time today (`set_wall_clock`, wired in `tests/conftest.py`). It is
 #: how a test that pairs "N minutes ago" with today's day is found at any hour of the day instead of in the half hour after midnight:
 #: `OPENASSIST_TEST_CLOCK=00:05 make test FOCUS=tests/jobs`; `tests/repo/test_wall_clock_edge.py` runs the files with that shape so.

@@ -14,7 +14,7 @@ from core.api.v1 import account as account_route
 from core.security import account as account_mod
 from core.views.surfaces import ui as ui_mod
 from core.types import now_ms
-from tests.doubles import shown
+from tests.doubles import a_model_runs_tasks, shown
 from tests.security.attacks import attack
 
 PASSWORD = "a password long enough"
@@ -1255,6 +1255,7 @@ def test_a_copied_cookie_cannot_turn_a_task_on_by_its_switch(door, db_conn, tmp_
 
     (tmp_path / "policy").mkdir(exist_ok=True)
     monkeypatch.setenv("OPENASSIST_POLICY_DIR", str(tmp_path / "policy"))
+    a_model_runs_tasks()
     browser = _signed_in(door)
     made = _no_bearer(browser, "POST", "/api/v1/schedule/tasks", headers=ORIGIN, json={
         "name": "friday_review", "task": "List the reports I still owe a review.", "every": "week", "on": "fri",

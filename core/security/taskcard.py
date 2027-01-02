@@ -42,13 +42,25 @@ def _when(task: dict) -> str:
     return Job.from_dict({**task, "handler": "", "box": "console", "enabled": False}).when_text
 
 
-def _budget_line(budget_usd: float, *, before_update: bool = False) -> str:
-    """The card's budget line. `before_update` is the wording cards were filed with before they said a task stays on this machine until a cloud model is picked for it: a card
-    filed then and still waiting shows those words, and the owner's tap is for the words shown."""
+def _unnamed(task: dict) -> bool:
+    """A task with no model pinned and no leave to spend: the only kind the words cards were filed with before they named a model are true of."""
+    return not task.get("model") and not task.get("allow_cloud")
+
+
+def _budget_line(task: dict, budget_usd: float, *, before_update: bool = False) -> str:
+    """The card's line on where a run goes and what it may spend. A task with no model runs on the chat chain, held to this machine (`taskmodel.pick`); one that names a model is shown
+    running on it, and a cloud model says its instructions and what it reads are sent there and that it may bill. The words are a function of the model and its leave to spend
+    (`allow_cloud`), so a change to either is not the words the owner tapped. `before_update` is the wording cards were filed with before they said a task stays on this machine until
+    a cloud model is picked for it: a card filed then and still waiting shows those words, and the owner's tap is for the words shown."""
+    model, cloud, spend = str(task.get("model") or ""), bool(task.get("allow_cloud")), f"${float(budget_usd):.2f}"
     if before_update:
-        return f"Each run is held to ${float(budget_usd):.2f} on a paid model (0.00 keeps it on this machine).\n"
-    return (f"Each run is held to ${float(budget_usd):.2f} on a paid model, if you pick a cloud model for it in Tasks. "
-            "Without one it stays on this machine (0.00 keeps it there).\n")
+        return f"Each run is held to {spend} on a paid model (0.00 keeps it on this machine).\n"
+    if cloud:
+        who = f"{model}, a cloud model" if model else "your chat models, and may use a cloud one"
+        return f"It runs on {who}: the instructions and what it reads are sent there, and it may bill you. Each run is held to {spend}.\n"
+    if model:
+        return f"It runs on {model}, on this machine, so a run costs nothing. Each run is held to {spend} if you pick a cloud model for it in Tasks.\n"
+    return f"Each run is held to {spend} on a paid model, if you pick a cloud model for it in Tasks. Without one it stays on this machine (0.00 keeps it there).\n"
 
 
 def text(task: dict, budget_usd: float, *, before_update: bool = False) -> str:
@@ -61,7 +73,7 @@ def text(task: dict, budget_usd: float, *, before_update: bool = False) -> str:
                 "An edit to the script switches it off and asks you again.")
     return (f"Turn on the standing task {str(task['name'])!r}? Its instructions, verbatim: {task['task']}\n"
             f"When it runs: {_when(task)}.\n"
-            f"{_budget_line(budget_usd, before_update=before_update)}"
+            f"{_budget_line(task, budget_usd, before_update=before_update)}"
             "Pre-allowed: nothing. A write it needs your yes for waits as a card for your morning.\n"
             "Reading the web needs no tap.")
 
@@ -76,13 +88,13 @@ def read(digest: str | None) -> tuple[str, float] | None:
 
 
 def unchanged(digest: str | None, task: dict | None) -> bool:
-    """Whether the task as it stands now is the one this card's text was built from: the text as it is written now, or exactly as it was before the budget line changed (a card still
-    waiting across an update). Nothing else matches: the task and the budget are compared in either."""
+    """Whether the task as it stands now is the one this card's text was built from: the text as it is written now (the model and where it runs included), or exactly as it was
+    before the budget line changed (a card still waiting across an update) for a task that names no model. Nothing else matches: the task and the budget are compared in either."""
     shown = read(digest)
     if shown is None or task is None or str(task.get("name")) != shown[0]:
         return False
     try:
-        return digest in (text(task, shown[1]), text(task, shown[1], before_update=True))
+        return digest in (text(task, shown[1]), *((text(task, shown[1], before_update=True),) if _unnamed(task) else ()))
     except (KeyError, ValueError):
         return False
 

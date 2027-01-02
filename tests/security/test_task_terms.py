@@ -19,7 +19,7 @@ from core.agent.loop import relay as relay_mod
 from core.jobs.scheduler import authored
 from core.security import gateway_client, taskterms
 from core.security import turn as turn_mod
-from tests.doubles import fresh_db
+from tests.doubles import a_model_runs_tasks, fresh_db
 from tests.security.attacks import attack
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,6 +32,7 @@ def door(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENASSIST_SCHEDULER", "1")
     monkeypatch.setenv("OPENASSIST_API_TOKEN", "terms-token")
     fresh_db(tmp_path / "openassist.db").close()
+    a_model_runs_tasks()
     client = TestClient(create_app(tmp_path / "openassist.db"))
     client.headers["Authorization"] = "Bearer terms-token"
     return client

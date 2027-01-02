@@ -33,6 +33,7 @@ from core.api.v1.notes import memory_embedder
 from core.api.v1.plugins_pages import _activity as plugin_activity_of, _pages as plugin_pages, collaborators as plugin_collaborators
 from core.inference import chain as chain_mod
 from core.inference import chosen as chosen_mod
+from core.inference import taskmodel as taskmodel_mod
 from core.api.v1.backup import last_backup_at
 
 
@@ -77,8 +78,8 @@ def health(request: Request) -> dict:
             "auth": "bearer token required for anything that writes or spends"}
 
 
-#: A check's states. `unknown` is one that could not run from here: never counted as `ok`.
-OK, WARN, FAIL, UNKNOWN = "ok", "warn", "fail", "unknown"
+#: A check's states. `unknown` is one that could not run from here: never counted as `ok`. `unset` is a choice nobody made, which is the owner's to make and no fault.
+OK, WARN, FAIL, UNKNOWN, UNSET = "ok", "warn", "fail", "unknown", "unset"
 _SERVICES = {"sentinel": "Sentinel", "vault": "Vault", "agent": "Agent", "runner": "Runner", "rooms": "Connector rooms", "channels": "Chat channels service"}
 _OFF = {"files_not_whole": "a file of it is missing or not whole", "spec_refused": "the safety check refuses its spec or tool list",
         "settings_refused": "its settings are not what the console writes", "host_not_admitted": "it reaches a host this machine does not admit",
@@ -138,9 +139,13 @@ def backup_check(at: float | None, now: float) -> dict:
     return _check("backup", "Last backup", WARN if days >= BACKUP_WARN_DAYS else OK, said, fix)
 
 
-def scheduler_check(state: dict) -> dict:
+def scheduler_check(state: dict, on: int = 0) -> dict:
+    """`on` is how many of the owner's tasks are switched on: a scheduler that is off by design is no fault until something waits on it."""
     name, fix = "Scheduler", "docker compose logs --tail 50 console, then: docker compose restart console"
     if state.get("by_design"):
+        if on:
+            return _check("scheduler", name, WARN, f"{state['detail']}, and {on} task{'s' if on > 1 else ''} switched on will not run",
+                          "set OPENASSIST_SCHEDULER=1 on the instance that owns the clock, then restart it")
         return _check("scheduler", name, OK, state["detail"])
     if state.get("alive") is None:
         return _check("scheduler", name, UNKNOWN, state.get("detail") or "its pulse could not be read")
@@ -151,19 +156,38 @@ def scheduler_check(state: dict) -> dict:
     return _check("scheduler", name, OK, state["detail"])
 
 
+def tasks_check(on: list[dict]) -> dict:
+    """The tasks the owner wrote that are switched on (`reads.tasks_on`): green only while a model is able to run each (`taskmodel.why_not`); none on is nothing to run."""
+    stuck = [(task["name"], why) for task in on if (why := taskmodel_mod.why_not(task))]
+    if stuck:
+        return _check("tasks", "Tasks", WARN, f"{len(stuck)} of your {len(on)} switched-on tasks cannot run: {stuck[0][0]}. {stuck[0][1]}",
+                      "Models: choose one, or pick a model for the task", "/models")
+    if not on:
+        return _check("tasks", "Tasks", OK, "none of your tasks is switched on")
+    return _check("tasks", "Tasks", OK, f"{len(on)} of your tasks {'is' if len(on) == 1 else 'are'} switched on, and a model can run {'it' if len(on) == 1 else 'each'}")
+
+
 def model_rows(roles: list[tuple[str, str, list[dict]]], refused: dict[str, str] | None = None) -> list[dict]:
-    """`(role, name, members)` per role. The roles with no model are one row, first: a WARN while no job has one (a first run, where
-    choosing is the next step), else a FAIL, since a job that resolves to nothing beside ones that work lost a model it had. Each role
-    with one keeps its own `<name> model` row, a FAIL when the vault refuses its model (`refused`, role to model: rt-75) or it does not
-    answer (`model_check`)."""
-    unchosen = [name[0].lower() + name[1:] for _role, name, members in roles if not members]
+    """`(role, name, members)` per role. Each role with a model keeps its own `<name> model` row, a FAIL when the vault refuses its model (`refused`, role to model: rt-75) or it
+    does not answer (`model_check`). A role with none is no fault where nobody chose one: on a first run, where no role has a model, one WARN row names them all (choosing is the
+    next step); after that a helper with none is one `unset` row (its job then has no model of its own), and only chat with none is a FAIL, since nothing can be asked."""
+    none = [(role, name[0].lower() + name[1:]) for role, name, members in roles if not members]
     rows = [_check(f"model:{role}", f"{name} model", FAIL, f"{refused[role]} is not on your list of models, so the vault refuses its calls",
                    "Settings › Models: choose it, or pick another model for this job")
             if role in (refused or {}) else model_check(role, f"{name} model", members) for role, name, members in roles if members]
-    if not unchosen:
+
+    def said(pairs: list[tuple[str, str]]) -> str:
+        names = [name for _role, name in pairs]
+        return f"no model is chosen for {names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]}"
+
+    if not none:
         return rows
-    named = unchosen[0] if len(unchosen) == 1 else ", ".join(unchosen[:-1]) + " and " + unchosen[-1]
-    return [_check("model:unchosen", "Models", FAIL if rows else WARN, f"no model is chosen for {named}", "Settings › Models: choose one"),
+    if not rows:
+        return [_check("model:unchosen", "Models", WARN, said(none), "Settings › Models: choose one")]
+    chat = [pair for pair in none if pair[0] == "chat"]
+    helpers = [pair for pair in none if pair[0] != "chat"]
+    return [*([_check("model:unchosen", "Models", FAIL, said(chat), "Settings › Models: choose one")] if chat else []),
+            *([_check("model:unset", "Job models", UNSET, said(helpers), "Settings › Models: choose one, if you want a job to have its own")] if helpers else []),
             *rows]
 
 
@@ -279,7 +303,12 @@ def health_checks(request: Request) -> dict:
     A source that cannot be asked is an `unknown` row, never an `ok` one. `openassist doctor` prints these."""
     with contextlib.closing(_conn(request)) as c:
         clock = liveness_mod.state(c)
-    rows = [*service_checks(ready_mod.boundary()), scheduler_check(clock),
+    try:
+        on = reads.tasks_on()
+    except Exception:                                                   # noqa: BLE001  (the Tasks row below says so)
+        on = []
+    rows = [*service_checks(ready_mod.boundary()), scheduler_check(clock, len(on)),
+            *_read("tasks", "Tasks", lambda: tasks_check(reads.tasks_on())),
             *_read("models", "Models", lambda: _model_checks(request)),
             *_read("embedder", "Memory search", lambda: embedder_check(memory_embedder(request))),
             *_read("plugins", "Connectors", lambda: _plugin_checks(request)),

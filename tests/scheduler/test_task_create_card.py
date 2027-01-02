@@ -12,11 +12,12 @@ from fastapi.testclient import TestClient
 from core import runtime
 from core.agent import toolbox as tools_mod
 from core.api import create_app
+from core.inference import modelcache
 from core.jobs.scheduler import authored
 from core.jobs.scheduler.schedule import load_jobs
 from core.security import taskcard, taskterms
 from core.security.cardframe import CONTINUES
-from tests.doubles import fresh_db
+from tests.doubles import a_model_runs_tasks, fresh_db
 
 OWNER = {"Authorization": "Bearer the-owners-bearer-not-a-real-secret"}
 ROOM = {"Authorization": "Bearer a-live-turn-capability-not-a-real-secret"}
@@ -35,6 +36,7 @@ def volumes(tmp_path, monkeypatch):
     (tmp_path / "audit").mkdir()
     monkeypatch.setattr("core.security.turn.check_turn", lambda token, **_kw: (token == "a-live-turn-capability-not-a-real-secret", "t-1"))
     fresh_db(state / "openassist.db").close()
+    a_model_runs_tasks()
     return state
 
 
@@ -273,8 +275,8 @@ def test_card_budget_line_does_not_promise_a_paid_model_the_task_may_not_use():
     line = next(row for row in taskcard.text(task, 0.5).splitlines() if row.startswith("Each run is held to"))
     assert line == ("Each run is held to $0.50 on a paid model, if you pick a cloud model for it in Tasks. "
                     "Without one it stays on this machine (0.00 keeps it there).")
-    # a pick that turns `allow_cloud` on later does not change the words the owner agreed to
-    assert taskcard.unchanged(taskcard.text(task, 0.5), {**task, "allow_cloud": True})
+    # a pick made after the card was filed is not the words the owner agreed to: the card names the model and where it runs
+    assert not taskcard.unchanged(taskcard.text(task, 0.5), {**task, "allow_cloud": True})
 
 
 NEW_BUDGET = ("Each run is held to $0.50 on a paid model, if you pick a cloud model for it in Tasks. "
@@ -370,3 +372,65 @@ def test_a_card_for_a_task_made_in_a_chat_names_that_chat(volumes):
     by_task = {c["task"]: c for c in pending_approvals(conn) if c["rule"] == "TASK:create"}
     assert by_task["friday_review"]["session_id"] == "chat-railway"
     assert by_task["other_task"]["session_id"] is None
+
+
+CLOUD = "anthropic/claude-haiku-5"
+LOCAL = "ollama-local/qwen3.8"
+
+
+def _listed() -> None:
+    modelcache.remember("anthropic", ["claude-haiku-5"])
+
+
+def test_a_cloud_pick_on_the_sheet_is_in_the_words_the_owner_taps(door):
+    """The sheet stored a cloud model with its leave to spend, and the card said the task "stays on this machine": the tap agreed to words that were not true."""
+    _listed()
+    saved = door.post("/api/v1/schedule/tasks", json=_task(model=CLOUD), headers=OWNER)
+    assert saved.status_code == 201, saved.text
+    (card,) = _cards(door)
+    shown = _drawn(card)
+    assert f"It runs on {CLOUD}, a cloud model" in shown and "sent there" in shown and "may bill you" in shown and "Each run is held to $0.50" in shown
+    assert "stays on this machine" not in shown, shown
+    assert card["preview_verified"] is True
+    done = _decide(door, card, "approve")
+    assert done.status_code == 200 and done.json()["status"] == "enabled", done.json()
+    assert _enabled("friday_review") is True
+
+
+def test_a_local_pick_says_it_runs_on_this_machine_and_names_the_model(door):
+    _listed()
+    door.post("/api/v1/schedule/tasks", json=_task(model=LOCAL), headers=OWNER)
+    (card,) = _cards(door)
+    assert f"It runs on {LOCAL}, on this machine" in _drawn(card) and "cloud model that" not in _drawn(card)
+    assert card["preview_verified"] is True and _decide(door, card, "approve").json()["status"] == "enabled"
+
+
+@pytest.mark.parametrize("model,leave", [(CLOUD, True), (LOCAL, False)], ids=["cloud", "local"])
+def test_a_model_picked_after_the_card_was_filed_is_a_card_that_can_only_be_denied(door, model, leave):
+    """The card was filed for a task on the chat chain; a pick on the task's page changes where it runs, so the tap is no longer for those words."""
+    _listed()
+    door.post("/api/v1/schedule/tasks", json=_task(), headers=OWNER)
+    (card,) = _cards(door)
+    assert card["preview_verified"] is True
+    assert door.put("/api/v1/schedule/tasks/friday_review/model", json={"model": model}, headers=OWNER).json()["allow_cloud"] is leave
+    (after,) = _cards(door)
+    assert after["preview_verified"] is False
+    for echo in (card["content_sha256"], after["content_sha256"]):
+        tap = door.post(f"/api/v1/approvals/{card['id']}/decide", json={"decision": "approve", "content_sha256": echo}, headers=OWNER)
+        assert tap.status_code == 409, tap.json()
+    assert _enabled("friday_review") is False and taskterms.read() == {}
+    assert _decide(door, after, "deny").status_code == 200
+
+
+def test_the_words_follow_the_model_and_its_leave_and_a_card_filed_before_it_named_one_is_only_for_a_task_that_names_none():
+    task = {"name": "friday_review", "task": "List the pull requests.", "every": "week", "on": "fri", "at": "17:00", "tz": "UTC"}
+    cloud, local = {**task, "model": CLOUD, "allow_cloud": True}, {**task, "model": LOCAL}
+    chain_cloud = {**task, "allow_cloud": True}
+    for a, b in [(task, cloud), (task, local), (local, cloud), (task, chain_cloud), (cloud, {**cloud, "model": "openai/gpt-x"}), (cloud, {**cloud, "allow_cloud": False})]:
+        assert not taskcard.unchanged(taskcard.text(a, 0.5), b) and taskcard.unchanged(taskcard.text(b, 0.5), b)
+    assert LOCAL in taskcard.text(local, 0.5) and "your chat models" in taskcard.text(chain_cloud, 0.5)
+    # the wording from before the budget line changed was never filed for a task that names a model
+    assert taskcard.unchanged(taskcard.text(task, 0.5, before_update=True), task)
+    assert not taskcard.unchanged(taskcard.text(local, 0.5, before_update=True), local)
+    assert not taskcard.unchanged(taskcard.text(cloud, 0.5, before_update=True), cloud)
+    assert taskcard.read(taskcard.text(cloud, 0.25)) == ("friday_review", 0.25)

@@ -6,7 +6,7 @@ import { sentenceOf, whoOf } from "../src/surfaces/activity/words";
 import { buildWords } from "../src/kernel/lib/format";
 import { cachedWords } from "../src/surfaces/chat/traceStats";
 import { whyHeld } from "../src/surfaces/memory/Held";
-import { budgetWords, dayAndTime, humanName, barOf, fixOf, lastParts, lastWords, type Job } from "../src/surfaces/tasks/words";
+import { budgetWords, dayAndTime, lastParts, type Job } from "../src/surfaces/tasks/words";
 import type { RunSource, Approval, SpanFrame, TraceStep } from "../src/contract/wire";
 import { aboutOf, sourceLine } from "../src/surfaces/chat/words";
 import { failedLine } from "../src/kernel/lib/words";
@@ -273,20 +273,17 @@ describe("task times across daylight saving", () => {
 });
 
 describe("a task name with a number after it", () => {
-  describe("a task's name in words", () => {
-    it("says a number the name was given to be unique as a second one, in every place a name is said", () => {
-      expect(humanName("write_the_file_2")).toBe("Write the file (2)");
-      expect(taskTitle("write_the_file_2")).toBe("Write the file (2)");
-      expect(askTitle({ kind: "task_create", task: "write_the_file_2", sentence: null } as unknown as Approval)).toBe("Turn on the task “Write the file (2)”");
-    });
+  it("says a number the name was given to be unique as a second one, in every place a name is said", () => {
+    expect(taskTitle("write_the_file_2")).toBe("Write the file (2)");
+    expect(askTitle({ kind: "task_create", task: "write_the_file_2", sentence: null } as unknown as Approval)).toBe("Turn on the task “Write the file (2)”");
+  });
 
-    it("leaves a name with no such number as it was, and a name that is a number alone", () => {
-      expect(humanName("friday_review")).toBe("Friday review");
-      expect(humanName("list_my_open_tasks")).toBe("List my open tasks");
-      expect(humanName("task_2")).toBe("Task (2)");
-      expect(humanName("2024_budget")).toBe("2024 budget");
-      expect(humanName("")).toBe("");
-    });
+  it("leaves a name with no such number as it was, and a name that is a number alone", () => {
+    expect(taskTitle("friday_review")).toBe("Friday review");
+    expect(taskTitle("list_my_open_tasks")).toBe("List my open tasks");
+    expect(taskTitle("task_2")).toBe("Task (2)");
+    expect(taskTitle("2024_budget")).toBe("2024 budget");
+    expect(taskTitle("")).toBe("");
   });
 });
 
@@ -309,25 +306,24 @@ describe("traceshape source", () => {
 describe("unfinished status", () => {
   describe("how a task's run ended", () => {
     it("is its own bar, neither ok nor failed, when it did not finish", () => {
-      expect(barOf("unfinished")).toBe("unfinished");
-      expect(barOf("ok")).toBe("ok");
-      expect(barOf("failed")).toBe("failed");
+      expect(runOutcome({ status: "unfinished" }).bar).toBe("unfinished");
+      expect(runOutcome({ status: "ok" }).bar).toBe("ok");
+      expect(runOutcome({ status: "failed" }).bar).toBe("failed");
     });
 
     it("says it did not finish, with the first sentence of why", () => {
       const job = { name: "receipts", last_status: "unfinished", last_reason: "Every tool it tried failed or was refused, so the work was not done. I could not reach the files.", last_finished_ms: null } as unknown as Job;
-      expect(lastWords(job)).toBe("didn't finish: Every tool it tried failed or was refused, so the work was not done.");
+      expect(lastParts(job).said).toBe("didn't finish: Every tool it tried failed or was refused, so the work was not done.");
     });
 
     it("is one word from the record on Today and the list: Refused in red, Answered for a run that called no tool, Finished for one that did", () => {
       const refused = { name: "park", last_status: "unfinished", last_code: "refused", last_reason: "The safety check refused the one tool it tried, so the work was not done. I could not write it.", last_finished_ms: null } as unknown as Job;
       expect(lastParts(refused)).toEqual({ when: "", said: "refused: The safety check refused the one tool it tried, so the work was not done.", tone: "stop" });
-      expect(fixOf(refused), "a refused tool is mended on the connector's switches, not on the task's page").toBeNull();
       expect(briefTag({ status: "unfinished", code: "refused" })).toEqual({ words: "Refused", tone: "stop" });
       expect(runOutcome({ status: "failed", code: "refused" }).bar).toBe("failed");
       /* A night when the model wrote "writing … is not permitted" and called nothing. Nothing refused it, so it is not "Refused"; it answered, and the list says what it said. */
       const answered = { name: "park", last_status: "ok", last_tool_calls: 0, last_reason: "The system has informed me that writing to the path is not permitted.", last_finished_ms: null } as unknown as Job;
-      expect(lastWords(answered)).toBe("answered: The system has informed me that writing to the path is not permitted.");
+      expect(lastParts(answered).said).toBe("answered: The system has informed me that writing to the path is not permitted.");
       expect(briefTag({ status: "ok", tool_calls: 0 }).words).toBe("Answered");
       expect(briefTag({ status: "ok", tool_calls: 2 }).words).toBe("Finished");
       expect(briefTag({ status: "unfinished" })).toEqual({ words: "Didn't finish", tone: "signal" });

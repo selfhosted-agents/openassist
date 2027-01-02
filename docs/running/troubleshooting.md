@@ -14,8 +14,8 @@ FAIL for each check, and gives one line to run or change for anything short of O
   memory, disk, the port, the containers, the runner's key, the host address, the model and its context window, and the
   provider endpoints, then prints the Health page's rows. It exits non-zero on any FAIL.
 - **Settings > Health** shows one row per thing the assistant relies on: the services, the scheduler, each role's
-  model, memory search, connectors, channels, free disk and the age of your last backup. Most rows
-  that are not OK carry a fix. A check that could not run reads "Not known", never OK.
+  model, your tasks, memory search, connectors, channels, disk and backup. Most rows
+  that are not OK carry a fix. A check that could not run reads "Not known", never OK; one you never chose reads "Not set".
 - **`docker compose exec console openassist doctor`** prints the same rows from inside the console.
 - **Activity > Full record** shows the decision ledger's hash-chain check from the daily run; a break names where.
 

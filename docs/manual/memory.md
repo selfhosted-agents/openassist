@@ -59,7 +59,7 @@ nothing and says so. `MEMORY.md` is held under 32 KB and the run says when it tr
 
 Today shows "What I learned, what I let go": up to five changes from your night (22:00 to 07:00, which holds the 03:00
 run), each with **Undo** and **That's wrong**, which also counts as a mistake. The footer counts the last seven nights
-and the changes waiting for your yes. × hides it until a newer line arrives. **Run now** on the curate task updates
+and the changes waiting for your yes. × hides it until a newer line arrives. **Run now** on Tidy memory's page updates
 Changes at once; the card shows only the nightly run.
 
 ## what a turn is handed

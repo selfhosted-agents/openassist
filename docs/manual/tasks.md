@@ -1,29 +1,27 @@
 ---
-last_reviewed: 2026-09-28
+last_reviewed: 2027-01-01
 ---
 
 # Tasks
 
-What this system does when you are not in the room. One table:
+What runs when you are not in the room. Your tasks come first, then the shipped jobs in four groups; the
+header counts what is on.
 
-| column | what it says |
-|---|---|
-| name | the job, and what it does |
-| schedule | when it fires — one plain sentence in your timezone, like "every day at 06:05 UTC" |
-| last run | when it last fired, and whether it ran, failed, or was skipped |
-| next run | when it fires next |
-| may do unattended | what the job may do without asking you first |
-| on | the switch — beside the schedule, the last firing and what it did, which is the evidence you are deciding on |
+A row is a name, one line on what it does, when it runs, and a switch. Tap the name for its page, the time to change it. A
+grey dot means the last run finished, a hollow one that it has not run yet, red that it failed (the line says why), amber
+that a step waits for your OK. A tap-only job says "On tap" and has a play button.
 
-A missed occurrence appears exactly once, as a skip. It never becomes a burst of
-catch-up runs when the machine wakes up.
+A task's page adds Run now, what it reads, writes, sends and asks, its words until you switch it on, the last five runs, and a shut "How it works".
 
-Shipped jobs are declared in `config/schedule.json`. A file that will not parse shows its error in red, never
-an empty list.
+A missed occurrence shows once as a skip, never a burst of catch-up runs.
+
+A schedule file that will not parse shows its error, never an empty list.
 
 A typed "remind me to …" is a reminder: it starts on, runs no model and shows in Today.
 
+A new task asks which model runs it: any you have set up, on this machine or not. One no model can run stays off, and its
+switch says why.
+
 ## when it looks wrong
 
-- **A job says "never run" but its time has passed** — check whether it is switched off.
-- **Every row is empty** — nothing has fired yet on this instance.
+- **Hollow dot, time passed** — it may be switched off.
