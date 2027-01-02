@@ -8,7 +8,7 @@ import { asksToTidy, MemoryAsks, namesMemoryMd } from "../src/surfaces/chat/Memo
 import { MemorySavedProvider } from "../src/surfaces/chat/MemorySaved";
 import type { MemoryChange } from "../src/contract/wire";
 import { ApiError } from "../src/kernel/lib/api";
-import { POLL_MS, took } from "../src/kernel/ui/TidyNow";
+import { POLL_MS, TidyNow, took } from "../src/kernel/ui/TidyNow";
 import Memory from "../src/surfaces/memory/Memory";
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), rev: { n: 0 } }));
@@ -149,6 +149,13 @@ describe("new controls", () => {
       expect(posts).toEqual([{ preview: true }, { plan: "p-1" }]);
       expect(screen.getByRole("link", { name: "See what changed" }).getAttribute("href")).toBe("/memory/changes");
       expect((screen.getByRole("button", { name: "Tidy memory now" }) as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it("keeps its status out of the row while it has nothing to say, so the gap does not push the button in from a phone's edge", () => {
+      render(<MemoryRouter><TidyNow changed={() => undefined} /></MemoryRouter>);
+      const status = screen.getByRole("status");
+      expect(status.textContent).toBe("");
+      expect(status.className).toContain("empty:absolute");
     });
 
     it("says which notes it read when nothing needs tidying, so nothing is read as nothing anywhere", async () => {
