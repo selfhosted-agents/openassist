@@ -30,7 +30,7 @@ export function RunProgress({ phase, line, bad = false }: { phase: Phase; line: 
         </div>
       )}
       <div aria-live="polite" className={`mt-1.5 flex items-center gap-1.5 text-meta ${bad ? "text-stop" : "text-fg-dim"}`}>
-        {phase === "idle" ? null : phase === "running" ? "Running" : <><Icon name="check" size={13} />{line}</>}
+        {phase === "idle" ? null : phase === "running" ? "Running" : <><Icon name={bad ? "alert" : "check"} size={13} />{line}</>}
       </div>
     </div>
   );

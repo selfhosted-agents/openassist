@@ -43,8 +43,10 @@ def why_not(entry: dict) -> str:
 
 
 def background_reach() -> str:
-    """Where the model a shipped job asks may be: `cloud` when any member of the background role is not on this machine, else `here`. A shipped job's `allow_cloud` does not hold it:
-    the role's own members do (`core.jobs.asker`)."""
+    """Where the model a shipped job asks may be: `unset` when the background role has no member, `cloud` when any member is not on this machine, else `here`. A shipped job's
+    `allow_cloud` does not hold it: the role's own members do (`core.jobs.asker`)."""
     rows = rows_mod.provider_rows()
     members = resolve_mod.resolve("background").members
+    if not members:
+        return "unset"
     return "cloud" if any((rows.get("/".join(m)) or {}).get("group") != "local" for m in members) else "here"

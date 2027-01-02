@@ -28,7 +28,7 @@ export type Job = {
    *  `model_use` is where its model asks go; `group` is a key of the schedule's `groups`, empty for a task the owner wrote; `icon` names a glyph. */
   title: string; summary: string; group: string; icon: IconName;
   touches: { reads: string; writes: string; sends: string[] };
-  asks_model: boolean; model_use: "none" | "here" | "cloud";
+  asks_model: boolean; model_use: "none" | "unset" | "here" | "cloud";
   /** The whole account of what a shipped job does, as its card has it; empty for a task the owner wrote. */
   how?: string;
   /** `tap`: no clock and no switch; it runs only when the owner taps it. */
@@ -280,7 +280,7 @@ export const TASK = {
   source: (key: string): string => `Built in · core/jobs/manifest.py · ${key}`,
   /** The four cells under the head (`kernel/ui/Touches`): what it reads, writes and sends, and whether it asks a model and where. */
   touches: "What it touches", reads: "Reads", writes: "Writes", sends: "Sends", nothing: "Nothing", sendsAsk: "Web reads need no tap; nothing else without asking",
-  model: "Model", modelNone: "None", modelHere: "On this machine", modelCloud: "Cloud models",
+  model: "Model", modelNone: "None", modelUnset: "None set up", modelHere: "On this machine", modelCloud: "Cloud models",
   delivers: "Shows up in", space: "Space", modelHint: "Chosen here. A task can't switch its own model.",
   modelLocal: "Runs on your network, so what it reads stays home.", modelMore: "A cloud model lets this task use models that bill you, up to its budget.",
   modelTitle: "The model this task runs on", asks: "Before each run", instructions: "What it does", script: "Script", shows: "What it shows",

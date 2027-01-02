@@ -47,6 +47,7 @@ def test_a_shipped_job_is_served_as_its_card_says(api):
 
 
 def test_a_shipped_job_that_asks_no_model_says_none_and_one_that_asks_follows_the_jobs_model(api):
+    overlay_mod.write_key("routing", "chain", ["ollama-local/qwen3.8"], nest="models")
     served = _jobs(api)
     assert served["verify-chain"]["model_use"] == "none"
     assert served["topics"]["model_use"] == "here", "a model on this machine answers the jobs"
@@ -58,6 +59,33 @@ def test_a_shipped_job_that_asks_no_model_says_none_and_one_that_asks_follows_th
     assert served["topics"]["touches"]["sends"] == [manifest_mod.CLOUD_SEND]
     assert served["analyst"]["touches"]["sends"] == [manifest_mod.SENDS[k] for k in manifest_mod.CARDS["analyst"].sends] + [manifest_mod.CLOUD_SEND]
     assert manifest_mod.CLOUD_SEND not in served["verify-chain"]["touches"]["sends"]
+
+
+@pytest.fixture
+def bare(tmp_path, monkeypatch):
+    """An install with no model set up at all."""
+    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
+    fresh_db(tmp_path / "openassist.db").close()
+    return TestClient(create_app(tmp_path / "openassist.db"))
+
+
+def test_a_job_that_asks_a_model_where_none_is_set_up_says_so_and_not_on_this_machine(bare):
+    """`here` says the model answers on this machine: with no model there is none to say it of."""
+    from core.inference import taskmodel
+
+    assert taskmodel.background_reach() == "unset"
+    made = bare.post("/api/v1/schedule/tasks", json={"name": "weekly_roundup", "task": "Say what changed this week.", "tz": "UTC"})
+    assert made.status_code == 201, made.text
+    bare.post("/api/v1/schedule/tasks", json={"name": "stand_up", "task": "Stand up", "kind": "reminder", "tz": "UTC"})
+    served = _jobs(bare)
+    assert served["topics"]["model_use"] == "unset" and served["verify-chain"]["model_use"] == "none"
+    assert served["weekly_roundup"]["model_use"] == "unset" and served["weekly_roundup"]["no_model"] == taskmodel.NO_MODEL
+    assert served["stand_up"]["model_use"] == "none", "a reminder asks no model"
+    assert manifest_mod.CLOUD_SEND not in served["weekly_roundup"]["touches"]["sends"] + served["topics"]["touches"]["sends"]
+    modelcache.remember("ollama-local", ["qwen3.8"])
+    overlay_mod.write_key("routing", "chain", ["ollama-local/qwen3.8"], nest="models")
+    served = _jobs(bare)
+    assert served["weekly_roundup"]["model_use"] == "here" and served["topics"]["model_use"] == "here"
 
 
 def test_a_task_the_owner_wrote_sends_what_it_reads_only_when_a_cloud_model_runs_it(api):

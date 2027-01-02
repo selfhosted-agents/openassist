@@ -208,8 +208,8 @@ def title_of(name: str) -> str:
 
 def _facts(job, background: str) -> dict:
     """What a row says about a job, in one shape for both kinds: a shipped job's from its card (`core/jobs/manifest.py`), a task the owner
-    wrote from its own record. `model_use` is where its model asks go (`none`, `here`, `cloud`): a shipped job asks the background role's model
-    (`background`, asked once for the payload), a task the owner's leave to use models that bill them (`allow_cloud`)."""
+    wrote from its own record. `model_use` is where its model asks go (`none` asks no model, `unset` asks one and none is set up, `here`, `cloud`): a shipped job asks the
+    background role's model (`background`, asked once for the payload), a task the owner's leave to use models that bill them (`allow_cloud`)."""
     if job.handler:
         card = card_for(job.name)
         facts = {"title": title_of(job.name), "summary": card.summary, "group": card.group, "icon": card.icon,
@@ -219,9 +219,11 @@ def _facts(job, background: str) -> dict:
     else:
         icon, reads, writes = _OWN[job.kind]
         asks = not job.kind
+        # NO MODEL SET UP AT ALL IS NOT "ON THIS MACHINE": a task that asks one and finds none says so (`taskmodel.NO_MODEL`).
+        unset = asks and taskmodel_mod.why_not({"model": job.model, "allow_cloud": job.allow_cloud}) == taskmodel_mod.NO_MODEL
         facts = {"title": title_of(job.name), "summary": _gist(job), "group": "", "icon": icon,
                  "touches": {"reads": reads, "writes": writes, "sends": []},
-                 "asks_model": asks, "model_use": ("cloud" if job.allow_cloud else "here") if asks else "none",
+                 "asks_model": asks, "model_use": ("unset" if unset else "cloud" if job.allow_cloud else "here") if asks else "none",
                  "how": "", "produces": ""}
     # A MODEL NOT ON THIS MACHINE IS SENT WHAT THE JOB READS: said once for both kinds, so "Sends" never says nothing over a cloud model.
     if facts["model_use"] == "cloud":

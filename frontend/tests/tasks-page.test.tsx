@@ -120,6 +120,7 @@ describe("the list", () => {
     await open();
     const line = by("bad").querySelector(".text-stop")!;
     expect(line.textContent).toBe("Failed: site-backup unreachable for 40 s");
+    expect(line.getAttribute("title"), "a line that is cut is whole in its title, though it is drawn through Shown").toBe("Failed: site-backup unreachable for 40 s");
     expect(by("bad").textContent).not.toContain("second line");
     expect(screen.getByRole("link", { name: "1 failed" }).getAttribute("href")).toBe("/tasks/bad");
     expect(screen.getByText(/^3 of 3 on/)).toBeTruthy();

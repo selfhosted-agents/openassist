@@ -87,7 +87,7 @@ function TaskRow({ job, tasks, waiting }: { job: Job; tasks: TasksState; waiting
   );
   return (
     <>
-      <SettingRow icon={job.icon} name={title} to={`/tasks/${encodeURIComponent(job.name)}`} line={line} tone={state.tone} off={!shown && !tapped}
+      <SettingRow icon={job.icon} name={title} to={`/tasks/${encodeURIComponent(job.name)}`} line={line} lineTitle={narrow ? `${short} · ${state.line}` : state.line} tone={state.tone} off={!shown && !tapped}
         chip={chip} control={control} note={job.no_model ? <NoModel why={job.no_model} /> : undefined} attrs={{ "data-testid": "task", "data-task": job.name }} />
       {editing && !narrow ? <InlineSchedule job={job} title={title} close={close} saved={() => { close(); tasks.say(SCHEDULE.saved); tasks.schedule.reload(); }} /> : null}
     </>
@@ -122,11 +122,13 @@ function TaskList({ tasks }: { tasks: TasksState }) {
   const jobs = schedule.data?.jobs ?? [];
   const mine = jobs.filter((j) => j.authored);
   const counted = counts(jobs);
-  /* BACK FROM A TASK'S PAGE lands on its row, once the rows are there. */
+  /* BACK FROM A TASK'S PAGE lands on its row, once the rows are there, and only where focus was lost with the page (the way back was on it): a list reached from the rail keeps focus
+     on the rail. The way back is a link (a push), so the navigation type cannot tell the two apart. */
   useEffect(() => {
     const name = tasks.opened.current;
     if (!name || !schedule.data) return;
     tasks.opened.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
     Array.from(document.querySelectorAll<HTMLElement>('[data-testid="task"]')).find((row) => row.getAttribute("data-task") === name)?.querySelector("a")?.focus();
   }, [schedule.data, tasks.opened]);
   const dead = schedule.data?.scheduler?.alive === false;

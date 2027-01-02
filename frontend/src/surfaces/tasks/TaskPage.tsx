@@ -70,6 +70,7 @@ const budgetField = (usd: number): string => (Math.abs(usd * 100 - Math.round(us
 function touchesOf(job: Job): Touch[] {
   const { reads, writes, sends } = job.touches;
   const model: Touch = !job.asks_model ? { label: TASK.model, value: TASK.modelNone }
+    : job.model_use === "unset" ? { label: TASK.model, value: TASK.modelUnset }
     : job.model_use === "cloud" ? { label: TASK.model, value: TASK.modelCloud, tone: "sent" } : { label: TASK.model, value: TASK.modelHere, tone: "here" };
   return [
     { label: TASK.reads, value: reads || TASK.nothing }, { label: TASK.writes, value: writes || TASK.nothing },

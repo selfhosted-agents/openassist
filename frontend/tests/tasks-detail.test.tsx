@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Tasks from "../src/surfaces/tasks/Tasks";
+import { Icon } from "../src/kernel/ui/Icon";
 import { Touches } from "../src/kernel/ui/Touches";
 import { unsay } from "../src/kernel/lib/said";
 import { mocks } from "./kit";
@@ -81,6 +82,18 @@ describe("the cells for what a task touches", () => {
   });
 });
 
+describe("a model that is not set up", () => {
+  it("says None set up where a job asks a model and none is there, not On this machine", async () => {
+    jobs = [card("verify-chain", "Check the audit log", { asks_model: true, model_use: "unset" })];
+    await open("verify-chain");
+    expect(cells()[3]!.textContent).toBe("ModelNone set up");
+    expect(cells()[3]!.innerHTML, "no colour claims green for a model that is not there").not.toMatch(/text-here|text-sent/);
+  });
+});
+
+/** The glyph an icon draws, to tell two apart without naming a path. */
+const glyph = (name: "check" | "alert") => { const { container } = render(<Icon name={name} />); const d = container.querySelector("path")!.getAttribute("d"); cleanup(); return d; };
+
 describe("Run now", () => {
   it("shows a bar with no figure while the run goes, and a full one with what it came to when it ends", async () => {
     await open("verify-chain");
@@ -109,6 +122,24 @@ describe("Run now", () => {
     expect(said.className).toContain("text-stop");
   });
 
+  it("ticks a run that finished and never a run that failed: the failure wears the alert glyph", async () => {
+    const ticked = glyph("check"), alert = glyph("alert");
+    expect(ticked).not.toBe(alert);
+    await open("verify-chain");
+    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+    await act(async () => {});
+    history = [run("failed", { reason: "The log could not be read." })];
+    await moved();
+    expect(document.querySelector("[aria-live=polite] svg path")!.getAttribute("d")).toBe(alert);
+    cleanup();
+    await open("verify-chain");
+    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+    await act(async () => {});
+    history = [run("ok", { reason: "Chain intact" })];
+    await moved();
+    expect(document.querySelector("[aria-live=polite] svg path")!.getAttribute("d")).toBe(ticked);
+  });
+
   it("stays quiet before a press, and a job that runs on tap has Run now but no switch, and is never told it is off", async () => {
     jobs = [card("verify-chain", "Check the audit log", { trigger: "tap", enabled: false, every: "", at: "", when: "on tap", next_ms: null, will_fire: false })];
     await open("verify-chain");
@@ -120,6 +151,20 @@ describe("Run now", () => {
 });
 
 describe("Back", () => {
+  it("does not take focus from where it is when the list is reached another way than by leaving the task's page", async () => {
+    jobs = [card("verify-chain", "Check the audit log"), card("curate", "Tidy memory")];
+    const Rail = () => { const go = useNavigate(); return <button onClick={() => go("/tasks")}>Tasks in the rail</button>; };
+    render(<MemoryRouter initialEntries={["/tasks/curate"]}><Routes><Route path="/tasks/*" element={<><Tasks /><Rail /></>} /></Routes></MemoryRouter>);
+    await act(async () => {});
+    await screen.findByRole("heading", { level: 1, name: "Tidy memory" });
+    const rail = screen.getByRole("button", { name: "Tasks in the rail" });
+    rail.focus();
+    fireEvent.click(rail);
+    await act(async () => {});
+    expect(screen.getAllByTestId("task")).toHaveLength(2);
+    expect(document.activeElement, "the press that brought the list stays where it is").toBe(rail);
+  });
+
   it("lands on the row of the task the owner came from, so a keyboard does not start again at the top", async () => {
     jobs = [card("verify-chain", "Check the audit log"), card("curate", "Tidy memory")];
     const Back = () => { const go = useNavigate(); return <button onClick={() => go("/tasks")}>Back to the list</button>; };

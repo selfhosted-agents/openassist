@@ -20,13 +20,15 @@ export function Tile({ icon, off = false, big = false }: { icon: IconName; off?:
   );
 }
 
-export function SettingRow({ icon, name, to, line, tone = "plain", off = false, chip, control, note, attrs }: {
+export function SettingRow({ icon, name, to, line, lineTitle, tone = "plain", off = false, chip, control, note, attrs }: {
   icon: IconName;
   name: string;
   /** Where the row opens. */
   to: string;
   /** The one line under the name. */
   line: ReactNode;
+  /** The line as text, for its title when it is cut: a `line` that is not a string (it is drawn through `Shown`) has none of its own. */
+  lineTitle?: string;
   tone?: keyof typeof LINE;
   off?: boolean;
   /** What the row shows on the right, lifted above the stretched link: a button, as the schedule is. */
@@ -47,7 +49,7 @@ export function SettingRow({ icon, name, to, line, tone = "plain", off = false, 
             focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand ${off ? "font-medium text-fg-dimmer" : "font-semibold text-fg"}`}>
           {name}
         </Link>
-        <div className={`truncate text-meta ${LINE[tone]}`} title={typeof line === "string" ? line : undefined}>{line}</div>
+        <div className={`truncate text-meta ${LINE[tone]}`} title={lineTitle ?? (typeof line === "string" ? line : undefined)}>{line}</div>
         {note ? <div className="relative">{note}</div> : null}
       </div>
       {chip}
