@@ -42,3 +42,12 @@ def test_the_gate_the_page_the_menu_and_the_receipt_agree(api, endpoint, here):
     receipt = client_for("chat", provider="custom", model=MODEL, enrolled=True).on_machine
 
     assert (admission.on_machine_here("custom", endpoint), page["on_machine"], menu["local"], "local" in menu["tags"], receipt) == (here,) * 5
+
+
+def test_a_custom_endpoint_at_the_port_a_router_was_granted_is_the_router(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
+    router = next(r for r in admission.catalog() if r.get("forwards") and r.get("suggest_base_url"))
+    elsewhere = "http://127.0.0.1:4567/v1"
+    assert admission.on_machine_here("custom", elsewhere), "control: nothing listens there yet"
+    hoststore.grant(router["slug"], elsewhere, approval_id=1, by="test")
+    assert not admission.on_machine_here("custom", elsewhere), "a custom row at the router's granted port is the router"

@@ -373,9 +373,16 @@ def model_on_machine_here(slug: str, model: str | None, endpoint: str | None, ro
     return not remote_model(model) and on_machine_here(slug, endpoint, row)
 
 
-def _router_ports() -> frozenset[int | None]:
-    """The ports the catalog's `forwards` rows suggest: where a router listens, whichever row an owner points at it."""
-    return frozenset(_host_port(r["suggest_base_url"])[2] for r in catalog() if r.get("forwards") and r.get("suggest_base_url"))
+def _router_ports() -> frozenset[int | None] | None:
+    """Where a router listens, whichever row an owner points at it: the port each `forwards` row suggests,
+    and the port it was granted at, which may be another. None when the grant store cannot be read."""
+    routers = [r for r in catalog() if r.get("forwards")]
+    try:
+        granted = [hoststore.endpoint_for(r["slug"]) for r in routers if r.get("slug")]
+    except hoststore.StoreError:
+        return None
+    urls = [*(r.get("suggest_base_url") for r in routers), *granted]
+    return frozenset(_host_port(u)[2] for u in urls if u)
 
 
 def on_machine_here(slug: str, endpoint: str | None, row: dict | None = None) -> bool:
@@ -392,7 +399,11 @@ def on_machine_here(slug: str, endpoint: str | None, row: dict | None = None) ->
         return False
     shipped = str(row.get("base_url") or "")
     here = _is_loopback(endpoint) or bool(row.get("on_machine") and shipped and endpoint and _host_port(endpoint) == _host_port(shipped))
-    return here and _host_port(endpoint)[2] not in _router_ports()
+    if not here:
+        return False
+    # An unreadable grant store could hide a router's port, so nothing counts as this machine.
+    ports = _router_ports()
+    return ports is not None and _host_port(endpoint)[2] not in ports
 
 
 def preset_at(endpoint: str | None) -> dict | None:
