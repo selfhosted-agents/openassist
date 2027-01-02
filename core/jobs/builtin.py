@@ -193,14 +193,15 @@ def _unfinished(conn: sqlite3.Connection, before: str) -> str:
                                        "ORDER BY started_ts DESC, rowid DESC", (CURATE_JOB, now_ms() - (EARLIER_DAYS + 2) * 86_400_000))]
     for back in range(1, EARLIER_DAYS + 1):
         day = (date.fromisoformat(before) - timedelta(days=back)).isoformat()
-        last = next((line for line in said if f"from {memory_types.DAILY_DIR}/{day}.md: " in line), "")
+        note = f"{memory_types.DAILY_DIR}/{day}.md"
+        last = next((line for line in said if f"from {note}: " in line or f"nothing to curate in {note}" in line), "")   # a day with no live claim left is finished
         if memory_types.LEFT_OVER.format(day=day) in last:
             return day
     return ""
 
 
 def _extract_then_curate(conn: sqlite3.Connection, trace_id: str, *, day: str | None,
-                         attended: bool, snapshot_reason: str = "nightly", plan=None) -> str:
+                         attended: bool, snapshot_reason: str = "nightly", plan=None, catch_up: bool = False) -> str:
     """`extract(day)` then `curate(day)` against the SAME calendar day, computed once
     (`core.memory.adapters.clock`).
 
@@ -260,7 +261,7 @@ def _extract_then_curate(conn: sqlite3.Connection, trace_id: str, *, day: str | 
         # A question about an old note never costs the day's curation, but it is said.
         due, review_said = [], _said_of(exc)
     earlier = None
-    if day is None and asker is not None and not curated.failed and curated.places > 0 and (unfinished := _unfinished(conn, the_day)):
+    if catch_up and asker is not None and not curated.failed and curated.places > 0 and (unfinished := _unfinished(conn, the_day)):
         # Last, so that it costs yesterday nothing: a failure is said, and the day is read again the next night.
         earlier = memory.curate(trace_id=trace_id, day=unfinished, attended=attended, asker=asker, snapshot=False, places=curated.places)
     _write_decisions(conn, trace_id, [*extracted.decisions, *curated.decisions, *(earlier.decisions if earlier else ()),
@@ -308,7 +309,7 @@ def run_curate_job(conn: sqlite3.Connection, job, *,
     return _run_maintenance_job(
         conn, job,
         work=lambda conn, trace_id: _extract_then_curate(conn, trace_id, day=None,
-                                                          attended=tapped), by_hand=tapped)
+                                                          attended=tapped, catch_up=True), by_hand=tapped)
 
 
 def curate_now(conn: sqlite3.Connection, *, day: str | None = None,

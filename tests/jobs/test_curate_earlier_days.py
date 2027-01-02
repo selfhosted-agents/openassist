@@ -49,6 +49,7 @@ def night(tmp_path, monkeypatch):
         model.asked = []
         return builtin_mod.run_curate_job(conn, SimpleNamespace(name=builtin_mod.CURATE_JOB, tier="cheap", task="curate"))
 
+    run.conn = conn
     yield run
     conn.close()
 
@@ -168,3 +169,51 @@ def test_an_older_fact_read_late_does_not_replace_what_was_said_since(night, are
     assert NEWER in _filed(path) and OLDER not in _filed(path) and len(_filed(path)) == 13
     if area:
         assert "as_of: 2026-09-24" in folder.read(path)
+
+
+ROOFS = [f"{w.title()} {w}roof {w}lane weighs 9" for w in WORDS[:5]]
+
+
+def test_the_one_day_command_reads_only_its_day_and_never_an_earlier_one(night, monkeypatch):
+    """`openassist memory curate` is one day's work: the catch-up belongs to the clock's own run."""
+    model = Files()
+    _day("2026-09-23", *FACTS[:13])
+    night("2026-09-23", model)
+    _day("2026-09-24", "The NAS is called wrenlow")
+    monkeypatch.setattr(clock_mod, "memory_day", lambda *a, **k: "2026-09-24")
+    model.asked = []
+    outcome = builtin_mod.curate_now(night.conn, attended=True)
+    assert outcome.status == "ok" and sum(map(len, model.asked)) == 1, model.asked
+    assert FACTS[12] not in _filed()
+
+
+def test_a_day_left_with_no_live_fact_is_finished_and_the_next_night_moves_on_to_an_older_one(night):
+    """Its last line says nothing to curate, not `from` the day: read as unfinished, it would take the night's one catch-up slot until it aged out."""
+    model = Files()
+    _day("2026-09-22", *FACTS[:13])
+    night("2026-09-22", model)
+    _day("2026-09-23", *ROOFS, *(f"{w.title()} {w}pond {w}path weighs 7" for w in WORDS[5:13]))
+    night("2026-09-23", model)
+    write_note(folder.daily_path("2026-09-23"), "# 2026-09-23\n")             # nothing live in it any more
+    assert "nothing to curate in memory/2026-09-23.md" in night("2026-09-24", model).detail
+    night("2026-09-25", model)
+    assert sum(map(len, model.asked)) == 1 and FACTS[12] in _filed()
+
+
+def test_an_unrelated_proposal_against_a_newer_line_does_not_drop_a_fact_read_late(night):
+    model = Files()
+    _day("2026-09-23", *FACTS[:12], OLDER)
+    night("2026-09-23", model)
+    _day("2026-09-24", "The NAS is called wrenlow")
+    night("2026-09-24", Files(supersede=({"memory": "M13", "by": "D1"},)))
+    assert "The NAS is called wrenlow" in _filed() and OLDER in _filed()
+
+
+def test_a_restatement_of_a_later_day_the_note_keeps_is_no_leftover_when_the_places_run_out(night):
+    model = Files("money")
+    _day("2026-09-23", *FACTS[:13], OLDER)
+    night("2026-09-23", model)
+    _day("2026-09-24", NEWER, *FACTS[13:20], *ROOFS[:3])
+    second = night("2026-09-24", model)
+    assert "left for the next run" not in second.detail, second.detail
+    assert NEWER in _filed("memory/areas/money.md") and OLDER not in _filed("memory/areas/money.md")

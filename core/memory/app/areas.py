@@ -112,9 +112,21 @@ def _stands(body: str, claim: str, parent: str) -> bool:
                for c in folder.claims("", body))
 
 
-def filed(report, slug: str, claim: str, parent: str) -> bool:
-    """Would filing `claim` under `slug` add nothing, after what a preview would have filed?"""
-    return _stands(_note(report, path_of(slug))[2], _fact(claim), parent)
+def _restated(body: str, claim: str) -> folder.Claim | None:
+    """The live claim in `body` that `claim` restates, the closest of them."""
+    pct = caps_mod.caps()["area_restate_pct"]
+    near = [c for c in folder.claims("", body) if not c.struck and claimtext.restates(c.text, claim, pct)]
+    return max(near, key=lambda c: claimtext.content_share(c.text, claim)) if near else None
+
+
+def filed(report, slug: str, claim: str, parent: str, day: str) -> bool:
+    """Would filing `claim`, read from the note of `day`, under `slug` add nothing, after what a preview would have filed?
+    True when the note has it, or holds a restatement from a later day, which `_compose` leaves standing."""
+    body, fact = _note(report, path_of(slug))[2], _fact(claim)
+    if _stands(body, fact, parent):
+        return True
+    best = None if not body else _restated(body, fact)
+    return best is not None and claimedit.later(best.source, day)
 
 
 def _note(report, path: str) -> tuple[str, str, str]:
@@ -132,11 +144,7 @@ def _compose(body: str, slug: str, line: str, claim: str, why: str, parent: str)
         body = f"{body.rstrip(chr(10))}\n\n{CLAIMS_HEADING}\n"
     if _stands(body, claim, parent):
         return body, False
-    standing = [c for c in folder.claims("", body) if not c.struck]
-    pct = caps_mod.caps()["area_restate_pct"]
-    near = [c for c in standing if claimtext.restates(c.text, claim, pct)]
-    if near:
-        best = max(near, key=lambda c: claimtext.content_share(c.text, claim))
+    if best := _restated(body, claim):
         if claimedit.later(best.source, line[-10:]):
             return body, False
         return claimedit.strike(body, best.line_no, folder.today(), why, line), True

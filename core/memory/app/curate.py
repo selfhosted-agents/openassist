@@ -430,13 +430,13 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
                                         if memory_ref or day_ref else MALFORMED_ITEM),
                                      "decision": "dropped-unreferenced", "audit_id": ""})
             continue
-        if claimedit_mod.later(held.source, day):     # an earlier day read late: the standing claim is the newer one
-            outdated.add(newer.line_no)
-            report.decisions.append({"claim": held.text, "decision": "dropped-unrelated", "audit_id": ""})
-            continue
         if not related(held.text, newer.text):
             report.decisions.append({"claim": held.text, "decision": "dropped-unrelated",
                                      "audit_id": ""})
+            continue
+        if claimedit_mod.later(held.source, day):     # an earlier day read late: the standing claim is the newer one
+            outdated.add(newer.line_no)
+            report.decisions.append({"claim": held.text, "decision": "dropped-unrelated", "audit_id": ""})
             continue
         if not attended:
             _hold_pending(conn, report, kind="supersede", claim=held.text, day=day,
@@ -488,7 +488,7 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
         # A run that read outside content waits for the owner's card even when attended.
         hold = derived or private or not (attended or origin.lineage == lineage_mod.OWN)
         kind = f"area {area}" if area else "promote (tainted-derived)" if derived else PRIVATE_KIND if private else "promote"
-        if report.places <= 0 and not (_waits(report, kind, claim) if hold else area and areas_mod.filed(report, area, claim, parent)):
+        if report.places <= 0 and not (_waits(report, kind, claim) if hold else area and areas_mod.filed(report, area, claim, parent, day)):
             report.capped += 1
             report.decisions.append({"claim": claim, "decision": "dropped-beyond-cap", "audit_id": ""})
             continue
