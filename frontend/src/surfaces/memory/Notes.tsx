@@ -51,8 +51,15 @@ export default function Notes() {
   /* ONE COLUMN PUTS THE NOTE UNDER THE LIST, off the screen: each tap brings it into view and moves focus to it, and Close goes back to the row. Beside the list nothing moves. */
   const narrow = useNarrow();
   const [taps, setTaps] = useState(0);
-  const tapped = useRef<HTMLButtonElement | null>(null);
+  const tapped = useRef<string | null>(null);
   const opened = useRef<HTMLElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
+  /* THE ROW IS FOUND BY ITS PATH WHEN CLOSE IS PRESSED, not kept: a search result and a grouped row are different buttons, so the one tapped may be gone by then. With no row for it, focus goes to the search box. */
+  const back = () => {
+    const rows = Array.from(list.current?.querySelectorAll<HTMLButtonElement>("button[data-path]") ?? []);
+    (rows.find((b) => b.dataset.path === tapped.current) ?? searchBox.current)?.focus();
+  };
   useEffect(() => {
     if (!taps || !narrow) return;
     opened.current?.scrollIntoView?.({ block: "start" });
@@ -63,7 +70,7 @@ export default function Notes() {
   const isSealed = (path: string) => groupOf(path) === "areas" && sealed.has(nameOf(path));
   const row = (path: string, sub?: string) => (
     <li key={path} className="border-t border-line first:border-t-0">
-      <button type="button" aria-current={open === path || undefined} onClick={(e) => { tapped.current = e.currentTarget; setOpen(path); setTaps((n) => n + 1); }}
+      <button type="button" data-path={path} aria-current={open === path || undefined} onClick={() => { tapped.current = path; setOpen(path); setTaps((n) => n + 1); }}
         className="flex min-h-11 w-full items-center gap-2 border-0 bg-transparent px-4 py-2 text-left text-fg hover:bg-surface-2 aria-[current=true]:bg-surface-2">
         <span className="min-w-0 flex-1">
           <span className="block truncate font-mono text-body">{path}</span>
@@ -75,10 +82,10 @@ export default function Notes() {
   );
   return (
     <div className="grid items-start gap-5 nav:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-      <div>
+      <div ref={list}>
         <p className="m-0 mb-3 text-body text-fg-dim">{NOTES.help}</p>
         <label className="sr-only" htmlFor="notes-q">{NOTES.search}</label>
-        <input id="notes-q" type="search" className="input mb-3 min-h-11 w-full sm:min-h-0" placeholder={NOTES.search} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input id="notes-q" ref={searchBox} type="search" className="input mb-3 min-h-11 w-full sm:min-h-0" placeholder={NOTES.search} value={q} onChange={(e) => setQ(e.target.value)} />
         {q.trim() ? (
           <Loaded resource={hits} skeleton={3}>{(got) => (got?.notes.length
             ? <ul aria-label="search results" className="card m-0 list-none overflow-hidden p-0">{got.notes.map((h) => row(h.path, h.excerpt))}</ul>
@@ -100,7 +107,7 @@ export default function Notes() {
           }}</Loaded>
         )}
       </div>
-      {open ? <Opened key={open} at={opened} path={open} sealed={isSealed(open)} close={() => { setOpen(null); if (narrow) tapped.current?.focus(); }}
+      {open ? <Opened key={open} at={opened} path={open} sealed={isSealed(open)} close={() => { setOpen(null); if (narrow) back(); }}
         gone={(path) => { setOpen(null); changed(); tree.reload(); say({ text: NOTES.deleted(path) }); }}
         wrote={() => { changed(); say({ text: NOTES.saved }); }} />
         : <p className="m-0 text-body italic text-fg-dimmer">{NOTES.pick}</p>}

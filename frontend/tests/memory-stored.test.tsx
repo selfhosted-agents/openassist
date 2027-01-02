@@ -1103,6 +1103,27 @@ describe("Memory › Notes", () => {
     expect(document.activeElement).toBe(row);
   });
 
+  it("on a phone, Close after the search was cleared goes to the listed row, or to the search box when the note is not listed", async () => {
+    width(true);
+    open({ ...notes, "GET /memory/search?q=MEMORY": { notes: [{ path: "MEMORY.md", title: "MEMORY.md", excerpt: "- a fact" }, { path: "memory/gone.md", title: "gone", excerpt: "x" }] },
+      "GET /memory/notes/memory/gone.md": { path: "memory/gone.md", text: "x", sha256: "s2" } }, "/memory/notes");
+    const box = await screen.findByRole("searchbox", { name: "Search notes" });
+    fireEvent.change(box, { target: { value: "MEMORY" } });
+    const hit = await within(await screen.findByRole("list", { name: "search results" })).findByRole("button", { name: /^MEMORY\.md/ });
+    fireEvent.click(hit);
+    const note = await screen.findByRole("region", { name: "MEMORY.md" });
+    fireEvent.change(box, { target: { value: "" } });
+    const row = await screen.findByRole("button", { name: "MEMORY.md" });
+    fireEvent.click(within(note).getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(row);
+    fireEvent.change(box, { target: { value: "MEMORY" } });
+    fireEvent.click(await screen.findByRole("button", { name: /^memory\/gone\.md/ }));
+    const other = await screen.findByRole("region", { name: "memory/gone.md" });
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.click(within(other).getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(box);
+  });
+
   it("on a wide screen, where the note opens beside the list, scrolls nothing and leaves focus on the row", async () => {
     width(false);
     open(notes, "/memory/notes");
