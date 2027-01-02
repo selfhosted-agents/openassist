@@ -42,8 +42,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   becomes a claim, tags are single words, a merged note's left-out text is listed, and a line over 2,000 characters is held
   unread. A folder with over 50 held lines is refused (`memory.caps.import_held` raises it). Only English is checked.
 - A connector tool whose name has a send word behind a change word (`create_message`, `add_comment`, `update_post`), or says `dm`, `sms`,
-  `dispatch`, `deliver` or `text_user`, now counts as a send: it can only be Ask or Off. An Allow you set on one returns to Ask at the next
-  start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still a write.
+  `dispatch`, `deliver` or `text_user`, or a plural (`create_messages`), now counts as a send: it can only be Ask or Off. An Allow you set
+  on one returns to Ask at the next start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still
+  a write, unless the name also sends it (`draft_and_send_email`).
 - A route limited to this machine no longer admits a custom endpoint on a model router's port. The gate, the Models page, the model
   menu and the receipt read one rule for what is on this machine, so none of them calls that endpoint local.
 ### Changed
@@ -152,6 +153,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   alone let nothing more through.
 - An answer that says "I've updated my record" (or notes, or memory) when nothing was kept says so underneath. The last setup step's
   "Remember ..." example is a fact the next chat can use, not a preference that waits for the night.
+- Shorter words on Memory, Limits, Settings, setup, Approvals and Spaces.
 - The Usage table no longer counts a connector call waiting for you as refused, nor one you were asked about and allowed as two. The
   nightly analyst's summary counts the same way.
 - A second install keeps its project name in `.env`, so a plain `docker compose` in its folder reaches it and not the first install, and the

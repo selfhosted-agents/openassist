@@ -204,7 +204,7 @@ function Split({ rows, reload, cursor, plugins }: { rows: Approval[]; reload: ()
             {/* THE CARD'S OWN KEYS, the ones it answers to in the chat. An install is answered on its own
                 page, where its whole card is drawn: they press nothing here, so they are not offered. */}
             {isInstallCard(row) ? null : <>
-              <span className="inline-flex items-center gap-1"><Kbd>Y</Kbd> allow once</span>
+              <span className="inline-flex items-center gap-1"><Kbd>Y</Kbd> allow</span>
               <span className="inline-flex items-center gap-1"><Kbd>N</Kbd> don't allow</span>
             </>}
           </p>

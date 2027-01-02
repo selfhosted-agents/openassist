@@ -3,26 +3,29 @@ package policy
 import (
 	"strings"
 	"unicode"
+
+	"openassist/gateway/vocabulary"
 )
 
 // WHETHER A TOOL'S NAME SAYS IT SENDS TO PEOPLE, as the console reads it (core/plugins/domain/effects.py `does` and `sends`): a shell word first makes it a run,
-// otherwise a send word anywhere makes it a send, unless `draft` comes before it. This process holds such a tool at Ask whatever direction an install sealed for it, so a spec written
+// otherwise a send word anywhere makes it a send, unless it is what a `draft` is of. This process holds such a tool at Ask whatever direction an install sealed for it, so a spec written
 // before the console moved every send into `ask_only` (or one its start-up step could not move) is never read as an Allow on a send.
-// tests/plugins/test_send_words_parity.py holds these lists to effects.py's, word for word, and runs sendwords_test.go's cases through effects.py.
 var (
-	runWords  = wordSet("run exec execute shell command cmd bash sh ssh script eval spawn")
-	sendWords = wordSet("send post publish share notify invite reply comment email mail message forward broadcast")
-	// Also what a read fetches (`get_sms`, `get_dispatch_status`): after a verb of fetchWords they say nothing.
-	sendUnlessReadWords = wordSet("dm sms dispatch deliver")
+	runWords  = wordSet(vocabulary.Words.Run)
+	sendWords = wordSet(vocabulary.Words.Send)
+	// Also what a read fetches (`get_sms`, `list_comments`, `get_dispatch_status`): after a verb of fetchWords they say nothing.
+	sendUnlessReadWords = wordSet(vocabulary.Words.SendUnlessRead)
+	// What a `draft` is of. Every other send word after it still sends (`draft_and_send`, `draft_publish`).
+	draftedWords = wordSet(vocabulary.Words.Drafted)
 	// `text` is mostly a noun (`get_text`, `replace_text`, `text_to_speech`): it sends only in front of one of these, after no other verb, or alone.
-	peopleWords = wordSet("me user users contact contacts customer customers client clients person people someone everyone member members number numbers phone group team owner friend friends")
-	fetchWords  = wordSet("get list read search find fetch view show count query check lookup export download extract")
-	changeWords = wordSet("create update delete remove edit write put move rename merge push fork set add draft assign close reopen archive upload apply patch insert modify copy save replace append clear reset enable disable start stop restart mark label tag star unstar")
+	peopleWords = wordSet(vocabulary.Words.People)
+	fetchWords  = wordSet(vocabulary.Words.Read)
+	changeWords = wordSet(vocabulary.Words.Change)
 )
 
-func wordSet(words string) map[string]bool {
+func wordSet(words []string) map[string]bool {
 	set := map[string]bool{}
-	for _, w := range strings.Fields(words) {
+	for _, w := range words {
 		set[w] = true
 	}
 	return set
@@ -83,19 +86,20 @@ func sendsToPeople(name, how string) bool {
 	return saysSend(words)
 }
 
-// saysSend is effects.py `_says_send`: a change word in front never hides a send word, and `draft` in front of one does.
+// saysSend is effects.py `_says_send`: a change word in front never hides a send word, and `draft` covers only what it drafts, up to the next verb, `and` or `then`.
 func saysSend(words []string) bool {
-	verb := ""
+	verb, drafting := "", false
 	for i, w := range words {
 		switch {
-		case w == "draft":
-			return false
+		case w == "draft", w == "and", w == "then":
+			drafting = w == "draft"
+		case drafting && draftedWords[w]:
 		case sendWords[w], sendUnlessReadWords[w] && !fetchWords[verb]:
 			return true
-		case w == "text" && (len(words) == 1 || verb == "" && i+1 < len(words) && peopleWords[words[i+1]]):
+		case w == "text" && !drafting && (len(words) == 1 || verb == "" && i+1 < len(words) && peopleWords[words[i+1]]):
 			return true
 		case fetchWords[w], changeWords[w]:
-			verb = w
+			verb, drafting = w, false
 		}
 	}
 	return false

@@ -1,6 +1,8 @@
 package policy
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -8,29 +10,20 @@ import (
 )
 
 func TestANameSaysItSendsAsTheConsoleReadsIt(t *testing.T) {
-	for _, tc := range []struct {
-		name, how string
-		want      bool
-	}{
-		{"send_gmail_message", "send", true}, {"anything", "send", true},
-		{"post_comment", "write", true}, {"postComment", "write", true}, {"HTMLPost", "write", true}, {"reply_to_thread", "write", true},
-		{"run_send", "write", false}, {"post_comment", "read", false}, {"get_me", "write", false}, {"search_code", "write", false},
-		// A change word in front never hides a send.
-		{"create_message", "write", true}, {"add_comment", "write", true}, {"update_post", "write", true}, {"createMessage", "write", true},
-		{"get_message", "write", true}, {"create_issue", "write", false}, {"list_messages", "write", false}, {"create_message", "read", false},
-		// A draft is a write, unless the send word comes first.
-		{"draft_gmail_message", "write", false}, {"create_draft_reply", "write", false}, {"draft_sms", "write", false}, {"send_draft", "write", true},
-		// dm, sms, dispatch and deliver send, unless the verb before them reads.
-		{"dm", "write", true}, {"dm_user", "write", true}, {"create_sms", "write", true}, {"twilio_sms", "write", true}, {"dispatch_alert", "write", true},
-		{"deliver_report", "write", true}, {"get_or_create_dm", "write", true}, {"get_sms", "write", false}, {"search_dm", "write", false},
-		{"list_sms", "write", false}, {"get_dispatch_status", "write", false}, {"deliveries", "write", false},
-		// text sends only as the whole name, or in front of who gets it and after no other verb.
-		{"text", "write", true}, {"text_user", "write", true}, {"textContact", "write", true}, {"twilio_text_number", "write", true}, {"send_text", "write", true},
-		{"get_text", "write", false}, {"search_text", "write", false}, {"replace_text", "write", false}, {"extract_text", "write", false},
-		{"text_to_speech", "write", false}, {"text_search", "write", false}, {"replace_text_number", "write", false}, {"extract_text_numbers", "write", false},
-	} {
-		if got := sendsToPeople(tc.name, tc.how); got != tc.want {
-			t.Errorf("sendsToPeople(%q, %q) = %v, want %v (words %v)", tc.name, tc.how, got, tc.want, nameWords(tc.name))
+	var cases struct {
+		Tools map[string]map[string][]string
+	}
+	raw, _ := os.ReadFile("../../testdata/vocabulary-cases.json")
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases.Tools) != 3 {
+		t.Fatalf("%d directions, %v", len(cases.Tools), err)
+	}
+	for how, answers := range cases.Tools {
+		for answer, names := range answers {
+			for _, name := range names {
+				if got, want := sendsToPeople(name, how), answer == "sends"; got != want {
+					t.Errorf("sendsToPeople(%q, %q) = %v, want %v (words %v)", name, how, got, want, nameWords(name))
+				}
+			}
 		}
 	}
 }
