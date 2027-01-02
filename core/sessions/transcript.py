@@ -17,6 +17,7 @@ from core.config import fence
 from core.db.tool_input import parsed_hosts
 from core.runs import cancel as cancel_mod
 from core.runs import notices as notices_mod
+from core import outcome as outcome_mod
 from core.runs import toolrefused
 from core.runs.record import exit_of, parsed_tool_input
 from core.security import metered as metered_mod
@@ -29,7 +30,7 @@ __all__ = ["reasoning_by_trace", "work_by_trace", "reach_of_children", "unfinish
 #: What a turn's receipt reads of its background tasks' calls: the endpoint, the hosts a plugin call could
 #: reach, whether it ran, and cost (`work_by_trace`'s keys). The tokens ride with the cost: an unpriced call
 #: counts only if it moved tokens (`core/cost/pricestate.py`).
-_REACH_KEYS = ("kind", "tool", "provider", "model", "local", "allowed", "status", "hosts", "span_id", "cost", "tokens_in", "cache_read", "tokens_out")
+_REACH_KEYS = ("kind", "tool", "provider", "model", "local", "allowed", "status", "outcome", "hosts", "span_id", "cost", "tokens_in", "cache_read", "tokens_out")
 
 
 def reasoning_by_trace(conn: sqlite3.Connection,
@@ -66,7 +67,7 @@ def work_by_trace(conn: sqlite3.Connection, traces: list[str]) -> dict[str, list
     for trace, lines in out.items():
         for line in lines:
             # NOT ON THE CARD THE SPAWN PAUSED ON: that row is the pause, and the call that ran is the one that started a task.
-            if line["tool"] == "spawn" and line["status"] != "needs_approval":
+            if line["tool"] == "spawn" and line["outcome"] != outcome_mod.Outcome.HELD:
                 if (trace, line["span_id"]) in reach:
                     line["reach"] = reach[(trace, line["span_id"])]
                 # THIS READ KNOWS HOW MANY OF THE TASKS ARE NOT OVER, even none: a spawn row with no such count is one the page has only watched.
@@ -228,10 +229,10 @@ def _work(conn: sqlite3.Connection, traces: list[str]) -> dict[str, list[dict]]:
     # WHY EACH REFUSED CALL DID NOT RUN (`toolrefused.why`), read from the words the model was given, as a live span's `why` is.
     refusals = {r["event_id"]: reason for r in conn.execute(
         f"SELECT o.event_id, substr(o.output, 1, {toolrefused.WHY_CHARS * 2}) AS says FROM tool_outputs o JOIN events e ON e.id = o.event_id "
-        f"WHERE {toolrefused.sql('e')} AND o.trace_id IN ({marks})", traces).fetchall() if (reason := toolrefused.why(r["says"]))}
+        f"WHERE e.kind = 'tool_call' AND {outcome_mod.sql(outcome_mod.REFUSALS, 'e')} AND o.trace_id IN ({marks})", traces).fetchall() if (reason := toolrefused.why(r["says"]))}
     for row in conn.execute(
             f"SELECT id, trace_id, span_id, parent_id, kind, tool, model, provider, tokens_in, "
-            f"tokens_out, cache_read, cost, latency_ms, allowed, status, ts, overhead, purpose, "
+            f"tokens_out, cache_read, cost, latency_ms, allowed, status, outcome, ts, overhead, purpose, "
             f"input_summary, on_machine, timings "
             f"FROM events WHERE trace_id IN ({marks}) ORDER BY ts, id", traces).fetchall():
         line = {"kind": row["kind"], "tool": row["tool"], "model": row["model"],
@@ -244,6 +245,8 @@ def _work(conn: sqlite3.Connection, traces: list[str]) -> dict[str, list[dict]]:
                 "latency_ms": row["latency_ms"], "allowed": row["allowed"],
                 # A held call is `needs_approval`, a refused one `denied`: a card is not counted as a refusal.
                 "status": row["status"], "ts": row["ts"]}
+        if row["kind"] == "tool_call":
+            line["outcome"] = row["outcome"]
         # Whether it ran on this machine (migration 136), as `span_frame` sends it; absent if unknown. Not the
         # slug.
         if row["on_machine"] is not None:

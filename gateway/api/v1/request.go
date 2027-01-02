@@ -568,7 +568,7 @@ type (
 	// ReadPostureResponse is the posture the memory rule would read for Trace right now: its own live reads
 	// joined with its session's, as every /authorize answer carries it. Posture is absent only with an Error or on an ask by Session,
 	// and a caller that gets none reads the session as tainted. Private answers an ask by Session: what the chat read since Start clean that keeps
-	// it private, in a card's words; empty when it read nothing private.
+	// it private, one code per kind of read (`contracts/private-sources.vectors.json`); empty when it read nothing private.
 	ReadPostureResponse struct {
 		Version int      `json:"version"`
 		Posture *Posture `json:"posture,omitempty"`

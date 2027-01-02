@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from core.config.roles import LOCAL_PROVIDER_SLUG
+from core.outcome import of as outcome_of
 
 # THE ONE MEMORY LABEL. Memory is one folder (`core/memory/adapters/folder.py`); there are no brains and
 # nothing chooses between folders. The value survives only where a column or a wire field
@@ -27,15 +28,8 @@ Namespace = str
 
 #: The `events.status` of a `tool_call` row for a plugin tool the run held back, which only loaded it and ran nothing (`Attached.heal`).
 #: It is no call that was decided: its `allowed` is NULL, the sentinel was never asked, and no surface counts it as run, refused or held.
-#: The loop writes it (`core.runs.record` re-exports it beside `TOOL_FAILURES`); every reader that leaves it out of a count
-#: (`core.proposals.reports`, `core.jobs.scheduler.honest`, `core.views.reads.overview`, `core.views.reads.usage`, `core.skills.learn`, `core.skills.draft`)
-#: imports it from here, beneath them all.
+#: The loop writes it (`core.runs.record` re-exports it beside `TOOL_FAILURES`); its outcome is `core.outcome.Outcome.LOADED`.
 LOADED = "loaded"
-
-#: The `events.status` of a `tool_call` row that is a wait, not a try: held for the owner's card (`needs_approval`) or parked for their morning (`parked`, which writes `allowed = 0`).
-#: Neither ran, was refused nor failed, so a count of what a turn's calls came to leaves them out (`core.jobs.scheduler.honest`, `core.runs.toolrefused`,
-#: `core.views.reads.overview`); `frontend/src/kernel/lib/calls.ts` keeps the same two (`tests/api/test_events_refusals.py`).
-WAITS = ("needs_approval", "parked")
 
 # Widened here rather than left at the two that ever hit the `events` table: the adapter
 # emits "thinking" for a reasoning block and "answer_text" for a text block of the
@@ -255,6 +249,9 @@ class Event:
     allowed: int | None = 1
     latency_ms: int = 0
     status: str = "ok"
+    #: WHAT A TOOL CALL CAME TO (`core.outcome`, migration 170), on a `tool_call` only: filled from `allowed`, `status` and `reason` when the call is built, unless a writer names it.
+    #: The sink writes it and refuses a `tool_call` without one.
+    outcome: str | None = None
     # NOT A COLUMN — and the reason it is here rather than there.
     #
     # `events` has twenty-six columns and grows only by a numbered migration; it is the hot
@@ -361,6 +358,10 @@ class Event:
     # while the owner keeps text (`retention.days`); the sink files it in `call_text`
     # (migration 109), redacted. `None` on every call otherwise, which is the default.
     call_text: dict | None = None
+
+    def __post_init__(self) -> None:
+        if self.kind == "tool_call" and self.outcome is None:
+            self.outcome = outcome_of(self.allowed, self.status, self.reason).value
 
     @property
     def total_input(self) -> int:

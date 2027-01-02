@@ -18,7 +18,7 @@ const FOLDERS = [
 const NOTICE = { kind: "folder", code: "folder_read_only", plugin: "filesystem", tool: "write_file", what: `${NOTES} is read-only for filesystem, so nothing was written.`,
   fix: { label: `Allow changes in ${NOTES}`, href: "/plugins/filesystem" }, folder: { path: "/mnt/notes", host_dir: NOTES },
   tried: { tool: "write_file", file: "/mnt/notes/\u202egpj.exe" } };
-const denied = (over: Record<string, unknown> = {}) => ({ kind: "tool_call", tool: "mcp__filesystem__write_file", allowed: 0, status: "denied",
+const denied = (over: Record<string, unknown> = {}) => ({ kind: "tool_call", tool: "mcp__filesystem__write_file", outcome: "refused", allowed: 0, status: "denied",
   says: "Denied by policy [folder-read-only]: allow changes in /Users/example/docs", reason: "folder_read_only", notice: NOTICE, ...over });
 
 type Init = { method?: string; body?: unknown };
@@ -203,12 +203,12 @@ describe("Try again in the thread", () => {
 });
 
 describe("system notice", () => {
-  const step = (over: Record<string, unknown> = {}) => ({ kind: "tool_call", tool: "mcp__github__search_issues", allowed: 1, status: "error", says: "GitHub API error: 401 Bad credentials", ...over });
+  const step = (over: Record<string, unknown> = {}) => ({ outcome: "failed", kind: "tool_call", tool: "mcp__github__search_issues", allowed: 1, status: "error", says: "GitHub API error: 401 Bad credentials", ...over });
 
   describe("what a failed call becomes", () => {
     it("is a credential notice for a refused token, once per connector, and nothing for a call that worked or was refused", () => {
       expect(noticesOf([step(), step({ tool: "mcp__github__get_me" })] as never).map((n) => [n.kind, n.plugin])).toEqual([["credential", "github"]]);
-      expect(noticesOf([step({ status: "ok" }), step({ allowed: 0, status: "denied" }), step({ status: "needs_approval" })] as never)).toEqual([]);
+      expect(noticesOf([step({ outcome: "ran", status: "ok" }), step({ outcome: "refused", allowed: 0, status: "denied" }), step({ outcome: "held", status: "needs_approval" })] as never)).toEqual([]);
       expect(noticesOf([step({ tool: "bash" }), step({ says: "timed out" })] as never)).toEqual([]);
       expect(noticesOf(undefined)).toEqual([]);
     });

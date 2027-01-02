@@ -4,7 +4,7 @@
 
 **Contracts:** none of its own.
 
-A scheduled task that reaches a call needing the owner's yes does not stop: the sentinel writes the exact call to a file the agent cannot touch, tells the run "parked, carry on without it", and the run finishes. In the morning a card shows that call. Allow runs that one call, once, with no model; Deny closes the card. Nothing is resumed, so no checkpoint has to be trusted.
+A scheduled task that reaches a call needing the owner's yes does not stop: the sentinel writes the exact call to a file the agent cannot touch, tells the run "parked, carry on without it", and the run finishes. In the morning a card shows that call. Allow once runs that one call, with no model; Don't allow closes the card. Nothing is resumed, so no checkpoint has to be trusted.
 
 ```
  night: task run -> sentinel need_approval          morning: owner taps Allow on Today
@@ -49,7 +49,7 @@ Bounds: a park lives 72 hours (`ParkLifetime`); at most 10 open per run, 10 per 
 
 ## What the card says
 
-The sentinel's reason plus `sources`, what the run read: the taint list, a run-long list (at most 20 names, `park_sources.go`) and the session's posture flags, which survive a restart. Empty sources never proves a clean run. Buttons: Allow once, Deny, Details; the decide route refuses `run`, `mark` and `always` on a park. After Allow the card reads "Allowed; the agent reported: ..." (or "Allowed, but it failed: ..."); an unspent tap reads "Did not run" and the card returns.
+The sentinel's reason plus `sources`, what the run read: the taint list, a run-long list (at most 20 names, `park_sources.go`) and the session's posture flags, which survive a restart. Empty sources never proves a clean run. Buttons: Allow once, Don't allow, Details; the decide route refuses `run`, `mark` and `always` on a park. After Allow the card reads "Allowed; the agent reported: ..." (or "Allowed, but it failed: ..."); an unspent tap reads "Did not run" and the card returns.
 
 ## The private-data card
 
@@ -61,7 +61,7 @@ At most 30 open files of about 64 KiB; the result is one `tool_call` event, cut 
 
 ## How each attack ends
 
-Assuming code execution in the agent: a forged card or park has no file (`card_view` fails, `acceptTap` refuses); a rewritten row differs from the file (Allow refused, Deny works); a deleted card is re-filed by `sync`; a spent approval id does not matter (single use is on the park); `always`, `run`, `mark` are refused and `Only` confines the capability; a read, model or child under it is refused; `/parks/settle` revokes before the card speaks; the card claims only "the agent reported"; a tool set Off is caught by `rulePluginPosture` at park time and at the tap. Accepted residual: a page's action laundered through a rushed tap (the card names what the run read, one tap per call).
+Assuming code execution in the agent: a forged card or park has no file (`card_view` fails, `acceptTap` refuses); a rewritten row differs from the file (Allow once refused, Don't allow works); a deleted card is re-filed by `sync`; a spent approval id does not matter (single use is on the park); `always`, `run`, `mark` are refused and `Only` confines the capability; a read, model or child under it is refused; `/parks/settle` revokes before the card speaks; the card claims only "the agent reported"; a tool set Off is caught by `rulePluginPosture` at park time and at the tap. Accepted residual: a page's action laundered through a rushed tap (the card names what the run read, one tap per call).
 
 Failures: a console that dies after `decide` asks `/parks/settle` at `sync` (spent closes, unspent re-files; nothing re-runs at boot); an agent down at the tap leaves it unspent; a room failure after the spend shows what the room said; `/audit` unreadable shows no cards and runs nothing.
 

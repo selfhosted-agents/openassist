@@ -135,8 +135,8 @@ def test_a_run_that_ends_withdraws_its_own_cards(conn, status):
 
 def test_a_challenged_calls_card_says_so_when_the_run_ends(conn):
     _run(conn, "t", "running")
-    conn.execute("INSERT INTO events (trace_id, span_id, kind, status, ts) "
-                 "VALUES ('t', 's1', 'tool_call', 'challenged', ?)", (now_ms(),))
+    conn.execute("INSERT INTO events (trace_id, span_id, kind, status, outcome, ts) "
+                 "VALUES ('t', 's1', 'tool_call', 'challenged', 'sent_back', ?)", (now_ms(),))
     card = _card(conn, "t")
     SqliteEventSink(conn).finish_run("t", "ok", now_ms(), "out")
     assert "challenged" in _row(conn, card)["decided_reason"]

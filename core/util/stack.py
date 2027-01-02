@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import re
 
-__all__ = ["DEFAULT", "console_container", "named", "project"]
+__all__ = ["DEFAULT", "console_container", "named", "project", "second"]
 
 DEFAULT = "openassist"
 #: What compose accepts in a project name (lower-case letters, digits, dashes and underscores, starting with a letter or digit): anything else is not a name to print in a command.
@@ -26,10 +26,16 @@ def project() -> str:
     return DEFAULT
 
 
-def named(text: str) -> str:
-    """`text` with this stack's project in each `docker compose` command of it; unchanged on the default stack."""
-    name = project()
-    return text if name == DEFAULT else _COMPOSE.sub(f"docker compose -p {name} ", text)
+def second(name: str) -> bool:
+    """True when `name` is a project compose could have made and is not the default stack's."""
+    return name != DEFAULT and _NAME.fullmatch(name) is not None
+
+
+def named(text: str, name: str | None = None) -> str:
+    """`text` with this stack's project in each `docker compose` command of it, or `name`'s when the caller diagnoses a stack it was told (the host's doctor, which loads this file
+    alone); unchanged on the default stack and for a `name` that is no project."""
+    name = project() if name is None else name
+    return _COMPOSE.sub(f"docker compose -p {name} ", text) if second(name) else text
 
 
 def console_container() -> str:

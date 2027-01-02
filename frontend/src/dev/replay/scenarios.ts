@@ -87,7 +87,7 @@ function span(tool: string, text: string, ms = 412): SpanFrame {
   return {
     trace_id: TRACE, span_id: `sp-${tool}`, parent_id: null, kind: "tool_call",
     tool, text, tokens_in: 120, tokens_out: 340, cache_read: 0,
-    cost: 0.0001, allowed: 1, latency_ms: ms, status: "ok", provider: "replay",
+    cost: 0.0001, outcome: "ran", allowed: 1, latency_ms: ms, status: "ok", provider: "replay",
   };
 }
 
@@ -458,7 +458,7 @@ export const SCENARIOS: ReplayScenario[] = [
           trace_id: TRACE, span_id: "sp-web_search-refused", parent_id: null,
           kind: "tool_call", tool: "web_search", input: { query: "Example Widget X100 recall" },
           input_summary: "Example Widget X100 recall", tokens_in: 0, tokens_out: 0, cache_read: 0,
-          cost: 0, allowed: 0, latency_ms: 0, status: "needs_approval", step: 1,
+          cost: 0, outcome: "held", allowed: 0, latency_ms: 0, status: "needs_approval", step: 1,
         },
       },
       {
@@ -485,7 +485,7 @@ export const SCENARIOS: ReplayScenario[] = [
             trace_id: TRACE, span_id: "sp-web_search-refused", parent_id: null,
             kind: "tool_call", tool: "web_search", input: { query: "Example Widget X100 recall" },
             input_summary: "Example Widget X100 recall", tokens_in: 0, tokens_out: 0, cache_read: 0,
-            cost: 0, allowed: 1, latency_ms: 180, status: "error", step: 2,
+            cost: 0, outcome: "failed", allowed: 1, latency_ms: 180, status: "error", step: 2,
             reason: "search_refused",
             says: "Search: the search engine refused (HTTP 403); nothing was found, so say "
                 + "so rather than guess.",

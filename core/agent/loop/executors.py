@@ -46,6 +46,8 @@ async def execute_provider(task, route, ctx, sink, *, conn, on_event=None, on_wa
     # `ollama-local` pointed off the box is refused.
     background = conn is not None and subagentroute.role_of_run(conn, ctx.trace_id) == "background"
     built = []
+    #: Whether every member that failed to build was the admission gate's refusal of an address, key or price (a route pinned to this machine has its own words), which the owner is told in one plain sentence.
+    gate_only = True
     for member in members:
         try:
             client = model_mod.client_for("background" if background else "chat", provider=member.slug, model=member.model,
@@ -54,6 +56,7 @@ async def execute_provider(task, route, ctx, sink, *, conn, on_event=None, on_wa
         except Exception as exc:                                          # noqa: BLE001
             # A task run held to this machine that met a model off it: the refusal says the way out (Tasks), not the endpoint it answered at.
             built.append((member, None, admission_mod.TASK_NOT_LOCAL if unattended and isinstance(exc, admission_mod.NotOnThisMachine) else str(exc)))
+            gate_only = gate_only and isinstance(exc, admission_mod.NotAdmitted) and not isinstance(exc, admission_mod.NotOnThisMachine)
         else:
             built.append((member, client, None))
     if not any(client is not None for _, client, _ in built):
@@ -63,10 +66,17 @@ async def execute_provider(task, route, ctx, sink, *, conn, on_event=None, on_wa
             if conn is not None:
                 replay.checkpoint(conn, ctx.trace_id, refusal_mod.KIND, {"reason": refusal_mod.NOT_ON_THIS_MACHINE})
             return "refused", admission_mod.TASK_NOT_LOCAL, 0
+        account = " · ".join(f"{m.model}: {chain_mod.one_line(RuntimeError(why), m)}" for m, why in refused)
+        if gate_only:
+            # The gate's words are for whoever reads the log, so they follow the sentence, behind the page's Why; the record is what gives the page its link to Models.
+            if conn is not None:
+                replay.checkpoint(conn, ctx.trace_id, refusal_mod.KIND, {"reason": refusal_mod.NO_MODEL_ALLOWED})
+            # Whole, not one line each: the gate's account names the exact host and the card that allows it.
+            whole = "\n\n".join(f"{m.model}: {why}" for m, why in refused)
+            return "refused", f"{refusal_mod.NO_MODEL_ALLOWED_SAYS}\n\n{whole}", 0
         if len(refused) == 1:
             return "refused", refused[0][1], 0
-        return "refused", ("no model in the chain could be admitted — " + " · ".join(
-            f"{m.model}: {chain_mod.one_line(RuntimeError(why), m)}" for m, why in refused)), 0
+        return "refused", "no model in the chain could be admitted — " + account, 0
     # `on_wait` and `stopped` go to the chain, where a rate-limit wait happens inside one call.
     offered = subagents_mod.offered(conn, ctx.trace_id)
     if offered_only is not None:

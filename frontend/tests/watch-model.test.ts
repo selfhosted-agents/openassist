@@ -62,9 +62,9 @@ describe("a task's log", () => {
     { seq: 0, kind: "prompt", ts: 1_000, text: "Dry-run the prune on node1\nthen report" },
     { seq: 1, kind: "model_call", ts: 1_100, span_id: "m1", parent_id: null, provider: "ollama-local", model: "llama3.2:3b", tier: null, tokens_in: 900, tokens_out: 312,
       cache_read: 0, cost: 0, allowed: 1, latency_ms: 200, status: "ok", local: true, purpose: "reader" },
-    { seq: 2, kind: "tool_call", ts: 1_200, span_id: "c1", parent_id: null, tool: "proxmox.list_tasks", input: null, says: "", allowed: 1, status: "ok", latency_ms: 20, step: 1,
+    { seq: 2, kind: "tool_call", ts: 1_200, span_id: "c1", parent_id: null, tool: "proxmox.list_tasks", input: null, says: "", outcome: "ran", allowed: 1, status: "ok", latency_ms: 20, step: 1,
       input_summary: "vzdump since Jan 22" },
-    { seq: 3, kind: "tool_call", ts: 1_300, span_id: "c2", parent_id: null, tool: "proxmox.start_vm", input: null, says: "", allowed: 0, status: "ok", latency_ms: 5, step: 2 },
+    { outcome: "refused", seq: 3, kind: "tool_call", ts: 1_300, span_id: "c2", parent_id: null, tool: "proxmox.start_vm", input: null, says: "", allowed: 0, status: "ok", latency_ms: 5, step: 2 },
     { seq: 4, kind: "answer", ts: 1_400, text: "Simulated prune for VM 101, 102.\nAll fine.", status: "ok" },
   ];
   const log = (running = false, scope: { name: string } | null = null) =>
@@ -140,7 +140,7 @@ describe("the nights of a standing task the chat made", () => {
   it("draws a step the sentinel kept for the morning as waiting on the owner, never as a failure", () => {
     const steps: TraceStep[] = [
       { seq: 0, kind: "prompt", ts: 1, text: "Check the backups" },
-      { seq: 1, kind: "tool_call", ts: 2, span_id: "c", parent_id: null, tool: "proxmox.start_vm", input: null, says: "", allowed: 1, status: "parked", latency_ms: 5, step: 1, input_summary: "VM 201" } as TraceStep];
+      { outcome: "parked", seq: 1, kind: "tool_call", ts: 2, span_id: "c", parent_id: null, tool: "proxmox.start_vm", input: null, says: "", allowed: 1, status: "parked", latency_ms: 5, step: 1, input_summary: "VM 201" } as TraceStep];
     const log = taskLog(steps, traceRows(steps, "quiet").rows, null, false);
     const parked = log.find((l) => l.text.startsWith("proxmox.start_vm"))!;
     expect(parked.verdict).toBe("parked · becomes a morning card");

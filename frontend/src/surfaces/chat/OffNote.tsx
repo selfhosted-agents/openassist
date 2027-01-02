@@ -8,20 +8,21 @@
  * is told the same in the product's words, once a turn. Any other refusal is not a note: its row says "Refused" in the steps block. */
 import { Link } from "react-router-dom";
 
-import type { SpanFrame, TraceStep } from "../../contract/wire";
+import type { CallOutcome, SpanFrame, TraceStep } from "../../contract/wire";
+import { isRefusal } from "../../kernel/lib/calls";
 import { Icon } from "../../kernel/ui/Icon";
 import { Shown } from "../../kernel/ui/Shown";
 
 const OFF = "Denied by policy [plugin-tool-off]";
 const NO_FOLDERS = "Denied by policy [bash-no-folders]";
 
-type Row = { kind?: string; tool?: string; allowed?: number | null; says?: string };
+type Row = { kind?: string; tool?: string; outcome?: CallOutcome; says?: string };
 
 /** The tools of this turn the guard refused for being Off, each once, in the order they were called. */
 export function offTools(rows: readonly (SpanFrame | TraceStep)[] | undefined): { plugin: string; tool: string }[] {
   const seen = new Map<string, { plugin: string; tool: string }>();
   for (const row of (rows ?? []) as Row[]) {
-    if (row.kind !== "tool_call" || row.allowed !== 0 || !row.says?.startsWith(OFF) || !row.tool?.startsWith("mcp__")) continue;
+    if (row.kind !== "tool_call" || !isRefusal(row) || !row.says?.startsWith(OFF) || !row.tool?.startsWith("mcp__")) continue;
     const [plugin, ...tool] = row.tool.slice(5).split("__");
     if (plugin && tool.length) seen.set(row.tool, { plugin, tool: tool.join("__") });
   }
@@ -33,7 +34,7 @@ export const WHOLE_DISK = "a search of the whole disk";
 
 /** The shell's refusals of this turn for the owner's folders. */
 const shellRefusals = (rows: readonly (SpanFrame | TraceStep)[] | undefined): Row[] =>
-  ((rows ?? []) as Row[]).filter((row) => row.kind === "tool_call" && row.allowed === 0 && row.tool === "bash" && !!row.says?.startsWith(NO_FOLDERS));
+  ((rows ?? []) as Row[]).filter((row) => row.kind === "tool_call" && isRefusal(row) && row.tool === "bash" && !!row.says?.startsWith(NO_FOLDERS));
 
 /** Whether a shell command of this turn was refused for naming one of the owner's folders, or for searching the whole disk for them. */
 export function shellMissedFolders(rows: readonly (SpanFrame | TraceStep)[] | undefined): boolean {

@@ -14,7 +14,7 @@ import { Failed } from "../../kernel/ui/State";
 import { BriefCard } from "./BriefCard";
 import { FindingCard } from "./FindingCard";
 import type { AnalystRead, Approval, NightRead, ParkedRead, Plugin } from "./types";
-import { byDay, byTask, criticalFindings, decidedToday, MORNING, MORNING_MAX, nightBriefs, nightOf, nightRunOf, PATH, READS, SLEPT } from "./words";
+import { byDay, byTask, criticalFindings, decidedToday, dismissRun, MORNING, MORNING_MAX, nightBriefs, nightOf, nightRunOf, PATH, READS, SLEPT } from "./words";
 
 /** One local day's cards: its first few, and the rest behind a tap that says how many. */
 function Day({ day, cards, draw }: { day: string; cards: ParkedCard[]; draw: (held: ParkedCard[]) => ReactNode }) {
@@ -44,7 +44,9 @@ export function Slept({ analyst, briefs, parked, approvals, plugins, now }: {
   const night = nightOf(parked.error ? null : parked.data);
   const cards = night?.readable ? night.cards : [];
   /* A TASK WHOSE STEP IS PARKED HAS ITS CARD HERE: the brief that says "1 step parked · Open brief" about the same run is the card said twice, so it is left out while the card waits. */
-  const said = nightBriefs(briefs.error ? null : briefs.data?.briefs ?? null).filter((b) => !(b.run?.parked_open && cards.some((card) => card.task === b.name)));
+  const [gone, setGone] = useState<string[]>([]);
+  const dismiss = (trace: string) => { dismissRun(trace); setGone([...gone, trace]); };
+  const said = nightBriefs(briefs.error ? null : briefs.data?.briefs ?? null).filter((b) => !gone.includes(b.run!.trace_id) && !(b.run?.parked_open && cards.some((card) => card.task === b.name)));
   const decided = night?.readable ? decidedToday(night.recent, now, false).slice(0, MORNING_MAX.decided) : [];
   const unreadable = night !== null && !night.readable;
   const refused = night?.refused ?? null;
@@ -53,7 +55,7 @@ export function Slept({ analyst, briefs, parked, approvals, plugins, now }: {
   const waiting = parked.error || unreadable || cards.length;
   if (!asleep && !waiting) return null;
   /* "WHILE YOU SLEPT" ONLY WHEN IT IS TRUE of every task run drawn: a daytime run or a Run now makes it the runs since the owner last looked. */
-  const title = said.every((b) => b.overnight !== false) ? SLEPT.title : SLEPT.unseen;
+  const title = said.some((b) => b.held) ? SLEPT.held : said.every((b) => b.overnight !== false) ? SLEPT.title : SLEPT.unseen;
   const named = plugins.data ?? [];
   const rowOf = (id: number | null) => (id === null ? null : approvals.data?.find((row) => row.id === id) ?? null);
   const draw = (held: ParkedCard[]): ReactNode => byTask(held).map((group) => (
@@ -87,11 +89,11 @@ export function Slept({ analyst, briefs, parked, approvals, plugins, now }: {
           {heading(title, !waiting)}
           {analyst.error ? <Failed error={analyst.error} retry={analyst.reload} read={READS.analyst} /> : null}
           {briefs.error ? <Failed error={briefs.error} retry={briefs.reload} read={READS.briefs} /> : null}
-          {unread.map((one) => <Failed key={one.name} error={one.error} retry={briefs.reload} read={nightRunOf(one.name)} />)}
+          {unread.map((one, i) => <Failed key={`${i}:${one.name}`} error={one.error} retry={briefs.reload} read={nightRunOf(one.name)} />)}
           {decided.length || said.length || finding ? (
             <div className="grid grid-cols-2 gap-4 max-nav:grid-cols-1">
               {decided.map((item) => <DecidedCard key={`${item.approval_id}:${item.run_trace}`} item={item} plugins={named} now={now} />)}
-              {said.map((b) => <BriefCard key={b.name} brief={b} />)}
+              {said.map((b) => <BriefCard key={b.run!.trace_id} brief={b} onDismiss={dismiss} />)}
               {finding ? <FindingCard finding={found[0]!} ranAt={ranAt!} others={found.length - 1} now={now} /> : null}
             </div>
           ) : null}

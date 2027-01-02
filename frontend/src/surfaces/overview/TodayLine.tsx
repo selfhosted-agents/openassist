@@ -15,7 +15,7 @@ export default function TodayLine({ read, open }: { read: OverviewLive; open: ()
   return (
     <div data-block="today" className="flex items-center border-t border-line">
       <button type="button" onClick={open} aria-label={TODAY.open} data-testid="today-line" className="block min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-[18px] py-2.5 text-left text-meta leading-normal text-fg-dim hover:text-fg max-nav:px-3">
-        {TODAY.lead}: <B>{TODAY.runs(today.runs)}</B> · <B>{TODAY.refused(today.refused)}</B>{today.sent_back ? <> · <B>{TODAY.sentBack(today.sent_back)}</B></> : null}
+        {TODAY.lead}: <B>{TODAY.runs(today.runs)}</B> · <B>{TODAY.refused(today.refused)}</B>
         {" · "}<B title={f.reached_partial ? TODAY.partial : undefined}>{`${TODAY.hosts(f.reached.length)}${f.reached_partial ? "+" : ""}`}</B>
         {read.spend.spent !== null ? <> · <B>{TODAY.spend(read.spend.spent)}</B></> : null}
         <Icon name="chevron-right" size={12} className="ml-1 inline align-[-1px]" />

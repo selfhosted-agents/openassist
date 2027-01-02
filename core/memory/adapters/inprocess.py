@@ -205,8 +205,8 @@ class InProcessMemoryService:
         return bool(session_id) and access_mod.struck_before(self._db(), FORGET_TOOL, _forget_key(what, session_id))
 
     @_translated()
-    def fact_in(self, text: str) -> str | None:
-        return asked_mod.fact_in(text)
+    def facts_in(self, text: str) -> list[str]:
+        return asked_mod.facts_in(text)
 
     @_translated()
     def forget_in(self, text: str) -> str | None:

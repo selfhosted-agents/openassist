@@ -41,26 +41,31 @@ def _line(kind: str, claim: str, by: str = "") -> str:
     return f"{kind}: {claim}" + (f" (replaced by: {by})" if by else "")
 
 
+def said(kind: str, claim: str, by: str = "") -> str:
+    """A held change as two spellings of it compare."""
+    return " ".join(_line(kind, claim, by).split()).replace("—", "-").casefold()
+
+
 def standing(*, kind: str, claim: str, by: str = "") -> bool:
     """Whether this exact change is already held and live (tells a dedup from a lost race)."""
     # `folder.append_line` dedups on this spelling (whitespace, em dash, case), so must this.
-    line = " ".join(_line(kind, claim, by).split()).replace("—", "-").casefold()
+    line = said(kind, claim, by)
     return any(c.text.casefold() == line for c in folder.claims(folder.PENDING_FILE)
                if not c.struck)
 
 
 def hold(conn, *, kind: str, claim: str, day: str, source_path: str, trace_id: str,
-         by: str = "", label: str = "", actor: str = "curation") -> bool:
+         by: str = "", label: str = "", actor: str = "curation", parent: str = "") -> bool:
     """Append one head change, verbatim, to `folder.PENDING_FILE` through `append_line`.
 
     `kind` names what waited: `promote` (or `promote (tainted-derived)`), `supersede`, `strike`,
     `review-due`, `area <slug>`, `import <note>`, or `person <stem> (<posture>)`. `by` is a held supersede's replacement.
-    Returns whether a new line landed (`False` on a lost race or an existing line). `ValueError` for a
+    `parent` is the id of the day claim it came from, which a keep passes on. Returns whether a new line landed (`False` on a lost race or an existing line). `ValueError` for a
     `source_path` holding an em dash or a label mark: `held` reads the path and label back out of the source.
     """
     if any(mark in source_path for mark in "—[]"):
         raise ValueError(f"{source_path!r} cannot name a held line's source: it holds an em dash or a label mark")
-    source = lineage.stamp(f"curation, from {source_path}", label)
+    source = claimedit.derived_source(lineage.stamp(f"curation, from {source_path}", label), parent)
     try:
         written = folder.append_line(
             conn, folder.PENDING_FILE, _line(kind, claim, by), f"{source}, {day}",
@@ -144,20 +149,26 @@ class Held:
     raw: str = ""      # the line's text, what a strike must still find there
     posture: str = ""  # the session's posture word on a turn's own write to a person, else ""
     by: str = ""       # a held supersede's replacement: the newer claim, whose label the line carries
+    parent: str = ""   # the id of the day claim it came from, "" when the hold named none
+
+
+def _origin(source: str) -> str:
+    """`source` without its label and its `built on <id>`."""
+    return lineage.bare(source).removeprefix(f"{claimedit.BUILT_MARK}{claimedit.parent_of(source)}, ")
 
 
 def held() -> list[Held]:
     """Every live held line as the owner is asked about it; a line without the `hold` source shape is skipped."""
     out = []
     for c in folder.claims(folder.PENDING_FILE):
-        found = _SOURCE.match(lineage.bare(c.source))
+        found = _SOURCE.match(_origin(c.source))
         if c.struck or not found:
             continue
         kind, claim = _split(c.text)
         by = _replacement(c.text)
         out.append(Held(c.line_no, kind, claim, found["path"], found["day"],
                         origin_label(kind, claim, found["path"], c.lineage, by), c.text,
-                        _posture(kind), by))
+                        _posture(kind), by, claimedit.parent_of(c.source)))
     return out
 
 
@@ -231,7 +242,7 @@ def decide(conn, decisions: Sequence[dict], *, trace_id: str,
         mine, choice = live[d["line"]], d["decision"]
         answer = {"line": mine.line, "decision": choice, "audit_id": "", "path": folder.PENDING_FILE}
         if choice == "keep":
-            source = lineage.stamp(f"curation, from {mine.source_path}", mine.lineage)
+            source = claimedit.derived_source(lineage.stamp(f"curation, from {mine.source_path}", mine.lineage), mine.parent)
             path, heading = (folder.MEMORY_FILE, folder.MEMORY_HEADING)
             if mine.kind.startswith(PERSON_KIND):       # a turn's held write to a person's file
                 path, heading = mine.source_path, f"# {mine.kind.split()[1]}"
@@ -286,16 +297,13 @@ def _strike_copies(conn, mine: Held, *, actor: str, trace_id: str) -> int:
     # Only copies filed from this card's day note; the `built on <id>` prefix is read past.
     filed_from = f"curation, from memory/{mine.day}.md"
 
-    def origin(source: str) -> str:
-        return lineage.bare(source).removeprefix(f"{claimedit.BUILT_MARK}{claimedit.parent_of(source)}, ")
-
     done = 0
     for path in paths:
         refused = 0
         while refused < folder.APPEND_ATTEMPTS:
             hit = next((c for c in folder.claims(path) if not c.struck and c.lineage != lineage.OWN
                         and " ".join(c.text.split()).replace("—", "-").casefold() == said
-                        and (origin(c.source) == filed_from or origin(c.source).startswith(filed_from + ","))), None)
+                        and (_origin(c.source) == filed_from or _origin(c.source).startswith(filed_from + ","))), None)
             if hit is None:
                 break
             try:

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import pytest
 
 from core import chat as chat_mod
+from core.agent import toolbox
 from core.memory import door as door_mod
 from core.memory.adapters import folder
 from core.memory.adapters import index as index_mod
@@ -61,6 +62,22 @@ def test_a_block_of_the_head_is_refused_before_any_card_and_one_line_still_reach
     assert door.refusal("memory_edit_head", {"action": "remove", "old_text": "Sign emails with a first name."},
                         turn=turn, posture=Seen()) == "", "one line of the head is still the owner's card to decide"
     assert folder.read("MEMORY.md") == HEAD
+
+
+def test_two_facts_in_one_remember_are_two_lines_and_the_turn_is_told_both(mem):
+    """Each is the owner's own words whatever the chat read before, so it can be corrected or forgotten alone."""
+    said = chat_mod._do_what_was_asked(mem, "Remember that I park in spot 14. Also, Elena lives in Oslo. And translate good morning to Portuguese",
+                                       trace_id="t1")
+    kept = folder.claims(folder.daily_path(folder.today()))
+    assert [(c.text, c.lineage) for c in kept] == [("I park in spot 14.", "own"), ("Elena lives in Oslo.", "own")]
+    assert "I park in spot 14. Elena lives in Oslo." in said and "translate" not in said
+
+
+def test_the_model_cannot_keep_the_owners_words_as_their_own_once_the_chat_read_the_internet(mem):
+    """Why a "remember" of several sentences is cut by script and not left to the model (#233)."""
+    _a_chat_run(mem, "r-two", "Remember that I park in spot 14. Elena lives in Oslo.")
+    door_for(mem, toolbox.outside_content).memory_write("You park in spot 14.", turn=door_mod.Turn(run="r-two", id="c1"), posture=Seen(internet=True))
+    assert [c.lineage for c in folder.claims(folder.daily_path(folder.today()))] == ["tainted-derived"]
 
 
 def _a_chat_run(conn, trace: str, question: str) -> None:

@@ -4,8 +4,8 @@ Money, home, health and the like would crowd the head. An area note has frontmat
 `question`, `as_of`, `volatility`), a prose body and a `## Claims` section in the usual claim grammar.
 It grows by rewriting: a restating claim strikes its line (the strike stays as the note's history, so the
 digest's Undo can put it back) and `as_of` moves. The slug list is config
-plus every installed space's area and every sealed area; other claims are not placed here. An unattended
-run's placement, or a claim from a run that read outside content, is held in `folder.PENDING_FILE`.
+plus every installed space's area and every sealed area; other claims are not placed here. What a run may
+not file itself, curation holds before it gets here.
 """
 
 from __future__ import annotations
@@ -18,14 +18,13 @@ from core.memory.domain import caps as caps_mod
 from core.memory.domain import claimtext
 from core.memory.adapters import folder
 from core.memory.app import spacescope
-from core.memory.domain import changes as changes_mod
 from core.memory.domain import claimedit
 from core.memory.domain import fate as fate_mod
 from core.memory.domain import lineage as lineage_mod
 from core.memory.app import pending as pending_mod
 from core.memory.adapters import safe_write as sw
 
-__all__ = ["AREAS_DIR", "DEFAULT_AREAS", "LANDED", "banner", "confirmed", "meta_of",
+__all__ = ["AREAS_DIR", "DEFAULT_AREAS", "LANDED", "banner", "confirmed", "filed", "meta_of",
            "new_body", "new_meta", "place", "slug_of", "slugs"]
 
 AREAS_DIR = folder.AREAS_DIR
@@ -106,15 +105,34 @@ def new_body(slug: str) -> str:
             f"{CLAIMS_HEADING}\n")
 
 
-def _compose(body: str, slug: str, line: str, claim: str, why: str) -> tuple[str, bool]:
+def _stands(body: str, claim: str, parent: str) -> bool:
+    """Is `claim` in the note already: a live line, or one filed from the same day line that a later line has replaced since?
+    Without the second, two lines of a day that restate each other take turns at every run."""
+    return any(c.text.casefold() == claim.casefold() and (not c.struck or parent and claimedit.parent_of(c.source) == parent)
+               for c in folder.claims("", body))
+
+
+def filed(report, slug: str, claim: str, parent: str) -> bool:
+    """Would filing `claim` under `slug` add nothing, after what a preview would have filed?"""
+    return _stands(_note(report, path_of(slug))[2], _fact(claim), parent)
+
+
+def _note(report, path: str) -> tuple[str, str, str]:
+    return report.drafts.get(path) or sw.read_for_write(path)
+
+
+def _fact(claim: str) -> str:
+    return " ".join(claim.split()).replace("—", "-")
+
+
+def _compose(body: str, slug: str, line: str, claim: str, why: str, parent: str) -> tuple[str, bool]:
     """`(new body, rewrote)`: `line` under `## Claims`, or beneath the claim it restates, struck for `why`."""
     body = body or new_body(slug)
     if CLAIMS_HEADING not in body:
         body = f"{body.rstrip(chr(10))}\n\n{CLAIMS_HEADING}\n"
-    standing = [c for c in folder.claims("", body) if not c.struck]
-    same = [c for c in standing if c.text.casefold() == claim.casefold()]
-    if same:
+    if _stands(body, claim, parent):
         return body, False
+    standing = [c for c in folder.claims("", body) if not c.struck]
     pct = caps_mod.caps()["area_restate_pct"]
     near = [c for c in standing if claimtext.restates(c.text, claim, pct)]
     if near:
@@ -124,43 +142,30 @@ def _compose(body: str, slug: str, line: str, claim: str, why: str) -> tuple[str
 
 
 def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_path: str,
-          trace_id: str, attended: bool, parent: str = "") -> None:
-    """File one promoted claim under `slug`, or hold it, and book the decision on `report`.
+          trace_id: str, parent: str = "") -> None:
+    """File one promoted claim under `slug`, and book the decision on `report`.
 
     `parent` is the day claim's id, written into the source."""
     path = path_of(slug)
-    held = label != lineage_mod.OWN and (not attended or label == lineage_mod.DERIVED)
-    kind = f"area {slug}"
-    read_as = pending_mod.origin_label(kind, claim, source_path, label)     # as Suggestions will read a held line
-    if getattr(report, "preview", False):       # a preview books what it would do and writes nothing
-        report.decisions.append({"claim": claim, "audit_id": "", "outside": held and changes_mod.left_out(kind, read_as),
-                                 "decision": pending_mod.PENDING_HELD if held else "area-file"})
-        return
-    if held:
-        if pending_mod.hold(conn, kind=kind, claim=claim, day=day,
-                            source_path=source_path, trace_id=trace_id, label=read_as):
-            report.pending += 1
-            decision = pending_mod.PENDING_HELD
-        elif pending_mod.standing(kind=kind, claim=claim):
-            decision = pending_mod.PENDING_HELD
-        else:
-            report.diverged += 1
-            decision = "dropped-diverged"
-        report.decisions.append({"claim": claim, "decision": decision, "audit_id": ""})
-        return
-    fact = " ".join(claim.split()).replace("—", "-")
+    fact = _fact(claim)
     source = claimedit.derived_source(
         lineage_mod.stamp(f"curation, from {source_path}", label), parent)
     line = f"- {fact} — {source}, {day}"
     why = fate_mod.superseded_reason(source_path, parent) if parent else f"superseded by {source_path}"
     for _attempt in range(folder.APPEND_ATTEMPTS):
-        expected, block, body = sw.read_for_write(path)
-        after, rewrote = _compose(body, slug, line, fact, why)
+        expected, block, body = _note(report, path)
+        after, rewrote = _compose(body, slug, line, fact, why, parent)
         meta = {"as_of": day} if block else new_meta(slug, day)
         if after == body and meta_of(block).get("as_of") == day:
-            pending_mod.strike_one(conn, f"area {slug}", claim, day, trace_id)
+            if not report.preview:
+                pending_mod.strike_one(conn, f"area {slug}", claim, day, trace_id)
             report.decisions.append({"claim": claim, "decision": "area-already-present",
                                      "audit_id": ""})
+            return
+        decision = "area-rewrite" if rewrote else "area-file" if after != body else "area-already-present"
+        if report.preview:      # the note as this line would leave it, for the lines after it
+            report.drafts[path] = expected, f"---\nas_of: {day}\n---\n", after
+            report.decisions.append({"claim": claim, "audit_id": "", "decision": decision})
             return
         try:
             receipt = sw.safe_write(path, expected_sha256=expected, body=after, meta=meta,
@@ -169,8 +174,7 @@ def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_p
             continue
         folder.settle(conn, path)
         pending_mod.strike_one(conn, f"area {slug}", claim, day, trace_id)
-        report.decisions.append({"claim": claim, "audit_id": receipt.audit_id,
-                                 "decision": "area-rewrite" if rewrote else "area-file"})
+        report.decisions.append({"claim": claim, "audit_id": receipt.audit_id, "decision": decision})
         if path not in report.people:
             report.people.append(path)
         return

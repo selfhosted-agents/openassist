@@ -306,7 +306,7 @@ function wallPanel(wall: "sentinel" | "smokescreen", c: Ctx): Described {
           <Fields rows={[
             calls.length > 0 && { label: "this hour", value: <>{(["allowed", "approved", "held", "denied", "sent-back"] as const).filter((k) => count[k]).map((k) => <div key={k}>{count[k]} {MARK_WORD[k]}</div>)}</> },
             c.waiting > 0 && { label: "waiting on you", value: String(c.waiting) },
-            { label: "last 24 hours", value: <>{c.read.facts.allowed} allowed · {c.read.facts.denied} refused or sent back</> },
+            { label: "last 24 hours", value: <>{c.read.facts.allowed} allowed · {c.read.facts.denied} refused</> },
             rules.length > 0 && { label: "rules", value: <>{rules.map((r) => <div key={r}><S>{r}</S></div>)}</> },
           ]} />
           <Heading>Marks</Heading>

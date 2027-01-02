@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from core import outcome as outcome_mod
 from core.config import routing as dial_mod
 from core.inference import resolve as resolve_mod
 
@@ -43,17 +44,15 @@ RETRYING = "retrying once on your chat models"
 TRIED_CAP_CHARS = 600
 
 #: ONE SHAPE OF "DENIED A TOOL" for the escalate decision: a gateway deny, an unattended
-#: refusal and an owner's "refused by you" all land here identically (`allowed=0`), and a
-#: card left `needs_approval` at the leg's end is the same kind of stop for this purpose —
-#: none of them is the model's fault. NOT the same predicate `core/db/events.py`'s
-#: `finish_run` writes to `runs.constrained`: that one ALSO excludes a `needs_approval` row
+#: refusal and an owner's "refused by you" are refusals, and a card left held or a call parked
+#: at the leg's end is the same kind of stop for this purpose (`outcome.REFUSALS`, `outcome.WAITS`) —
+#: none of them is the model's fault. NOT the same question as `core/db/events.py`'s
+#: `finish_run` writes to `runs.constrained`: that one ALSO excludes a held row
 #: answered later under the same span ("A PAUSE THE RUN GOT PAST IS NOT A CONSTRAINT"), and
 #: `core/security/audit.py` keys the column on the gateway's post-run ingest decision
 #: (`decision != "allow"`), not on this shape at all. This query is scoped to the final leg
 #: by `_final_leg_boundary` — do not carry it to `finish_run`, and do not merge the two.
-_DENIED_TOOL_CALL_SQL = (
-    "kind = 'tool_call' AND (status IN ('denied', 'needs_approval') OR allowed = 0)"
-)
+_DENIED_TOOL_CALL_SQL = f"kind = 'tool_call' AND {outcome_mod.sql((*outcome_mod.REFUSALS, *outcome_mod.WAITS))}"
 
 
 def _final_leg_boundary(conn: sqlite3.Connection, trace_id: str) -> int:

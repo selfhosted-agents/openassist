@@ -296,7 +296,7 @@ describe("the picker believes the router, then remembers what failed", () => {
 
 /* ------------------------------------------------------------------------ a turn's tasks in its receipt */
 
-const spawn = (reach: object[]) => ({ kind: "tool_call", tool: "spawn", span_id: "s", status: "ok", allowed: 1, reach });
+const spawn = (reach: object[]) => ({ outcome: "ran", kind: "tool_call", tool: "spawn", span_id: "s", status: "ok", allowed: 1, reach });
 const parentModel = { kind: "model_call", provider: "ollama-local", local: true, cost: 0 };
 
 describe("a turn's receipt counts where its background tasks went", () => {
@@ -322,8 +322,8 @@ describe("a turn's receipt counts where its background tasks went", () => {
       { kind: "tool_call", tool: "web_fetch", status: "ok" },
       { kind: "tool_call", tool: "mcp__files__read_file", status: "ok", hosts: [] },
       { kind: "tool_call", tool: "mcp__mail__send_mail", status: "ok" },
-      { kind: "tool_call", tool: "mcp__github__push", status: "needs_approval", allowed: 0, hosts: ["api.github.com", "x.example"] },
-      { kind: "tool_call", tool: "web_search", status: "denied", allowed: 0 }])], "qwen", null, false);
+      { outcome: "held", kind: "tool_call", tool: "mcp__github__push", status: "needs_approval", allowed: 0, hosts: ["api.github.com", "x.example"] },
+      { outcome: "refused", kind: "tool_call", tool: "web_search", status: "denied", allowed: 0 }])], "qwen", null, false);
     expect(facts.left).toEqual(["api.github.com", "web"]);
     expect(facts.stayed).toEqual(["files"]);
     expect(facts.unrecorded).toBe(1);
@@ -331,7 +331,7 @@ describe("a turn's receipt counts where its background tasks went", () => {
 
   it("does not make a task's calls the turn's own: calls, cards and refusals stay the turn's", () => {
     const facts = receiptOf([parentModel, spawn([{ kind: "tool_call", tool: "web_fetch", status: "ok" },
-      { kind: "tool_call", tool: "mcp__a__b", status: "needs_approval", allowed: 0 }])], "qwen", null, true);
+      { outcome: "held", kind: "tool_call", tool: "mcp__a__b", status: "needs_approval", allowed: 0 }])], "qwen", null, true);
     expect(facts).toMatchObject({ calls: 1, asked: 0, waiting: 0, refused: 0 });
   });
 

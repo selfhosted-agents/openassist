@@ -8,6 +8,7 @@ from tests.doubles import fresh_db
 from core.memory.adapters import folder
 from core.memory.app import pending as pending_mod
 from core.memory.adapters import safe_write as sw
+from core.memory.domain import claimid
 from tests.security.attacks import attack
 
 DAY = "2026-09-23"
@@ -48,19 +49,6 @@ def test_hold_twice_with_the_same_args_reports_true_then_false(mem):
     held = [ln for ln in folder.read(folder.PENDING_FILE).splitlines()
             if ln.startswith("- promote: The NAS")]
     assert len(held) == 1
-
-
-def test_place_does_not_count_an_already_held_claim_as_pending(mem):
-    from core.memory.app import areas as areas_mod
-    from core.memory.domain import lineage as lineage_mod
-    from core.memory.app.curate import Curated
-    report = Curated(day=DAY)
-    for _ in range(2):
-        areas_mod.place(mem, report, slug="money", claim="The mortgage is 410000", day=DAY,
-                        label=lineage_mod.OUTSIDE, source_path=folder.daily_path(DAY),
-                        trace_id="t1", attended=False)
-    assert report.pending == 1
-    assert report.diverged == 0
 
 
 @pytest.mark.parametrize("again", ["The mortgage \u2014 fixed \u2014 is 410000",
@@ -111,7 +99,8 @@ def test_decide_keep_writes_the_claim_to_the_head_with_its_outside_label_and_str
                               trace_id="d1")
     (head,) = folder.claims(folder.MEMORY_FILE)
     assert head.lineage == "outside"
-    assert head.source == f"[outside] curation, from {folder.daily_path(DAY)}, {DAY}"
+    parent = claimid.claim_ids(folder.daily_path(DAY), ["The NAS is called wrenlow"])[0]
+    assert head.source == f"[outside] built on {parent}, curation, from {folder.daily_path(DAY)}, {DAY}"
     assert [(d["decision"], d["path"]) for d in done] == [("keep", folder.MEMORY_FILE)]
     assert done[0]["audit_id"]
     assert pending_mod.held() == []

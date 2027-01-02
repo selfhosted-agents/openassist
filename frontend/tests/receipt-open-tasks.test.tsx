@@ -64,8 +64,8 @@ describe("the facts", () => {
     const [, , spawn] = watched();
     const refused = { ...spawn, says: JSON.stringify({ error: "spawn-no-route", is_error: true, message: "no model" }) };
     expect(openTasks(refused as never)).toBe(0);
-    expect(openTasks({ ...spawn, status: "needs_approval", allowed: 0 } as never)).toBe(0);
-    expect(openTasks({ ...spawn, allowed: 0, status: "denied" } as never)).toBe(0);
+    expect(openTasks({ ...spawn, outcome: "held", status: "needs_approval", allowed: 0 } as never)).toBe(0);
+    expect(openTasks({ ...spawn, outcome: "refused", allowed: 0, status: "denied" } as never)).toBe(0);
     expect(openTasks({ ...spawn, says: "not json" } as never)).toBe(0);
   });
 
@@ -163,7 +163,7 @@ describe("once the stored thread has been read", () => {
     expect(rows[2]).not.toHaveProperty("unfinished");
     expect(withStoredReach(rows, undefined)).toBe(rows);
     expect(withStoredReach(rows, [{ ...line("running"), span_id: "another-call" }] as never)).toBe(rows);
-    expect(withStoredReach(rows, [{ ...line("running"), status: "needs_approval" }] as never)).toBe(rows);
+    expect(withStoredReach(rows, [{ ...line("running"), outcome: "held", status: "needs_approval" }] as never)).toBe(rows);
   });
 });
 

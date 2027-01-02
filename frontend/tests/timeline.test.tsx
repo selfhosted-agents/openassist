@@ -126,7 +126,7 @@ describe("the Timeline, live", () => {
 const ASKED: TraceStep = { seq: 0, kind: "prompt", ts: 1_000, text: "any recall notice?" };
 const HELD: TraceStep = {
   seq: 1, kind: "tool_call", ts: 1_100, span_id: "call-1", parent_id: null,
-  tool: "web_search", input: null, says: "", allowed: 0, status: "needs_approval",
+  tool: "web_search", input: null, says: "", outcome: "held", allowed: 0, status: "needs_approval",
   latency_ms: 0, step: 1, input_summary: 'query: "recall notice"',
 };
 
@@ -159,8 +159,15 @@ describe("a held call's verdict", () => {
     expect(row!.textContent).toContain("allowed once");
   });
 
+  it("a step a task parked for the morning reads parked, becomes a card, and is neither refused nor in the stop hue", () => {
+    const [row] = toolRows([{ ...HELD, outcome: "parked", status: "parked" }]);
+    const verdict = verdictSpan(row!, "parked · becomes a morning card");
+    expect(verdict.className).not.toContain("text-stop");
+    expect(row!.textContent).not.toContain("refused");
+  });
+
   it("the control: a call the gate refused outright still reads refused, in stop-red", () => {
-    const [row] = toolRows([{ ...HELD, status: "denied", says: "refused by policy" }]);
+    const [row] = toolRows([{ ...HELD, outcome: "refused", status: "denied", says: "refused by policy" }]);
     expect(verdictSpan(row!, "refused").className).toContain("text-stop");
   });
 });
@@ -572,7 +579,7 @@ describe("the Timeline, reopened", () => {
       { kind: "model_call", span_id: "s1", model: "stub-large", provider: "custom",
         tokens_in: 10, tokens_out: 5, cost: 0.01, latency_ms: 200, ts: 1_000 },
       { kind: "tool_call", span_id: "s2", parent_id: "s1", tool: "memory_search",
-        allowed: 1, status: "ok", latency_ms: 30, ts: 1_100 },
+        outcome: "ran", allowed: 1, status: "ok", latency_ms: 30, ts: 1_100 },
     ];
     serve({
       "/providers": { providers: [] },
@@ -581,7 +588,7 @@ describe("the Timeline, reopened", () => {
         model: "stub-large",
         steps: [
           { seq: 0, kind: "prompt", ts: 0, text: "what is my bike called?" },
-          { ...work[0], seq: 1, parent_id: null, allowed: 1, cache_read: 0, status: "ok" },
+          { ...work[0], outcome: "ran", seq: 1, parent_id: null, allowed: 1, cache_read: 0, status: "ok" },
           { seq: 2, kind: "thinking", ts: 1_050, parent_id: "s1",
             text: "checking the notes", index: 0 },
           { ...work[1], seq: 3, input: null, says: "1 file(s) match", step: 1 },
@@ -616,7 +623,7 @@ describe("untrusted text", () => {
       { seq: 0, kind: "prompt", ts: 0, text: "hi" },
       { seq: 1, kind: "thinking", ts: 1, parent_id: "s1", text: hostile, index: 0 },
       { seq: 2, kind: "tool_call", ts: 2, span_id: "s1", parent_id: null, tool: "web_fetch",
-        input: null, says: hostile, allowed: 1, status: "ok", latency_ms: 10, step: 1 },
+        input: null, says: hostile, outcome: "ran", allowed: 1, status: "ok", latency_ms: 10, step: 1 },
     ];
     const { container } = await show(<Timeline steps={steps} traceId="t1" live />);
     screen.getByTestId("timeline-steps");
@@ -683,7 +690,7 @@ describe("tool call as answer", () => {
       expect(failedToolCall(CALL, [{ kind: "model_call" }] as never, KNOWN)).toBe("list_directory");
       expect(failedToolCall(CALL, undefined, KNOWN)).toBe("list_directory");
       expect(failedToolCall(CALL, [{ kind: "tool_call", tool: "list_directory", status: "ok" }] as never, KNOWN)).toBeNull();
-      expect(failedToolCall(CALL, [{ kind: "tool_call", tool: "list_directory", status: "needs_approval", allowed: 0 }] as never, KNOWN)).toBeNull();
+      expect(failedToolCall(CALL, [{ outcome: "held", kind: "tool_call", tool: "list_directory", status: "needs_approval", allowed: 0 }] as never, KNOWN)).toBeNull();
     });
   });
 
@@ -916,23 +923,23 @@ describe("steps", () => {
     });
   });
 
-  const call = (tool: string, extra: Partial<Call> = {}): Call => ({ tool, allowed: 1, status: "ok", ...extra });
+  const call = (tool: string, extra: Partial<Call> = {}): Call => ({ outcome: "ran", tool, allowed: 1, status: "ok", ...extra });
   const FIVE: Call[] = [call("search_gmail_messages"), call("search_gmail_messages"), call("get_events"),
-                        call("query_prometheus"), call("list_tasks", { status: "needs_approval" })];
+                        call("query_prometheus"), call("list_tasks", { outcome: "held", status: "needs_approval" })];
 
   describe("what counts as a step", () => {
     it("reads the tool calls out of spans and steps alike, and nothing else", () => {
-      const spans = [{ kind: "model_call", model: "m" }, { kind: "tool_call", tool: "get_events", allowed: 1 },
+      const spans = [{ kind: "model_call", model: "m" }, { outcome: "ran", kind: "tool_call", tool: "get_events", allowed: 1 },
                      { kind: "thinking", text: "hm" }, { kind: "tool_call", tool: "" }] as SpanFrame[];
-      expect(callsOf(spans)).toEqual([{ tool: "get_events", status: undefined, allowed: 1, about: undefined }]);
+      expect(callsOf(spans)).toEqual([{ outcome: "ran", tool: "get_events", status: undefined, allowed: 1, about: undefined }]);
       expect(callsOf(undefined)).toEqual([]);
     });
   });
 
   describe("a call whose key its service refused", () => {
     it("says Key rejected on its row, with Replace leading to the connector's key in the Vault, and a plain failure stays Failed", () => {
-      const spans = [{ kind: "tool_call", tool: "mcp__github__get_me", allowed: 1, status: "error", reason: "credential_refused" },
-                     { kind: "tool_call", tool: "mcp__github__list_issues", allowed: 1, status: "error", reason: "exception" }] as SpanFrame[];
+      const spans = [{ outcome: "failed", kind: "tool_call", tool: "mcp__github__get_me", allowed: 1, status: "error", reason: "credential_refused" },
+                     { outcome: "failed", kind: "tool_call", tool: "mcp__github__list_issues", allowed: 1, status: "error", reason: "exception" }] as SpanFrame[];
       render(<MemoryRouter><Steps calls={callsOf(spans)} /></MemoryRouter>);
       fireEvent.click(screen.getByRole("button", { name: /Used 2 tools/ }));
       const refused = screen.getByText("get_me").closest("li")!;
@@ -958,7 +965,7 @@ describe("steps", () => {
     });
 
     it("names a connector's tool as the connector does, never by its wire name, and keeps two connectors' same-named tools apart", () => {
-      render(<Steps calls={[call("mcp__filesystem__write_file", { status: "needs_approval", allowed: 0 }), call("mcp__github__search", {}), call("mcp__gitlab__search", {}), call("web_fetch")]} />);
+      render(<Steps calls={[call("mcp__filesystem__write_file", { outcome: "held", status: "needs_approval", allowed: 0 }), call("mcp__github__search", {}), call("mcp__gitlab__search", {}), call("web_fetch")]} />);
       fireEvent.click(screen.getByRole("button", { name: /Used 4 tools/ }));
       expect(screen.getByText("write_file")).toBeTruthy();
       expect(screen.getAllByText("search")).toHaveLength(2);
@@ -976,8 +983,8 @@ describe("steps", () => {
     });
 
     it("says Refused and Failed in the stop hue, and Ran when the gate named nothing", () => {
-      render(<Steps calls={[call("send_message", { allowed: 0 }), call("fetch", { status: "error" }),
-                             call("note", { allowed: null })]} />);
+      render(<Steps calls={[call("send_message", { outcome: "refused", allowed: 0 }), call("fetch", { outcome: "failed", status: "error" }),
+                             call("note", { outcome: "ran", allowed: null })]} />);
       fireEvent.click(screen.getByRole("button", { name: /Used 3 tools/ }));
       expect(screen.getByText("Refused").className).toContain("text-stop");
       expect(screen.getByText("Failed").className).toContain("text-stop");
@@ -985,9 +992,9 @@ describe("steps", () => {
     });
 
     it("reads a shell call's outcome off its row, never the model: Failed · exit 1 · its time in the stop hue, and a call that never ran says so", () => {
-      const spans = [{ kind: "tool_call", tool: "bash", allowed: 1, status: "error", exit: 1, ran_ms: 420, input_summary: "cat notes.txt" },
-                     { kind: "tool_call", tool: "send_message", allowed: 0, status: "denied" },
-                     { kind: "tool_call", tool: "write_file", allowed: null, status: "skipped" }] as SpanFrame[];
+      const spans = [{ outcome: "failed", kind: "tool_call", tool: "bash", allowed: 1, status: "error", exit: 1, ran_ms: 420, input_summary: "cat notes.txt" },
+                     { outcome: "refused", kind: "tool_call", tool: "send_message", allowed: 0, status: "denied" },
+                     { outcome: "skipped", kind: "tool_call", tool: "write_file", allowed: null, status: "skipped" }] as SpanFrame[];
       render(<Steps calls={callsOf(spans)} />);
       fireEvent.click(screen.getByRole("button", { name: /Used 3 tools/ }));
       expect(screen.getByText("Failed").className).toContain("text-stop");
@@ -998,9 +1005,9 @@ describe("steps", () => {
     });
 
     it("says how long a call ran when its row recorded it, and an older row reads as before (G1.1)", () => {
-      const spans = [{ kind: "tool_call", tool: "bash", allowed: 1, status: "ok", exit: 0, ran_ms: 1200 },
-                     { kind: "tool_call", tool: "web_fetch", allowed: 1, status: "ok" },
-                     { kind: "tool_call", tool: "grep", allowed: 1, status: "error", exit: 2 }] as SpanFrame[];
+      const spans = [{ outcome: "ran", kind: "tool_call", tool: "bash", allowed: 1, status: "ok", exit: 0, ran_ms: 1200 },
+                     { outcome: "ran", kind: "tool_call", tool: "web_fetch", allowed: 1, status: "ok" },
+                     { outcome: "failed", kind: "tool_call", tool: "grep", allowed: 1, status: "error", exit: 2 }] as SpanFrame[];
       render(<Steps calls={callsOf(spans)} />);
       fireEvent.click(screen.getByRole("button", { name: /Used 3 tools/ }));
       expect(screen.getByText("bash").closest("li")!.textContent).toBe("bash✓ Ran1.2s");
@@ -1101,8 +1108,8 @@ describe("steps", () => {
     it("a reopened answer draws its steps above its words", () => {
       thread([{ id: 1, seq: 1, role: "user", content: "morning" },
         { id: 2, seq: 2, role: "assistant", content: "Three need a reply.", took_ms: 4200,
-          work: [{ kind: "tool_call", tool: "search_gmail_messages", allowed: 1, status: "ok" },
-                 { kind: "tool_call", tool: "get_events", allowed: 1, status: "ok" }] }]);
+          work: [{ outcome: "ran", kind: "tool_call", tool: "search_gmail_messages", allowed: 1, status: "ok" },
+                 { outcome: "ran", kind: "tool_call", tool: "get_events", allowed: 1, status: "ok" }] }]);
       const block = screen.getByTestId("steps");
       expect(block.textContent).toContain("Used 2 tools · 4.2s");
       const answer = screen.getByText("Three need a reply.");
@@ -1121,9 +1128,9 @@ describe("steps", () => {
         state: "running", approvals: [], spent: 0, traceId: "t1",
         steps: [
           { seq: 1, kind: "tool_call", ts: 1, span_id: "a", parent_id: null, tool: "get_storage", input: null,
-            says: "", allowed: 1, status: "ok", latency_ms: 5, step: 1 },
+            says: "", outcome: "ran", allowed: 1, status: "ok", latency_ms: 5, step: 1 },
           { seq: 2, kind: "tool_call", ts: 2, span_id: "b", parent_id: null, tool: "list_tasks", input: null,
-            says: "", allowed: 1, status: "ok", latency_ms: 5, step: 2 },
+            says: "", outcome: "ran", allowed: 1, status: "ok", latency_ms: 5, step: 2 },
         ],
       };
       thread([], [running]);
