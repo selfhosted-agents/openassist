@@ -112,9 +112,21 @@ def _stands(body: str, claim: str, parent: str) -> bool:
                for c in folder.claims("", body))
 
 
-def filed(report, slug: str, claim: str, parent: str) -> bool:
-    """Would filing `claim` under `slug` add nothing, after what a preview would have filed?"""
-    return _stands(_note(report, path_of(slug))[2], _fact(claim), parent)
+def _restated(body: str, claim: str) -> folder.Claim | None:
+    """The live claim in `body` that `claim` restates, the closest of them."""
+    pct = caps_mod.caps()["area_restate_pct"]
+    near = [c for c in folder.claims("", body) if not c.struck and claimtext.restates(c.text, claim, pct)]
+    return max(near, key=lambda c: claimtext.content_share(c.text, claim)) if near else None
+
+
+def filed(report, slug: str, claim: str, parent: str, day: str) -> bool:
+    """Would filing `claim`, read from the note of `day`, under `slug` add nothing, after what a preview would have filed?
+    True when the note has it, or holds a restatement from a later day, which `_compose` leaves standing."""
+    body, fact = _note(report, path_of(slug))[2], _fact(claim)
+    if _stands(body, fact, parent):
+        return True
+    best = None if not body else _restated(body, fact)
+    return best is not None and claimedit.later(best.source, day)
 
 
 def _note(report, path: str) -> tuple[str, str, str]:
@@ -132,11 +144,9 @@ def _compose(body: str, slug: str, line: str, claim: str, why: str, parent: str)
         body = f"{body.rstrip(chr(10))}\n\n{CLAIMS_HEADING}\n"
     if _stands(body, claim, parent):
         return body, False
-    standing = [c for c in folder.claims("", body) if not c.struck]
-    pct = caps_mod.caps()["area_restate_pct"]
-    near = [c for c in standing if claimtext.restates(c.text, claim, pct)]
-    if near:
-        best = max(near, key=lambda c: claimtext.content_share(c.text, claim))
+    if best := _restated(body, claim):
+        if claimedit.later(best.source, line[-10:]):
+            return body, False
         return claimedit.strike(body, best.line_no, folder.today(), why, line), True
     return f"{body.rstrip(chr(10))}\n{line}\n", False
 
@@ -155,8 +165,10 @@ def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_p
     for _attempt in range(folder.APPEND_ATTEMPTS):
         expected, block, body = _note(report, path)
         after, rewrote = _compose(body, slug, line, fact, why, parent)
-        meta = {"as_of": day} if block else new_meta(slug, day)
-        if after == body and meta_of(block).get("as_of") == day:
+        as_of = meta_of(block).get("as_of") or ""
+        newest = as_of if claimedit.later(as_of, day) else day      # an earlier day read late never turns the note back
+        meta = {"as_of": newest} if block else new_meta(slug, day)
+        if after == body and as_of == newest:
             if not report.preview:
                 pending_mod.strike_one(conn, f"area {slug}", claim, day, trace_id)
             report.decisions.append({"claim": claim, "decision": "area-already-present",
@@ -164,7 +176,7 @@ def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_p
             return
         decision = "area-rewrite" if rewrote else "area-file" if after != body else "area-already-present"
         if report.preview:      # the note as this line would leave it, for the lines after it
-            report.drafts[path] = expected, f"---\nas_of: {day}\n---\n", after
+            report.drafts[path] = expected, f"---\nas_of: {newest}\n---\n", after
             report.decisions.append({"claim": claim, "audit_id": "", "decision": decision})
             return
         try:

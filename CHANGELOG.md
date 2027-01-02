@@ -93,6 +93,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   added to it included; only a file made since stays.
 - Tidy memory now reaches every fact of a day with more than 12. Facts already filed no longer use up a run's places, and the page
   says how many are left for the next one.
+- A day with more than 12 facts is filed over the next nights. The nightly run filed 12 and never went back for the rest; it now gives the
+  places yesterday leaves free to the newest day of the last week that is not finished, and says which days it read.
 - "Remember that I park in spot 14. Oh, and translate good morning to Portuguese" saves the fact and not the request, and two facts
   in one message are two lines, so each can be corrected or forgotten alone.
 - A fact Tidy filed is one row and one count on the Memory page, not one under Areas and another under Recent. Search and Notes still

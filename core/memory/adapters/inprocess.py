@@ -416,9 +416,10 @@ class InProcessMemoryService:
 
     @_translated()
     def curate(self, *, trace_id: str, day: str | None = None, asker: Any = None,
-              attended: bool = True, snapshot: bool = True, preview: bool = False) -> t.CurationSummary:
+              attended: bool = True, snapshot: bool = True, preview: bool = False,
+              places: int | None = None) -> t.CurationSummary:
         curated = curate_mod.curate(self._db(), trace_id=trace_id, day=day, asker=asker,
-                                    attended=attended, snapshot=snapshot, preview=preview)
+                                    attended=attended, snapshot=snapshot, preview=preview, places=places)
         return _cast(t.CurationSummary, curated)
 
     @_translated()

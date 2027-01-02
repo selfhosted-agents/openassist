@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from core.memory.domain.shapes import (
     NoteHit, ClaimHit, Claim, WriteReceipt, Written, Reverted, ExtractionSummary,
     CurationSummary, HeldClaim, HeldDecided, Snapshot, RestorePlan, Restored, ImportReport,
-    PrivateSpan, Embedded, NEW_FILE, NO_MODEL_EXTRACT, NO_MODEL_CURATE, MEMORY_FULL,
+    PrivateSpan, Embedded, NEW_FILE, NO_MODEL_EXTRACT, NO_MODEL_CURATE, MEMORY_FULL, LEFT_OVER,
     RECIPE_REFUSED, CONNECTOR_ORIGIN, SOURCES_DIR, OUTSIDE_ROLE, MEMORY_FILE, PENDING_FILE,
     PERSONA_FILE, DAILY_DIR, IMMUTABLE_KEYS, LINEAGE_OWN, LINEAGE_DERIVED, KEEPABLE_KINDS,
 )
@@ -37,7 +37,7 @@ __all__ = [
     "NoteHit", "ClaimHit", "Claim", "WriteReceipt", "Written",
     "Reverted", "ExtractionSummary", "CurationSummary", "HeldClaim", "HeldDecided",
     "Snapshot", "RestorePlan", "Restored", "ImportReport", "PrivateSpan", "Embedded", "NEW_FILE",
-    "NO_MODEL_EXTRACT", "NO_MODEL_CURATE", "MEMORY_FULL", "RECIPE_REFUSED",
+    "NO_MODEL_EXTRACT", "NO_MODEL_CURATE", "MEMORY_FULL", "LEFT_OVER", "RECIPE_REFUSED",
     "CONNECTOR_ORIGIN", "SOURCES_DIR", "OUTSIDE_ROLE", "MEMORY_FILE", "PENDING_FILE",
     "PERSONA_FILE", "DAILY_DIR", "IMMUTABLE_KEYS", "LINEAGE_OWN", "LINEAGE_DERIVED", "KEEPABLE_KINDS", "Asker",
     "MemoryService",
@@ -271,9 +271,10 @@ class MemoryService(Protocol):
         conversation after `since_ms`; `tainted` says its runs read outside content: a bool for that
         conversation, or a function of a conversation's id for a day's."""
 
-    def curate(self, *, trace_id: str, day: str | None = None, asker: Any = None, attended: bool = True, snapshot: bool = True, preview: bool = False) -> CurationSummary:
+    def curate(self, *, trace_id: str, day: str | None = None, asker: Any = None, attended: bool = True, snapshot: bool = True, preview: bool = False, places: int | None = None) -> CurationSummary:
         """Promote a day's claims into `MEMORY.md`. `attended` gates every head write; `snapshot=False` when
-        the caller took the pass's snapshot; `preview=True` writes nothing."""
+        the caller took the pass's snapshot; `preview=True` writes nothing. `places` is how many new facts it may file or hold (None is
+        `facts_per_day`); the summary's `places` is how many it did not use."""
 
     def review_due(self, *, trace_id: str, day: str) -> list[dict[str, Any]]:
         """Hold one "is X still true?" proposal per note due for review; the `review-due` decisions made (`core.memory.app.review.propose`)."""
