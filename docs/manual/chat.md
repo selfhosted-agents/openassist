@@ -24,7 +24,7 @@ order, and the first member that can answer does; nothing else picks one. A memb
 while every member is busy the pill counts down.
 
 **The line under an answer names the model that ran.** A model its provider cannot reach ends the turn with the
-reason, and **Pick another model** offers the menu, never another model's answer.
+reason and **Retry**; the composer's model menu picks another, and nothing answers in its place.
 
 ## the mode
 

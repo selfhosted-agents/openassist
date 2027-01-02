@@ -41,8 +41,8 @@ or who made the call; **Export CSV** downloads the calls, without their argument
 
 ## keys
 
-Every key and token it holds, by name and state, never a value, with add, replace and forget; below it, the access log of every
-read and write. What each key may do: [Connectors](plugins.md).
+The access log of every read and write of a key or token, by name, never a value. To add, replace or forget one, open
+**Settings > Safety > Vault**. What each key may do: [Connectors](plugins.md).
 
 ## permissions
 
@@ -53,8 +53,8 @@ clean) and each model address you allowed, with **Revoke** (an address asks firs
 ## usage
 
 **Today** against the daily cap (the cap field saves without a button), the last seven days, **prompt cache hits** and the
-median cost per task; then the last 14 days as bars, cost by model and by connector this week, and the cost of each
-task. Read [the numbers](the-numbers.md) before judging a low total.
+median cost per task; then the last 14 days as bars, cost by model this week, and the cost of each task. Connectors
+show calls, failures and tokens sent back to the model, not money. Read [the numbers](the-numbers.md) before judging a low total.
 
 ## nightly check
 

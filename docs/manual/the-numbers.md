@@ -16,7 +16,7 @@ how old: its prices may be out of date.
 
 ## where it went
 
-Usage lists this week's cost by model, by connector and by the agent that spent it, and what each task cost. A
+Usage lists this week's cost by model and by the agent that spent it, and what each task cost. Connectors show calls, failures and tokens sent back, with no price. A
 connector's calls may be free, yet its tool results are fed back to the model, so a chatty one costs tokens; that
 token figure is an estimate.
 

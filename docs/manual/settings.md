@@ -31,7 +31,7 @@ The levers you go looking for on purpose. One long page with a section list besi
 
 The **Models** page leads with the main model. **More model jobs** holds background tasks, the utility and summary jobs,
 the page reader, the second safety check and the memory embedder; each row names its model and the default, and any
-model may do any job. Below are the providers.
+model may do any job but the memory embedder, which takes only embedding models on this machine. Below are the providers.
 
 - A key goes to the vault at once. It is never returned, logged or kept in your browser: the screen can say
   *configured*, never *what*.
