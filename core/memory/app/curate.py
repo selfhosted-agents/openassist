@@ -443,12 +443,15 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
                                         if memory_ref or day_ref else MALFORMED_ITEM),
                                      "decision": "dropped-unreferenced", "audit_id": ""})
             continue
-        if not related(held.text, newer.text) or _cannot_replace(held, newer, source_path=source_path, day=day):
+        if not related(held.text, newer.text):
             report.decisions.append({"claim": held.text, "decision": "dropped-unrelated",
                                      "audit_id": ""})
             continue
         if claimedit_mod.later(held.source, day):     # an earlier day read late: the standing claim is the newer one
             outdated.add(newer.line_no)
+            report.decisions.append({"claim": held.text, "decision": "dropped-unrelated", "audit_id": ""})
+            continue
+        if _cannot_replace(held, newer, source_path=source_path, day=day):
             report.decisions.append({"claim": held.text, "decision": "dropped-unrelated", "audit_id": ""})
             continue
         # ONLY THE OWNER'S OWN WORDS REPLACE THE OWNER'S OWN: a doubtful or unlabeled claim replaces no `[own]` line. A head line is the owner's card (an attended run
