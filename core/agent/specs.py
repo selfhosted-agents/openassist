@@ -39,8 +39,8 @@ TOOL_SPECS: list[dict] = [
           {"title": _STR, "html": _STR}, ("title", "html")),
     _spec("create_standing_task", "Create a scheduled task, off until enabled; #! instructions run as a script.",
           {"name": _STR, "instructions": _STR,
-           "every": {"type": "string", "description": "day, weekdays, monday, once YYYY-MM-DD, every N minutes"},
-           "at": {"type": "string", "description": "HH:MM"}, "max_attempts": {"type": "integer"}},
+           "every": {"type": "string", "description": "day, weekdays, monday, once [YYYY-MM-DD], every N minutes"},
+           "at": {"type": "string", "description": "HH:MM, or in N minutes"}, "max_attempts": {"type": "integer"}},
           ("name", "instructions", "every", "at")),
     # Offered only to a foreground chat turn. `required` stays: a weaker model omits what is not required.
     _spec("spawn", "Run a task in the background; its report lands in this chat.",

@@ -163,8 +163,8 @@ CONTEXT_CALL = "turn_context"
 #: The call a background task's report is replayed as the result of (`core.sessions.compacthistory.report_messages`). Like `CONTEXT_CALL`, no tool carries it.
 REPORT_CALL = "background_report"
 #: The first line of `CONTEXT_CALL`'s result: the lookup alone, or with what the console said beside the question first (`Task.framed`).
-CONTEXT_LABEL = "What the system looked up for this turn: the notes a search found, and what is going on in the background."
-CONTEXT_FRAMED_LABEL = ("What the console said beside the question, then what the system looked up for this turn: the notes a search found, and what is going on in the "
+CONTEXT_LABEL = "What the system looked up for this turn: the local time, the notes a search found, and what is going on in the background."
+CONTEXT_FRAMED_LABEL = ("What the console said beside the question, then what the system looked up for this turn: the local time, the notes a search found, and what is going on in the "
                         "background.")
 
 

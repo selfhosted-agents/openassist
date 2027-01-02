@@ -98,7 +98,7 @@ def test_a_first_turn_carries_the_persona_and_the_head_and_hands_its_hits_over_a
     [first] = turns
     assert first["memory"] == HEAD, "the system block is the same bytes in every chat"
     assert first["prompt"] == "What is the warranty claim window?", "the owner's message holds the owner's words and nothing a note said"
-    assert first["context"] == f"{FRAMING}\n\n{WARRANTY_HITS}"
+    assert first["context"].startswith(f"{FRAMING}\n\n{WARRANTY_HITS}\n\nThe user's local time")
     assert first["persona"].splitlines()[1:3] == PERSONA, "PERSONA.md follows the identity line"
     assert first["system_prompt"].startswith(first["persona"])
     assert first["system_prompt"].endswith(f"\n\n{first['memory']}")
@@ -117,7 +117,7 @@ def test_a_later_turn_replays_the_prefix_and_hands_its_hits_over_as_a_result_aft
     first, second = turns
     assert second["system_prompt"] == first["system_prompt"], "the cache prefix moved"
     assert second["prompt"] == "who signs off the payroll reconciliation with dana?"
-    assert second["context"] == f"{FRAMING}\n\n{DANA_HITS}"
+    assert second["context"].startswith(f"{FRAMING}\n\n{DANA_HITS}\n\nThe user's local time")
 
 
 def test_a_turn_the_fast_path_skips_carries_no_hits(brain, turns):
