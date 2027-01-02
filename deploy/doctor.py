@@ -43,12 +43,16 @@ def _load_reach():
 
 
 ollama_reach = _load_reach()
+#: The project's name and the commands that carry it live beside the console's (`core/util/stack.py`), loaded by path like the two modules here.
+_stack_spec = importlib.util.spec_from_file_location("oa_stack", REPO / "core" / "util" / "stack.py")
+stack = importlib.util.module_from_spec(_stack_spec)
+_stack_spec.loader.exec_module(stack)
 
 #: The console's published port when `OPENASSIST_PORT` names none: the default of `${OPENASSIST_PORT:-8080}` in docker-compose.yml and in
 #: `install.sh` (`tests/deploy/test_install_script.py` holds the three together). `Probe.port()` reads the one in force.
 DEFAULT_PORT = 8080
 #: The compose file's `name:`.
-DEFAULT_PROJECT = "openassist"
+DEFAULT_PROJECT = stack.DEFAULT
 HEALTH = f"http://127.0.0.1:{DEFAULT_PORT}/api/v1/health"
 #: What `/api/v1/health` lists under `reachable` when the whole stack answers.
 REACHABLE = ("sentinel", "vault", "agent", "runner", "rooms")
@@ -585,9 +589,9 @@ def _project(p: Probe) -> str:
 def _named(p: Probe, fix: str) -> str:
     """`fix` with a second stack's project in each command, whether or not its `.env` has the name; the default stack's are as written."""
     project = _project(p)
-    if project == DEFAULT_PROJECT or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", project):
+    if not stack.second(project):
         return fix
-    return re.sub(r"docker compose (?!-p )", f"docker compose -p {project} ", fix).replace("./install.sh", f"COMPOSE_PROJECT_NAME={project} ./install.sh")
+    return stack.named(fix, project).replace("./install.sh", f"COMPOSE_PROJECT_NAME={project} ./install.sh")
 
 
 def check_orphans(p: Probe) -> Result | None:
