@@ -15,11 +15,11 @@ Run `./install.sh update` in the install's folder. It keeps your data and waits 
 ./install.sh doctor          # afterwards
 ```
 
-In order, the update:
+In order, it:
 
-1. records the running commit and, once a newer one exists, keeps the running images under `:rollback-<project>` (IDs in
+1. records the running version and, once a newer one exists, keeps its images under `:rollback-<project>` (IDs in
    `.release-previous-images`) so a prune cannot remove them;
-2. pulls (`git pull --ff-only`) and builds while the old version keeps serving;
+2. gets the new version and images (a checkout: `git pull --ff-only`, then builds) while the old one keeps serving;
 3. waits until no turn or task runs, at most 10 minutes, then goes on anyway;
 4. stops the agent, then the rest, and copies the state database with SQLite's backup call;
 5. starts the new version, which migrates the database, and waits for every service to report healthy.
@@ -29,14 +29,12 @@ In order, the update:
     A running turn finishes or stops with a sentence; a run waiting on your card is untouched;
     a message sent during the restart is told to send it again in a minute.
 
-**An install from a release** moves to the newest release (never an older one; `OPENASSIST_VERSION=X.Y.Z` names one),
-checks the bundle against `SHA256SUMS` and pulls its images instead of building.
-
-`git pull && ./install.sh` works but takes no copy and cannot roll back.
+**A release install** moves to the newest release (never an older one; `OPENASSIST_VERSION=X.Y.Z` names one) and
+checks the bundle against `SHA256SUMS`. In a checkout, `git pull && ./install.sh` takes no copy and cannot roll back.
 
 ## If the new version is not healthy
 
-The update does this by itself: it stops the new version, puts back the commit, the recorded images and the
+The update does this by itself: it stops the new version, puts back the commit or release, the recorded images and the
 database copy (every approval the new version spent stays spent), starts the old version and names the step that
 failed. Its logs are in `<OPENASSIST_HOME>/logs/<project>/last/` (`~/.openassist` as shipped). Rollback reaches back one update.
 

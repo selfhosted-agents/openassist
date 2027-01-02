@@ -91,5 +91,5 @@ action. [Approvals and tool settings](../manual/approvals.md).
 ## Something broke, or I want a feature
 
 Run `./install.sh doctor` and read [Doctor and troubleshooting](../running/troubleshooting.md). Questions and ideas go
-to [Discussions](https://github.com/selfhosted-agents/openassist/discussions), bugs to the issue form. One person
-maintains it, so there is no promised response time. Security reports go privately: [Security policy](security.md).
+to [Discussions](https://github.com/selfhosted-agents/openassist/discussions), bugs to the issue form. Two people
+maintain it, so there is no promised response time. Security reports go privately: [Security policy](security.md).
