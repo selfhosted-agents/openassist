@@ -13,7 +13,7 @@ import type { SpacePreset } from "../../contract/wire";
 import { api } from "../../kernel/lib/api";
 import type { Approval } from "../../kernel/lib/approvaltypes";
 import { useRevision } from "../../kernel/lib/stream";
-import { useResource } from "../../kernel/lib/useResource";
+import { answered as readOk, useResource, type Resource } from "../../kernel/lib/useResource";
 import { isHostCard } from "../../kernel/shell/cardWords";
 import { Said, errorText } from "../../kernel/ui/feedback";
 import { Button } from "../../kernel/ui/kit";
@@ -21,7 +21,7 @@ import { Brand } from "../../kernel/shell/Brand";
 import type { SettingsPayload } from "../settings/parts";
 import { TZ_KEY, browserZone } from "../../kernel/lib/zone";
 import { startPicks, startPreset, type Started } from "../../kernel/lib/startcards";
-import { Chatty, Connect, Model, Preset, Ready, endpointToSend, type Entry, type Provider } from "./Steps";
+import { Chatty, Checking, Connect, Model, Preset, Ready, endpointToSend, type Entry, type Provider } from "./Steps";
 import { forgetStep, keepHere, keptHere, keptStep, keepStep, nextChain, setHereAfter, unsetEndpoint } from "./resume";
 import { modelWords, passwordRefusal, plainError, suggestModel, type Plain, type Trying } from "./Trial";
 
@@ -117,6 +117,10 @@ export default function Welcome() {
   const waiting = cards.length > 0;
   /* A model that cannot answer yet, so the last step is not Ready: the picked provider's, or after a reload the chat model's own, while its address waits. */
   const unallowed = rows.find((p) => p.state !== "ready" && (p.slug === provider || chain[0]?.startsWith(`${p.slug}/`)) && hostCards.some((card) => slugOf(card) === p.slug));
+  /* THE LAST STEP SAYS READY ONLY ONCE IT HAS READ WHAT IT SAYS IT FROM: the chat model, the providers and the cards. After a reload these arrive in any order, and one still out (or failed)
+     would leave `unallowed` empty, which reads as a model that answers; a read that failed is not an answer either. */
+  const reads: Resource<unknown>[] = [settings, providers, pending];
+  const unchecked = reads.some((r) => !readOk(r)) ? reads : null;
   /* Once, when the settings are first read: the chain as it then stands. */
   useEffect(() => { if (before.current === null && settings.data) before.current = chain; }, [settings.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -296,7 +300,8 @@ export default function Welcome() {
           <Connect entries={listed} picks={picks} preset={preset && preset.id !== EMPTY && own.length ? preset.name : ""} none={() => setTyped([])}
             toggle={(name) => setTyped((now) => { const was = now ?? suggested; return was.includes(name) ? was.filter((n) => n !== name) : [...was, name]; })} />
         ) : null}
-        {step === 4 ? <Ready name={account.data?.username ?? ""} got={got} connected={connected} leave={leave} model={chain[0] ? modelWords(chain[0], rows) : ""} waiting={unallowed} toCard={() => { if (unallowed && unallowed.slug !== provider) pickProvider(unallowed.slug); setStep(2); }} busy={busy}
+        {step === 4 && unchecked ? <Checking failed={unchecked.some((r) => r.error)} retry={() => unchecked.forEach((r) => r.error && r.reload())} /> : null}
+        {step === 4 && !unchecked ? <Ready name={account.data?.username ?? ""} got={got} connected={connected} leave={leave} model={chain[0] ? modelWords(chain[0], rows) : ""} waiting={unallowed} toCard={() => { if (unallowed && unallowed.slug !== provider) pickProvider(unallowed.slug); setStep(2); }} busy={busy}
           mode={String(settings.data?.settings.find((s) => s.key === "chat.mode")?.value ?? "accept_edits")} local={Boolean(chain[0] && rows.find((p) => p.slug === chain[0]!.slice(0, chain[0]!.indexOf("/")))?.on_machine)} /> : null}
         <div className="text-center"><Said text={said} bad /></div>
         {step === 0 && zone ? <p data-testid="zone-line" className="m-0 mt-4 text-center text-body text-fg-dimmer">{`Times follow ${zone}, this browser's time zone. Change it in Settings › You.`}</p> : null}

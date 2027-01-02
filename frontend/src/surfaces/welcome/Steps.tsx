@@ -274,6 +274,25 @@ export function modeWords(mode: string): string {
  *  first question, so the wait is not a surprise. */
 export const LOCAL_FIRST = "A model on this computer can take half a minute or more to start its first answer.";
 
+/** What the last step shows before it can say Ready: the chat model, the providers and the cards that wait are read, and a read still out or one that failed never reads as a
+ *  model that answers. */
+export function Checking({ failed, retry }: { failed: boolean; retry: () => void }) {
+  return (
+    <>
+      <h1 className={H1}>Almost ready.</h1>
+      <div data-testid="model-unchecked" className="card mx-auto flex max-w-[35rem] flex-col items-center gap-3 p-5 text-center">
+        {failed ? (
+          <>
+            <p role="alert" className="m-0 text-lead font-semibold text-fg">Could not check that your model can answer.</p>
+            <p className="m-0 text-body text-fg-dim">Nothing is called ready until it is checked.</p>
+            <Button primary onClick={retry}>Try again</Button>
+          </>
+        ) : <p role="status" className="m-0 text-body text-fg-dim">Checking that your model can answer…</p>}
+      </div>
+    </>
+  );
+}
+
 /** The last step is the first chat: with a chat model set, a question typed or picked here opens a new chat that sends it (router state `send`, the press being the deliberate
  *  act). With none, or with one whose address still waits on its card, it never says Ready: it says which and leads to the fix. */
 export function Ready({ name, got, connected = [], leave, model, waiting, toCard, busy = false, mode = "accept_edits", local = false }: {
