@@ -14,7 +14,7 @@ body:
     attributes:
       label: Version
       description: Output of `cat ~/openassist/VERSION` for a release install, or the commit SHA you are on. `docker compose exec console openassist env` also helps; trim the home-directory paths it prints.
-      placeholder: "0.1.1, or a commit SHA"
+      placeholder: "0.3.0, or a commit SHA"
     validations:
       required: true
   - type: textarea

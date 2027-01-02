@@ -118,6 +118,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   instead, where half of it was dropped before, and the example date in a refusal is always ahead.
 - New task takes everyday times: "in 20 minutes", "in 2 hours", "today at 4:04pm", "tonight at 8", "next Friday at 10", and "at 8pm" alone,
   which is the next time the clock says it. Each runs once, and the sheet shows its date. What is still refused says what to write.
+- New task reads "the day after tomorrow at 9" as two days ahead, not as tomorrow. "At 5pm today remind me to pack for tomorrow" is refused with
+  how to write it, where it was set for tomorrow.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - On a phone, tapping a note in Memory brings it into view; it opened below the screen.

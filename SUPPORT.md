@@ -23,4 +23,4 @@ in an issue: see [`SECURITY.md`](SECURITY.md).
 - A community MCP server or connector someone else publishes: ask its author.
 - Your Docker, network, operating system or hardware setup beyond what the install steps need.
 - A host-lane install (`make serve`) made to run as a shared or public service: OpenAssist is for one user.
-- Deadlines. This is maintained by one person in their own time (`GOVERNANCE.md`).
+- Deadlines. This is maintained by two people in their own time (`GOVERNANCE.md`).
