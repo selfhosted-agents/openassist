@@ -68,7 +68,7 @@ describe("and price", () => {
       expect(rows.map((row) => [madeCall(row), noPrice(row)])).toEqual(rule.rows.map((row) => [row.made, row.no_price]));
       /* THE SAME ROWS AS A BACKGROUND TASK'S CALLS, under a turn whose own call was priced: only the calls nobody priced are said so. */
       const turn = (reach: typeof rows) => receiptOf([{ kind: "model_call", provider: "anthropic", local: false, cost: 0.007, tokens_in: 10, tokens_out: 5 },
-        { kind: "tool_call", tool: "spawn", span_id: "s", status: "ok", allowed: 1, unfinished: 0, reach }], null, null, false);
+        { outcome: "ran", kind: "tool_call", tool: "spawn", span_id: "s", status: "ok", allowed: 1, unfinished: 0, reach }], null, null, false);
       const facts = turn(rows);
       expect([facts.unpriced, facts.unpricedUnsaid]).toEqual([3, 1]);
       expect(priceWord(facts, (usd) => usd.toFixed(4))).toBe("0.0077, 3 calls not priced");

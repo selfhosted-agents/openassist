@@ -519,7 +519,7 @@ describe("the decided card stays in the thread", () => {
 });
 
 describe("the Off-tool note", () => {
-  const step = (over: object) => ({ kind: "tool_call", tool: "mcp__discord__send_message", allowed: 0, status: "denied",
+  const step = (over: object) => ({ kind: "tool_call", tool: "mcp__discord__send_message", outcome: "refused", allowed: 0, status: "denied",
     says: "Denied by policy [plugin-tool-off]: mcp__discord__send_message is off: you switched it off. A tool that is off is refused...", ...over }) as never;
 
   it("names the tool and the switch, says nothing ran, and links the connector", () => {
@@ -535,7 +535,7 @@ describe("the Off-tool note", () => {
   it("is one note per tool however many times it was tried, and none for any other refusal or a call that ran", () => {
     expect(offTools([step({}), step({}), step({ tool: "mcp__discord__edit_message" })]).map((t) => t.tool)).toEqual(["send_message", "edit_message"]);
     expect(offTools([step({ says: "Denied by policy [egress-unlisted-asks]: no" })])).toEqual([]);
-    expect(offTools([step({ allowed: 1 })])).toEqual([]);
+    expect(offTools([step({ outcome: "ran", allowed: 1 })])).toEqual([]);
     expect(offTools([step({ tool: "bash" })])).toEqual([]);
     expect(offTools([step({ kind: "answer" })])).toEqual([]);
     expect(offTools(undefined)).toEqual([]);
@@ -552,7 +552,7 @@ describe("the Off-tool note", () => {
     expect(screen.getByRole("link", { name: "Your connectors and their folders" }).getAttribute("href")).toBe("/plugins");
     expect(screen.queryByTestId("off-note")).toBeNull();
     expect(shellMissedFolders([step({ tool: "bash", says: "Denied by policy [path-outside-namespace]: no" })])).toBe(false);
-    expect(shellMissedFolders([{ ...shell as object, allowed: 1 } as never])).toBe(false);
+    expect(shellMissedFolders([{ ...shell as object, outcome: "ran", allowed: 1 } as never])).toBe(false);
     expect(shellMissedFolders([step({ says: "Denied by policy [bash-no-folders]: x" })]), "only the shell's own call").toBe(false);
     expect(shellMissedFolders(undefined)).toBe(false);
   });

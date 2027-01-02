@@ -102,7 +102,7 @@ describe("the idle map", () => {
     expect(map.getAttribute("data-quiet")).toBe("true");
     expect(within(map).getByRole("button", { name: /web_fetch · refused/ })).toBeTruthy();
     expect(within(map).getAllByRole("button", { name: /· allowed/ }).length).toBeGreaterThanOrEqual(3);
-    expect(screen.getByTestId("today-line").textContent).toBe("Today: 9 runs · 1 refused · 1 sent back · 3 hosts reached · $0.41");
+    expect(screen.getByTestId("today-line").textContent).toBe("Today: 9 runs · 1 refused · 3 hosts reached · $0.41");
     fireEvent.click(screen.getByTestId("today-line"));
     expect(screen.getByTestId("panel-title").textContent).toBe("What crossed the walls");
     expect(within(panel()).getByText("gmail.googleapis.com")).toBeTruthy();
@@ -541,7 +541,7 @@ describe("the one panel", () => {
     expect(panel().textContent).toContain("It did not run");
     cleanup();
     const m = multi(NOW);
-    serve([{ ...m, spans: [...m.spans, span({ trace_id: "r4", ts: NOW - 4000, tool: "bash", origin: "built-in", verdict: "denied", status: "challenged", latency_ms: 0, sentinel_at: NOW - 4000 })] }]);
+    serve([{ ...m, spans: [...m.spans, span({ trace_id: "r4", ts: NOW - 4000, tool: "bash", origin: "built-in", verdict: "denied", status: "challenged", came_to: "sent_back", latency_ms: 0, sentinel_at: NOW - 4000 })] }]);
     page();
     const again = await screen.findByTestId("map");
     fireEvent.click(within(again).getAllByRole("button", { name: /bash · sent back to the model/ })[0]!);
@@ -631,11 +631,11 @@ describe("the legend", () => {
 });
 
 describe("the Today line's window", () => {
-  it("says Today with every figure from midnight, sent back apart from refused, where it does", async () => {
+  it("says Today with every figure from midnight, a call the critic sent back counted as refused", async () => {
     serve([idle(NOW)]);
     page();
     await screen.findByTestId("map");
-    expect(screen.getByTestId("today-line").textContent).toMatch(/^Today: 9 runs · 1 refused · 1 sent back/);
+    expect(screen.getByTestId("today-line").textContent).toMatch(/^Today: 9 runs · 1 refused · 3 hosts/);
     fireEvent.click(screen.getByTestId("today-line"));
     expect(within(panel()).getAllByText("since midnight").length).toBeGreaterThan(0);
   });
@@ -663,6 +663,13 @@ describe("the report's windows", () => {
     const read = idle(NOW);
     const inPanel = await report({ ...read, facts: { ...read.facts, today: { ...read.facts.today, refused: 4 } } }, viaToday);
     expect(inPanel.getByText("Refused · newest 1 of 4 today")).toBeTruthy();
+  });
+
+  it("lists a call the critic sent back with the day's refusals, as the count says", async () => {
+    const read = idle(NOW);
+    const sentBack = span({ trace_id: "r4", ts: NOW - 4000, tool: "bash", origin: "built-in", verdict: "denied", status: "challenged", came_to: "sent_back", latency_ms: 0, sentinel_at: NOW - 4000 });
+    const inPanel = await report({ ...read, spans: [...read.spans, sentBack], facts: { ...read.facts, today: { ...read.facts.today, refused: 2 } } }, viaToday);
+    expect(inPanel.getByText("Refused · today")).toBeTruthy();
   });
 
   it("lists no refusal from before midnight, though the hour reaches back past it", async () => {
@@ -812,7 +819,7 @@ describe("a run waiting on you is never a run working", () => {
 
   it("is a waiting lane in the strip, with its amber band, where a run is parked and no card is filed", async () => {
     const parked = run({ trace_id: "plan", title: "Plan, without running anything", state: "waiting", status: "needs_spec", live: true, started_ts: NOW - 5 * MIN, ended_ts: NOW - 4 * MIN });
-    serve([{ ...bare(NOW), runs: [parked], facts: { ...bare(NOW).facts, today: { runs: 1, refused: 0, sent_back: 0 }, today_runs: [{ trace_id: "plan", title: parked.title, state: "waiting", started_ts: parked.started_ts, ended_ts: parked.ended_ts }] } }]);
+    serve([{ ...bare(NOW), runs: [parked], facts: { ...bare(NOW).facts, today: { runs: 1, refused: 0 }, today_runs: [{ trace_id: "plan", title: parked.title, state: "waiting", started_ts: parked.started_ts, ended_ts: parked.ended_ts }] } }]);
     page();
     const strip = await screen.findByLabelText("Timeline", { selector: "section" });
     const lane = strip.querySelector("[data-lane=plan]")!;

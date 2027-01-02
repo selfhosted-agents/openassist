@@ -308,15 +308,15 @@ def test_today_counts_runs_and_refusals_from_local_midnight_while_the_facts_stay
     assert (got["denied"], got["today"]["refused"]) == (2, 1)
 
 
-def test_a_call_the_critic_sent_back_is_counted_apart_from_a_call_that_was_refused(conn):
-    """A sent-back call never ran and was never refused: the Today line says "refused" only for the second, and `denied` still holds both."""
+def test_a_call_the_critic_sent_back_is_counted_as_refused_like_any_call_that_did_not_run(conn):
+    """A sent-back call never ran: the Today line counts it with the refusals, and `denied` holds the same three."""
     _span(conn, "refused-a", allowed=0, status="denied")
     _span(conn, "refused-b", allowed=0, status="error")
     _span(conn, "sent-back", status="challenged")
     _span(conn, "ran", allowed=1, status="ok")
     _span(conn, "waiting", status="needs_approval")
     got = _read(conn)["facts"]
-    assert (got["today"]["refused"], got["today"]["sent_back"]) == (2, 1) and got["denied"] == 3 and got["allowed"] == 1 and got["held"] == 1
+    assert got["today"]["refused"] == 3 and got["denied"] == 3 and got["allowed"] == 1 and got["held"] == 1
 
 
 def test_a_call_held_and_then_refused_by_the_owner_is_one_refusal_today_and_a_call_nobody_policed_is_as_the_gateway_says(conn):
@@ -327,7 +327,7 @@ def test_a_call_held_and_then_refused_by_the_owner_is_one_refusal_today_and_a_ca
     audit = [{"trace_id": TRACE, "span_id": "silent-no", "decision": "deny", "rule": "containment", "ts_ms": NOW - 4 * MIN},
              {"trace_id": TRACE, "span_id": "silent-yes", "decision": "allow", "rule": "plugin-allow", "ts_ms": NOW - 4 * MIN}]
     today = _read(conn, audit=audit)["facts"]["today"]
-    assert (today["refused"], today["sent_back"]) == (2, 0)
+    assert today["refused"] == 2
 
 
 def test_the_line_before_midnight_says_nothing_of_today(conn):
@@ -335,4 +335,4 @@ def test_the_line_before_midnight_says_nothing_of_today(conn):
     _span(conn, "late-night", allowed=0, status="denied", ts=midnight - 1)
     _span(conn, "late-sent-back", status="challenged", ts=midnight - 1)
     _a_run(conn, "late", midnight - 1)
-    assert _read(conn)["facts"]["today"] == {"runs": 1, "refused": 0, "sent_back": 0}, "only the fixture's own run, ten minutes ago, is today's"
+    assert _read(conn)["facts"]["today"] == {"runs": 1, "refused": 0}, "only the fixture's own run, ten minutes ago, is today's"

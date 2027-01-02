@@ -1,6 +1,9 @@
 package policy
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // A chat session outlives each of its turns, and what one turn read still bears on the next
 // turn's memory rule, so the ledger keeps the session's posture beside each trace's entries. The
@@ -206,33 +209,63 @@ func chatPrivateSources(trace string) []string {
 	taintMu.Lock()
 	defer taintMu.Unlock()
 	loadTaintLedgerLocked()
-	return privateSourcesLocked(heldFlagsLocked(trace))
+	return privateWords(privateCodesLocked(heldFlagsLocked(trace)))
 }
 
-// SessionPrivateSources is chatPrivateSources for a chat named by its session, which the console asks to say by the composer why a chat is private.
-func SessionPrivateSources(session string) []string {
+// SessionPrivateCodes is what a chat named by its session has read that keeps it private, one code per kind of read and never a sentence: the console asks it to say by the
+// composer why the chat is private, and its chip words each code (`contracts/private-sources.vectors.json` pins both sides).
+func SessionPrivateCodes(session string) []string {
 	taintMu.Lock()
 	defer taintMu.Unlock()
 	loadTaintLedgerLocked()
-	return privateSourcesLocked(sessionPosture[SessionKey(session)])
+	return privateCodesLocked(sessionPosture[SessionKey(session)])
 }
 
-// privateSourcesLocked words a session's flags as chatPrivateSources does. Caller holds taintMu.
-func privateSourcesLocked(flags sessionFlags) []string {
+// The codes of a private read. A plugin's is `connector:` and its server's name.
+const (
+	sourceNotes      = "notes" // the owner's notes or a synced mail
+	sourceRecalled   = "recalled"
+	sourceShell      = "shell"
+	sourceConnector  = "connector:"
+	sourceRecordLost = "record_lost"
+)
+
+// privateCodesLocked codes a session's flags. Caller holds taintMu.
+func privateCodesLocked(flags sessionFlags) []string {
 	var out []string
 	if flags.memory {
-		out = append(out, "your notes or mail")
+		out = append(out, sourceNotes)
 	} else if flags.recalled {
-		out = append(out, "your notes a search found for it")
+		out = append(out, sourceRecalled)
 	}
 	if flags.counted && !flags.memory {
-		out = append(out, "a shell's output")
+		out = append(out, sourceShell)
 	}
 	for _, plugin := range flags.plugins {
-		out = append(out, "the "+plugin+" connector")
+		out = append(out, sourceConnector+plugin)
 	}
 	if taintLedgerBroken {
-		out = append(out, "the taint ledger could not be trusted")
+		out = append(out, sourceRecordLost)
+	}
+	return out
+}
+
+// privateWords is `codes` in a card's words, where a reason names what the chat read.
+func privateWords(codes []string) []string {
+	out := make([]string, 0, len(codes))
+	for _, code := range codes {
+		switch {
+		case code == sourceNotes:
+			out = append(out, "your notes or mail")
+		case code == sourceRecalled:
+			out = append(out, "your notes a search found for it")
+		case code == sourceShell:
+			out = append(out, "a shell's output")
+		case code == sourceRecordLost:
+			out = append(out, "the taint ledger could not be trusted")
+		default:
+			out = append(out, "the "+strings.TrimPrefix(code, sourceConnector)+" connector")
+		}
 	}
 	return out
 }

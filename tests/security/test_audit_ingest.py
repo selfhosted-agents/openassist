@@ -322,6 +322,8 @@ def test_a_failed_calls_error_and_reason_survive_the_end_of_leg_fold(db, monkeyp
         "the guard allowing a call says nothing about how it went")
     step = _step_of(conn, "t1", "toolu_search", "error")
     assert step["reason"] == "search_refused"
+    assert conn.execute("SELECT outcome FROM events WHERE span_id = 'toolu_search'").fetchone()[0] == "failed", (
+        "a search the engine refused did run: nothing says it did not, and a not_run row drops out of what taint and egress count")
     # THE CONTROL: a call that worked is still folded to allowed and `ok`, as before.
     assert allowed_of(conn, "toolu_a") == (1, "ok")
 

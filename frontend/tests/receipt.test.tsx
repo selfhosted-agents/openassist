@@ -34,7 +34,7 @@ const model = (over: Partial<Extract<TraceStep, { kind: "model_call" }>> = {}): 
   tier: "fast", tokens_in: 10, tokens_out: 5, cache_read: 0, cost: 0.004, allowed: 1, latency_ms: 100, status: "ok", ...over,
 });
 const tool = (span: string, name: string, over: Partial<Extract<TraceStep, { kind: "tool_call" }>> = {}): TraceStep => ({
-  seq: 2, kind: "tool_call", ts: T0 + 200, span_id: span, parent_id: null, tool: name, input: {}, says: "ok", allowed: 1,
+  seq: 2, kind: "tool_call", ts: T0 + 200, span_id: span, parent_id: null, tool: name, input: {}, says: "ok", outcome: "ran", allowed: 1,
   status: "ok", latency_ms: 20, step: 1, ...over,
 });
 const THE_TURN: TraceStep[] = [
@@ -66,8 +66,8 @@ describe("the facts", () => {
     expect(facts.left).toEqual(["web"]);
     expect(facts.endpoints).toEqual([{ slug: "ollama", left: false }]);
     // A fetch that was held or refused reached nothing.
-    expect(receiptOf([local, tool("c3", "web_fetch", { status: "needs_approval", allowed: 0 }),
-      tool("c4", "web_search", { allowed: 0, status: "denied" })], "llama", null, false).left).toEqual([]);
+    expect(receiptOf([local, tool("c3", "web_fetch", { outcome: "held", status: "needs_approval", allowed: 0 }),
+      tool("c4", "web_search", { outcome: "refused", allowed: 0, status: "denied" })], "llama", null, false).left).toEqual([]);
   });
 
   it("a connector call that ran with no recorded hosts is counted unrecorded and never stayed", () => {
@@ -75,13 +75,13 @@ describe("the facts", () => {
     const facts = receiptOf([local, tool("c1", GMAIL), tool("c2", "memory_search")], "llama", null, false);
     expect(facts).toMatchObject({ unrecorded: 1, left: [], stayed: [] });
     // A held plugin call ran nothing, so there is nothing unrecorded about it.
-    expect(receiptOf([tool("c3", GMAIL, { status: "needs_approval", allowed: 0 })], null, null, true).unrecorded).toBe(0);
+    expect(receiptOf([tool("c3", GMAIL, { outcome: "held", status: "needs_approval", allowed: 0 })], null, null, true).unrecorded).toBe(0);
   });
 
   it("a call that did not run reached nothing, and a row with no hosts makes no claim", () => {
     const facts = receiptOf([
-      tool("c1", GMAIL, { status: "needs_approval", allowed: 0, hosts: ["gmail.googleapis.com"] }),
-      tool("c2", GMAIL, { allowed: 0, status: "denied", hosts: ["gmail.googleapis.com"] }),
+      tool("c1", GMAIL, { outcome: "held", status: "needs_approval", allowed: 0, hosts: ["gmail.googleapis.com"] }),
+      tool("c2", GMAIL, { outcome: "refused", allowed: 0, status: "denied", hosts: ["gmail.googleapis.com"] }),
       tool("c3", GMAIL),
     ], null, null, false);
     expect(facts.left).toEqual([]);
@@ -90,15 +90,15 @@ describe("the facts", () => {
 
   it("counts a card as asked whatever was decided, waiting only while pending, and a refusal as refused", () => {
     // The held call and its resumed run share a span: one call, one card.
-    const decided = [tool("c1", GMAIL, { status: "needs_approval", allowed: 0 }), tool("c1", GMAIL, { hosts: ["gmail.googleapis.com"] })];
+    const decided = [tool("c1", GMAIL, { outcome: "held", status: "needs_approval", allowed: 0 }), tool("c1", GMAIL, { hosts: ["gmail.googleapis.com"] })];
     expect(receiptOf(decided, null, null, false)).toMatchObject({ calls: 1, asked: 1, waiting: 0, left: ["gmail.googleapis.com"] });
 
-    const pending = [tool("c2", GMAIL, { status: "needs_approval", allowed: 0 })];
+    const pending = [tool("c2", GMAIL, { outcome: "held", status: "needs_approval", allowed: 0 })];
     expect(receiptOf(pending, null, 1, true)).toMatchObject({ calls: 1, asked: 0, waiting: 1 });
     expect(receiptOf(pending, null, null, true)).toMatchObject({ waiting: 1 });
     expect(receiptOf(pending, null, null, false)).toMatchObject({ waiting: 0, asked: 1 });
 
-    const off = [tool("c3", "mcp__discord__send_message", { allowed: 0, status: "denied" })];
+    const off = [tool("c3", "mcp__discord__send_message", { outcome: "refused", allowed: 0, status: "denied" })];
     expect(receiptOf(off, null, null, false)).toMatchObject({ calls: 1, refused: 1, asked: 0 });
   });
 
@@ -260,7 +260,7 @@ describe("the receipt line", () => {
   });
 
   it("says a reloaded turn's waiting card as waiting and shows no host it never claimed", () => {
-    const held = [tool("c1", GMAIL, { status: "needs_approval", allowed: 0 })] as unknown as SpanFrame[];
+    const held = [tool("c1", GMAIL, { outcome: "held", status: "needs_approval", allowed: 0 })] as unknown as SpanFrame[];
     render(<MemoryRouter><Timeline work={held} model="stub-large" traceId="t1" waiting onInspect={() => {}} /></MemoryRouter>);
     expect(screen.getByTestId("receipt-calls").textContent).toBe("1 call · 1 waiting");
     expect(screen.queryByTestId("receipt-left")).toBeNull();

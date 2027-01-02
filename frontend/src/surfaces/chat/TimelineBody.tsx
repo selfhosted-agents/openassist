@@ -34,6 +34,7 @@ import { usageMissing } from "./contextFacts";
 import { deciderWords } from "./words";
 import { statusWords } from "./subagentwords";
 import { isLoaded } from "../../kernel/lib/loadedCall";
+import { isHeldCall, isParkedCall, isRecorded, NOT_RECORDED, OUTCOMES, wasRefused } from "../../kernel/lib/calls";
 import { pieces, type Piece } from "./fenced";
 import { PAGE_HELD } from "./traceRows";
 
@@ -90,11 +91,15 @@ function verdictOf(step: CallStep | ToolStep): { word: string; tone: string } {
   // "refused" in stop-red, even one the owner then allowed. Undecided, it is the one amber
   // thing a pause is; decided, the word goes quiet and the decided line underneath says
   // what the decision was.
-  if (step.kind === "tool_call" && step.status === "needs_approval") {
+  if (step.kind === "tool_call" && isHeldCall(step)) {
     return { word: "held", tone: step.decision ? "text-fg-dim" : "text-signal" };
   }
-  if (step.kind === "tool_call" && isLoaded(step)) return { word: "loaded, not run", tone: "text-fg-dimmer" };
-  if (step.allowed === 0) return { word: "refused", tone: "text-stop" };
+  // A TASK'S STEP KEPT FOR THE MORNING also carries `allowed: 0`: it waits on the owner, and is neither refused nor failed.
+  if (step.kind === "tool_call" && isParkedCall(step)) return { word: OUTCOMES.parked.verdict, tone: "text-signal" };
+  if (step.kind === "tool_call" && isLoaded(step)) return { word: OUTCOMES.loaded.verdict, tone: "text-fg-dimmer" };
+  // A TOOL CALL THAT NAMES NO OUTCOME (or one this build does not know) is not recorded, whatever its status says: read before the status, or an "error" draws red for a call nobody can say failed.
+  if (step.kind === "tool_call" && !isRecorded(step)) return { word: NOT_RECORDED.verdict, tone: "text-fg-dimmer" };
+  if (wasRefused(step)) return { word: "refused", tone: "text-stop" };
   if (step.status && step.status !== "ok" && step.status !== "running") {
     return { word: step.status.replace(/_/g, " "), tone: "text-stop" };
   }
@@ -289,7 +294,7 @@ function ToolRow({ step, raw }: { step: ToolStep; raw: boolean }) {
   const hasInput = step.input !== undefined && step.input !== null;
   const expandable = long || hasInput;
   const verdict = verdictOf(step);
-  const decided = step.status === "needs_approval" ? decidedAs(step) : null;
+  const decided = isHeldCall(step) ? decidedAs(step) : null;
   // One wording with the inline trace's rows (`traceRows.ts`): a closed card names nobody —
   // the closure's own word already says what closed it — so `closed` suppresses here too.
   const decider = decided?.unverified || decided?.closed ? null

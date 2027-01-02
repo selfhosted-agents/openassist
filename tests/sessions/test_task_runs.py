@@ -159,7 +159,7 @@ def test_the_cards_waiting_are_the_sentinels_files_and_a_forged_log_cannot_raise
     world.task("nightly", session=chat)
     world.night("nightly", NIGHT)
     for n in range(3):                                       # the agent's own log says it parked three times: no file says so
-        world.conn.execute("INSERT INTO events (trace_id, ts, kind, status) VALUES (?, ?, 'tool_call', 'parked')", (NIGHT, now_ms() + n))
+        world.conn.execute("INSERT INTO events (trace_id, ts, kind, status, outcome) VALUES (?, ?, 'tool_call', 'parked', 'parked')", (NIGHT, now_ms() + n))
     world.conn.commit()
     quiet = world.children(chat)["task_runs"][0]
     assert quiet["parked"] == {"open": 0, "total": 3} and quiet["waiting"] is False, "a log can raise what is past, never what waits"
