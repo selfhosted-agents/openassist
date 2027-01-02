@@ -1,6 +1,7 @@
 """The path sets `make check` and the CODEOWNERS test agree on. One home, no copies."""
 from __future__ import annotations
 
+import ast
 import fnmatch
 import posixpath
 import re
@@ -138,6 +139,12 @@ AREA_TESTS: dict[str, tuple[str, ...] | None] = {
 GO_SUITE_PATHS = ("gateway/", "config/", "contracts/", "deploy/uids.table")
 #: A test folder's name that may go into a step's output and a pytest command line: no space, no line break.
 _FOLDER = re.compile(r"[A-Za-z0-9_.-]+")
+#: A dotted name as it is spelled in a string: `core.api.door._serve` in a `monkeypatch.setattr` or a `mock.patch`.
+_DOTTED = re.compile(r"[A-Za-z_]\w*(?:\.\w+)+")
+#: The test files a change may add beyond its areas' folders, for the tests that import what it changed (`_importers`). More
+#: means the change reaches something most tests use (a base module, a package `__init__`), so the whole suite runs: the
+#: PR tier would cost as much and miss less.
+IMPORTER_LIMIT = 60
 
 
 def _area(path: str, repo: Path) -> tuple[str, ...] | None:
@@ -152,13 +159,75 @@ def _area(path: str, repo: Path) -> tuple[str, ...] | None:
     return None
 
 
+def _module(path: str, repo: Path) -> tuple[str, frozenset[str]] | None:
+    """The dotted module a `.py` path is, with the names in its folder when it is a package's `__init__.py`:
+    `core/api/door.py` is `core.api.door`, and `core/api/__init__.py` is `core.api` holding `door`, `v1` and the rest."""
+    if not path.endswith(".py"):
+        return None
+    parts = path[:-3].split("/")
+    if parts[-1] != "__init__":
+        return ".".join(parts), frozenset()
+    folder = (repo / path).parent
+    inside = frozenset(p.stem if p.is_file() else p.name for p in folder.iterdir()) if folder.is_dir() else frozenset()
+    return (".".join(parts[:-1]), inside) if len(parts) > 1 else None
+
+
+def _names(source: str) -> set[str]:
+    """Every dotted name a test file imports (`import a.b`, `from a.b import c` as `a.b.c`) or spells in a string
+    (`patch("a.b.c")`)."""
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            names.update(f"{node.module}.{alias.name}" for alias in node.names)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            names.update(_DOTTED.findall(node.value))
+    return names
+
+
+def _reaches(name: str, modules: dict[str, frozenset[str]]) -> bool:
+    """Whether a dotted name is a changed module or something in it. A package is reached by its own name and what its
+    `__init__` holds (`from core.api import create_app`), not through a module inside it, which is that file's own change."""
+    parts = name.split(".")
+    for end in range(1, len(parts) + 1):
+        inside = modules.get(".".join(parts[:end]))
+        if inside is not None and (end == len(parts) or parts[end] not in inside):
+            return True
+    return False
+
+
+def _importers(modules: dict[str, frozenset[str]], repo: Path, folders: set[str]) -> set[str] | None:
+    """The test files outside `folders` that import or name a changed module, so a rename that the folder mirroring the
+    code cannot see still runs the test that calls it. None when they pass IMPORTER_LIMIT or a path is no safe word. A test
+    that reaches a module only through another module it imports is not found."""
+    found: set[str] = set()
+    if not modules:
+        return found
+    for test in sorted((repo / "tests").rglob("test_*.py")):
+        path = test.relative_to(repo).as_posix()
+        if path.startswith(tuple(f"{folder}/" for folder in folders)):
+            continue
+        try:
+            names = _names(test.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, ValueError):
+            continue    # a file that cannot be read runs nowhere; its own change, if any, ran its folder
+        if any(_reaches(name, modules) for name in names):
+            found.add(path)
+            if len(found) > IMPORTER_LIMIT or not all(_FOLDER.fullmatch(part) for part in path.split("/")):
+                return None
+    return found
+
+
 def pr_tests(changed: list[str] | None, repo: Path) -> tuple[str, ...]:
-    """The Python test paths a pull request touching `changed` runs in the PR tier: PR_TESTS and each changed area's
-    folder (AREA_TESTS), or the whole suite when a path has no area or the change cannot be read. `repo` is the checkout,
-    whose `tests/` folders the defaults look for."""
+    """The Python test paths a pull request touching `changed` runs in the PR tier: PR_TESTS, each changed area's folder
+    (AREA_TESTS) and each test file elsewhere that imports or names a changed module, or the whole suite when a path has no
+    area, too many tests import what changed, or the change cannot be read. `repo` is the checkout, whose `tests/` folders
+    and files the defaults look for."""
     if changed is None:
         return WHOLE_SUITE
     paths = set(PR_TESTS)
+    modules: dict[str, frozenset[str]] = {}
     for path in changed:
         if is_docs(path):
             continue
@@ -166,7 +235,11 @@ def pr_tests(changed: list[str] | None, repo: Path) -> tuple[str, ...]:
         if area is None:
             return WHOLE_SUITE
         paths.update(area)
-    return tuple(sorted(paths))
+        module = _module(path, repo)
+        if module:
+            modules[module[0]] = module[1]
+    importers = _importers(modules, repo, paths)
+    return WHOLE_SUITE if importers is None else tuple(sorted(paths | importers))
 
 
 def pr_marks(changed: list[str] | None) -> str:
