@@ -1,12 +1,12 @@
 /* The five steps' bodies, as the prototype draws them: what it is for (a preset, `GET /spaces/presets`), how chatty (`assistant.proactivity`), which model
  * (`POST /providers/{slug}/enrol`, then `Trial`: its model and a test message), which plugins (`POST /plugins/install` for each, the install card each waits on), and the
  * first chat. Each is a body only; the flow, its footer and what each Continue does are `Welcome`'s. */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { SpacePreset } from "../../contract/wire";
 import type { Approval, DecideResult } from "../../kernel/lib/approvaltypes";
-import { standing, type Standable } from "../../kernel/lib/words";
+import { providerWord, standing, type Standable } from "../../kernel/lib/words";
 import { spaceIcon } from "../../kernel/lib/spaces";
 import type { Started } from "../../kernel/lib/startcards";
 import { ApprovalCard } from "../../kernel/shell/ApprovalCard";
@@ -149,6 +149,10 @@ export function Model({ rows, picked, pick, key_, setKey, url, setUrl, free, set
   const bills = Boolean(row && !row.on_machine && !(custom && free));
   /* The models are asked only of a provider that answers, and nothing typed is waiting to be sent. */
   const typed = Boolean(key_.trim()) || endpointToSend(row, url, free, cards.length > 0) !== null;
+  /* The card is drawn under the list of providers, below the fold: it is brought into view once, when it arrives. */
+  const waitsAt = useRef<HTMLDivElement>(null);
+  const cardId = cards[0]?.id;
+  useEffect(() => { if (cardId !== undefined) waitsAt.current?.scrollIntoView?.({ block: "start" }); }, [cardId]);
   return (
     <>
       <h1 className={H1}>Choose a model</h1>
@@ -177,8 +181,12 @@ export function Model({ rows, picked, pick, key_, setKey, url, setUrl, free, set
           </label>
         ) : null}
         {/* THE NEW ADDRESS'S CARD, as Models draws it on the row: approving it here finishes the endpoint without leaving the steps. */}
-        {waits ? <p role="status" data-testid="address-waits" className="m-0 text-body text-fg"><Shown text={waits} /></p> : null}
-        {cards.map((card) => <ApprovalCard key={card.id} row={card} onDecided={onDecided} />)}
+        {waits || cards.length ? (
+          <div ref={waitsAt} className="flex flex-col gap-3">
+            {waits ? <p role="status" data-testid="address-waits" className="m-0 text-body text-fg"><Shown text={waits} /></p> : null}
+            {cards.map((card) => <ApprovalCard key={card.id} row={card} onDecided={onDecided} />)}
+          </div>
+        ) : null}
         {bills ? <p data-testid="spend-ceiling" className="m-0 text-body text-fg-dim">{spendWords(ceiling)}</p> : null}
         {failed ? <PlainError error={failed} /> : null}
         {row && row.state === "ready" && !typed ? <Trial provider={row} ids={ids} listing={listing} model={model} setModel={setModel} trying={trying} /> : null}
@@ -267,11 +275,14 @@ export function modeWords(mode: string): string {
 export const LOCAL_FIRST = "A model on this computer can take half a minute or more to start its first answer.";
 
 /** The last step is the first chat: with a chat model set, a question typed or picked here opens a new chat that sends it (router state `send`, the press being the deliberate
- *  act). With none, it never says Ready: it says no model is set and links to the fix. */
-export function Ready({ name, got, connected = [], leave, model, busy = false, mode = "accept_edits", local = false }: {
+ *  act). With none, or with one whose address still waits on its card, it never says Ready: it says which and leads to the fix. */
+export function Ready({ name, got, connected = [], leave, model, waiting, toCard, busy = false, mode = "accept_edits", local = false }: {
   name: string; got: Started; connected?: string[]; leave: Leave;
   /** The chat chain's first member in words ("qwen2.5:7b-instruct on Ollama on this machine"), or "" when no chat model is set. */
-  model: string; busy?: boolean;
+  model: string;
+  /** The provider whose address still waits for the owner's OK, so its model cannot answer; `toCard` goes back to the card. */
+  waiting?: Provider; toCard: () => void;
+  busy?: boolean;
   /** The mode new chats start in (`chat.mode`). */
   mode?: string;
   /** The chat model runs on this computer. */
@@ -292,12 +303,23 @@ export function Ready({ name, got, connected = [], leave, model, busy = false, m
       {got.failed.map((f) => <li key={f.title} role="alert" className="text-body text-stop">{`${f.title} did not start: ${f.why}`}</li>)}
     </ul>
   ) : null;
+  const almost = <><h1 className={H1}>Almost ready{name ? `, ${name}` : ""}.</h1>{lines}{failed}</>;
+  if (waiting) {
+    return (
+      <>
+        {almost}
+        <div data-testid="model-waits" className="card mx-auto flex max-w-[35rem] flex-col items-center gap-3 p-5 text-center">
+          <p className="m-0 text-lead font-semibold text-fg"><Shown text={providerWord(waiting)} /> waits for you to allow its address.</p>
+          <p className="m-0 text-body text-fg-dim">It cannot answer until you do.</p>
+          <Button primary onClick={toCard}>Go to its card</Button>
+        </div>
+      </>
+    );
+  }
   if (!model) {
     return (
       <>
-        <h1 className={H1}>Almost ready{name ? `, ${name}` : ""}.</h1>
-        {lines}
-        {failed}
+        {almost}
         <div data-testid="no-model-set" className="card mx-auto flex max-w-[35rem] flex-col items-center gap-3 p-5 text-center">
           <p className="m-0 text-lead font-semibold text-fg">No chat model is set yet.</p>
           <p className="m-0 text-body text-fg-dim">Chat cannot reply until you choose one. Go back a step, or choose one in Models.</p>

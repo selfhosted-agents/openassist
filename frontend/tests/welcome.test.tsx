@@ -711,6 +711,30 @@ describe("the model", () => {
     expect((await screen.findByTestId("address-waits")).textContent).toBe(note);
   });
 
+  it.each([["no chat model set", []], ["another model set before", ["ollama-local/qwen2.5:7b-instruct"]], ["its own model set before", ["freellmapi/auto"]]])(
+    "while the picked model's address waits, with %s, the card is brought into view, the button says Skip for now and the last step is not Ready", async (_when, chain) => {
+      chainNow = chain;
+      const card = [{ id: 41, trace_id: "provider-endpoint:freellmapi", rule: "PROVIDER:endpoint", tool: "providers", reason: "let freellmapi answer at freellm.example", requested_at: 1_790_000_000_000,
+        input_digest: "base_url: https://freellm.example/v1", actionable: true, risk: "leaves-box" }];
+      const was = mocks.api.getMockImplementation()!;
+      mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/approvals" ? Promise.resolve(card) : was(path, init)));
+      const shown: Element[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) { shown.push(this); };
+      try {
+        await toModel();
+        const drawn = await screen.findByTestId("approval-card");
+        expect(shown.some((el) => el.contains(drawn) && el.contains(screen.getByTestId("address-waits"))), "the card and its line are brought into view").toBe(true);
+      } finally { Reflect.deleteProperty(Element.prototype, "scrollIntoView"); }
+      expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+      await next("Skip for now"); await next("Continue with nothing");
+      expect(await screen.findByRole("heading", { name: /^Almost ready, robin\./ })).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: /^Ready/ })).toBeNull();
+      expect(screen.getByTestId("model-waits").textContent).toContain("FreeLLMAPI waits for you to allow its address.");
+      fireEvent.click(screen.getByRole("button", { name: "Go to its card" }));
+      await onStep(3);
+      expect(await screen.findByTestId("approval-card")).toBeTruthy();
+    });
+
   it("after a reload, while the card waits, draws the card and says the next step again, and takes both off when the address is denied", async () => {
     let card: unknown[] = [{ id: 41, trace_id: "provider-endpoint:freellmapi", rule: "PROVIDER:endpoint", tool: "providers", reason: "let freellmapi answer at freellm.example", requested_at: 1_790_000_000_000,
       input_digest: "base_url: https://freellm.example/v1", actionable: true, risk: "leaves-box" }];
