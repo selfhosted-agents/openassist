@@ -27,7 +27,7 @@ LIVE = FIXTURES / "plugin-lists.json"
 SNAPSHOT = FIXTURES / "hi-request.json"
 #: THE CEILING on what a fresh "hi" sends, at the estimator's rate: the persona and the registry's tools
 #: (`FIXED_PROMPT_TOKENS`), `tool_search` with the catalogue, and the folder pins.
-HI_TOKENS = 3237
+HI_TOKENS = 3242
 
 
 class _NoBroker:

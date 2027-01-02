@@ -88,7 +88,8 @@ Every job runs on a GitHub-hosted runner.
 
 - **A PR** runs `ci.yml` `check`: lint, import layering, the identity sweep, the API contract, the frontend build and
   vitest, `tests/architecture`, `tests/repo`, `tests/settings`, `tests/contract`, the test folder of each area it
-  changes (the whole Python suite when a path has no area), and the Go suite when it changes the gateway. The map is
+  changes, any test elsewhere importing a module it changes (the whole suite for a path with no area or past
+  `IMPORTER_LIMIT`), and the Go suite for the gateway. The map is
   `tools/repo_sets.py` (`AREA_TESTS`), and the base branch's copy decides, so a PR cannot switch its own tests off.
   Dependabot's PRs run it too. **A fork's PR** runs `check-fork`: the same lanes plus the unit suites, read-only token,
   no secret. `security-scan.yml` runs gitleaks (blocking), CodeQL (report-only) and zizmor on the workflows (fails on a high

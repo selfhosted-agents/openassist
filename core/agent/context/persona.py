@@ -38,7 +38,7 @@ __all__ = ["identity", "capabilities", "plugins_line", "Deferred", "DEFERRED_LIN
 #: The ceiling on persona + tool schemas, in the loop's token estimate; `test_persona.py` measures chat and
 #: task sets with 40 tokens of headroom. A needed schema is never trimmed to fit: the budget moves, with the
 #: measurement in the commit.
-FIXED_PROMPT_TOKENS = 2302
+FIXED_PROMPT_TOKENS = 2307
 
 #: The `PERSONA.md` cap when the policy file lacks `agent.persona_bytes`: a paragraph or two.
 DEFAULT_PERSONA_BYTES = 1500

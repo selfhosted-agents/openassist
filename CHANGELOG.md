@@ -124,6 +124,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   how to write it, where it was set for tomorrow.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
+- "Remind me in 20 minutes" in chat is set for 20 minutes from when you asked. Each turn now knows your local date and time, and the console works the
+  time out, not the model. A late tap on its card runs it at once, up to two hours after its time. The same one-off is not filed twice.
 - On a phone, tapping a note in Memory brings it into view; it opened below the screen.
 - Setup and the Receipt say what happened. A model the chat never reached is no longer listed under Left, and a stopped proxy or vault is named in setup
   instead of the model. Saving a model address in setup asks for your password at once, so the vault's proxy knows it, then names the one next step, after a reload too.
