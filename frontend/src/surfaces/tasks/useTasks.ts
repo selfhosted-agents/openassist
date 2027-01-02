@@ -7,7 +7,7 @@
  * so two clicks in one frame are one). The route refuses it too, with a 409; this keeps the
  * screen from asking.
  */
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type MutableRefObject } from "react";
 
 import { api } from "../../kernel/lib/api";
 import { taskTitle } from "../../kernel/lib/morning";
@@ -28,6 +28,8 @@ export type Tasks = {
   toast: string | null;
   clearToast: () => void;
   failed: string | null;
+  /** The task whose page was last open: the list puts focus on its row when the owner comes back, so Back lands where they left. */
+  opened: MutableRefObject<string | null>;
   /** Whether a run of this task is going or about to: its button is busy and starts nothing. */
   busy: (name: string) => boolean;
   run: (job: Job) => void;
@@ -57,6 +59,7 @@ export function useTasks(): Tasks {
   const spent = useCallback(
     (name: string) => ledger.data?.by_task?.find((t) => t.name === name), [ledger.data]);
   const ledgerState = ledger.data ? "ok" : ledger.error ? "error" : "loading";
+  const opened = useRef<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   /* Each task's press, by name: on its way (no occurrence yet) or answered with the occurrence
@@ -131,6 +134,6 @@ export function useTasks(): Tasks {
       .catch((caught: unknown) => { setFailed(failedAs(`${titled(name)} was not deleted`, caught)); return false; });
   }, [schedule, titled]);
 
-  return { schedule, toast, clearToast: useCallback(() => setToast(null), []), failed,
+  return { schedule, toast, clearToast: useCallback(() => setToast(null), []), failed, opened,
            spent, ledger: ledgerState, busy, run, enable, setBudget, setModel, remove, say: setToast };
 }

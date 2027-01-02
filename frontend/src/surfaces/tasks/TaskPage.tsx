@@ -1,10 +1,8 @@
-/* One task: what the owner said, how it runs, and how its last firings went. The head has Run now and the switch; below it the owner's
- * own words, the rows that say when it runs (changed in place: `ScheduleEditor.tsx`) and its next run, where its output goes, and the history, each run with how it ended and what it cost,
- * opening the run itself. A task the owner wrote can be deleted; a job the product ships can only be switched and run, and the page says
- * it is reviewed in a diff. A row says only what a read does: "Cloud models" and "Before each run" are the task's own flags, and a row
- * whose fact nothing here reads (a list of steps) is not drawn. The budget per run is the amount the owner agrees to with the switch: it
- * is a field beside the switch, so the tap that turns a task on is a tap on an amount the owner can see and change. */
-import { lazy, Suspense, useState } from "react";
+/* One task, as a page you can read in one look: its name and the one sentence of what it does, Run now and the switch beside the name, four cells for what it touches, when it
+ * runs (changed in place: `ScheduleEditor.tsx`), for a task the owner wrote its settings, the last runs each with how it ended and what it cost, and "How it works" shut under
+ * them, which holds the whole account word for word. A task the owner wrote can be deleted; a job the product ships can only be switched and run. The budget per run is the amount the
+ * owner agrees to with the switch: it is a field beside the switch, so the tap that turns a task on is a tap on an amount the owner can see and change. */
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { MORNING, nightOf, parkedOfRun } from "../../kernel/lib/morning";
@@ -13,11 +11,13 @@ import { useParked } from "../../kernel/lib/useParked";
 import { AUTO_MODEL, groupOf, useModelChoices } from "../../kernel/lib/modelchoice";
 import { ModelMenu, shortModel } from "../../kernel/ui/ModelMenu";
 import { Toggle } from "../../kernel/ui/Field";
-import { Button, Page } from "../../kernel/ui/kit";
+import { Button, GroupHeader, Page } from "../../kernel/ui/kit";
+import { Tile } from "../../kernel/ui/SettingRow";
 import { Shown } from "../../kernel/ui/Shown";
 import { Empty, Loaded } from "../../kernel/ui/State";
+import { Touches, type Touch } from "../../kernel/ui/Touches";
 import { NoModel } from "./NoModel";
-import { RunNow } from "./RunNow";
+import { OFF_WORDS, RunNow, RunProgress, type Phase } from "./RunNow";
 import { ScheduleRows } from "./ScheduleEditor";
 import { TASK, budgetOf, dayOf, deliverWords, outcomeWhy, runCost, whenWords, type Bar, type Job, type Occurrence } from "./words";
 import { useOwnerZone, type Tasks } from "./useTasks";
@@ -26,7 +26,7 @@ import { useOwnerZone, type Tasks } from "./useTasks";
 const DeleteTaskSheet = lazy(() => import("./DeleteTaskSheet"));
 
 const DOT: Record<Bar, string> = { ok: "bg-fg-dim", failed: "bg-stop", unfinished: "bg-signal-solid", parked: "bg-signal-solid", skipped: "bg-line-hi" };
-const HISTORY_ROWS = 10;
+const RECENT_RUNS = 5;
 
 /** What a run came to, in a line: its word (`runOutcome`, the word the Tasks list and Today say) and why, or the first line of what it said. */
 function outcome(run: Occurrence, parkedLine?: string | null): { line: string; tone: OutcomeTone; bar: Bar } {
@@ -54,7 +54,7 @@ function ModelRow({ job, tasks }: { job: Job; tasks: Tasks }) {
   const listed = choices.models.data?.data ?? [];
   const value = job.model || AUTO_MODEL;
   const row = listed.find((m) => m.id === value);
-  const hint = value === AUTO_MODEL ? TASK.modelHint : !row ? TASK.modelHint : groupOf(row) === "Local" ? TASK.modelLocal : TASK.modelCloud;
+  const hint = value === AUTO_MODEL ? TASK.modelHint : !row ? TASK.modelHint : groupOf(row) === "Local" ? TASK.modelLocal : TASK.modelMore;
   return (
     <Row label={TASK.model} hint={hint}>
       <ModelMenu value={value} onChange={(id) => { if (id !== value) void tasks.setModel(job.name, id === AUTO_MODEL ? "" : id); }} models={listed} chain={choices.chain.data}
@@ -66,6 +66,19 @@ function ModelRow({ job, tasks }: { job: Job; tasks: Tasks }) {
 /** The amount as a field holds it: "0.50", "2.00", and more places only where the figure needs them. */
 const budgetField = (usd: number): string => (Math.abs(usd * 100 - Math.round(usd * 100)) < 1e-9 ? usd.toFixed(2) : String(usd));
 
+/** The four cells under the head, from the job's own facts: what it reads and writes as the card or the kind says, what leaves the machine (purple), and where its model runs. */
+function touchesOf(job: Job): Touch[] {
+  const { reads, writes, sends } = job.touches;
+  const model: Touch = !job.asks_model ? { label: TASK.model, value: TASK.modelNone }
+    : job.model_use === "cloud" ? { label: TASK.model, value: TASK.modelCloud, tone: "sent" } : { label: TASK.model, value: TASK.modelHere, tone: "here" };
+  return [
+    { label: TASK.reads, value: reads || TASK.nothing }, { label: TASK.writes, value: writes || TASK.nothing },
+    sends.length ? { label: TASK.sends, value: sends.join(", "), tone: "sent" }
+      : job.authored && job.asks_model ? { label: TASK.sends, value: TASK.sendsAsk, tone: "here" } : { label: TASK.sends, value: TASK.nothing },
+    model,
+  ];
+}
+
 function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
   const navigate = useNavigate();
   const [on, setOn] = useState<boolean | null>(null);
@@ -76,87 +89,93 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
   /* THE AMOUNT READS AS THE PROTOTYPE'S ROW and is changed one tap in (a task's own lower budget is the owner's to set). */
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [how, setHow] = useState(false);
+  const tapped = job.trigger === "tap";
   const field = draft ?? (job.budget_usd === undefined ? "" : budgetField(job.budget_usd));
   const typed = budgeted ? budgetOf(field) : null;
   const changed = typed !== null && typed !== job.budget_usd;
-  const runs = (tasks.schedule.data?.history ?? []).filter((r) => r.job === job.name).slice(0, HISTORY_ROWS);
+  const runs = (tasks.schedule.data?.history ?? []).filter((r) => r.job === job.name).slice(0, RECENT_RUNS);
   /* A run that finished with steps parked says so, from the sentinel's own list: the dot is amber while one still waits for the owner. */
   const night = nightOf(useParked().parked.data);
   const partsOf = (run: Occurrence) => parkedOfRun(night, run.trace_id);
   /* A reminder shows its words and runs nothing (`core/jobs/scheduler/reminder.py`), so no row about a model, its spend or its approvals is drawn. */
   const reminds = job.kind === "reminder";
-  const said = job.said || (job.kind === "script" ? "" : job.instructions) || "";
   /* The zone a task on `owner` follows, named on its schedule row (Settings › You). */
   const ownerZone = useOwnerZone();
+  /* A RUN GOING, OR ONE THAT WENT WHILE THE PAGE WAS OPEN: the bar under the head is quiet before any, pulses while one goes, and is full after with what it came to. */
+  const running = tasks.busy(job.name);
+  const [saw, setSaw] = useState(false);
+  useEffect(() => { if (running) setSaw(true); }, [running]);
+  const phase: Phase = running ? "running" : saw ? "done" : "idle";
+  const ended = runs[0] ? outcome(runs[0]) : null;
+  const off = !shown && !tapped;
+  useEffect(() => { tasks.opened.current = job.name; }, [tasks.opened, job.name]);
   return (
-    <Page title={job.title} subtitle={`${whenWords(job)}${job.space ? ` · ${job.space}` : ""}`}
+    <Page title={job.title} eyebrow={job.authored ? undefined : TASK.builtIn} lead={<Tile icon={job.icon} big off={off} />} subtitle={job.summary}
       actions={<span className="flex items-center gap-3">
-        <RunNow busy={tasks.busy(job.name)} onPress={() => tasks.run(job)} off={!shown} big />
-        <Toggle label={shown ? TASK.on : TASK.off} checked={shown} disabled={!shown && (!!job.no_model || (budgeted && typed === null))} disabledReason={job.no_model || TASK.budgetBad} reasonShown={!job.no_model}
-          onChange={(next) => { setOn(next); void tasks.enable(job.name, next, budgeted && typed !== null ? typed : undefined).then((took) => { if (!took) setOn(null); }); }} />
+        <RunNow phase={phase} onPress={() => tasks.run(job)} off={off} />
+        {tapped ? null : (
+          <Toggle label={job.title} labelHidden checked={shown} disabled={!shown && (!!job.no_model || (budgeted && typed === null))} disabledReason={job.no_model || TASK.budgetBad} reasonShown={!job.no_model}
+            onChange={(next) => { setOn(next); void tasks.enable(job.name, next, budgeted && typed !== null ? typed : undefined).then((took) => { if (!took) setOn(null); }); }} />
+        )}
       </span>}>
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
         {tasks.failed ? <p role="alert" className="m-0 text-body text-stop">{tasks.failed}</p> : null}
         {job.no_model ? <NoModel why={job.no_model} /> : null}
-        {job.authored && said ? (
-          /* "You said" only over the owner's own sentence (`said`, the New task form's): a task made in chat holds the model's instructions, which are what it will do. */
-          <section className="card card-pad" aria-label={job.said ? TASK.youSaid : TASK.willDo}>
-            <p className="m-0 text-body font-semibold text-fg-dim">{job.said ? TASK.youSaid : TASK.willDo}</p>
-            <p className="m-0 mt-1 text-head text-fg [overflow-wrap:anywhere]">“<Shown text={said} />”</p>
-            {job.made_in ? <p className="m-0 mt-1.5 text-meta text-fg-dimmer"><Shown text={job.made_in} /></p> : null}
-          </section>
-        ) : !job.authored ? <p className="m-0 text-body text-fg-dim">{job.how ? <Shown text={job.how} /> : null} {TASK.system}</p> : null}
-        <section aria-label={TASK.howItRuns}>
-          <h2 className="m-0 mb-3 text-title font-semibold text-fg">{TASK.howItRuns}</h2>
+        {off ? <p className="m-0 text-meta text-signal">{OFF_WORDS}</p> : null}
+        <RunProgress phase={phase} line={ended?.bar === "failed" || ended?.bar === "unfinished" ? ended.line : TASK.finished} bad={ended?.tone === "stop" && phase === "done"} />
+        <Touches items={touchesOf(job)} label={TASK.touches} />
+        <section aria-label={TASK.schedule}>
+          <h2 className="m-0 mb-3 text-title font-semibold text-fg">{TASK.schedule}</h2>
           <div className="overflow-hidden rounded-card bg-surface shadow-rest">
-            {job.trigger === "tap" ? <Row label={TASK.schedule}><Shown text={whenWords(job)} /></Row> : <ScheduleRows job={job} ownerZone={ownerZone} reread={tasks.schedule.reload} Row={Row} />}
-            {job.authored ? <Row label={TASK.delivers}><Shown text={deliverWords(job)} /></Row> : null}
-            {job.kind === "script" ? <Row label={TASK.script}><pre className="m-0 whitespace-pre-wrap text-left font-mono text-meta [overflow-wrap:anywhere]"><Shown text={job.instructions || "—"} /></pre></Row>
-              : job.authored ? <Row label={reminds ? TASK.shows : TASK.instructions}><Shown text={job.instructions || "—"} /></Row> : null}
-            {job.authored && job.kind !== "script" && !reminds ? <ModelRow job={job} tasks={tasks} /> : null}
-            {budgeted ? (
-              <Row label={TASK.budget} hint={editing ? (shown ? TASK.budgetOn : TASK.budgetOff) : undefined}>
-                {editing ? (
-                  <span className="inline-flex items-center justify-end gap-1.5">
-                    <span aria-hidden className="text-fg-dim">$</span>
-                    <input aria-label={TASK.budgetLabel} aria-invalid={typed === null || undefined} inputMode="decimal" autoComplete="off" autoFocus
-                      className="input h-8 w-20 tnum max-sm:h-11" value={field} onChange={(e) => setDraft(e.target.value)} />
-                    {/* On, the new amount is written at once (`setBudget` agrees to it). Off, it is held and goes with the tap that switches the task on. */}
-                    {shown
-                      ? <Button disabled={!changed} onClick={() => { if (typed !== null) void tasks.setBudget(job.name, typed).then(() => { setDraft(null); setEditing(false); }); }}>{TASK.save}</Button>
-                      : <Button disabled={typed === null} onClick={() => setEditing(false)}>{TASK.done}</Button>}
-                    <Button ghost onClick={() => { setDraft(null); setEditing(false); }}>{TASK.cancel}</Button>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center justify-end gap-2">
-                    <span className="tnum">{`$${typed !== null && draft !== null ? field : budgetField(job.budget_usd!)}`}</span>
-                    <Button ghost size="xs" label={TASK.changeBudget} onClick={() => setEditing(true)}>{TASK.change}</Button>
-                  </span>
-                )}
-              </Row>
-            ) : null}
-            {reminds ? null : <Row label={TASK.cloud}>{job.allow_cloud ? TASK.cloudOn : TASK.cloudOff}</Row>}
-            {job.authored && !reminds ? <Row label={TASK.asks}>{job.manual_approve ? TASK.asksOn : TASK.asksOff}</Row> : null}
+            {tapped ? <Row label={TASK.runsAt}><Shown text={whenWords(job)} /></Row> : <ScheduleRows job={job} ownerZone={ownerZone} reread={tasks.schedule.reload} Row={Row} />}
           </div>
-          {job.authored && !reminds ? (
-            <ul aria-label={TASK.rules} className="m-0 mt-2.5 grid list-none gap-0.5 p-0 pl-4 text-meta text-fg-dimmer">
-              {TASK.rule.map((line) => <li key={line} className="list-disc">{line}</li>)}
-            </ul>
-          ) : null}
         </section>
-        {/* THE PROTOTYPE DRAWS HISTORY ONLY WHERE THERE ARE RUNS; a task that has not run says so in one quiet line and draws no heading over nothing. */}
-        <section aria-label={runs.length ? TASK.history : undefined}>
-          {runs.length ? <h2 className="m-0 mb-3 text-title font-semibold text-fg">{TASK.history}</h2> : null}
+        {job.authored ? (
+          <section aria-label={TASK.settings}>
+            <h2 className="m-0 mb-3 text-title font-semibold text-fg">{TASK.settings}</h2>
+            <div className="overflow-hidden rounded-card bg-surface shadow-rest">
+              <Row label={TASK.delivers}><Shown text={deliverWords(job)} /></Row>
+              {job.space ? <Row label={TASK.space}><Link to={`/spaces/${encodeURIComponent(job.space)}`} className="text-fg">{job.space}</Link></Row> : null}
+              {job.kind === "script" || reminds ? null : <ModelRow job={job} tasks={tasks} />}
+              {budgeted ? (
+                <Row label={TASK.budget} hint={editing ? (shown ? TASK.budgetOn : TASK.budgetOff) : undefined}>
+                  {editing ? (
+                    <span className="inline-flex items-center justify-end gap-1.5">
+                      <span aria-hidden className="text-fg-dim">$</span>
+                      <input aria-label={TASK.budgetLabel} aria-invalid={typed === null || undefined} inputMode="decimal" autoComplete="off" autoFocus
+                        className="input h-8 w-20 tnum max-sm:h-11" value={field} onChange={(e) => setDraft(e.target.value)} />
+                      {/* On, the new amount is written at once (`setBudget` agrees to it). Off, it is held and goes with the tap that switches the task on. */}
+                      {shown
+                        ? <Button disabled={!changed} onClick={() => { if (typed !== null) void tasks.setBudget(job.name, typed).then(() => { setDraft(null); setEditing(false); }); }}>{TASK.save}</Button>
+                        : <Button disabled={typed === null} onClick={() => setEditing(false)}>{TASK.done}</Button>}
+                      <Button ghost onClick={() => { setDraft(null); setEditing(false); }}>{TASK.cancel}</Button>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center justify-end gap-2">
+                      <span className="tnum">{`$${typed !== null && draft !== null ? field : budgetField(job.budget_usd!)}`}</span>
+                      <Button ghost size="xs" label={TASK.changeBudget} onClick={() => setEditing(true)}>{TASK.change}</Button>
+                    </span>
+                  )}
+                </Row>
+              ) : null}
+              {reminds ? null : <Row label={TASK.asks}>{job.manual_approve ? TASK.asksOn : TASK.asksOff}</Row>}
+            </div>
+          </section>
+        ) : null}
+        {/* HISTORY ONLY WHERE THERE ARE RUNS; a task that has not run says so in one quiet line and draws no heading over nothing. */}
+        <section aria-label={runs.length ? TASK.runs : undefined}>
+          {runs.length ? <h2 className="m-0 mb-3 text-title font-semibold text-fg">{TASK.runs}</h2> : null}
           {runs.length ? (
             <ul className="m-0 list-none overflow-hidden rounded-card bg-surface p-0 shadow-rest">
               {runs.map((run) => {
-                const ended = outcome(run, MORNING.runLine(partsOf(run).open, partsOf(run).dealt));
+                const done = outcome(run, MORNING.runLine(partsOf(run).open, partsOf(run).dealt));
                 const line = (
                   <>
-                    <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[partsOf(run).open ? "parked" : ended.bar]}`} />
+                    <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[partsOf(run).open ? "parked" : done.bar]}`} />
                     <div className="min-w-0 flex-1">
                       <div className="text-ui text-fg">{dayOf(run.started_ts ?? run.scheduled_for)}</div>
-                      <div className={`text-body text-fg-dim [overflow-wrap:anywhere] ${OUTCOME_TEXT[ended.tone]}`}><Shown text={ended.line} /></div>
+                      <div className={`text-body text-fg-dim [overflow-wrap:anywhere] ${OUTCOME_TEXT[done.tone]}`}><Shown text={done.line} /></div>
                     </div>
                     <span className="shrink-0 text-body tnum text-fg-dim">{runCost(job, run) ?? "—"}</span>
                   </>
@@ -172,9 +191,43 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
             </ul>
           ) : <p className="m-0 text-body italic text-fg-dimmer">{TASK.never}</p>}
         </section>
+        {/* THE WHOLE ACCOUNT, SHUT: what the owner said and what it does, or the card's text word for word, and the rules every task follows. */}
+        <section aria-label={TASK.howWorks}>
+          <GroupHeader label={TASK.howWorks} open={how} onToggle={() => setHow(!how)} />
+          {how ? (
+            <div className="card card-pad grid gap-3 text-body text-fg-dim">
+              {job.authored ? (
+                <>
+                  {job.said ? (
+                    <div>
+                      <p className="m-0 font-semibold">{TASK.youSaid}</p>
+                      <p className="m-0 mt-1 text-head text-fg [overflow-wrap:anywhere]">“<Shown text={job.said} />”</p>
+                      {job.made_in ? <p className="m-0 mt-1.5 text-meta text-fg-dimmer"><Shown text={job.made_in} /></p> : null}
+                    </div>
+                  ) : null}
+                  <div>
+                    <p className="m-0 font-semibold">{job.kind === "script" ? TASK.script : reminds ? TASK.shows : job.said ? TASK.instructions : TASK.willDo}</p>
+                    {job.kind === "script" ? <pre className="m-0 mt-1 whitespace-pre-wrap font-mono text-meta [overflow-wrap:anywhere]"><Shown text={job.instructions || "—"} /></pre>
+                      : <p className="m-0 mt-1 text-fg [overflow-wrap:anywhere]"><Shown text={job.instructions || "—"} /></p>}
+                  </div>
+                  {reminds ? null : (
+                    <ul aria-label={TASK.rules} className="m-0 grid list-none gap-0.5 p-0 pl-4 text-meta text-fg-dimmer">
+                      {TASK.rule.map((line) => <li key={line} className="list-disc">{line}</li>)}
+                    </ul>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="m-0 max-w-[70ch]"><Shown text={job.how ?? ""} /></p>
+                  <p className="m-0 font-mono text-meta text-fg-dimmer">{TASK.source(job.name)}</p>
+                </>
+              )}
+            </div>
+          ) : null}
+        </section>
         {job.authored ? (
           <p className="m-0">
-            {/* ASKED FIRST, as a chat's delete is; then the task goes, the list opens and says so. Its runs stay in History. */}
+            {/* ASKED FIRST, as a chat's delete is; then the task goes, the list opens and says so. Its runs stay in Activity. */}
             <Button tone="stop" onClick={() => setAsking(true)}>{TASK.deleteTask}</Button>
             {asking ? (
               <Suspense fallback={null}>

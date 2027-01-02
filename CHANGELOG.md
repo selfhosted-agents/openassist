@@ -49,6 +49,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   plain name, one line on what it does, when it runs and a switch; a failure turns the line into the reason, and the header counts what is on
   and links to the first failure. Tap the time to change the schedule under the row. The shipped jobs have plain names ("Tidy memory", not "curate"),
   and a job that runs only on tap says so and has a play button. A press says "Tidy memory", not its file key.
+- A task's page reads in one look: Run now and the switch beside its name, one line on what it does, four cells for what it reads, writes, sends and
+  whether it asks a model, the schedule, the last five runs, and "How it works" shut under them with the whole account. Run now shows a bar while it
+  goes and what it came to. The switch is named for the task, not "On". A job that runs only on tap has Run now and no switch.
 - A new install's rail has five doors. Tasks and Spaces join it once you have a task or a space, or open the page from Settings,
   the phone's More or the command palette; then they stay.
 - Today now shows Needs you above While you slept, so the card for the night's memory sits between them.

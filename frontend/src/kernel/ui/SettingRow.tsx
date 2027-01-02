@@ -11,6 +11,15 @@ import { Icon } from "./Icon";
 
 const LINE = { plain: "text-fg-dimmer", stop: "text-stop", signal: "text-signal" } as const;
 
+/** The square that holds a row's glyph, and the same one larger at the head of its page. */
+export function Tile({ icon, off = false, big = false }: { icon: IconName; off?: boolean; big?: boolean }) {
+  return (
+    <span aria-hidden="true" className={`grid shrink-0 place-items-center bg-surface-2 ${big ? "size-12 rounded-m" : "size-8 rounded-sm"} ${off ? "text-fg-dimmer" : "text-fg-dim"}`}>
+      <Icon name={icon} size={big ? 24 : 17} />
+    </span>
+  );
+}
+
 export function SettingRow({ icon, name, to, line, tone = "plain", off = false, chip, control, note, attrs }: {
   icon: IconName;
   name: string;
@@ -31,9 +40,7 @@ export function SettingRow({ icon, name, to, line, tone = "plain", off = false, 
   return (
     <li {...attrs}
       className="relative flex min-h-[3.75rem] items-center gap-3 border-t border-line px-3.5 py-2.5 first:border-t-0 hover:bg-surface-2 max-nav:min-h-[3.875rem] max-nav:px-3">
-      <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-sm bg-surface-2 ${off ? "text-fg-dimmer" : "text-fg-dim"}`}>
-        <Icon name={icon} size={17} />
-      </span>
+      <Tile icon={icon} off={off} />
       <div className="min-w-0 flex-1">
         <Link to={to}
           className={`block truncate text-body no-underline after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2

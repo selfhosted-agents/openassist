@@ -24,8 +24,7 @@ const DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu
 const OWNER = "owner";
 
 export const SCHEDULE = {
-  title: "Schedule", next: "Next run", change: "Change", changeLabel: "Change when this task runs", save: "Save", cancel: "Cancel",
-  help: "When this task runs. Times are in the zone shown.",
+  title: "Runs", next: "Next run", change: "Change", changeLabel: "Change when this task runs", save: "Save", cancel: "Cancel",
   how: "How often", day: "Day", date: "Date", time: "Time", zone: "Time zone", every: "Every", unit: "Unit", minutes: "minutes", hours: "hours",
   tooOften: `A task runs at most every ${MIN_INTERVAL_MIN} minutes, in whole minutes or hours.`,
   yours: (zone: string) => `Your time zone${zone ? ` (${zone})` : ""}`,
@@ -160,10 +159,9 @@ export function ScheduleRows({ job, ownerZone, reread, Row }: {
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-ui text-fg">{SCHEDULE.title}</div>
-            <div className="text-body text-fg-dim">{SCHEDULE.help}</div>
           </div>
           {editing ? null : (
-            <span className="inline-flex max-w-[55%] shrink-0 items-center justify-end gap-2 text-right text-body text-fg-dim">
+            <span className="inline-flex max-w-[75%] shrink-0 items-center justify-end gap-2 text-right text-body text-fg-dim">
               <span className="[overflow-wrap:anywhere]">{job.every === "interval" ? whenWords(job) : `${whenWords(job)} · ${zoneWords(job.tz)}`}</span>
               <Button ghost size="xs" label={SCHEDULE.changeLabel} onClick={() => { setSaved(false); setEditing(true); }}>{SCHEDULE.change}</Button>
             </span>

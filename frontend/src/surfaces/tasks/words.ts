@@ -27,8 +27,8 @@ export type Job = {
   /** What the row says of the job, once on the server (`core/views/reads/schedule.py` `_facts`): a shipped job's from its card (`core/jobs/manifest.py`), a task's from itself.
    *  `model_use` is where its model asks go; `group` is a key of the schedule's `groups`, empty for a task the owner wrote; `icon` names a glyph. */
   title: string; summary: string; group: string; icon: IconName;
-  touches?: { reads: string; writes: string; sends: string[] };
-  asks_model?: boolean; model_use?: "none" | "here" | "cloud";
+  touches: { reads: string; writes: string; sends: string[] };
+  asks_model: boolean; model_use: "none" | "here" | "cloud";
   /** The whole account of what a shipped job does, as its card has it; empty for a task the owner wrote. */
   how?: string;
   /** `tap`: no clock and no switch; it runs only when the owner taps it. */
@@ -254,21 +254,27 @@ export const TASKS = {
 } as const;
 
 export const TASK = {
-  youSaid: "You said", willDo: "What it will do", howItRuns: "How it runs", rules: "Rules for every task",
-  rule: ["Changes wait for your OK in the morning.", "A task can't create another task."], history: "History", allRuns: "All runs", deleteTask: "Delete task", off: "Off",
-  schedule: "Schedule", delivers: "Shows up in", model: "Model", modelHint: "Chosen here. A task can't switch its own model.",
-  modelCloud: "A cloud model lets this task use models that bill you, up to its budget.", modelLocal: "Runs on your network, so what it reads stays home.",
-  modelTitle: "The model this task runs on", cloud: "Cloud models", asks: "Before each run", instructions: "What it does", script: "Script", shows: "What it shows",
-  cloudOn: "May use models that bill you", cloudOff: "Local only", asksOn: "Asks you first", asksOff: "Runs on its own",
+  youSaid: "You said", willDo: "What it will do", rules: "Rules for every task",
+  rule: ["Changes wait for your OK in the morning.", "A task can't create another task."], runs: "Recent runs", deleteTask: "Delete task",
+  /** The page's cards: when it runs, what the owner sets on a task of their own, and the full account behind the one sentence in the head. */
+  schedule: "Schedule", runsAt: "Runs", settings: "Settings", howWorks: "How it works", builtIn: "Built in",
+  /** The last line of a built-in job's account, and the only place its key is said. */
+  source: (key: string): string => `Built in · core/jobs/manifest.py · ${key}`,
+  /** The four cells under the head (`kernel/ui/Touches`): what it reads, writes and sends, and whether it asks a model and where. */
+  touches: "What it touches", reads: "Reads", writes: "Writes", sends: "Sends", nothing: "Nothing", sendsAsk: "Nothing without asking",
+  model: "Model", modelNone: "None", modelHere: "On this machine", modelCloud: "Cloud models",
+  delivers: "Shows up in", space: "Space", modelHint: "Chosen here. A task can't switch its own model.",
+  modelLocal: "Runs on your network, so what it reads stays home.", modelMore: "A cloud model lets this task use models that bill you, up to its budget.",
+  modelTitle: "The model this task runs on", asks: "Before each run", instructions: "What it does", script: "Script", shows: "What it shows",
+  asksOn: "Asks you first", asksOff: "Runs on its own",
   budget: "Budget per run", budgetLabel: "Budget per run in dollars", save: "Save", cancel: "Cancel", done: "Done", change: "Change", changeBudget: "Change the budget per run",
   budgetOn: "The most one run may spend on models that bill you. 0 keeps it on this machine.",
   budgetOff: "Agreed when you switch it on. 0 keeps it on this machine.",
   budgetBad: "Enter the most one run may spend, from $0 to $100, to switch it on.",
   delete: "Delete", deleteAsk: (name: string): string => `Delete “${name}”? It stops running; its runs and what they cost stay in Activity.`,
-  never: "It has not run yet.", on: "On", gone: "There is no such task.", gonePage: "It may have been deleted.", open: "Open Tasks", back: "Tasks",
+  never: "It has not run yet.", finished: "Finished just now", gone: "There is no such task.", gonePage: "It may have been deleted.", open: "Open Tasks", back: "Tasks",
   backTo: (task: string): string => `Back to ${task}`, answer: "What it said", saidNothing: "It finished without saying anything.", inChat: "It said it in a chat.", openChat: "Open the chat",
   seeWork: "See the work →", runGone: "No such run.", runGoneHint: "It may have been cleared.", runNoReason: "It did not say why.",
-  system: "A job the product ships. It is reviewed in a diff, so it can be switched off and run now, and nothing here rewrites it.",
 } as const;
 
 export const NEW = {

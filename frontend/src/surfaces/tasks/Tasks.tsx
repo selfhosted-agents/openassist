@@ -2,7 +2,7 @@
  * line, when it runs, a switch. The line is what the job does until something needs saying: a failure says why, a step waiting on the owner says so. The schedule is a button
  * that opens its form under the row. Every figure is `GET /schedule`'s: a dead scheduler says so above the rows instead of printing times nobody will keep. A row opens the
  * task's page; nothing here can approve a held action, it waits for the owner. */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Route, Routes } from "react-router-dom";
 
 import { since } from "../../kernel/lib/format";
@@ -122,6 +122,13 @@ function TaskList({ tasks }: { tasks: TasksState }) {
   const jobs = schedule.data?.jobs ?? [];
   const mine = jobs.filter((j) => j.authored);
   const counted = counts(jobs);
+  /* BACK FROM A TASK'S PAGE lands on its row, once the rows are there. */
+  useEffect(() => {
+    const name = tasks.opened.current;
+    if (!name || !schedule.data) return;
+    tasks.opened.current = null;
+    Array.from(document.querySelectorAll<HTMLElement>('[data-testid="task"]')).find((row) => row.getAttribute("data-task") === name)?.querySelector("a")?.focus();
+  }, [schedule.data, tasks.opened]);
   const dead = schedule.data?.scheduler?.alive === false;
   const clock = schedule.data?.scheduler;
   const stalled = !dead && (clock?.failed_ticks ?? 0) > 0 && clock?.tick_error ? clock : null;
