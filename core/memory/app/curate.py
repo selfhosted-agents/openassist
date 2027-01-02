@@ -27,6 +27,7 @@ from core.memory.app import areas as areas_mod
 from core.memory import ports
 from core.memory.app import candidates as candidates_mod
 from core.memory.domain import caps as caps_mod
+from core.memory.domain import changes as changes_mod
 from core.memory.domain import claimedit as claimedit_mod
 from core.memory.domain import claimid as claimid_mod
 from core.memory.domain import claimtext
@@ -430,7 +431,7 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
             continue
         if not attended:
             _hold_pending(conn, report, kind="supersede", claim=held.text, day=day,
-                          source_path=source_path, trace_id=trace_id, by=newer.text)
+                          source_path=source_path, trace_id=trace_id, by=newer.text, label=newer.lineage)
             continue
         _strike(conn, held, fate_mod.superseded_reason(source_path, day_ids[newer.line_no]), trace_id, report)
         if not report.preview:
@@ -550,11 +551,13 @@ def _waits(report: Curated, kind: str, claim: str, by: str = "") -> bool:
 def _hold_pending(conn, report: Curated, *, kind: str, claim: str, day: str, source_path: str,
                   trace_id: str, by: str = "", label: str = "", parent: str = "") -> None:
     """Hold a head or person-file write an unattended run may not make (`pending-head`, else `dropped-diverged`)."""
+    label = pending_mod.origin_label(kind, claim, source_path, label, by)   # as Suggestions will read this line, whatever the caller knew of it
     if report.preview:      # one that waits already is no change to offer
         new = not _waits(report, kind, claim, by)
         report.would_hold.add(pending_mod.said(kind, claim, by))
         report.pending += new
-        report.decisions.append({"claim": claim, "decision": PENDING_HELD if new else "echo", "audit_id": ""})
+        report.decisions.append({"claim": claim, "decision": PENDING_HELD if new else "echo", "audit_id": "",
+                                 "outside": new and changes_mod.left_out(kind, label)})
         return None
     landed = pending_mod.hold(conn, kind=kind, claim=claim, day=day, source_path=source_path,
                               trace_id=trace_id, by=by, label=label, parent=parent)

@@ -1,6 +1,6 @@
 /* "Tidy memory now": the overnight tidy-up, run now, on the Memory page's head and under a chat answer to "tidy my memory" (`surfaces/chat/MemoryAsks.tsx`),
  * one control in both places. It plans, then acts: the tap asks `POST /memory/curate {preview: true}`, which writes nothing and answers what the tidy-up
- * would keep, change, forget or hold for the owner, with a `plan` id. The owner confirms with Tidy up (`POST /memory/curate {plan}`, which makes exactly
+ * would keep, change, forget, hold for the owner or leave out, with a `plan` id. The owner confirms with Tidy up (`POST /memory/curate {plan}`, which makes exactly
  * that plan, or 409s once the preview is gone) or leaves it with Not now. After, it says how many changes landed (`GET /memory/changes/summary?since=`) and,
  * in a line each, what the run changed (its rows of `GET /memory/changes`), with one Undo for them (`POST /memory/changes/{run}/revert`) while one tap
  * still can, and History one tap away.
@@ -53,11 +53,11 @@ export const TIDY = {
   title: "Shows what the overnight tidy-up would do now with today's notes: merge repeats, retire what is out of date, file what is new. Nothing changes until you say so.",
   looking: (ms: number) => `Reading your notes… ${took(ms)}. This can take a few minutes.`,
   making: (ms: number) => `Tidying memory… ${took(ms)}`,
-  verb: { keep: "Keep", reword: "Reword", change: "Merge", forget: "Forget", hold: "Hold for you" },
+  verb: { keep: "Keep", reword: "Reword", change: "Merge", forget: "Forget", hold: "Hold for you", leave: "Leave out" },
   plan: (lines: Planned[]) => {
     const n = (verb: Planned["verb"]) => lines.filter((l) => l.verb === verb).length;
     const parts = [n("keep") && `keep ${n("keep")}`, n("reword") && `reword ${n("reword")}`, n("change") && `merge ${n("change")}`, n("forget") && `forget ${n("forget")}`,
-      n("hold") && `hold ${n("hold")} for you`].filter(Boolean) as string[];
+      n("hold") && `hold ${n("hold")} for you`, n("leave") && `leave out ${n("leave")} read from outside`].filter(Boolean) as string[];
     return `The tidy-up would ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0]}.`;
   },
   confirm: "Tidy up", cancel: "Not now",
@@ -78,7 +78,7 @@ export const TIDY = {
 /** What a preview would do, a line each, in the order it decided; a fact kept in two places is one line. */
 export function planned(decisions: MemoryDecision[] | undefined): Planned[] {
   return (decisions ?? []).flatMap((d) => {
-    const verb = DOES[d.decision];
+    const verb = d.outside ? "leave" : DOES[d.decision];
     return verb && d.claim ? [{ verb, claim: d.claim }] : [];
   }).filter((l, i, all) => all.findIndex((o) => o.verb === l.verb && o.claim === l.claim) === i);
 }
