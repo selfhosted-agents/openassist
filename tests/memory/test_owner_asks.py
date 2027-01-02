@@ -245,6 +245,23 @@ def _offer_again(conn, session) -> None:
     sessions_mod.append(conn, session, "assistant", OFFER, trace_id="r-yes-before")
 
 
+def _summarised(conn, session, *, covers: bool = True, tool: str = "", clean: bool = False) -> None:
+    """A long chat's background summary: a row with no run, over an earlier answer, then the offer again."""
+    from core.sessions import store as sessions_mod
+    _an_earlier_turn(conn, session, tool=tool)
+    last = conn.execute("SELECT MAX(id) FROM messages WHERE session_id = ?", (session,)).fetchone()[0]
+    if clean:
+        _start_clean(conn, session)
+    sessions_mod.append(conn, session, "assistant", "Wren may come in April.", kind="compaction", compaction_boundary_id=last if covers else None)
+    _offer_again(conn, session)
+
+
+@pytest.mark.parametrize(("how", "kept"), [({}, True), ({"tool": "web_fetch"}, False), ({"covers": False}, False), ({"clean": True}, False)])
+def test_a_summary_is_as_clean_as_the_answers_it_covers(mem, how, kept):
+    """A long chat still saves on a yes; a summary of a page, of nothing known, or of what Start clean has hidden since does not."""
+    assert _kept_after(mem, "yes", OFFER, between=lambda conn, session: _summarised(conn, session, **how)) is kept
+
+
 @pytest.mark.parametrize("table", ["run_inbox", "messages"])
 def test_words_that_cannot_be_read_keep_nothing(mem, table):
     _a_chat_run(mem, "r-no", "no thanks")

@@ -194,6 +194,7 @@ def owner_words(conn: sqlite3.Connection, trace_id: str) -> str | None:
 def answered(conn: sqlite3.Connection, trace_id: str) -> tuple[str, tuple[str, ...]]:
     """`(text, runs)`: the assistant's own message the owner's message of this run replies to, and the run of every answer of the chat the model may
     still see, on any branch, since the offer can restate what one of them read. A run that is gone is `""`, which nothing vouches for.
+    A summary has no run of its own: the messages it covers answer for it, while the last of them is above Start clean's line.
     `("", ())` when there is no such message, or Start clean has since hidden it (`core/sessions/thread.py`): an offer the model cannot see is no offer."""
     row = conn.execute("SELECT p.content, p.session_id, p.seq FROM runs r JOIN messages m ON m.id = r.anchor_message_id "
                        "JOIN messages p ON p.id = m.parent_id "
@@ -202,5 +203,6 @@ def answered(conn: sqlite3.Connection, trace_id: str) -> tuple[str, tuple[str, .
     if not row or int(row[2]) <= cut:
         return "", ()
     runs = conn.execute("SELECT DISTINCT r.trace_id FROM messages m LEFT JOIN runs r ON r.trace_id = m.trace_id "
-                        "WHERE m.session_id = ? AND m.seq > ? AND m.role <> 'user'", (row[1], cut))
+                        "WHERE m.session_id = ?1 AND m.seq > ?2 AND m.role <> 'user' AND NOT (m.kind IS 'compaction' AND m.trace_id IS NULL AND EXISTS "
+                        "(SELECT 1 FROM messages b WHERE b.id = m.compaction_boundary_id AND b.session_id = ?1 AND b.seq > ?2))", (row[1], cut))
     return str(row[0] or ""), tuple(str(run or "") for (run,) in runs)
