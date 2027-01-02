@@ -9,10 +9,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from core.memory.domain import claimedit
+from core.memory.domain import claimedit, lineage
 from core.util.plural import plural
 
-__all__ = ["Edit", "BY_HAND_SOURCE", "IDLE_SOURCE", "IDLE_TASK", "run_by", "by_of", "parse", "sentence", "run_sentence"]
+__all__ = ["Edit", "BY_HAND_SOURCE", "IDLE_SOURCE", "IDLE_TASK", "run_by", "by_of", "left_out", "parse", "sentence", "run_sentence"]
 
 #: The `runs.source` of a memory upkeep run the owner started by hand (Run now, `openassist memory curate`, Tidy memory now): Changes names
 #: it theirs, not the overnight run's. Not one of `core.runs.states.HUMAN_SOURCES`: it is no turn, so nothing that counts a person's tasks
@@ -45,14 +45,22 @@ class Edit:
     removed: list[tuple[str, str]] = field(default_factory=list)    # (text, why)
     #: Lines held in or released from `PENDING-HEAD.md`: not claims yet, only the row's sentence.
     held: int = 0
+    #: Those of `held` that wait on nobody (`left_out`).
+    outside: int = 0
     reasons: list[str] = field(default_factory=list)
 
     def __iadd__(self, other: Edit) -> Edit:
         self.added += other.added
         self.removed += other.removed
         self.held += other.held
+        self.outside += other.outside
         self.reasons += other.reasons
         return self
+
+
+def left_out(kind: str, label: str) -> bool:
+    """Whether a held line is one Suggestions never asks about, in its closed fold "Read from outside" (`fromOutside`, `surfaces/memory/context.ts`)."""
+    return not kind.startswith("person ") and (lineage.DERIVED in kind or label == lineage.DERIVED)
 
 
 def parse(diff: str | None, *, pending: bool = False) -> Edit:
@@ -63,7 +71,8 @@ def parse(diff: str | None, *, pending: bool = False) -> Edit:
         return Edit()
     if pending:
         found = parse(diff)
-        return Edit(held=len(found.added), reasons=[why for _, why in found.removed])
+        outside = sum(left_out(text.partition(": ")[0], lineage.of(source)) for text, source in found.added)
+        return Edit(held=len(found.added), outside=outside, reasons=[why for _, why in found.removed])
     plus = [line[1:].rstrip("\n") for line in diff.splitlines(keepends=True)
             if line.startswith("+") and not line.startswith("+++")]
     minus = [line[1:].rstrip("\n") for line in diff.splitlines(keepends=True)
@@ -149,9 +158,12 @@ def _curator_sentence(edit: Edit, by: str, notes: tuple[str, ...] = ()) -> str:
         parts.append(f"Kept {plural(added, 'new thing')} about you")
     if removed:
         parts.append(f"dropped {removed}")
-    if edit.held:
-        parts.append(f"held {edit.held} for you" if parts else f"Held {edit.held} for you")
-    return ", ".join(parts) or (_system_sentence(notes) if by == "system" else "Memory upkeep changed a note")
+    if mine := edit.held - edit.outside:
+        parts.append(f"held {mine} for you")
+    if edit.outside:
+        parts.append(f"left out {plural(edit.outside, 'fact')} read from outside (in Suggestions, under Read from outside)")
+    said = ", ".join(parts)
+    return said[:1].upper() + said[1:] or (_system_sentence(notes) if by == "system" else "Memory upkeep changed a note")
 
 
 def sentence(by: str, edit: Edit, *, persona: bool = False, notes: tuple[str, ...] = ()) -> str:

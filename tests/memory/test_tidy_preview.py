@@ -44,13 +44,13 @@ class Scripted:
 
     def __init__(self):
         self.calls = 0
+        self.promote = [{"from": f"D{i}", "claim": c, "quote": c} for i, c in enumerate((KEEP, PASSPORT), start=1)]
 
     def chat(self, messages, **kwargs):
         from core.inference.model import ChatResult
 
         self.calls += 1
-        plan = {"promote": [{"from": f"D{i}", "claim": c, "quote": c} for i, c in enumerate((KEEP, PASSPORT), start=1)],
-                "supersede": []}
+        plan = {"promote": self.promote, "supersede": []}
         return ChatResult(text=json.dumps(plan), model="scripted", provider=self.provider, tokens_in=1, tokens_out=1)
 
 
@@ -92,6 +92,25 @@ def test_the_preview_says_what_it_would_do_and_writes_nothing(api, monkeypatch):
     assert {("promoted", KEEP), ("pending-head", PASSPORT), ("struck", PIN)} <= said
     assert _files() == before, "the preview wrote to memory"
     assert [r for r in api.get("/api/v1/memory/changes").json() if r["by"] == "curator"] == []
+
+
+def test_facts_read_from_outside_are_left_out_not_held_for_you_and_the_count_is_the_folds(api, monkeypatch):
+    """Suggestions asks nothing about such a fact: it is in the closed fold "Read from outside", whether it was for the head or an area."""
+    day, lake, tap = clock.memory_day(days_ago=0), "CODEWORD-LAKE2 is the name of the lake with the canoes", "The boiler tap is behind the blue panel"
+    lines = "\n".join([f"- {PASSPORT} — [own] you, chat, {day}", *(f"- {c} — [tainted-derived] you, chat, {day}" for c in (lake, tap))])
+    assert api.put(f"/api/v1/memory/notes/memory/{day}.md", json={"text": f"# {day}\n{lines}\n"}).status_code == 200
+    assert api.put("/api/v1/memory/notes/memory/areas/home.md", json={"text": "# Home\n"}).status_code == 200
+    model = Scripted()
+    model.promote = [{"from": "D1", "claim": PASSPORT, "quote": PASSPORT}, {"from": "D2", "claim": lake, "quote": lake},
+                     {"from": "D3", "claim": tap, "quote": tap, "area": "home"}]
+    use_job_model(monkeypatch, model)
+    seen = _tidy(api, {"preview": True})
+    assert {d["claim"]: d.get("outside", False) for d in seen["decisions"]} == {PASSPORT: False, lake: True, tap: True}
+    made = _tidy(api, {"plan": seen["plan"]})
+    held = api.get("/api/v1/memory/pending").json()["held"]
+    assert sorted(h["kind"] for h in held if h["lineage"] == "tainted-derived") == ["area home", "promote (tainted-derived)"]
+    what = next(r["what"] for r in api.get("/api/v1/memory/changes").json() if r["run"] == made["trace_id"])
+    assert what == "Held 1 for you, left out 2 facts read from outside (in Suggestions, under Read from outside)"
 
 
 def test_a_day_with_nothing_in_its_note_is_named_so_the_page_can_say_what_it_read(api, monkeypatch):

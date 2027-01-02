@@ -876,7 +876,7 @@ export type ConversationTrace = {
 /** One claim's fate out of a curation or extraction pass. `audit_id` is `""` for a decision that wrote nothing (`dropped-*`, `echo`)
  *  and for `pending-head`, a candidate held in `PENDING-HEAD.md`: worth promoting, never grouped with the drops. Any decision with an
  *  `audit_id` is revertible by it, until a LATER write changed `path` (`core.memory.adapters.revert.revert` refuses then); `reverted`
- *  once a later write's `reverts_audit_id` names it. `path` is absent with no write. */
+ *  once a later write's `reverts_audit_id` names it. `path` is absent with no write; `outside` is a tidy-up preview's: a `pending-head` built from something read outside, left out and not asked about. */
 export type MemoryDecision = {
   claim: string;
   /** The known kinds plus `(string & {})`, which accepts an unknown kind without collapsing the union to `string`. */
@@ -886,7 +886,7 @@ export type MemoryDecision = {
   audit_id: string;
   revertible: boolean;
   reverted: boolean;
-  path?: string;
+  path?: string; outside?: boolean;
 };
 
 /** One curation or extraction run, as `GET /memory/changes` lists it, newest first. `status` `blocked` (migration 090): no model was

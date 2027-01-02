@@ -130,13 +130,13 @@ def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_p
     path = path_of(slug)
     held = label != lineage_mod.OWN and (not attended or label == lineage_mod.DERIVED)
     if getattr(report, "preview", False):       # a preview books what it would do and writes nothing
-        report.decisions.append({"claim": claim, "audit_id": "",
+        report.decisions.append({"claim": claim, "audit_id": "", "outside": held and label == lineage_mod.DERIVED,
                                  "decision": pending_mod.PENDING_HELD if held else "area-file"})
         return
     if held:
         kind = f"area {slug}"
         if pending_mod.hold(conn, kind=kind, claim=claim, day=day,
-                            source_path=source_path, trace_id=trace_id):
+                            source_path=source_path, trace_id=trace_id, label=label):
             report.pending += 1
             decision = pending_mod.PENDING_HELD
         elif pending_mod.standing(kind=kind, claim=claim):

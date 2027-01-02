@@ -27,6 +27,7 @@ from core.memory.app import areas as areas_mod
 from core.memory import ports
 from core.memory.app import candidates as candidates_mod
 from core.memory.domain import caps as caps_mod
+from core.memory.domain import changes as changes_mod
 from core.memory.domain import claimedit as claimedit_mod
 from core.memory.domain import claimid as claimid_mod
 from core.memory.domain import claimtext
@@ -426,7 +427,7 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
             continue
         if not attended:
             _hold_pending(conn, report, kind="supersede", claim=held.text, day=day,
-                          source_path=source_path, trace_id=trace_id, by=newer.text)
+                          source_path=source_path, trace_id=trace_id, by=newer.text, label=newer.lineage)
             continue
         _strike(conn, held, fate_mod.superseded_reason(source_path, day_ids[newer.line_no]), trace_id, report)
         if not report.preview:
@@ -547,7 +548,7 @@ def _hold_pending(conn, report: Curated, *, kind: str, claim: str, day: str, sou
     """Hold a head or person-file write an unattended run may not make (`pending-head`, else `dropped-diverged`)."""
     if report.preview:
         report.pending += 1
-        report.decisions.append({"claim": claim, "decision": PENDING_HELD, "audit_id": ""})
+        report.decisions.append({"claim": claim, "decision": PENDING_HELD, "audit_id": "", "outside": changes_mod.left_out(kind, label)})
         return None
     landed = pending_mod.hold(conn, kind=kind, claim=claim, day=day, source_path=source_path,
                               trace_id=trace_id, by=by, label=label)

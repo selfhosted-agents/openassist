@@ -121,6 +121,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   server down, the mark's panel says "Can't reach your OpenAssist; this opens when it is back", not an error screen that
   blames the browser. The mark no longer waits again on a card you just decided, and a task refused for a model off this machine
   says to pick one for it in Tasks.
+- Tidy says it left out facts read from outside, and where they are. It said it held them for you, and Suggestions had
+  nothing to check.
 - Tab rows no longer show a stray grey scrollbar at their end or under them.
 - An answer no longer reads as success when its tools did not run. A turn whose calls were all refused or failed says "None of the steps ran: 5 refused, 1 failed" above the answer, and a request to open a page that opened none says "No page was opened in this turn". A Refused row gives its reason in plain words, a tool refused three times for the same reason is not offered again in that turn, and every refused call is listed under Activity › Refused.
 - `deploy/reset.sh` and its docs say that your tasks stay, that one switched on stays on, and how to remove one. They said a reset drops them.
