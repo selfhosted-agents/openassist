@@ -42,7 +42,7 @@ describe("the client's trace reducer", () => {
 
   it("is not fooled by a resumed pause: the trailing needs_-status answer is undone", () => {
     const paused: [string, unknown][] = [
-      ["span", { kind: "tool_call", span_id: "call-1", tool: "x", status: "needs_approval",
+      ["span", { kind: "tool_call", span_id: "call-1", tool: "x", outcome: "held", status: "needs_approval",
                 allowed: 0, says: "" }],
       ["done", { status: "needs_approval", output: "Waiting for you to approve it." }],
     ];
@@ -50,7 +50,7 @@ describe("the client's trace reducer", () => {
     expect(held.at(-1)?.kind).toBe("answer");
 
     const resumed = reduce([...paused, ["resumed", {}],
-      ["span", { kind: "tool_call", span_id: "call-1", tool: "x", status: "ok", allowed: 1,
+      ["span", { kind: "tool_call", span_id: "call-1", tool: "x", outcome: "ran", status: "ok", allowed: 1,
                 says: "done" }],
       ["done", { status: "ok", output: "Done." }]], "do the thing");
     expect(resumed.map((s) => s.kind)).toEqual(["prompt", "tool_call", "tool_call", "answer"]);
@@ -59,7 +59,7 @@ describe("the client's trace reducer", () => {
 
   it("a resumed frame's decision lands on the pause it answered, not on a new step", () => {
     const paused: [string, unknown][] = [
-      ["span", { kind: "tool_call", span_id: "call-1", tool: "x", status: "needs_approval",
+      ["span", { kind: "tool_call", span_id: "call-1", tool: "x", outcome: "held", status: "needs_approval",
                 allowed: 0, says: "" }],
       ["done", { status: "needs_approval", output: "Waiting for you to approve it." }],
     ];
@@ -78,7 +78,7 @@ describe("the client's trace reducer", () => {
 
   it("a crash-recovery resume carries no decision, so it folds nothing onto the pause", () => {
     const paused: [string, unknown][] = [
-      ["span", { kind: "tool_call", span_id: "call-1", tool: "x", status: "needs_approval",
+      ["span", { kind: "tool_call", span_id: "call-1", tool: "x", outcome: "held", status: "needs_approval",
                 allowed: 0, says: "" }],
     ];
     const resumed = reduce([...paused, ["resumed", {}]], "do the thing");
@@ -166,9 +166,9 @@ describe("the client's trace reducer", () => {
 
   it("carries a bash call's isolated:false onto the step, and omits it where no claim was made", () => {
     const frames: [string, unknown][] = [
-      ["span", { kind: "tool_call", span_id: "c1", tool: "bash", status: "ok", allowed: 1,
+      ["span", { kind: "tool_call", span_id: "c1", tool: "bash", outcome: "ran", status: "ok", allowed: 1,
                 says: "exit 0\nok", isolated: false }],
-      ["span", { kind: "tool_call", span_id: "c2", tool: "memory_search", status: "ok",
+      ["span", { kind: "tool_call", span_id: "c2", tool: "memory_search", outcome: "ran", status: "ok",
                 allowed: 1, says: "x" }],
     ];
     const steps = reduce(frames, "go").filter((s) => s.kind === "tool_call");
@@ -179,8 +179,8 @@ describe("the client's trace reducer", () => {
   it("carries the platform's notice for a sign-in or folder failure onto the step, and omits it on every other call", () => {
     const notice = { kind: "credential", code: "credential_refused", plugin: "github", tool: "search_issues", what: "GitHub rejected the token.", fix: { label: "Replace token", href: "/plugins/github" } };
     const frames: [string, unknown][] = [
-      ["span", { kind: "tool_call", span_id: "c1", tool: "mcp__github__search_issues", status: "error", allowed: 1, says: "x", reason: "credential_refused", notice }],
-      ["span", { kind: "tool_call", span_id: "c2", tool: "memory_search", status: "ok", allowed: 1, says: "x" }],
+      ["span", { outcome: "failed", kind: "tool_call", span_id: "c1", tool: "mcp__github__search_issues", status: "error", allowed: 1, says: "x", reason: "credential_refused", notice }],
+      ["span", { outcome: "ran", kind: "tool_call", span_id: "c2", tool: "memory_search", status: "ok", allowed: 1, says: "x" }],
     ];
     const steps = reduce(frames, "go").filter((s) => s.kind === "tool_call");
     expect((steps[0] as { notice?: unknown }).notice).toEqual(notice);
@@ -189,9 +189,9 @@ describe("the client's trace reducer", () => {
 
   it("carries the box a bash call ran in onto the step, and omits it where there is none", () => {
     const frames: [string, unknown][] = [
-      ["span", { kind: "tool_call", span_id: "c1", tool: "bash", status: "ok", allowed: 1,
+      ["span", { kind: "tool_call", span_id: "c1", tool: "bash", outcome: "ran", status: "ok", allowed: 1,
                 says: "exit 0\nok", isolated: true, box: "0123456789abcdef" }],
-      ["span", { kind: "tool_call", span_id: "c2", tool: "bash", status: "ok", allowed: 1,
+      ["span", { kind: "tool_call", span_id: "c2", tool: "bash", outcome: "ran", status: "ok", allowed: 1,
                 says: "exit 0\nok", isolated: false }],
     ];
     const steps = reduce(frames, "go").filter((s) => s.kind === "tool_call");
@@ -202,7 +202,7 @@ describe("the client's trace reducer", () => {
   it("types a reopened step's box the same as the live one", () => {
     const reopened: TraceStep = {
       seq: 1, kind: "tool_call", ts: 0, span_id: "c1", parent_id: null, tool: "bash",
-      input: null, says: "", allowed: 1, status: "ok", latency_ms: 0, step: 1, isolated: true,
+      input: null, says: "", outcome: "ran", allowed: 1, status: "ok", latency_ms: 0, step: 1, isolated: true,
       box: "0123456789abcdef",
     };
     expect(reopened.kind === "tool_call" && reopened.box).toBe("0123456789abcdef");
@@ -211,7 +211,7 @@ describe("the client's trace reducer", () => {
   it("types a reopened step's isolated the same as the live one", () => {
     const reopened: TraceStep = {
       seq: 1, kind: "tool_call", ts: 0, span_id: "c1", parent_id: null, tool: "bash",
-      input: null, says: "", allowed: 1, status: "ok", latency_ms: 0, step: 1, isolated: false,
+      input: null, says: "", outcome: "ran", allowed: 1, status: "ok", latency_ms: 0, step: 1, isolated: false,
     };
     expect(reopened.kind === "tool_call" && reopened.isolated).toBe(false);
   });

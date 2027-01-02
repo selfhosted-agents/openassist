@@ -10,6 +10,7 @@ import json
 from dataclasses import asdict, is_dataclass
 
 from core.compaction.domain.record import receipt_facts
+from core import outcome as outcome_mod
 from core.config import fence
 from core.rooms.domain.ticket import plugin_of
 from core.runs import notices as notices_mod
@@ -154,6 +155,8 @@ def span_frame(event, purpose: str | None = None) -> dict:
         "cache_read": event.cache_read, "cost": event.cost,
         "allowed": event.allowed,
         "latency_ms": event.latency_ms, "status": event.status,
+        # WHAT A TOOL CALL CAME TO (`core.outcome`), the one word every screen reads it by; the same on a reopened turn.
+        **({"outcome": event.outcome} if event.kind == "tool_call" and getattr(event, "outcome", None) else {}),
         **({"text": event.text} if getattr(event, "text", None) else {}),
         **({"input_summary": event.input_summary}
            if getattr(event, "input_summary", "") else {}),
@@ -164,7 +167,7 @@ def span_frame(event, purpose: str | None = None) -> dict:
         **({"says": event.says}
            if event.kind == "tool_call" and getattr(event, "says", "") else {}),
         # WHY A REFUSED CALL DID NOT RUN, in the words the model was given without the rule's id (`core.runs.toolrefused`): the row's reason, the same on a reopened turn.
-        **({"why": reason} if event.kind == "tool_call" and toolrefused.is_refused(event.allowed, event.status) and (reason := toolrefused.why(getattr(event, "says", ""))) else {}),
+        **({"why": reason} if event.kind == "tool_call" and getattr(event, "outcome", None) in outcome_mod.REFUSALS and (reason := toolrefused.why(getattr(event, "says", ""))) else {}),
         # What the mark and the live line said while the call ran (`core.tools.doing`), so the stored span agrees; none for a built-in.
         **({"doing": verb} if event.kind == "tool_call" and event.tool and (verb := doing_mod.doing(event.tool)) else {}),
         **({"reason": event.reason}

@@ -13,7 +13,7 @@ export function Report({ c, go }: { c: Ctx; go: (s: Sel) => void }) {
   const f = read.facts;
   const decisions = decisionsOf(read.decided);
   const day = callsOf([...read.wall_marks.sentinel, ...c.spans]).filter((x) => markTime(x.span) >= read.spend.since);
-  const refused = day.filter((x) => markKind(x, decisions) === "denied");
+  const refused = day.filter((x) => ["denied", "sent-back"].includes(markKind(x, decisions))); // a call the critic sent back is refused, as the counts say
   const crossRefused = read.wall_marks.smokescreen.filter((m) => !m.allowed);
   const live = read.plugins.filter((p) => p.live && p.secrets.length > 0);
   const today = f.today;
@@ -47,8 +47,8 @@ export function Report({ c, go }: { c: Ctx; go: (s: Sel) => void }) {
       <Heading>{REPORT.totals}</Heading>
       <Fields rows={[
         { label: "runs", value: String(today.runs), note: "since midnight" },
-        { label: "refused", value: `${today.refused}${today.sent_back ? ` · ${today.sent_back} sent back` : ""}`, note: "since midnight" },
-        { label: "tool calls", value: `${f.tool_calls} · ${f.allowed} allowed · ${f.denied} refused or sent back`, note: "last 24 hours" },
+        { label: "refused", value: String(today.refused), note: "since midnight" },
+        { label: "tool calls", value: `${f.tool_calls} · ${f.allowed} allowed · ${f.denied} refused`, note: "last 24 hours" },
         tokens > 0 && { label: "tokens", value: `${compact(tokens)}${f.cache_pct === null ? "" : ` · ${f.cache_pct}% cached`}`, note: "last 24 hours" },
         read.spend.spent !== null && { label: "spend", value: cap === null ? `$${read.spend.spent.toFixed(2)}` : cap <= 0 ? `$${read.spend.spent.toFixed(2)} · nothing may be spent` : `$${read.spend.spent.toFixed(2)} of $${cap.toFixed(2)}`, note: "since midnight" },
       ]} />

@@ -106,7 +106,7 @@ def _failed(conn: sqlite3.Connection) -> list[Item]:
     instant it fails — which is how the owner clicked Promote three times against a
     dispatch bug and saw nothing, three times. A failure now stays here, above everything,
     until a human dismisses it. The dismissal is `acked_ms`, written by the one endpoint
-    whose whole job is to prove a person saw the red card.
+    whose whole job is to prove a person saw the red card (`POST /operations/{id}/ack`).
 
     ONE ROW PER CONVERSATION. A failed operation is titled with the
     conversation it belongs to (`_headline`), and a conversation you retried three times

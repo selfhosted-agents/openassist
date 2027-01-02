@@ -915,7 +915,7 @@ describe("one card for the file, the Ask card and the password sheet", () => {
       const notice = { kind: "folder", code: "folder_not_given", plugin: "filesystem", tool: "write_file",
         what: "That folder is not one filesystem was given, so nothing was written and no approval was asked.",
         fix: { label: "Open folders", href: "/plugins/filesystem" }, tried: { tool: "write_file", file: "/mnt/not-given/a.txt" } };
-      const rows = [{ kind: "tool_call", tool: "mcp__filesystem__write_file", allowed: 0, status: "denied", reason: "folder_not_given", says: "Denied by policy", notice }];
+      const rows = [{ outcome: "refused", kind: "tool_call", tool: "mcp__filesystem__write_file", allowed: 0, status: "denied", reason: "folder_not_given", says: "Denied by policy", notice }];
       expect(noticesOf(rows as never)).toHaveLength(1);
       render(<MemoryRouter><SystemNotices rows={rows as never} /></MemoryRouter>);
       expect(screen.getByTestId("system-notice").textContent).toContain(notice.what);

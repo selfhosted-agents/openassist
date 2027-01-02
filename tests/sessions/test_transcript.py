@@ -7,6 +7,7 @@ import json
 import pytest
 
 from tests.doubles import fresh_db
+from core.outcome import of as outcome_of
 from core.sessions import transcript as mod
 
 
@@ -22,10 +23,11 @@ def _span(conn, trace_id: str, *, ts: int, kind: str = "tool_call", tool: str = 
           latency_ms: int = 12, span_id: str | None = None,
           input_summary: str | None = None, on_machine: int | None = None) -> None:
     conn.execute(
-        "INSERT INTO events (trace_id, span_id, ts, kind, provider, model, tool, allowed, "
+        "INSERT INTO events (trace_id, span_id, ts, kind, provider, model, tool, allowed, outcome, "
         "latency_ms, tokens_in, tokens_out, input_summary, on_machine) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (trace_id, span_id or f"s{ts}", ts, kind, provider, model, tool, allowed,
+         outcome_of(allowed, None).value if kind == "tool_call" else None,
          latency_ms, 10, 3, input_summary, on_machine))
     conn.commit()
 
@@ -176,16 +178,16 @@ def test_a_refusal_survives_the_round_trip(db):
 
 def test_a_call_held_on_a_card_reloads_as_held_and_not_as_a_refusal(db):
     """`allowed = 0` is both a refusal and a pause; the status is what tells them apart."""
-    db.execute("INSERT INTO events (trace_id, span_id, ts, kind, tool, allowed, status, latency_ms, tokens_in, tokens_out) "
-               "VALUES ('t1','c1',100,'tool_call','mcp__mail__send_mail',0,'needs_approval',5,0,0), "
-               "('t1','c2',200,'tool_call','mcp__mail__send_mail',0,'denied',5,0,0)")
+    db.execute("INSERT INTO events (trace_id, span_id, ts, kind, tool, allowed, status, outcome, latency_ms, tokens_in, tokens_out) "
+               "VALUES ('t1','c1',100,'tool_call','mcp__mail__send_mail',0,'needs_approval','held',5,0,0), "
+               "('t1','c2',200,'tool_call','mcp__mail__send_mail',0,'denied','refused',5,0,0)")
     db.commit()
     assert [line["status"] for line in mod.work_by_trace(db, ["t1"])["t1"]] == ["needs_approval", "denied"]
 
 
 #: Every key a rehydrated work line may carry.
 WORK_LINE_KEYS = {"kind", "tool", "model", "provider", "tokens_in", "tokens_out", "cache_read", "cost",
-                  "latency_ms", "allowed", "status", "ts", "local", "span_id", "parent_id",
+                  "latency_ms", "allowed", "status", "outcome", "ts", "local", "span_id", "parent_id",
                   "input_summary", "summary_unkept", "hosts"}
 
 

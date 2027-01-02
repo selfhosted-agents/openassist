@@ -10,6 +10,7 @@ import { usd } from "../../kernel/lib/format";
 import { compact } from "../../kernel/ui/metrics";
 import { DecisionRecords, decidedAs } from "../../kernel/shell/decisionRecords";
 import { ranHere } from "./receiptFacts";
+import { isFailure, isHeldCall, isRecorded, NOT_RECORDED, OUTCOMES } from "../../kernel/lib/calls";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 import { seconds } from "./Timeline";
 import { firstLine } from "./fenced";
@@ -79,8 +80,8 @@ function useInspectorTrace(turn: Turn | undefined, message: Message | undefined)
            gapped: !!turn?.stepsGap && !going && !stored };
 }
 
-/* A tool call's honest status word: the step's own `status` (`needs_approval` is the
- * control plane's word for a held call, per `core/reads/trace.py`), with latency beside
+/* A tool call's honest status word: the step's own `outcome` (`core/outcome.py`; `held` is the
+ * control plane's word for a call stopped on a card), with latency beside
  * it for the settled ones. Nothing is inferred from the gate or from absence.
  *
  * A CLOSED PAUSE READS AS HOW IT CLOSED, never as "waiting" once it has — "held · allowed
@@ -90,14 +91,16 @@ function useInspectorTrace(turn: Turn | undefined, message: Message | undefined)
  * the pill; the row's own first line of `says` is the why in full, composed server-side
  * into the one sentence a reader needs. */
 function toolPill(step: ToolStep): { text: string; tone?: "signal" | "stop" } {
-  if (step.status === "needs_approval") {
+  if (isHeldCall(step)) {
     const decided = decidedAs(step);
     if (decided) return { text: `held · ${decided.words}`, tone: decided.tone };
     return { text: "held · waiting approval", tone: "signal" };
   }
-  if (isLoaded(step)) return { text: "loaded, not run" };
-  if (step.status === "error") {
-    return { text: `failed · ${(step.reason || "no reason recorded").replace(/_/g, " ")}`,
+  if (isLoaded(step)) return { text: OUTCOMES.loaded.verdict };
+  if (step.outcome === "parked") return { text: OUTCOMES.parked.verdict };
+  if (!isRecorded(step)) return { text: NOT_RECORDED.verdict };
+  if (isFailure(step)) {
+    return { text: `${step.outcome === "not_run" ? "did not run" : "failed"} · ${(step.reason || "no reason recorded").replace(/_/g, " ")}`,
              tone: "stop" };
   }
   const when = typeof step.latency_ms === "number" ? ` · ${seconds(step.latency_ms)}` : "";
