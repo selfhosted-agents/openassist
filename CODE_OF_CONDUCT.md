@@ -17,8 +17,7 @@ Report content on the comment.
 ## Enforcement
 
 The maintainer enforces it, following the Covenant's enforcement guidelines: a correction, a warning, a temporary
-ban or a permanent ban, depending on the harm. There is one maintainer today, and they read every report.
+ban or a permanent ban, depending on the harm. There are two maintainers today, and they read every report.
 
-**A report about a maintainer** is not decided by the person it names. With one maintainer nobody here is
-independent, so send it to GitHub (Report content on the comment, or GitHub Support), not through the form above.
-When there is a second maintainer, a maintainer named in a report steps out of deciding it.
+**A report about a maintainer** is not decided by the person it names: a maintainer named in a report steps out of
+deciding it. If you'd rather nobody here decides, send it to GitHub (Report content on the comment, or GitHub Support).

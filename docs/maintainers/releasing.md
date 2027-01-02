@@ -1,6 +1,6 @@
 # Releasing
 
-A release is a tag. The maintainer makes it on their own machine with `make release`; pushing the tag starts
+A release is a tag. A maintainer makes it on their own machine with `make release`; pushing the tag starts
 `.github/workflows/release.yml`, which builds, attests and publishes everything. No bot cuts a tag and no workflow
 creates one.
 

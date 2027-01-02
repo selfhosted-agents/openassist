@@ -18,7 +18,7 @@ direct internet route and no provider keys, and every tool call goes through the
 [Is it safe?](security.md){ .md-button }
 [FAQ](project/faq.md){ .md-button }
 
-Pre-release. One maintainer. MIT licence. [GitHub](https://github.com/selfhosted-agents/openassist).
+Pre-release. Two maintainers. MIT licence. [GitHub](https://github.com/selfhosted-agents/openassist).
 
 </div>
 
