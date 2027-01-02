@@ -93,10 +93,25 @@ describe("the list", () => {
     await open();
     const row = by("morning_brief");
     expect(within(row).getByRole("switch", { name: "Morning brief" }).getAttribute("aria-checked")).toBe("true");
-    expect(within(row).getByRole("button", { name: "Morning brief: last run finished. Runs every day at 07:00 AM. Change" }).getAttribute("aria-expanded")).toBe("false");
+    expect(within(row).getByRole("button", { name: "Morning brief: last run finished. Runs every day at 07:00 AM PST. Change" }).getAttribute("aria-expanded")).toBe("false");
     expect(within(row).queryByRole("button", { name: /^Run .* now$/ })).toBeNull();
     expect(within(row).queryByRole("img")).toBeNull();
     expect(within(row).queryByRole("link", { name: /Fix/ })).toBeNull();
+  });
+
+  it("says the zone after a time that is not the owner's, in the row, its button's name and the task's page alike, and none after one that follows the owner's clock", async () => {
+    serve({ jobs: [job("mine", { tz: "owner" }), { ...SHIPPED, tz: "UTC", at: "07:30" }, { ...SHIPPED, name: "weekly", title: "Weekly", every: "week", on: "sun", tz: "UTC", at: "07:30" }], groups: GROUPS });
+    await open();
+    const chip = (name: string) => within(by(name)).getByRole("button", { name: /\. Change$/ });
+    expect(chip("mine").textContent).toBe("07:00 AM");
+    expect(chip("mine").getAttribute("aria-label")).toBe("Mine: last run finished. Runs every day at 07:00 AM. Change");
+    expect(chip("curate").textContent).toBe("07:30 AM UTC");
+    expect(chip("curate").getAttribute("aria-label")).toBe("Tidy memory: last run finished. Runs every day at 07:30 AM UTC. Change");
+    expect(chip("weekly").textContent).toBe("Sun 07:30 AM UTC");
+    cleanup();
+    serve({ jobs: [{ ...SHIPPED, tz: "UTC", at: "07:30" }], groups: GROUPS });
+    await open("/tasks/curate");
+    expect(screen.getByRole("region", { name: "Schedule" }).textContent).toContain("Every day at 07:30 AM · UTC");
   });
 
   it("says a failed last run in the row's line, in red, and its status line links to the first one; a task never run and a one-off say so in their schedule button", async () => {
@@ -111,7 +126,7 @@ describe("the list", () => {
     expect(within(by("bad")).getByRole("button", { name: /^Bad: last run failed\. / })).toBeTruthy();
     expect(within(by("new_one")).getByRole("button", { name: /^New one: not run yet\. / })).toBeTruthy();
     expect(by("new_one").textContent).toContain("Tell me what needs a reply");
-    expect(within(by("once")).getByRole("button", { name: "Once: not run yet. Runs once, Dec 1 at 09:00 AM. Change" }).textContent).toBe("Dec 1 09:00 AM");
+    expect(within(by("once")).getByRole("button", { name: "Once: not run yet. Runs once, Dec 1 at 09:00 AM PST. Change" }).textContent).toBe("Dec 1 09:00 AM PST");
   });
 
   it("dims a task that is off where it stands, with its switch off and its line saying what switching it on agrees to", async () => {
@@ -121,7 +136,7 @@ describe("the list", () => {
     const row = by("off_one");
     expect(within(row).getByRole("switch", { name: "Off one" }).getAttribute("aria-checked")).toBe("false");
     expect(row.textContent).toContain("$0.50 a run when on");
-    expect(within(row).getByRole("button", { name: "Off one: off. Runs every day at 07:00 AM. Change" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Off one: off. Runs every day at 07:00 AM PST. Change" })).toBeTruthy();
     expect(within(row).queryByText("Off"), "no pill says it: the switch does").toBeNull();
     expect(screen.getByText("1 of 2 on")).toBeTruthy();
   });
@@ -218,7 +233,7 @@ describe("the list", () => {
     try {
       serve({ jobs: [job("bad", { last_status: "failed", last_reason: "no route" }), SHIPPED, TAP] });
       await open();
-      expect(by("bad").textContent).toMatch(/^Bad 07:00 AM · Failed: no route/);
+      expect(by("bad").textContent).toMatch(/^Bad 07:00 AM PST · Failed: no route/);
       expect(within(by("bad")).queryByRole("button", { name: /Change/ })).toBeNull();
       expect(within(by("bad")).getByRole("switch", { name: "Bad" })).toBeTruthy();
       expect(by("ntfy-test").textContent).toMatch(/^Test phone alert On tap · Sends one test alert/);

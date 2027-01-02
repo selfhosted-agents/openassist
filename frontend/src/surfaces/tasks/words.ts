@@ -124,18 +124,30 @@ export function whenWords(job: Job): string {
 
 const DAY_SHORT: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 
-/** A schedule in the room a row has for it: "03:00 AM", "Sun 07:00 AM", "Weekdays 07:00 AM", "Dec 1 09:00 AM", "Every 30 minutes", and "On tap" for a job with no clock. */
+/** A zone as a row has room for it: "UTC", "PST", "GMT+9", or its own name where the runtime does not know it. */
+function zoneShort(tz: string): string {
+  try {
+    return new Intl.DateTimeFormat(undefined, { timeZone: tz, timeZoneName: "short" }).formatToParts(new Date()).find((part) => part.type === "timeZoneName")?.value ?? tz;
+  } catch { return tz; }
+}
+
+/** The zone a time is in, after it, when it is not the owner's own: a job at 07:30 UTC runs at another hour where the owner is, and the task's page says its zone beside the time too. */
+const zoneAfter = (job: Job): string => (job.tz && job.tz !== "owner" ? ` ${zoneShort(job.tz)}` : "");
+
+/** A schedule in the room a row has for it: "03:00 AM", "Sun 07:00 AM", "Weekdays 07:00 AM", "Dec 1 09:00 AM", each with its zone ("07:30 AM UTC") when it is not the owner's, "Every 30 minutes",
+ *  and "On tap" for a job with no clock. */
 export function whenShort(job: Job): string {
   if (job.trigger === "tap") return "On tap";
   if (!job.at || job.every === "interval") return whenWords(job);
-  if (job.every === "week") return `${DAY_SHORT[job.on ?? ""] ?? "Weekly"} ${timeAt(job.at)}`;
-  if (job.every === "weekday") return `Weekdays ${timeAt(job.at)}`;
-  if (job.every === "once") return whenWords(job).replace(/^Once, /, "").replace(" at ", " ");
-  return timeAt(job.at);
+  const at = timeAt(job.at);
+  const said = job.every === "week" ? `${DAY_SHORT[job.on ?? ""] ?? "Weekly"} ${at}` : job.every === "weekday" ? `Weekdays ${at}`
+    : job.every === "once" ? whenWords(job).replace(/^Once, /, "").replace(" at ", " ") : at;
+  return `${said}${zoneAfter(job)}`;
 }
 
-/** The schedule as a clause of a sentence: "every day at 03:00 AM", "Sundays at 07:00 AM", "on tap". */
-export const whenSaid = (job: Job): string => (job.trigger === "tap" ? "on tap" : whenWords(job).replace(/^(Every|Weekdays|Once)/, (word) => word.toLowerCase()));
+/** The schedule as a clause of a sentence: "every day at 03:00 AM", "Sundays at 07:00 AM UTC", "on tap". */
+export const whenSaid = (job: Job): string => (job.trigger === "tap" ? "on tap"
+  : `${whenWords(job).replace(/^(Every|Weekdays|Once)/, (word) => word.toLowerCase())}${job.every === "interval" || !job.at ? "" : zoneAfter(job)}`);
 
 /** The dot on a row: `none` for a job that is off and for one with no clock, a hollow ring for one that has not run, grey for one that is fine, and a colour only for an exception. */
 export type Dot = keyof typeof TASKS.dot;
