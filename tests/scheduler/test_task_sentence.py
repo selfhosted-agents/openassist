@@ -250,7 +250,8 @@ def test_the_day_after_tomorrow_is_two_days_ahead(text, at, rest):
     ("the day after tomorrow stretch", s.SAY_A_TIME), ("tomorrow stretch", s.SAY_A_TIME),
     *((f"remind me to stretch {when} at 9", "“the day after tomorrow at 9”") for when in (
         "two days after tomorrow", "2 days after tomorrow", "a week after tomorrow", "the day before tomorrow", "a week from tomorrow", "the morning after tomorrow",
-        "tomorrow week", "after tomorrow", "before tomorrow")),
+        "tomorrow week", "after tomorrow", "before tomorrow", "a week after the day after tomorrow", "the second day after tomorrow",
+        "two days after the day after tomorrow", "the day after the day after tomorrow")),
     # The time is today's, so the other day is the instruction's, or a second time.
     *((text, "put the time first and a colon after it") for text in (
         "at 5pm today remind me to pack for tomorrow", "can you remind me at 5pm today to pack for tomorrow", "today at 5pm pack for the day after tomorrow",

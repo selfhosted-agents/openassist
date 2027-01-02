@@ -26,12 +26,15 @@ _MONTH = "|".join(MONTHS)
 _TIME = re.compile(r"\b(?:at )?(?:(noon|midnight)|(\d{1,2})(?::(\d{2}))? ?(a\.?m\.?|p\.?m\.?)?)\b", re.I)
 #: After a number: it counts what follows ("3 facts", "2000 steps"), so it is no time and no year.
 _COUNTS = r"(?= \w*[^\W\ds]s\b)"
+#: The words before "day after tomorrow" that count or pick a day ("a week after", "the second day after"): the whole phrase is read, so none of them is dropped.
+#: A plural ("two days after") and a time ("at 9 the day after tomorrow") need none of them here.
+_HOW_MANY = r"(?:the|an?|one|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)"
 #: The phrasings of a cadence by kind, most specific first: the order decides between two that start at the same word.
 _CADENCES = tuple((kind, re.compile(pattern, re.I)) for kind, pattern in (
     ("interval", r"\b(?:every \d+ ?(?:minutes?|mins?|hours?|hrs?)|every hour|hourly)\b"),
     ("iso", r"\b(?:once )?on (\d{4})-(\d{2})-(\d{2})\b"),
     ("named", rf"\b(?:once )?on ({_MONTH})[a-z]*\.? (\d{{1,2}})(?:st|nd|rd|th)?\b(?:,? (20\d\d)\b(?!:|{_COUNTS}))?"),
-    ("tomorrow", r"\b(?:(?:on )?(?:(?:the|an?|one) )?(?:(?:day|week|month|year|night|morning|afternoon|evening)s?[ -])?(?:after|before|from)[ -])?tomorrow\b(?!['’])(?: week\b)?"),
+    ("tomorrow", rf"\b(?:(?:on )?(?:{_HOW_MANY} ){{0,3}}(?:(?:day|week|month|year|night|morning|afternoon|evening)s?[ -])?(?:after|before|from)[ -])*tomorrow\b(?!['’])(?: week\b)?"),
     ("weekday", r"\b(?:every weekday|(?:on )?weekdays|(?:(?:every|on) )?(?:monday|mon)s? ?(?:to|through|-) ?(?:friday|fri)s?)\b"),
     ("week", rf"\b(?:every|on|each) ({_DAY})s?\b|\b({_DAY})s\b"),
     ("day", r"\b(?:every day|daily|each day|every (?:morning|afternoon|evening|night))\b"),
@@ -329,7 +332,7 @@ def _every_on(said: _Said, now: datetime) -> tuple[str, str]:
         return m.group(0).lower(), "mon"
     if said.kind == "tomorrow":
         days = 1 if m.group(0).lower() == "tomorrow" else 2
-        if days == 2 and not re.search(r"\bday[ -]after[ -]tomorrow$", m.group(0), re.I):
+        if days == 2 and not re.fullmatch(r"(?:on )?(?:the )?day[ -]after[ -]tomorrow", m.group(0), re.I):
             raise Unclear("Say the day as “tomorrow at 9”, “the day after tomorrow at 9” or "
                           f"“on {now + timedelta(days=7):%Y-%m-%d} at 09:00”.")
         return "once", (now + timedelta(days=days)).strftime("%Y-%m-%d")
