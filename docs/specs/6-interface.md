@@ -60,10 +60,10 @@ action of each held call.
 - **What crossed the walls has two witnesses**, from local midnight: the rooms broker's connection rows
   (`GET /v1/egress?since_ms=`, each on the trace and span whose window held its opening) and hostd's forward record
   (`GET /v1/forwards?since_ms=`); `egress_read` and `forwards_read` are false where a witness could not be asked. A
-  tool call's `crossed` is a list, or null when not known. A model call's `key` is hostd's row only when exactly one 2xx
+  tool call's `crossed` is a list, or null if unknown. A model call's `key` is hostd's row only when exactly one 2xx
   forward names it (`core/security/keyproof`). `unwitnessed` lists rooms with a stretch nobody saw, `between_calls` the
   connections no call owns, `facts.reached` what the day reached (with `reached_partial`), `wall_marks` each wall's
-  newest five with the newest refusal always kept. `facts.today` counts `runs`, `refused` and `sent_back` from local
+  newest five with the newest refusal always kept. `facts.today` counts `runs` and `refused` (sent-back calls included) from local
   midnight; `facts.today_runs` lists them, newest first, cut at `RUN_CAP`; `next_job` is the clock's next run
   (`core/views/reads/overview_walls.py`).
 - The gateway's audit lines are read through a cache that parses only what is new and keeps the hour whole and the

@@ -26,7 +26,7 @@ import { Shown } from "../../kernel/ui/Shown";
 import { ThinkingMark } from "../../kernel/ui/Thinking";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 import { NotifyOffer } from "./NotifyOffer";
-import { outcomeOf } from "../../kernel/lib/calls";
+import { isHeldCall, outcomeOf } from "../../kernel/lib/calls";
 import { isLive, isOpen, isPaused, statusTone } from "./subagentwords";
 import { useWatchedSteps } from "./WatchDetail";
 
@@ -53,12 +53,12 @@ const oneLine = (text: string | undefined, cut = 48): string | null => {
 };
 
 /** How a call ended, as the parent's rows say it (`Steps.outcomeOf`): "Failed: exit 1 · 0.4s", "Refused: did not run". */
-const endOf = (step: Call) => outcomeOf({ tool: step.tool, status: step.status, allowed: step.allowed, reason: step.reason, exit: step.exit, ran_ms: step.ran_ms });
+const endOf = (step: Call) => outcomeOf({ tool: step.tool, outcome: step.outcome ?? undefined, reason: step.reason, exit: step.exit, ran_ms: step.ran_ms });
 
 /** What a call's result looks like in one line: its end when it did not work, else the tool's own first words. */
 const resultOf = (step: Call): string => {
-  if (step.status === "needs_approval") return "waiting on you";
-  if (step.status === "ok" && step.allowed !== 0) return oneLine(step.says) ?? "done";
+  if (isHeldCall(step)) return "waiting on you";
+  if (step.outcome === "ran") return oneLine(step.says) ?? "done";
   const { word, note, took } = endOf(step);
   const why = [note, took].filter(Boolean).join(" · ");
   return why ? `${word}: ${why}` : word;
@@ -92,7 +92,7 @@ function Transcript({ rows, writing, live, going, now }: { rows: TraceStep[]; wr
           return <li key={step.seq} data-kind="answer"><p data-testid="helper-answer" className="m-0 whitespace-pre-wrap break-words text-ui text-fg"><Shown text={step.text ?? ""} lines /></p></li>;
         }
         const call = step as Call;
-        const bad = call.status !== "needs_approval" && endOf(call).tone === "stop";
+        const bad = !isHeldCall(call) && endOf(call).tone === "stop";
         return (
           <li key={step.seq} data-kind="tool_call" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-2.5 text-body max-nav:grid-cols-[minmax(0,1fr)]">
             <span className="font-mono text-meta text-fg">{toolWords(call.tool || "a tool")}</span>

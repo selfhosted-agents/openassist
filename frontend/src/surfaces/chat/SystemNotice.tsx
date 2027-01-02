@@ -17,7 +17,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import type { Notice, SpanFrame, TraceStep } from "../../contract/wire";
+import type { Notice, CallOutcome, SpanFrame, TraceStep } from "../../contract/wire";
 import type { Folder, PluginDetail } from "../plugins/types";
 import { api } from "../../kernel/lib/api";
 import { folderPayload } from "../../kernel/lib/folderRows";
@@ -26,9 +26,10 @@ import { declined, errorText, notSaved } from "../../kernel/ui/feedback";
 import { Icon } from "../../kernel/ui/Icon";
 import { Shown } from "../../kernel/ui/Shown";
 import { titleOf } from "../../kernel/lib/pluginName";
+import { isFailure, isRefusal, isWait } from "../../kernel/lib/calls";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 
-type Row = { kind?: string; tool?: string; allowed?: number | null; status?: string; says?: string; reason?: string; notice?: Notice };
+type Row = { kind?: string; tool?: string; outcome?: CallOutcome; says?: string; reason?: string; notice?: Notice };
 
 /** What a plugin's own error text says when its credential was refused. */
 const CREDENTIAL = /\b401\b|bad credentials|unauthori[sz]ed|invalid (api[ -]?)?(key|token)|(token|key|credential)s? (has |have |is |are )?(expired|revoked|rejected|invalid)|authentication failed/i;
@@ -60,7 +61,7 @@ export function noticesOf(rows: readonly (SpanFrame | TraceStep)[] | undefined):
   for (const row of (rows ?? []) as Row[]) {
     if (row.kind !== "tool_call" || isLoaded(row)) continue;
     /* A refused call draws nothing here but a write the gate refused on a folder (read-only, or not one given), whose notice the server built. */
-    if (row.allowed === 0 && !REFUSED_ON_A_FOLDER.has(row.notice?.code ?? "")) continue;
+    if ((isRefusal(row) || isWait(row)) && !REFUSED_ON_A_FOLDER.has(row.notice?.code ?? "")) continue;
     if (row.notice) {
       const { kind, plugin, what, fix, folder, tried, warning } = row.notice;
       seen.set(`${plugin}:${kind}:${folder?.path ?? ""}`, { kind, plugin, what, fix: { label: fix.label, href: safe(fix.href) },
@@ -68,7 +69,7 @@ export function noticesOf(rows: readonly (SpanFrame | TraceStep)[] | undefined):
         ...(tried ? { tried: { tool: tried.tool, ...(tried.file ? { file: tried.file } : {}) } } : {}) });
       continue;
     }
-    if (!row.tool?.startsWith("mcp__") || !row.status || row.status === "ok" || row.status === "needs_approval" || row.status === "denied") continue;
+    if (!row.tool?.startsWith("mcp__") || !isFailure(row)) continue;
     /* A FOLDER GIVEN UNDER ANOTHER NAME (`~/Downloads` for `/mnt/downloads`, `core/runs/notices.granted_at`): the server told the model the path; nothing to add. */
     if (row.reason === "folder_elsewhere") continue;
     const text = `${row.says ?? ""}\n${row.reason ?? ""}`;

@@ -8,6 +8,7 @@ import json
 import logging
 import sqlite3
 
+from core import outcome as outcome_mod
 from core.db import call_text
 from core.db.run_stop import (PARKED, STATUS, close_cards, stopped_while_waiting,
                               withdraw_ended)
@@ -28,6 +29,8 @@ _EVENT_COLUMNS = (
     # 077. Where the wait went, as compact JSON. NULL when not reported, never `{}`.
     "timings"
 )
+#: 170. What a tool call came to (`core.outcome`), written on a `tool_call` row only.
+_OUTCOME = "outcome"
 #: 136. Whether the call ran on this machine as the admission gate measured it, 1 or 0; NULL when unrecorded,
 #: never the slug's guess.
 _ON_MACHINE = "on_machine"
@@ -56,6 +59,13 @@ def _the_reapers_word(trace_id: str, row) -> tuple[str, str | None]:
     return row["status"], row["output"]
 
 
+def fill_missing_outcomes(conn: sqlite3.Connection) -> int:
+    """Give every `tool_call` row that has no outcome the one `allowed`, `status` and failure reason come to (`core.outcome.CASE_SQL`, the rule migration 170 ran), and say how many. A build from before
+    170 writes none to a migrated database and nothing re-runs the migration, so the door's boot does this; it changes nothing on a database where every row has one."""
+    with conn:
+        return conn.execute(f"UPDATE events SET outcome = {outcome_mod.CASE_SQL} WHERE kind = 'tool_call' AND outcome IS NULL").rowcount
+
+
 class SqliteEventSink:
     """SQLite-backed sink. Also owns the trace-level `runs` rows."""
 
@@ -70,9 +80,13 @@ class SqliteEventSink:
         # The model's words are kept whole in the run's output, so no durable row is needed here.
         if event.kind == "answer_text":
             return
+        if event.kind == "tool_call" and event.outcome != (said := outcome_mod.of(event.allowed, event.status, event.reason)).value:
+            raise ValueError(f"a tool_call row is written with the outcome `allowed`, `status` and `reason` come to, {said.value!r} (core.outcome), not {event.outcome!r}: {event.span_id}")
         columns, extra = _EVENT_COLUMNS, ()
+        if event.kind == "tool_call":
+            columns, extra = f"{columns}, {_OUTCOME}", (event.outcome,)
         if event.on_machine is not None:
-            columns, extra = f"{columns}, {_ON_MACHINE}", (int(event.on_machine),)
+            columns, extra = f"{columns}, {_ON_MACHINE}", (*extra, int(event.on_machine))
         if event.units is not None:
             columns, extra = f"{columns}, {_UNITS}", (*extra, int(event.units))
         placeholders = ", ".join("?" * len(columns.split(", ")))
@@ -116,8 +130,9 @@ class SqliteEventSink:
             hosts = getattr(event, "hosts", None)
             source = getattr(event, "source", None)
             ran_ms = getattr(event, "ran_ms", None)
+            # A reason is kept whatever else there is: the outcome is derived from it (`core.outcome.of`), and what a backfill or the audit fold re-derives reads it here.
             if event.kind == "tool_call" and (getattr(event, "says", "") or hosts is not None
-                                              or source is not None or ran_ms is not None):
+                                              or source is not None or ran_ms is not None or event.reason is not None):
                 isolated = getattr(event, "isolated", None)
                 self.conn.execute(
                     "INSERT INTO tool_outputs (event_id, span_id, trace_id, output, reason, "
@@ -270,8 +285,8 @@ class SqliteEventSink:
                     "UPDATE runs SET constrained = 1 WHERE trace_id = ? AND EXISTS ("
                     "  SELECT 1 FROM events WHERE events.trace_id = runs.trace_id "
                     "    AND events.kind = 'tool_call' "
-                    "    AND (events.status IN ('denied','needs_approval') OR events.allowed = 0)"
-                    "    AND NOT (events.status = 'needs_approval' AND EXISTS ("
+                    f"    AND {outcome_mod.sql((*outcome_mod.REFUSALS, *outcome_mod.WAITS), 'events')}"
+                    f"    AND NOT ({outcome_mod.sql(outcome_mod.Outcome.HELD, 'events')} AND EXISTS ("
                     "      SELECT 1 FROM events later WHERE later.trace_id = events.trace_id "
                     "        AND later.span_id = events.span_id AND later.kind = 'tool_call' "
                     "        AND later.id > events.id)))",

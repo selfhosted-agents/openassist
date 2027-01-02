@@ -875,7 +875,7 @@ def test_every_key_the_overview_read_emits_is_declared_and_every_required_field_
         for row in rows:
             check(name, row)
     check("OverviewFacts", read["facts"])
-    check("OverviewToday", read["facts"]["today"])
+    check("OverviewToday", read["facts"]["today"], least=2)
     check("OverviewSpend", read["spend"])
     check("OverviewKey", walled["m1"]["key"])
     check("OverviewNextJob", read["next_job"], least=2)

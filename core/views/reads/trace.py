@@ -77,6 +77,7 @@ import re
 import sqlite3
 from collections.abc import Callable
 
+from core import outcome as outcome_mod
 from core.agent import toolbox
 from core.config import fence
 from core.agent.loop import frames as frames_mod
@@ -114,11 +115,11 @@ _CHILDREN = ("SELECT trace_id, parent_span_id, title, status, effort, route_why,
              "FROM runs WHERE parent_trace_id = ? ORDER BY rowid")
 
 #: The calls that ran, one row per run and tool: the only record of what a run read itself.
-_RAN = ("SELECT DISTINCT trace_id, tool FROM events WHERE kind = 'tool_call' AND allowed = 1 "
-        "AND status IN ('ok', 'error') AND tool IS NOT NULL AND trace_id IN ({marks})")
+_RAN = ("SELECT DISTINCT trace_id, tool FROM events WHERE kind = 'tool_call' AND " + outcome_mod.performed()
+        + " AND tool IS NOT NULL AND trace_id IN ({marks})")
 
 _EVENTS = ("SELECT id, span_id, parent_id, ts, kind, provider, model, tier, tool, tokens_in, "
-           "tokens_out, cache_read, cost, allowed, latency_ms, status, input_summary, purpose, "
+           "tokens_out, cache_read, cost, allowed, latency_ms, status, outcome, input_summary, purpose, "
            "timings, on_machine "
            "FROM events WHERE trace_id = ? ORDER BY id")
 
@@ -207,7 +208,7 @@ def _tool_step(row, *, given, says: str, step: int, ran=None) -> dict:
     out = {"kind": "tool_call", "ts": row["ts"], "span_id": row["span_id"],
            "parent_id": row["parent_id"], "tool": row["tool"],
            "input": looprecord.parsed_tool_input(given), "says": says,
-           "allowed": row["allowed"], "status": row["status"],
+           "allowed": row["allowed"], "status": row["status"], "outcome": row["outcome"],
            "latency_ms": row["latency_ms"], "step": step}
     if row["input_summary"]:
         out["input_summary"] = row["input_summary"]
@@ -380,7 +381,7 @@ def steps_of(conn: sqlite3.Connection, trace_id: str, *,
         walls.setdefault(held_row["span_id"], []).append(held_row)
     paused_at: dict[str, list[int]] = {}
     for row in rows:
-        if row["kind"] == "tool_call" and row["status"] == "needs_approval":
+        if row["kind"] == "tool_call" and row["outcome"] == outcome_mod.Outcome.HELD:
             paused_at.setdefault(row["span_id"], []).append(_stamp(row["ts"]))
 
     def _answer(span_id, nth: int) -> dict | None:
@@ -445,12 +446,12 @@ def steps_of(conn: sqlite3.Connection, trace_id: str, *,
                 # OVER, even none, on every spawn that ran: the receipt is partial while it is above 0 (`work_by_trace` says the same of the thread's lines).
                 if step["subagents"] and (trace_id, row["span_id"]) in reach:
                     step["reach"] = reach[(trace_id, row["span_id"])]
-                if row["status"] != "needs_approval":
+                if row["outcome"] != outcome_mod.Outcome.HELD:
                     step["unfinished"] = unfinished.get((trace_id, row["span_id"]), 0)
             # THE DECISION THAT ANSWERED THIS PAUSE, folded onto the step after the
             # fact — same pattern as `subagents` above — rather than threaded through
             # `_tool_step` itself, which the sibling also edits (its `tool_outputs` query).
-            if row["status"] == "needs_approval":
+            if row["outcome"] == outcome_mod.Outcome.HELD:
                 nth = pauses_seen.get(row["span_id"], 0)
                 pauses_seen[row["span_id"]] = nth + 1
                 decided = _answer(row["span_id"], nth)
@@ -459,7 +460,7 @@ def steps_of(conn: sqlite3.Connection, trace_id: str, *,
                 if held := walls.get(row["span_id"]):
                     card = held[min(nth, len(held) - 1)]
                     step.update(_wall(card["rule"], card["reason"]))
-            elif row["status"] == "denied" and (refused := _POLICY_REFUSAL.match(said)):
+            elif row["outcome"] == outcome_mod.Outcome.REFUSED and (refused := _POLICY_REFUSAL.match(said)):
                 step.update(_wall(refused[1], refused[2]))
             body.append(step)
         else:
