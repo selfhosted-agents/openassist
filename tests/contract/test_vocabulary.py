@@ -37,7 +37,7 @@ def test_the_console_answers_the_shared_cases():
 
 def test_every_word_has_a_case(monkeypatch):
     untested = []
-    for name in ("_RUNS", "_SENDS", "_SENDS_UNLESS_READ", "_PEOPLE", "_READS", "_CHANGES"):
+    for name in ("_RUNS", "_SENDS", "_SENDS_UNLESS_READ", "_DRAFTED", "_PEOPLE", "_READS", "_CHANGES"):
         words = getattr(effects, name)
         for word in words:
             monkeypatch.setattr(effects, name, words - {word})

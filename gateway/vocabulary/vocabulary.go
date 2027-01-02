@@ -17,8 +17,8 @@ var Words = must(parse(raw))
 
 // Lists is words.json, one field a key. What each list means is said where it is used.
 type Lists struct {
-	Run, Send, SendUnlessRead, People, Read, Change []string
-	RecipientKeys, BareRecipientKeys, AddressFields []string
+	Run, Send, SendUnlessRead, Drafted, People, Read, Change []string
+	RecipientKeys, BareRecipientKeys, AddressFields          []string
 }
 
 // wordShape is the only shape a name is compared in: folded to lower case, no separator. Any other word would match nothing, silently.
@@ -30,7 +30,7 @@ func parse(raw []byte) (Lists, error) {
 	if err := json.Unmarshal(raw, &found); err != nil {
 		return out, err
 	}
-	for key, list := range map[string]*[]string{"run_words": &out.Run, "send_words": &out.Send, "send_unless_read_words": &out.SendUnlessRead, "people_words": &out.People,
+	for key, list := range map[string]*[]string{"run_words": &out.Run, "send_words": &out.Send, "send_unless_read_words": &out.SendUnlessRead, "drafted_words": &out.Drafted, "people_words": &out.People,
 		"read_words": &out.Read, "change_words": &out.Change, "recipient_keys": &out.RecipientKeys, "bare_recipient_keys": &out.BareRecipientKeys,
 		"address_fields": &out.AddressFields} {
 		if len(found[key]) == 0 {

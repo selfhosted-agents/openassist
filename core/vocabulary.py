@@ -10,7 +10,7 @@ from core import datadir
 
 __all__ = ["LISTS", "WORDS", "load"]
 
-LISTS = ("run_words", "send_words", "send_unless_read_words", "people_words", "read_words", "change_words",
+LISTS = ("run_words", "send_words", "send_unless_read_words", "drafted_words", "people_words", "read_words", "change_words",
          "recipient_keys", "bare_recipient_keys", "address_fields")
 
 

@@ -7,7 +7,10 @@
         "send_text", "send_report", "post_report", "publish_report", "share_report", "notify_report", "invite_report", "reply_report", "comment_report", "email_report",
         "mail_report", "message_report", "forward_report", "broadcast_report", "sms", "dispatch", "deliver", "text_me", "text_users", "text_contact", "text_contacts",
         "text_customer", "text_customers", "text_client", "text_clients", "text_person", "text_people", "text_someone", "text_everyone", "text_member", "text_members",
-        "text_number", "text_numbers", "text_phone", "text_group", "text_team", "text_owner", "text_friend", "text_friends"
+        "text_number", "text_numbers", "text_phone", "text_group", "text_team", "text_owner", "text_friend", "text_friends",
+        "create_messages", "create_comments", "create_posts", "create_emails", "create_mails", "create_replies", "create_invites", "create_notifications",
+        "draft_and_send_email", "draft_and_send", "draft_then_send", "draft_send", "draft_reply_and_send", "draft_email_send", "draft_and_post", "draft_then_reply",
+        "draft_publish", "draft_add_comment"
       ],
       "does_not_send": [
         "run_send", "get_me", "search_code", "create_issue", "list_messages", "draft_gmail_message", "create_draft_reply", "draft_sms", "get_sms", "search_dm",
@@ -19,7 +22,10 @@
         "assign_text_user", "close_text_user", "reopen_text_user", "archive_text_user", "upload_text_user", "apply_text_user", "patch_text_user", "insert_text_user",
         "modify_text_user", "copy_text_user", "save_text_user", "replace_text_user", "append_text_user", "clear_text_user", "reset_text_user", "enable_text_user",
         "disable_text_user", "start_text_user", "stop_text_user", "restart_text_user", "mark_text_user", "label_text_user", "tag_text_user", "star_text_user",
-        "unstar_text_user"
+        "unstar_text_user",
+        "list_comments", "get_messages", "search_emails", "read_replies", "get_notifications", "draft_post", "draft_reply", "draft_comment", "draft_email", "draft_mail",
+        "draft_message", "draft_invite", "draft_dm", "draft_messages", "draft_comments", "draft_posts", "draft_emails", "draft_mails", "draft_replies", "draft_invites",
+        "draft_notifications", "draft_email_reply", "draft_text_message", "draft_text_user", "update_draft_message"
       ]
     },
     "read": {"does_not_send": ["post_comment", "create_message"]},

@@ -6,7 +6,11 @@
     "send", "post", "publish", "share", "notify", "invite", "reply", "comment", "email", "mail", "message", "forward", "broadcast"
   ],
   "send_unless_read_words": [
-    "dm", "sms", "dispatch", "deliver"
+    "dm", "sms", "dispatch", "deliver", "messages", "comments", "posts", "emails", "mails", "replies", "invites", "notifications"
+  ],
+  "drafted_words": [
+    "post", "posts", "reply", "replies", "comment", "comments", "email", "emails", "mail", "mails", "message", "messages", "invite", "invites",
+    "notifications", "dm", "sms"
   ],
   "people_words": [
     "me", "user", "users", "contact", "contacts", "customer", "customers", "client", "clients", "person", "people", "someone", "everyone", "member",
