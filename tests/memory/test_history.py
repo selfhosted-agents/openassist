@@ -178,3 +178,30 @@ def test_a_struck_line_from_a_page_is_not_repeated_under_the_line_that_replaced_
     [hit] = index_mod.search_claims(mem, "Kestrel Lane Marrowick", limit=3)
     assert hit.replaces == (OLD if handed else "")
     assert ("(replaces" in retrieval._claim_line(hit)[0]) is handed
+
+
+def test_every_way_a_claim_is_found_says_what_it_replaced(mem, tmp_path):
+    """By words, by meaning, by date and by an explicit search: the line says the same whichever found it."""
+    from core.memory.adapters import vectors
+
+    _changed(tmp_path)
+    index_mod.reindex(mem, force=True)
+    key = {text: k for k, text in vectors.missing(mem, model="toy", dim=3, limit=50)}[SAID]
+    vectors.put(mem, [(key, [1.0, 0.0, 0.0])], model="toy", dim=3)
+    [(near, _)] = vectors.nearest(mem, [1.0, 0.0, 0.0], model="toy", dim=3, limit=1)
+    assert (near.replaces, near.changed_on, near.changed_in) == (OLD, "2026-09-14", "1a2b3c4d")
+    assert [(h.replaces, h.changed_on) for h in index_mod.newest_claims(mem, limit=1, since="2026-09-14", until="2026-09-14")] == [(OLD, "2026-09-14")]
+    shown = looptools.handle("memory_search", {"query": "Kestrel Lane Marrowick"}, conn=mem)
+    assert f'(replaces "{OLD}", changed 2026-09-14 in chat 1a2b3c4d)' in shown
+    assert index_mod.newest_claims(mem, limit=1, since="2026-09-14", until="2026-09-14", exclude_paths=["memory/areas/home.md"])[0].replaces == ""
+
+
+def test_a_successor_the_reader_may_not_see_is_not_guessed_in_place(mem, tmp_path):
+    """The strike names its replacement; where that is sealed, the history hit goes, and no other line stands in for it."""
+    _changed(tmp_path)
+    write_note("memory/areas/work.md", "# Work\n\n## Claims\n- Mara lives on Linden Street in Harlow on weekdays — [own] you, chat, 2026-09-10\n")
+    index_mod.reindex(mem, force=True)
+    seen = index_mod.search_claims(mem, "Linden Street Harlow", limit=5, history=True)
+    assert OLD in [h.text for h in seen] and next(h for h in seen if h.text == OLD).successor == SAID
+    sealed = index_mod.search_claims(mem, "Linden Street Harlow", limit=5, history=True, exclude_paths=["memory/2026-09-14.md"])
+    assert OLD not in [h.text for h in sealed] and not [h for h in sealed if h.successor]

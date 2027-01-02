@@ -235,7 +235,7 @@ def _search(conn, args: dict, trace_id: str = "",
     for path, phits in groups.items():
         lines = []
         for hit in phits:
-            claim = (f"{hit.text} — {hit.source}" if hit.source else hit.text) + retrieval.fate(hit)
+            claim = (f"{hit.text} — {hit.source}" if hit.source else hit.text) + retrieval.fate(hit) + retrieval.replaced(hit)
             lines.append(f"- {hit.line_no} — {retrieval.defuse(claim)}")
         attr = retrieval.defuse(path).replace('"', "'")
         head, tail = f'<note path="{attr}">', "\n</note>"

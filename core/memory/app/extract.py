@@ -325,15 +325,32 @@ def _quotes(item: dict, by_message: dict, turns: dict[str, tuple[str, int]]) -> 
     return chosen if at == list(range(at[0], at[-1] + 1)) else None
 
 
+#: A reply that only adds when, where or how long to what was just said ("In March.", "On Fridays at 9", "Until June"): a few words, opening on such a word, with no
+#: subject or verb of its own to say a fact by itself.
+_ADDS_WHEN = re.compile(r"(?:in|on|at|by|from|until|till|after|before|around|about|next|this|every|each|starting|beginning|during|within|for)\b", re.IGNORECASE)
+_HAS_A_SUBJECT = frozenset("i i'm i've i'd i'll my we we're our you your he she they it is are was were am do does did don't doesn't not no".split())
+#: The noun a quote opens on when it is about a person's own thing: "My sister ...", "Our landlord ...".
+_OWN_THING = re.compile(r"\s*(?:my|our)\s+(\w+)", re.IGNORECASE)
+
+
+def _adds_when(quote: str) -> bool:
+    words = quote.strip(" .!,;").lower().split()
+    return 0 < len(words) <= 5 and bool(_ADDS_WHEN.match(words[0])) and not _HAS_A_SUBJECT.intersection(words)
+
+
 def _one_thing(claim: str, quotes: list[tuple[str, dict]]) -> bool:
-    """Do the quotes of a claim that leans on several say one thing? Each is about the one before it (`claimtext.related`), each gives the claim a word no other quote gives,
-    and none takes a word of the claim back ("not Oslo"): the 60% test counts words in the quotes put together, and two unrelated messages can add up to a claim neither says."""
+    """Do the quotes of a claim that leans on several say one thing? Each is about the one before it (`claimtext.related`), or only says when or where ("In March.") to
+    what it follows; each gives the claim a word no other quote gives; none takes a word of the claim back ("not Oslo"); and one about someone's own thing ("My boss lives
+    in Paris") has that thing in the claim, not a sister's fact moved onto a boss: the 60% test counts words in the quotes put together, and two messages can add up to a
+    claim neither says."""
     said = [quote for quote, _ in quotes]
     if len(said) < 2:
         return True
     gives = [claimtext.carried(claim, quote) for quote in said]
-    return (all(claimtext.related(a, b) for a, b in zip(said, said[1:], strict=False))
+    about = [m.group(1) for quote in said if (m := _OWN_THING.match(quote))]
+    return (all(_adds_when(b) or claimtext.related(a, b) for a, b in zip(said, said[1:], strict=False))
             and all(give - set().union(*(other for j, other in enumerate(gives) if j != i)) for i, give in enumerate(gives))
+            and all(claimtext.carried(thing, claim) for thing in about)
             and not any(claimtext.negates(quote, claim) for quote in said))
 
 

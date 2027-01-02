@@ -488,6 +488,8 @@ def test_an_owner_sentence_is_own_only_whole_unpasted_and_not_marked_derived(mem
     ("Please remember that Wren is coming in April. Also my class is on Fridays now.", "Wren is coming in April. Also my class is on Fridays now"),
     ("Remember: the gate code is in the blue box", "The gate code is in the blue box."),
     ("I moved. My dentist is Dr. Wen. Save it", "My dentist is Dr. Wen."),
+    ("Remember:\nMy class is on Fridays.", "My class is on Fridays"),
+    ("Remember this.\n\nMy class is on Fridays.", "My class is on Fridays"),
 ])
 def test_consecutive_whole_sentences_and_the_clause_after_a_colon_are_the_owners(mem, said, text):
     _owner_run(mem, "t-ok", said)
@@ -502,6 +504,9 @@ def test_consecutive_whole_sentences_and_the_clause_after_a_colon_are_the_owners
     ("my class is on Fridays", "Don't remember this: my class is on Fridays"),
     ("my class is on Fridays", "Should I remember this: my class is on Fridays"),
     ("my class is on Fridays", "Remember: is my class on Fridays?"),
+    # an attribution's quotation on the next line, and a question typed with no mark
+    ("My class is on Fridays", "The site says:\nMy class is on Fridays.\nRemember to check."),
+    ("Is my class on Fridays", "Remember: Is my class on Fridays"),
 ])
 def test_words_after_a_colon_that_is_no_keep_instruction_or_that_ask_a_question_are_not_the_owners(text, said):
     """A quoted, inverted or attributed clause, or a question, is not what the owner asked to keep."""

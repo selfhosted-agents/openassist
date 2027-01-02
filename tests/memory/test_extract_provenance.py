@@ -252,3 +252,22 @@ def test_the_conflation_the_sixty_percent_test_alone_lets_through(mem):
     """The control for the test above: the claim IS 60% in the two quotes put together."""
     from core.memory.domain import claimtext
     assert claimtext.faithful("Your sister lives in Paris", "My sister is visiting next week. My boss lives in Paris")
+
+
+def test_a_reply_that_only_says_when_is_joined_to_what_it_follows(mem):
+    """The pair the change is described by: no word of the second is in the first."""
+    done = _joined(mem, "I'm moving to Bergen.", "In March.", "You are moving to Bergen in March")
+    assert done.extracted == ["You are moving to Bergen in March"] and [d["decision"] for d in done.decisions] == ["extracted"]
+
+
+@pytest.mark.parametrize(("first", "second", "claim"), [
+    # the same predicate in two facts about two people, joined into a third
+    ("My sister lives in Oslo.", "My boss lives in Paris.", "Your sister lives in Paris"),
+    ("My sister lives in Oslo.", "My boss lives in Paris.", "Your boss lives in Oslo"),
+    # a fragment that says when does not let a second subject in, or take a word back
+    ("I live in Oslo.", "In March I don't live in Oslo.", "You live in Oslo in March"),
+    ("I'm moving to Bergen.", "My boss says in March.", "You are moving to Bergen in March"),
+])
+def test_two_facts_about_two_things_are_not_joined_by_the_words_they_share(mem, first, second, claim):
+    done = _joined(mem, first, second, claim)
+    assert not done.extracted and [d["decision"] for d in done.decisions] == ["dropped-ungrounded"]

@@ -217,6 +217,19 @@ def _kept_after_colon(sentence: str) -> str:
     return after.strip() if colon and _KEEP_BEFORE_COLON.fullmatch(before.rsplit(",", 1)[-1].strip()) else ""
 
 
+def _typed_lines(words: str) -> list[str]:
+    """The lines of `words` that are the owner's own statement: what follows a line ending in a colon that is no keep instruction ("The site says:") is that line's
+    quotation, up to the next blank line, as it is when the colon is mid-line."""
+    lines, quoting = [], False
+    for line in words.splitlines():
+        if not line.strip():
+            quoting = False
+        elif not quoting:
+            lines.append(line)
+            quoting = line.rstrip().endswith(":") and not _KEEP_BEFORE_COLON.fullmatch(line.rstrip()[:-1].rsplit(",", 1)[-1].strip())
+    return lines
+
+
 def owner_said(text: str, words: str | None) -> bool:
     """Is `text` word for word what the owner typed in `words` (`owner_words`): one or more consecutive whole sentences of it, or what a keep instruction ("remember: ...",
     "save this: ...") introduces?
@@ -226,7 +239,9 @@ def owner_said(text: str, words: str | None) -> bool:
     want = _plain(text)
     if not want or str(text).rstrip().endswith("?") or not words or len(words) > OWNER_SAID_CHARS_MAX or any(line.lstrip().startswith(">") for line in words.splitlines()):
         return False
-    sentences = [s for line in words.splitlines() for s in _sentences(line)]
+    if claimtext.asked(text, words):        # a question typed with no mark ("Is my class on Fridays") is no fact, even after "remember:"
+        return False
+    sentences = [s for line in _typed_lines(words) for s in _sentences(line)]
     for i, sentence in enumerate(sentences):
         governed = _ASKED.match(sentence)
         for head in (sentence, _kept_after_colon(sentence), governed.group("fact") if governed else ""):
