@@ -8,18 +8,18 @@ const job = (over: Partial<Job> = {}): Job => ({
 
 describe("a schedule in the room of a row", () => {
   it("is the time for a daily job and the day with it for any other", () => {
-    expect(whenShort(job())).toBe("03:00");
-    expect(whenShort(job({ every: "week", on: "sun", at: "07:00" }))).toBe("Sun 07:00");
-    expect(whenShort(job({ every: "weekday", at: "08:30" }))).toBe("Weekdays 08:30");
-    expect(whenShort(job({ every: "once", on: "2026-12-01", at: "09:00" }))).toMatch(/^Dec 1 09:00$/);
+    expect(whenShort(job())).toBe("03:00 AM");
+    expect(whenShort(job({ every: "week", on: "sun", at: "07:00" }))).toBe("Sun 07:00 AM");
+    expect(whenShort(job({ every: "weekday", at: "08:30" }))).toBe("Weekdays 08:30 AM");
+    expect(whenShort(job({ every: "once", on: "2026-12-01", at: "09:00" }))).toMatch(/^Dec 1 09:00 AM$/);
     expect(whenShort(job({ every: "interval", on: "30", at: undefined, when: "every 30 minutes" }))).toBe("Every 30 minutes");
   });
 
   it("is On tap for a job with no clock, and a clause of a sentence in the button's name", () => {
     expect(whenShort(job({ trigger: "tap" }))).toBe("On tap");
     expect(whenSaid(job({ trigger: "tap" }))).toBe("on tap");
-    expect(whenSaid(job())).toBe("every day at 03:00");
-    expect(whenSaid(job({ every: "week", on: "sun", at: "07:00" }))).toBe("Sundays at 07:00");
+    expect(whenSaid(job())).toBe("every day at 03:00 AM");
+    expect(whenSaid(job({ every: "week", on: "sun", at: "07:00" }))).toBe("Sundays at 07:00 AM");
   });
 });
 
@@ -64,5 +64,13 @@ describe("the count the header and a shut group say", () => {
 
   it("does not call a job that is off failed for what it did before it was switched off", () => {
     expect(counts([job({ enabled: false, last_status: "failed", last_reason: "no" })]).failed).toEqual([]);
+  });
+});
+
+describe("a stored time of day", () => {
+  it("is said in the app's own clock, as the runs and the next run beside it are, and a PM time says so", () => {
+    expect(whenShort(job({ at: "17:30" }))).toBe("05:30 PM");
+    expect(whenSaid(job({ every: "weekday", at: "00:05" }))).toBe("weekdays at 12:05 AM");
+    expect(whenShort(job({ at: "soon" }))).toBe("soon");
   });
 });

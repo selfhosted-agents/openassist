@@ -93,7 +93,7 @@ describe("the list", () => {
     await open();
     const row = by("morning_brief");
     expect(within(row).getByRole("switch", { name: "Morning brief" }).getAttribute("aria-checked")).toBe("true");
-    expect(within(row).getByRole("button", { name: "Morning brief: last run finished. Runs every day at 07:00. Change" }).getAttribute("aria-expanded")).toBe("false");
+    expect(within(row).getByRole("button", { name: "Morning brief: last run finished. Runs every day at 07:00 AM. Change" }).getAttribute("aria-expanded")).toBe("false");
     expect(within(row).queryByRole("button", { name: /^Run .* now$/ })).toBeNull();
     expect(within(row).queryByRole("img")).toBeNull();
     expect(within(row).queryByRole("link", { name: /Fix/ })).toBeNull();
@@ -111,7 +111,7 @@ describe("the list", () => {
     expect(within(by("bad")).getByRole("button", { name: /^Bad: last run failed\. / })).toBeTruthy();
     expect(within(by("new_one")).getByRole("button", { name: /^New one: not run yet\. / })).toBeTruthy();
     expect(by("new_one").textContent).toContain("Tell me what needs a reply");
-    expect(within(by("once")).getByRole("button", { name: "Once: not run yet. Runs once, Dec 1 at 09:00. Change" }).textContent).toBe("Dec 1 09:00");
+    expect(within(by("once")).getByRole("button", { name: "Once: not run yet. Runs once, Dec 1 at 09:00 AM. Change" }).textContent).toBe("Dec 1 09:00 AM");
   });
 
   it("dims a task that is off where it stands, with its switch off and its line saying what switching it on agrees to", async () => {
@@ -121,7 +121,7 @@ describe("the list", () => {
     const row = by("off_one");
     expect(within(row).getByRole("switch", { name: "Off one" }).getAttribute("aria-checked")).toBe("false");
     expect(row.textContent).toContain("$0.50 a run when on");
-    expect(within(row).getByRole("button", { name: "Off one: off. Runs every day at 07:00. Change" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Off one: off. Runs every day at 07:00 AM. Change" })).toBeTruthy();
     expect(within(row).queryByText("Off"), "no pill says it: the switch does").toBeNull();
     expect(screen.getByText("1 of 2 on")).toBeTruthy();
   });
@@ -218,7 +218,7 @@ describe("the list", () => {
     try {
       serve({ jobs: [job("bad", { last_status: "failed", last_reason: "no route" }), SHIPPED, TAP] });
       await open();
-      expect(by("bad").textContent).toMatch(/^Bad 07:00 · Failed: no route/);
+      expect(by("bad").textContent).toMatch(/^Bad 07:00 AM · Failed: no route/);
       expect(within(by("bad")).queryByRole("button", { name: /Change/ })).toBeNull();
       expect(within(by("bad")).getByRole("switch", { name: "Bad" })).toBeTruthy();
       expect(by("ntfy-test").textContent).toMatch(/^Test phone alert On tap · Sends one test alert/);
@@ -430,7 +430,7 @@ describe("a task's page", () => {
     const touches = within(screen.getByRole("list", { name: "What it touches" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(touches).toEqual(["ReadsAs allowed per run", "WritesWaits for your OK", "SendsNothing without asking", "ModelOn this machine"]);
     const when = screen.getByRole("region", { name: "Schedule" });
-    expect(when.textContent).toContain("Every day at 07:00 · America/Los_Angeles");
+    expect(when.textContent).toContain("Every day at 07:00 AM · America/Los_Angeles");
     expect(when.textContent).toContain("Next run");
     const settings = screen.getByRole("region", { name: "Settings" });
     expect(settings.textContent).toContain("Shows up inToday");
@@ -1162,7 +1162,7 @@ describe("schedule editor", () => {
       serve();
       await open();
       const row = document.querySelector('[data-spec="task.schedule"]') as HTMLElement;
-      await waitFor(() => expect(row.textContent).toContain("Every day at 07:00 · Your time zone (Asia/Tokyo)"));
+      await waitFor(() => expect(row.textContent).toContain("Every day at 07:00 AM · Your time zone (Asia/Tokyo)"));
       expect(screen.getByText("Next run")).toBeTruthy();
       /* On the owner's clock, as the row above: 07:00 in Tokyo, whatever zone this browser is in. */
       expect(row.parentElement!.textContent).toMatch(/Next run.*07:00/);

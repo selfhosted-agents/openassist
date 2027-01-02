@@ -99,12 +99,18 @@ export function dayAndTime(ms: number | null | undefined): string {
   return `${word} ${clock(ms)}`;
 }
 
+/** A stored "07:00" in the app's one clock (`clock`: the locale's own hour cycle), so a schedule reads like the runs and the next run beside it. */
+function timeAt(at: string): string {
+  const [h, m] = at.split(":").map(Number);
+  return h === undefined || m === undefined || Number.isNaN(h) || Number.isNaN(m) ? at : clock(new Date(2000, 0, 1, h, m).getTime());
+}
+
 const DAY_NAMES: Record<string, string> = { mon: "Mondays", tue: "Tuesdays", wed: "Wednesdays", thu: "Thursdays", fri: "Fridays", sat: "Saturdays", sun: "Sundays" };
 
-/** "Every day at 07:00", "Weekdays at 08:30", "Sundays at 18:00", "Once, Dec 1 at 09:00": a schedule as the prototype's rows say it. The
+/** "Every day at 07:00 AM", "Weekdays at 08:30 AM", "Sundays at 06:00 PM", "Once, Dec 1 at 09:00 AM": a schedule as the prototype's rows say it. The
  *  zone is left for the task's own page; the route's `when` is the fallback for a cadence this does not know. */
 export function whenWords(job: Job): string {
-  const at = job.at ? ` at ${job.at}` : "";
+  const at = job.at ? ` at ${timeAt(job.at)}` : "";
   if (job.every === "interval") return (job.when || "").replace(/^e/, "E");
   if (!job.at) return job.when || "";
   if (job.every === "weekday") return `Weekdays${at}`;
@@ -118,17 +124,17 @@ export function whenWords(job: Job): string {
 
 const DAY_SHORT: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 
-/** A schedule in the room a row has for it: "03:00", "Sun 07:00", "Weekdays 07:00", "Dec 1 09:00", "Every 30 minutes", and "On tap" for a job with no clock. */
+/** A schedule in the room a row has for it: "03:00 AM", "Sun 07:00 AM", "Weekdays 07:00 AM", "Dec 1 09:00 AM", "Every 30 minutes", and "On tap" for a job with no clock. */
 export function whenShort(job: Job): string {
   if (job.trigger === "tap") return "On tap";
   if (!job.at || job.every === "interval") return whenWords(job);
-  if (job.every === "week") return `${DAY_SHORT[job.on ?? ""] ?? "Weekly"} ${job.at}`;
-  if (job.every === "weekday") return `Weekdays ${job.at}`;
+  if (job.every === "week") return `${DAY_SHORT[job.on ?? ""] ?? "Weekly"} ${timeAt(job.at)}`;
+  if (job.every === "weekday") return `Weekdays ${timeAt(job.at)}`;
   if (job.every === "once") return whenWords(job).replace(/^Once, /, "").replace(" at ", " ");
-  return job.at;
+  return timeAt(job.at);
 }
 
-/** The schedule as a clause of a sentence: "every day at 03:00", "Sundays at 07:00", "on tap". */
+/** The schedule as a clause of a sentence: "every day at 03:00 AM", "Sundays at 07:00 AM", "on tap". */
 export const whenSaid = (job: Job): string => (job.trigger === "tap" ? "on tap" : whenWords(job).replace(/^(Every|Weekdays|Once)/, (word) => word.toLowerCase()));
 
 /** The dot on a row: `none` for a job that is off and for one with no clock, a hollow ring for one that has not run, grey for one that is fine, and a colour only for an exception. */

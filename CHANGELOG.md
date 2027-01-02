@@ -54,6 +54,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - A task's page reads in one look: Run now and the switch beside its name, one line on what it does, four cells for what it reads, writes, sends and
   whether it asks a model, the schedule, the last five runs, and "How it works" shut under them with the whole account. Run now shows a bar while it
   goes and what it came to. The switch is named for the task, not "On". A job that runs only on tap has Run now and no switch.
+  Its schedule is said in the same clock as its runs and next run ("07:00 AM" in a 12-hour locale), not in 24-hour next to them.
 - A new install's rail has five doors. Tasks and Spaces join it once you have a task or a space, or open the page from Settings,
   the phone's More or the command palette; then they stay.
 - Today now shows Needs you above While you slept, so the card for the night's memory sits between them.
