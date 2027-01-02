@@ -1073,3 +1073,44 @@ describe("shell", () => {
     });
   });
 });
+
+describe("Memory › Notes", () => {
+  const notes = {
+    "GET /memory/notes": { notes: [{ path: "MEMORY.md", bytes: 9, modified_ms: 1 }, { path: "memory/2026-09-20.md", bytes: 9, modified_ms: 1 }] },
+    "GET /memory/areas": [],
+    "GET /memory/notes/MEMORY.md": { path: "MEMORY.md", text: "- a fact", sha256: "s1" },
+  };
+  const shown: Element[] = [];
+  const width = (narrow: boolean) => {
+    shown.length = 0;
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: narrow && query.includes("width < 47.5rem"), addEventListener: () => undefined, removeEventListener: () => undefined }));
+    Element.prototype.scrollIntoView = function (this: Element) { shown.push(this); };
+  };
+  afterEach(() => { vi.unstubAllGlobals(); Reflect.deleteProperty(Element.prototype, "scrollIntoView"); });
+
+  it("on a phone, brings the tapped note into view, each time it is tapped, and Close goes back to its row", async () => {
+    width(true);
+    open(notes, "/memory/notes");
+    const row = await screen.findByRole("button", { name: "MEMORY.md" });
+    row.focus();
+    fireEvent.click(row);
+    const note = await screen.findByRole("region", { name: "MEMORY.md" });
+    expect(shown).toEqual([note]);
+    expect(document.activeElement).toBe(note);
+    fireEvent.click(row);
+    expect(shown).toEqual([note, note]);
+    fireEvent.click(within(note).getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(row);
+  });
+
+  it("on a wide screen, where the note opens beside the list, scrolls nothing and leaves focus on the row", async () => {
+    width(false);
+    open(notes, "/memory/notes");
+    const row = await screen.findByRole("button", { name: "MEMORY.md" });
+    row.focus();
+    fireEvent.click(row);
+    await screen.findByRole("region", { name: "MEMORY.md" });
+    expect(shown).toEqual([]);
+    expect(document.activeElement).toBe(row);
+  });
+});

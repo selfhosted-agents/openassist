@@ -5,10 +5,11 @@
  *
  * SEALED AREAS FOLLOW THE FACTS TAB'S RULE: sealing keeps an area out of other chats, not out of the owner's sight, so its note is listed and
  * opens here, marked Sealed, as its facts are on Facts (`GET /memory/areas`). */
-import { useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { api, ApiError } from "../../kernel/lib/api";
 import { useRevision } from "../../kernel/lib/stream";
+import { useNarrow } from "../../kernel/lib/useNarrow";
 import { useResource } from "../../kernel/lib/useResource";
 import { Button, Pill } from "../../kernel/ui/kit";
 import { Said, errorText } from "../../kernel/ui/feedback";
@@ -47,11 +48,22 @@ export default function Notes() {
   const [q, setQ] = useState("");
   const hits = useResource<{ notes: Hit[] } | null>(() => (q.trim() ? api(`/memory/search?${new URLSearchParams({ q: q.trim() })}`) : Promise.resolve(null)), [q]);
   const [open, setOpen] = useState<string | null>(null);
+  /* ONE COLUMN PUTS THE NOTE UNDER THE LIST, off the screen: each tap brings it into view and moves focus to it, and Close goes back to the row. Beside the list nothing moves. */
+  const narrow = useNarrow();
+  const [taps, setTaps] = useState(0);
+  const tapped = useRef<HTMLButtonElement | null>(null);
+  const opened = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!taps || !narrow) return;
+    opened.current?.scrollIntoView?.({ block: "start" });
+    opened.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a tap moves the page; a window made narrow does not
+  }, [taps]);
 
   const isSealed = (path: string) => groupOf(path) === "areas" && sealed.has(nameOf(path));
   const row = (path: string, sub?: string) => (
     <li key={path} className="border-t border-line first:border-t-0">
-      <button type="button" aria-current={open === path || undefined} onClick={() => setOpen(path)}
+      <button type="button" aria-current={open === path || undefined} onClick={(e) => { tapped.current = e.currentTarget; setOpen(path); setTaps((n) => n + 1); }}
         className="flex min-h-11 w-full items-center gap-2 border-0 bg-transparent px-4 py-2 text-left text-fg hover:bg-surface-2 aria-[current=true]:bg-surface-2">
         <span className="min-w-0 flex-1">
           <span className="block truncate font-mono text-body">{path}</span>
@@ -88,7 +100,7 @@ export default function Notes() {
           }}</Loaded>
         )}
       </div>
-      {open ? <Opened key={open} path={open} sealed={isSealed(open)} close={() => setOpen(null)}
+      {open ? <Opened key={open} at={opened} path={open} sealed={isSealed(open)} close={() => { setOpen(null); if (narrow) tapped.current?.focus(); }}
         gone={(path) => { setOpen(null); changed(); tree.reload(); say({ text: NOTES.deleted(path) }); }}
         wrote={() => { changed(); say({ text: NOTES.saved }); }} />
         : <p className="m-0 text-body italic text-fg-dimmer">{NOTES.pick}</p>}
@@ -96,7 +108,7 @@ export default function Notes() {
   );
 }
 
-function Opened({ path, sealed, close, gone, wrote }: { path: string; sealed: boolean; close: () => void; gone: (path: string) => void; wrote: () => void }) {
+function Opened({ at, path, sealed, close, gone, wrote }: { at: RefObject<HTMLElement | null>; path: string; sealed: boolean; close: () => void; gone: (path: string) => void; wrote: () => void }) {
   const note = useResource<Note>(() => api<Note>(href(path)), [path]);
   const [draft, setDraft] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -114,7 +126,7 @@ function Opened({ path, sealed, close, gone, wrote }: { path: string; sealed: bo
       .then(() => gone(path)).catch((e: unknown) => { refused(e); setAsking(false); }).finally(() => setBusy(false));
   };
   return (
-    <section aria-label={path} className="card p-4">
+    <section ref={at} tabIndex={-1} aria-label={path} className="card scroll-mt-4 p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h3 className="m-0 min-w-0 flex-1 truncate font-mono text-lead text-fg">{path}</h3>
         {sealed ? <Pill>{NOTES.sealed}</Pill> : null}

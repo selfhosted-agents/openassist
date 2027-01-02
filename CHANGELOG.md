@@ -98,6 +98,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   instead, where half of it was dropped before, and the example date in a refusal is always ahead.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
+- On a phone, tapping a note in Memory brings it into view; it opened below the screen.
 - Setup and the Receipt say what happened. A model the chat never reached is no longer listed under Left, and a stopped proxy or vault is named in setup
   instead of the model. Saving a model address in setup asks for your password at once, so the vault's proxy knows it, then names the one next step, after a reload too.
   Its Allow says "until you revoke it" and not "once", and Approvals no longer says nothing waits under a number that says something does.
