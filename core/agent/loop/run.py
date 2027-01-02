@@ -19,6 +19,7 @@ from core.db.events import SqliteEventSink
 from core.inference import router as router_mod
 from core.inference import resolve as resolve_mod
 from core.runs import spacepin
+from core.settings import tz as tz_mod
 from core.settings.budget import budget_remaining, start_of_today_ms as _start_of_today_ms  # noqa: F401
 from core.types import Context, Task, TaskSpec, new_id, now_ms
 # Re-exported so patches on `run_mod` reach every lookup (`tests/loop/test_executor_seam.py`).
@@ -203,7 +204,7 @@ async def _execute_task(
     # (`/turns/recalled`), and one it did not take is not handed over; lines holding no note text tell nothing.
     if (hits := _hits(memory_used)) and not turn_mod.recalled(hits, text=_hit_text(memory_used), outside=_hit_outside(memory_used)):
         supplement = ""
-    context = "\n\n".join(part for part in (request.framing, supplement, _background_line(conn, request)) if part)
+    context = "\n\n".join(part for part in (request.framing, supplement, _background_line(conn, request), _clock_line()) if part)
     task = Task(prompt=spec.to_prompt(), ns=route.ns, origin=_question_origin(request), context=context, framed=bool(request.framing),
                 images=_question_images(conn, request))
     # Nobody to ask, from the request: `job`, `interactive` and `source` disagree, and `interactive`
@@ -270,6 +271,12 @@ def _question_images(conn, request) -> tuple[int, ...]:
     """The ids of the images sent with the question; none for a run with no question row."""
     asked = getattr(request, "asked_id", None)
     return tuple(images_mod.ids_of(conn, [asked]).get(asked, ())) if asked is not None and conn is not None else ()
+
+
+def _clock_line() -> str:
+    """The owner's date, time and zone: with the lookup after the question, as a clock in the system prompt would end the cached prefix every minute."""
+    now = tz_mod.now()
+    return f"The user's local time as this turn began: {now:%A %Y-%m-%d %H:%M} ({now.tzinfo})."
 
 
 def _background_line(conn, request) -> str:

@@ -404,7 +404,7 @@ class FakeMemoryService:
     def extract(self, *, day, trace_id, asker=None):
         return t.ExtractionSummary(day=day, why="" if asker is not None else t.NO_MODEL_EXTRACT)
 
-    def curate(self, *, trace_id, day=None, asker=None, attended=True, snapshot=True, preview=False, session="", promote=True):
+    def curate(self, *, trace_id, day=None, asker=None, attended=True, snapshot=True, preview=False, session="", promote=True, places=None):
         day = day or self.today()
         return t.CurationSummary(day=day, why="" if asker is not None else t.NO_MODEL_CURATE)
 

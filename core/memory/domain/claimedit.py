@@ -12,7 +12,7 @@ from collections.abc import Callable
 from core.memory.domain import claimid, lineage
 
 __all__ = ["PIN_MARK", "BUILT_MARK", "AREA_MARK", "CLOSING_HEADING", "OWNER_SOURCE", "fact", "claim_line",
-           "owner_source", "owned", "strike", "restore", "pin_source", "derived_source", "parent_of", "area_source", "area_of_source",
+           "owner_source", "owned", "strike", "restore", "pin_source", "derived_source", "later", "parent_of", "area_source", "area_of_source",
            "pin_origin", "pinned", "appended"]
 
 #: A pin's source mark before the origin's id; label first and day last, so a pin ranks and taints as its origin.
@@ -138,6 +138,12 @@ def area_of_source(source: str) -> str:
     """The area a source tag names (`area_source`), or "" when it names none."""
     found = _AREA.search(lineage.bare(source))
     return found.group("slug") if found else ""
+
+
+def later(dated: str, day: str) -> bool:
+    """Does `dated`, a claim's source or a note's `as_of`, end in a day after `day`? False when it ends in none."""
+    found = re.search(r"\d{4}-\d{2}-\d{2}$", dated)
+    return found is not None and found[0] > day
 
 
 def parent_of(source: str) -> str:

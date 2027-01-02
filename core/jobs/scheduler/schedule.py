@@ -28,7 +28,7 @@ from core.clients import hostd as hostd_client
 from core.types import now_ms
 
 __all__ = ["Job", "InvalidJob", "load_jobs", "refuse_broken_knobs", "running_jobs", "connected_slugs",
-           "connections", "schedule_path", "next_after", "next_run", "previous_due", "occurrences_due", "ran_already", "born_at"]
+           "connections", "schedule_path", "next_after", "next_run", "previous_due", "occurrences_due", "ran_already", "born_at", "one_off_ahead"]
 
 def _refuse_unknown_handlers(jobs: list[Job]) -> None:
     """A handler this build does not have is refused at LOAD, never at fire time.
@@ -48,6 +48,19 @@ def _refuse_unknown_box_kinds(jobs: list[Job]) -> None:
     for job in jobs:
         if job.box not in allowed:
             raise InvalidJob(f"{job.name}: unknown box {job.box!r}; known: {sorted(allowed)}")
+
+
+def one_off_ahead(instructions: str) -> Job | None:
+    """The owner's one-off still to run that has these instructions, at the time the schedule has for it now (a time the owner moved on its page
+    counts): a model that doubts the time it gave files the task again under another name."""
+    words = instructions.casefold().split()
+    mine = {str(entry.get("name")) for entry in authored_mod.entries()}
+    try:
+        jobs = load_jobs()
+    except (InvalidJob, OSError, ValueError):
+        return None         # a schedule that will not load is the clock's to report; the guard stands aside
+    return next((job for job in jobs if job.name in mine and job.every == "once" and job.task.casefold().split() == words
+                 and once_at(job).timestamp() * 1000 > now_ms()), None)
 
 
 def load_jobs(path: Path | str | None = None) -> list[Job]:

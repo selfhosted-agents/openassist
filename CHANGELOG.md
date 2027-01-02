@@ -107,6 +107,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   added to it included; only a file made since stays.
 - Tidy memory now reaches every fact of a day with more than 12. Facts already filed no longer use up a run's places, and the page
   says how many are left for the next one.
+- A day with more than 12 facts is filed over the next nights. The nightly run filed 12 and never went back for the rest; it now gives the
+  places yesterday leaves free to the newest day of the last week that is not finished, and says which days it read.
 - "Remember that I park in spot 14. Oh, and translate good morning to Portuguese" saves the fact and not the request, and two facts
   in one message are two lines, so each can be corrected or forgotten alone.
 - A fact Tidy filed is one row and one count on the Memory page, not one under Areas and another under Recent. Search and Notes still
@@ -132,8 +134,12 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   instead, where half of it was dropped before, and the example date in a refusal is always ahead.
 - New task takes everyday times: "in 20 minutes", "in 2 hours", "today at 4:04pm", "tonight at 8", "next Friday at 10", and "at 8pm" alone,
   which is the next time the clock says it. Each runs once, and the sheet shows its date. What is still refused says what to write.
+- New task reads "the day after tomorrow at 9" as two days ahead, not as tomorrow. "At 5pm today remind me to pack for tomorrow" is refused with
+  how to write it, where it was set for tomorrow.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
+- "Remind me in 20 minutes" in chat is set for 20 minutes from when you asked. Each turn now knows your local date and time, and the console works the
+  time out, not the model. A late tap on its card runs it at once, up to two hours after its time. The same one-off is not filed twice.
 - On a phone, tapping a note in Memory brings it into view; it opened below the screen.
 - Setup and the Receipt say what happened. A model the chat never reached is no longer listed under Left, and a stopped proxy or vault is named in setup
   instead of the model. Saving a model address in setup asks for your password at once, so the vault's proxy knows it, then names the one next step, after a reload too.

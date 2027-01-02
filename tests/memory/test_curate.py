@@ -246,7 +246,7 @@ def test_curation_caps_promotions_and_records_the_leftovers_honestly(mem, monkey
     beyond = [d for d in done.decisions if d["decision"] == "dropped-beyond-cap"]
     assert beyond == [{"claim": claims[-1], "decision": "dropped-beyond-cap", "audit_id": ""}]
     assert done.capped == 1
-    assert "1 more durable claim(s) left for the next run" in done.summary()
+    assert f"1 more durable claim(s) of {DAY} left for the next run" in done.summary()
 
 
 def test_curation_supersede_loop_ignores_a_non_dict_item(mem):

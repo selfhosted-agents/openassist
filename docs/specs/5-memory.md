@@ -189,7 +189,7 @@ owner who points `models.utility` at something bigger turns them up without a re
 
 | key | default | what it bounds |
 |---|---|---|
-| `facts_per_day` | 12 | promotions per nightly pass, and facts extracted per day |
+| `facts_per_day` | 12 | facts filed nightly (earlier days included), extracted per day |
 | `extract_chars` | 24000 | transcript the extractor reads |
 | `head_bytes` | 2048 | the slice of `MEMORY.md` every turn gets |
 | `lines_per_turn` | 8 | ranked fact lines per turn |

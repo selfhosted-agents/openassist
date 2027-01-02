@@ -6,6 +6,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -241,8 +242,145 @@ def test_lanes_prints_one_github_output_line_a_lane_then_the_pr_tiers_tests(move
     (["Makefile"], ("tests",)),
     (None, ("tests",)),
 ])
-def test_a_pull_request_runs_its_changed_areas_tests_or_the_whole_suite(changed, tests):
-    assert repo_sets.pr_tests(changed, REPO) == tuple(sorted(tests))
+def test_a_pull_request_runs_its_changed_areas_tests_or_the_whole_suite(changed, tests, tmp_path):
+    """The area map alone: a tree of empty test folders, so no test file names a changed module."""
+    for folder in ("api", "hostd", "memory", "security", "deploy", "tools"):
+        (tmp_path / "tests" / folder).mkdir(parents=True)
+    assert repo_sets.pr_tests(changed, tmp_path) == tuple(sorted(tests))
+
+
+def _tree(root: Path, files: dict[str, str | bytes]) -> Path:
+    for path, content in files.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_bytes(content if isinstance(content, bytes) else content.encode())
+    return root
+
+
+def _suite(*more: str) -> tuple[str, ...]:
+    return tuple(sorted({*repo_sets.PR_TESTS, *more}))
+
+
+#: Fictional. `tests/alpha` mirrors `core/alpha`, so a change to `core.alpha.door` runs it; the tests in `tests/zeta` are in
+#: no folder such a change runs, and each of these names `core.alpha.door` in a form a test really uses.
+NAMES_THE_DOOR = {
+    "tests/zeta/test_import.py": "import core.alpha.door\n",
+    "tests/zeta/test_import_as.py": "import core.alpha.door as door\n",
+    "tests/zeta/test_from_module.py": "from core.alpha.door import serve\n",
+    "tests/zeta/test_from_package.py": "from core.alpha import (\n    lamp,\n    door,\n)\n",
+    "tests/zeta/test_patch_string.py": "def test_x(monkeypatch):\n    monkeypatch.setattr('core.alpha.door.serve', None)\n",
+    "tests/zeta/test_patch_call.py": "from unittest import mock\nmock.patch(\"core.alpha.door._serve\")\n",
+}
+#: What a change to the package `core.alpha` itself reaches: the package, or a name its `__init__` holds.
+NAMES_THE_PACKAGE = {
+    "tests/zeta/test_package_import.py": "import core.alpha\n",
+    "tests/zeta/test_package_from.py": "from core.alpha import build\n",
+    "tests/zeta/test_package_patch.py": "def test_x(monkeypatch):\n    monkeypatch.setattr('core.alpha.build', None)\n",
+}
+#: Near misses: a sibling, a module whose name only starts the same, another package's `door`, a comment, a name not a test's.
+NAMES_SOMETHING_ELSE = {
+    "tests/zeta/test_sibling.py": "from core.alpha.lamp import shine\n",
+    "tests/zeta/test_prefix.py": "import core.alpha.doorway\nx = 'core.alphadoor'\n",
+    "tests/zeta/test_other_package.py": "import core.beta.door\nfrom core.beta import door\n",
+    "tests/zeta/test_comment.py": "# core.alpha.door\n",
+    "tests/zeta/helpers.py": "import core.alpha.door\n",
+}
+
+
+@pytest.fixture
+def alpha(tmp_path):
+    return _tree(tmp_path, {
+        "core/alpha/__init__.py": "", "core/alpha/door.py": "", "core/alpha/doorway.py": "", "core/alpha/lamp.py": "",
+        "core/alpha/unused.py": "",
+        "tests/alpha/test_door.py": "import core.alpha.door\n", **NAMES_THE_DOOR, **NAMES_THE_PACKAGE, **NAMES_SOMETHING_ELSE,
+    })
+
+
+def test_a_module_s_change_runs_each_test_elsewhere_that_imports_or_names_it(alpha):
+    """The failure behind it: a function renamed in the API's door module, a test in `tests/util` that calls it, and only `tests/api` ran."""
+    assert repo_sets.pr_tests(["core/alpha/door.py"], alpha) == _suite("tests/alpha", *NAMES_THE_DOOR)
+
+
+def test_a_module_nothing_imports_adds_no_test(alpha):
+    assert repo_sets.pr_tests(["core/alpha/unused.py"], alpha) == _suite("tests/alpha")
+
+
+def test_a_changed_package_init_is_its_package_and_what_it_holds_not_the_modules_inside_it(alpha):
+    assert repo_sets.pr_tests(["core/alpha/__init__.py"], alpha) == _suite("tests/alpha", *NAMES_THE_PACKAGE)
+
+
+def test_a_changed_test_module_runs_the_tests_that_import_it(alpha):
+    _tree(alpha, {"tests/alpha/helpers.py": "", "tests/zeta/test_user.py": "from tests.alpha.helpers import make\n"})
+    assert repo_sets.pr_tests(["tests/alpha/helpers.py"], alpha) == _suite("tests/alpha", "tests/zeta/test_user.py")
+
+
+def test_prose_and_data_read_no_test_file(alpha, monkeypatch):
+    monkeypatch.setattr(repo_sets, "_names", lambda source: pytest.fail("a test file was read"))
+    assert repo_sets.pr_tests(["docs/guide.md", "core/alpha/data.json"], alpha) == _suite("tests/alpha")
+
+
+def test_more_importers_than_the_limit_run_the_whole_suite_and_the_limit_itself_does_not(alpha, monkeypatch):
+    monkeypatch.setattr(repo_sets, "IMPORTER_LIMIT", len(NAMES_THE_DOOR))
+    assert repo_sets.pr_tests(["core/alpha/door.py"], alpha) == _suite("tests/alpha", *NAMES_THE_DOOR)
+    _tree(alpha, {"tests/zeta/test_one_more.py": "import core.alpha.door\n"})
+    assert repo_sets.pr_tests(["core/alpha/door.py"], alpha) == repo_sets.WHOLE_SUITE
+
+
+def test_an_importer_no_command_line_can_carry_runs_the_whole_suite(alpha):
+    _tree(alpha, {"tests/zeta/test_b c.py": "import core.alpha.door\n"})
+    assert repo_sets.pr_tests(["core/alpha/door.py"], alpha) == repo_sets.WHOLE_SUITE
+
+
+def test_a_test_file_that_cannot_be_read_is_passed_over(alpha):
+    _tree(alpha, {"tests/zeta/test_broken.py": "def (:\n", "tests/zeta/test_binary.py": b"\xff\xfe import core.alpha.door"})
+    assert repo_sets.pr_tests(["core/alpha/door.py"], alpha) == _suite("tests/alpha", *NAMES_THE_DOOR)
+
+
+def test_a_long_word_in_a_test_is_read_in_linear_time(alpha):
+    """Inline Base64 is one long word with no dot: a name pattern that starts at every letter scans to its end each time."""
+    _tree(alpha, {"tests/zeta/test_blob.py": f"BLOB = '{'A' * 200_000}'\nimport core.alpha.door\n"})
+    started = time.monotonic()
+    assert "tests/zeta/test_blob.py" in repo_sets.pr_tests(["core/alpha/door.py"], alpha)
+    assert time.monotonic() - started < 5
+
+
+def test_a_module_in_a_folder_a_test_puts_on_the_path_is_found_by_its_bare_name(tmp_path):
+    """`tools/bench` has no `__init__.py`: a test adds it to `sys.path` and imports `turn_bench`, not `tools.bench.turn_bench`."""
+    _tree(tmp_path, {"tools/bench/turn_bench.py": "", "tests/api/test_compact.py": "import sys\nsys.path.insert(0, 'tools/bench')\nfrom turn_bench import x\n"})
+    assert repo_sets.pr_tests(["tools/bench/turn_bench.py"], tmp_path) == _suite("tests/api/test_compact.py", "tests/tools")
+
+
+def test_this_repository_s_bench_module_is_found_by_the_test_that_imports_it_by_its_bare_name():
+    assert "tests/api/test_compact_route.py" in repo_sets.pr_tests(["tools/bench/turn_bench.py"], REPO)
+
+
+def test_a_name_the_init_binds_and_a_module_of_the_same_name_are_both_reached(tmp_path):
+    """`from core.gamma import chat` is the function when `__init__` defines one, and the module when it does not."""
+    _tree(tmp_path, {
+        "core/gamma/__init__.py": "def chat():\n    pass\n", "core/gamma/chat.py": "", "core/gamma/other.py": "", "tests/gamma/test_g.py": "",
+        "tests/zeta/test_function.py": "from core.gamma import chat\n",
+    })
+    assert repo_sets.pr_tests(["core/gamma/__init__.py"], tmp_path) == _suite("tests/gamma", "tests/zeta/test_function.py")
+    assert repo_sets.pr_tests(["core/gamma/chat.py"], tmp_path) == _suite("tests/gamma", "tests/zeta/test_function.py")
+    assert repo_sets.pr_tests(["core/gamma/other.py"], tmp_path) == _suite("tests/gamma")
+
+
+def test_a_test_with_a_byte_order_mark_or_a_declared_encoding_is_read(alpha):
+    _tree(alpha, {
+        "tests/zeta/test_bom.py": b"\xef\xbb\xbfimport core.alpha.door\n",
+        "tests/zeta/test_latin.py": b"# -*- coding: latin-1 -*-\nimport core.alpha.door\nx = '\xe9'\n",
+    })
+    assert repo_sets.pr_tests(["core/alpha/door.py"], alpha) == _suite("tests/alpha", *NAMES_THE_DOOR, "tests/zeta/test_bom.py", "tests/zeta/test_latin.py")
+
+
+def test_a_link_among_the_tests_runs_the_whole_suite_not_what_it_points_to(alpha, tmp_path_factory):
+    outside = _tree(tmp_path_factory.mktemp("outside"), {"elsewhere.py": "import core.alpha.door\n"})
+    (alpha / "tests/zeta/test_link.py").symlink_to(outside / "elsewhere.py")
+    assert repo_sets.pr_tests(["core/alpha/door.py"], alpha) == repo_sets.WHOLE_SUITE
+
+
+def test_this_repository_s_door_is_found_by_the_test_that_broke_in_240():
+    """The scan reads this repository's own tests, not only the fixtures above: `from core.api import door`, then `door._serve`."""
+    assert "tests/util/test_watchdog_wiring.py" in repo_sets.pr_tests(["core/api/door.py"], REPO)
 
 
 def test_every_area_folder_exists_so_a_renamed_one_is_noticed():

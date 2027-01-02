@@ -233,6 +233,40 @@ def test_a_time_the_clock_shows_twice_is_refused_and_not_run_an_hour_early():
         s.read("in 1 hour call mum", tz=TZ, now=datetime(2026, 11, 1, 1, 30, tzinfo=ZoneInfo(TZ)))
 
 
+@pytest.mark.parametrize("text, at, rest", [
+    ("remind me to stretch the day after tomorrow at 9", "09:00", "Remind me to stretch"),
+    ("remind me to stretch day after tomorrow at 9", "09:00", "Remind me to stretch"),
+    ("at 9 the day after tomorrow remind me to stretch", "09:00", "Remind me to stretch"),
+    ("remind me at 9pm day after tomorrow to stretch", "21:00", "Remind me to stretch"),
+    ("on the day after tomorrow at 9, stretch", "09:00", "Stretch"),
+    ("the day-after-tomorrow at 9, stretch", "09:00", "Stretch"),
+    ("The day after tomorrow evening at 8 stretch", "20:00", "Stretch"),
+])
+def test_the_day_after_tomorrow_is_two_days_ahead(text, at, rest):
+    assert read(text) == s.Reading(every="once", on="2026-11-08", at=at, rest=rest)
+
+
+@pytest.mark.parametrize("text, said", [
+    ("the day after tomorrow stretch", s.SAY_A_TIME), ("tomorrow stretch", s.SAY_A_TIME),
+    *((f"remind me to stretch {when} at 9", "“the day after tomorrow at 9”") for when in (
+        "two days after tomorrow", "2 days after tomorrow", "a week after tomorrow", "the day before tomorrow", "a week from tomorrow", "the morning after tomorrow",
+        "tomorrow week", "after tomorrow", "before tomorrow", "a week after the day after tomorrow", "the second day after tomorrow",
+        "two days after the day after tomorrow", "the day after the day after tomorrow")),
+    # The time is today's, so the other day is the instruction's, or a second time.
+    *((text, "put the time first and a colon after it") for text in (
+        "at 5pm today remind me to pack for tomorrow", "can you remind me at 5pm today to pack for tomorrow", "today at 5pm pack for the day after tomorrow",
+        "at 9pm tonight send the daily report", "at 5pm today list what I owe every Monday")),
+])
+def test_a_day_counted_from_tomorrow_or_beside_today_is_never_guessed(text, said):
+    with pytest.raises(s.Unclear) as refused:
+        read(text)
+    assert said in str(refused.value)
+
+
+def test_a_day_after_the_colon_of_a_time_today_is_the_instructions():
+    assert read("at 5pm today: pack for tomorrow") == s.Reading(every="once", on="2026-11-06", at="17:00", rest="Pack for tomorrow")
+
+
 @pytest.mark.parametrize("phrase", ["at 9, ", "1, ", "every ", "every monday and ", "on jan 1 ", "morning ", " ", "x times ", "daily ", "in 2 hours ", "at 8pm ", "every a ", "today "])
 def test_a_long_hostile_sentence_is_read_or_refused_at_once(phrase):
     """A pattern that backtracks takes minutes here; the bound is loose so a slow machine passes."""
