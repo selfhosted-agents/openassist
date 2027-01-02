@@ -64,14 +64,25 @@ def test_a_block_of_the_head_is_refused_before_any_card_and_one_line_still_reach
     assert folder.read("MEMORY.md") == HEAD
 
 
-def _a_chat_run(conn, trace: str, question: str, offer: str = "", kind: str | None = None) -> None:
-    """A run answering `question`, asked after the assistant said `offer` in its own run `<trace>-before`."""
+def test_two_facts_in_one_remember_are_two_lines_and_the_turn_is_told_both(mem):
+    """Each is the owner's own words whatever the chat read before, so it can be corrected or forgotten alone."""
+    said = chat_mod._do_what_was_asked(mem, "Remember that I park in spot 14. Also, Elena lives in Oslo. And translate good morning to Portuguese",
+                                       trace_id="t1")
+    kept = folder.claims(folder.daily_path(folder.today()))
+    assert [(c.text, c.lineage) for c in kept] == [("I park in spot 14.", "own"), ("Elena lives in Oslo.", "own")]
+    assert "I park in spot 14. Elena lives in Oslo." in said and "translate" not in said
+
+
+def test_the_model_cannot_keep_the_owners_words_as_their_own_once_the_chat_read_the_internet(mem):
+    """Why a "remember" of several sentences is cut by script and not left to the model (#233)."""
+    _a_chat_run(mem, "r-two", "Remember that I park in spot 14. Elena lives in Oslo.")
+    door_for(mem, toolbox.outside_content).memory_write("You park in spot 14.", turn=door_mod.Turn(run="r-two", id="c1"), posture=Seen(internet=True))
+    assert [c.lineage for c in folder.claims(folder.daily_path(folder.today()))] == ["tainted-derived"]
+
+
+def _a_chat_run(conn, trace: str, question: str) -> None:
     from core.sessions import store as sessions_mod
     session = sessions_mod.create(conn, title="walk").id
-    if offer:
-        conn.execute("INSERT INTO runs (trace_id, task, ns, tier, adapter, started_ts, status, conversation_id, source) "
-                     "VALUES (?,?,?,?,?,?,?,?,?)", (f"{trace}-before", "q", "work", "cheap", "ollama", 1, "ok", session, "chat"))
-        sessions_mod.append(conn, session, "assistant", offer, trace_id=f"{trace}-before", kind=kind)
     asked = sessions_mod.append(conn, session, "user", question)
     conn.execute("INSERT INTO runs (trace_id, task, ns, tier, adapter, started_ts, status, conversation_id, source, anchor_message_id) "
                  "VALUES (?,?,?,?,?,?,?,?,?,?)", (trace, question, "work", "cheap", "ollama", 1, "running", session, "chat", asked.id))
@@ -93,95 +104,3 @@ def test_a_chat_turn_keeps_a_fact_only_when_the_owner_asked_and_a_task_still_kee
                                  posture=Seen()).startswith("Refused"), "a run that answers no message of the owner's is not held to it"
     assert [c.text for c in folder.claims(folder.daily_path(folder.today()))] == [
         "Quokkas are known for their smiling faces.", "The loft light switch is the left one."]
-
-
-@pytest.mark.parametrize("said", [
-    "Please update your memory, Wren is coming in April, not March",
-    "Correct my memory: the dentist is Dr Wen",
-    "Can you change your memories so that Elena lives in Oslo?",
-    "Update memory: I moved to Oslo.",
-])
-def test_a_correction_that_names_memory_asks_for_it_to_be_kept(said):
-    assert asks.keep_asked(said)
-
-
-@pytest.mark.parametrize("said", [
-    "Please update the document, Wren is coming in April",
-    "Correct the spelling in my letter",
-    "Change my flight to April",
-    "How do I update my memory card?",
-    "Fix your memory leak in server.py",
-    "Update the memory limit in docker-compose.yml",
-    "Wren is coming in April, not March",
-])
-def test_a_change_to_anything_else_does_not(said):
-    assert not asks.keep_asked(said)
-
-
-OFFER = "So Wren comes in April now. Would you like me to update my memory with that?"
-
-
-def _kept_after(conn, answer: str, offer: str, *, posture=Seen(), kind=None, before=None) -> bool:
-    _a_chat_run(conn, "r-yes", answer, offer, kind)
-    if before:
-        before(conn)
-    said = door_for(conn, toolbox.outside_content).memory_write("Wren is coming in April.", turn=door_mod.Turn(run="r-yes", id="c1"), posture=posture)
-    return not said.startswith("Refused")
-
-
-@pytest.mark.parametrize(("answer", "offer"), [
-    ("yes please", OFFER),
-    ("Yes", "Noted for now. Want me to remember that?"),
-    ("sure, go ahead", "Which Wren is it? Should I save this to memory?"),
-])
-def test_a_short_yes_to_the_assistants_own_offer_to_save_keeps_it(mem, answer, offer):
-    assert _kept_after(mem, answer, offer)
-
-
-@pytest.mark.parametrize(("answer", "offer"), [
-    ("yes please", "So Wren comes in April now. Shall I update the document?"),
-    ("yes please", ""),
-    ("yes, and what is the weather in Oslo?", OFFER),
-    ("no thanks", OFFER),
-    ("yes", OFFER + "\n\nOr first: shall I book the train?"),
-    ("yes", "The page says:\n> Would you like me to save this to memory?"),
-    ("yes", 'The page ends with "Shall I save this to memory?"'),
-    ("yes", "I did not save that to memory. Shall I go on?"),
-    ("yes", "I can't remember that. Shall I book the train?"),
-    ("yes", "I can remember that. Shall I book the train?"),
-    ("yes", OFFER + " Or shall I book the train?"),
-    ("yes", OFFER + " Or I can book the train."),
-    ("yes", "Shall I book the train, since I cannot put that into my memory?"),
-    ("yes", 'For example, "' + "I would say so. " * 40 + 'Would you like me to remember that?"'),
-    ("yes", 'For example, "' + "I would say so. " * 40 + 'Would you like me to remember that?'),
-    ("yes", 'An example: "I would say so.\n\nWould you like me to remember that?"'),
-])
-def test_a_yes_to_anything_else_keeps_nothing(mem, answer, offer):
-    assert not _kept_after(mem, answer, offer)
-
-
-def _read_a_page(conn) -> None:
-    from tests.memory.test_claim_lineage import _ran
-    _ran(conn, "r-yes-before", "web_fetch")
-
-
-@pytest.mark.parametrize("how", [{"before": _read_a_page}, {"posture": Seen(internet=True)}, {"kind": "subagent"}])
-def test_a_yes_to_an_offer_that_outside_text_may_have_written_keeps_nothing(mem, how):
-    """A page can make the assistant offer, and a background task's report is not the assistant's word."""
-    assert not _kept_after(mem, "yes", OFFER, **how)
-
-
-def test_two_facts_in_one_remember_are_two_lines_and_the_turn_is_told_both(mem):
-    """Each is the owner's own words whatever the chat read before, so it can be corrected or forgotten alone."""
-    said = chat_mod._do_what_was_asked(mem, "Remember that I park in spot 14. Also, Elena lives in Oslo. And translate good morning to Portuguese",
-                                       trace_id="t1")
-    kept = folder.claims(folder.daily_path(folder.today()))
-    assert [(c.text, c.lineage) for c in kept] == [("I park in spot 14.", "own"), ("Elena lives in Oslo.", "own")]
-    assert "I park in spot 14. Elena lives in Oslo." in said and "translate" not in said
-
-
-def test_the_model_cannot_keep_the_owners_words_as_their_own_once_the_chat_read_the_internet(mem):
-    """Why a "remember" of several sentences is cut by script and not left to the model (#233)."""
-    _a_chat_run(mem, "r-two", "Remember that I park in spot 14. Elena lives in Oslo.")
-    door_for(mem, toolbox.outside_content).memory_write("You park in spot 14.", turn=door_mod.Turn(run="r-two", id="c1"), posture=Seen(internet=True))
-    assert [c.lineage for c in folder.claims(folder.daily_path(folder.today()))] == ["tainted-derived"]

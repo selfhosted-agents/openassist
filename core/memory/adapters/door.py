@@ -19,7 +19,6 @@ import logging
 import re
 import sqlite3
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import replace
 from typing import Any
 
 from core.memory.adapters import access, embedder, folder, keyfile, store, vectors
@@ -230,7 +229,7 @@ class MemoryDoorAdapter:
         who = str(person or "").strip()
         target = self._write_target(who)
         # A turn answering the owner keeps only when their words ask; a passing fact is extraction's.
-        if self._unasked(turn, posture):
+        if self._unasked(turn):
             return self._refuse(turn, posture, "memory_write", asks.UNASKED, path=target)
         if isinstance(text, str):
             # THE FACT THE MODEL COMPOSED, not the answer's reference mark or the "just save it" it was typed with; a text that is only that instruction holds no fact, and is not kept as one.
@@ -272,19 +271,12 @@ class MemoryDoorAdapter:
         arguments = {"path": path, "to_path": to_path, "to_ns": to_ns, "why": why}
         return self._edit("move_note", arguments, turn, posture)
 
-    def _unasked(self, turn: Turn, posture: Posture | None) -> bool:
+    def _unasked(self, turn: Turn) -> bool:
         """Does this turn answer the owner with words that ask nothing to be kept? False for a run that answers no message of theirs."""
         if self._conn is None or not turn.run:
             return False
         words = asked.owner_words(self._conn, turn.run)
-        if words is None or asks.keep_asked(words):
-            return False
-        if not asks.said_yes(words):
-            return True
-        # A YES COUNTS ONLY FOR THE ASSISTANT'S OWN OFFER: outside text read by the chat or by the run that offered may have written it.
-        offer, run = asked.answered(self._conn, turn.run)
-        return not (asks.keep_offered(offer) and self._label(turn, posture) == lineage_mod.OWN
-                    and self._lineage(replace(turn, run=run)) == lineage_mod.OWN)
+        return words is not None and not asks.keep_asked(words)
 
     def refusal(self, name: str, arguments: Mapping[str, Any], *, turn: Turn,
                 posture: Posture | None) -> str:
