@@ -56,7 +56,7 @@ make build && make serve   # :8000, state under ~/.openassist/data
 - **`make openapi`** after a route change: `contracts/openapi.json` is drift-tested.
 - **The PR check.** A fork's PR runs `check-fork` on a GitHub-hosted runner with a read-only token and no secrets.
   gitleaks scans every PR's commits and blocks on a secret.
-- **Merging.** Anyone can open an issue or a PR; only the maintainer merges, after green checks and review, every thread
+- **Merging.** Anyone can open an issue or a PR; only a maintainer merges, after green checks and review, every thread
   resolved, squashed, crediting you as author. There is no promised time.
 
 ## What a PR needs

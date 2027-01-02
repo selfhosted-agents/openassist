@@ -1,6 +1,9 @@
 package policy
 
 import (
+	"encoding/json"
+	"os"
+	"slices"
 	"testing"
 	"time"
 )
@@ -199,5 +202,59 @@ func TestAParentThatReadNothingLeavesTheForkCleanAndASessionCannotInheritItself(
 	if InheritSessionPosture(SessionKey("a"), SessionKey("a")) || InheritSessionPosture("", SessionKey("a")) ||
 		InheritSessionPosture(SessionKey("a"), "") {
 		t.Error("a missing or identical key was accepted")
+	}
+}
+
+// WHAT THE CHIP IS TOLD IS A CODE PER KIND OF READ, never a sentence: `contracts/private-sources.vectors.json` is what this sentinel sends and the console's chip
+// (frontend/tests/private-chip.test.tsx) words, and a card keeps the sentinel's own words for the same read.
+func TestTheChipIsToldCodesAndACardKeepsItsWords(t *testing.T) {
+	raw, err := os.ReadFile("../../../contracts/private-sources.vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		Sources []struct{ Code, Card string }
+	}
+	if err := json.Unmarshal(raw, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	reads := map[string]func(t *testing.T, trace, session string){
+		"notes":            func(_ *testing.T, _, session string) { RaiseSessionForTest(session, "memory_read", "notes/a.md") },
+		"recalled":         func(_ *testing.T, trace, _ string) { RecordRecall(trace, 2, "a line", false) },
+		"shell":            func(_ *testing.T, _, session string) { RaiseSessionForTest(session, "bash", "ls") },
+		"connector:github": func(_ *testing.T, _, session string) { RaiseSessionForTest(session, "mcp__github__list_issues", "") },
+		"record_lost": func(t *testing.T, trace, _ string) {
+			restore := BreakTaintLedgerForTest()
+			t.Cleanup(func() { restore(); SetTaintLedgerDir("") })
+			RecordTaintForTest(trace, "web_fetch", "https://example.com/")
+		},
+	}
+	if len(reads) != len(vectors.Sources) {
+		t.Errorf("the contract lists %d codes and this test reads %d", len(vectors.Sources), len(reads))
+	}
+	for _, s := range vectors.Sources {
+		t.Run(s.Code, func(t *testing.T) {
+			read, ok := reads[s.Code]
+			if !ok {
+				t.Fatalf("the contract lists %q, which nothing here raises", s.Code)
+			}
+			ForgetTaint()
+			t.Cleanup(ForgetTaint)
+			trace, session := "turn-"+s.Code, "chat-"+s.Code
+			BindTraceSession(trace, session)
+			read(t, trace, session)
+			codes, words := SessionPrivateCodes(session), chatPrivateSources(trace)
+			if !slices.Contains(codes, s.Code) {
+				t.Errorf("a chat with that read sends %q, want %s among them", codes, s.Code)
+			}
+			if !slices.Contains(words, s.Card) {
+				t.Errorf("a card names it %q, want %q among them", words, s.Card)
+			}
+			for _, code := range codes {
+				if !slices.ContainsFunc(vectors.Sources, func(v struct{ Code, Card string }) bool { return v.Code == code }) {
+					t.Errorf("the sentinel sends %q, which the contract does not list", code)
+				}
+			}
+		})
 	}
 }

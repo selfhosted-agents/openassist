@@ -201,6 +201,18 @@ def test_a_github_handle_at_its_own_no_reply_address_is_its_public_profile():
     assert script.message_hits(f"[fix] x\n\nCo-authored-by: quintessa <42+someone{at}>\n")
     assert script.message_hits(f"[fix] x\n\nCo-authored-by: Quintessa Vale <42+quintessa{at}>\n")
     assert script.message_hits(f"[fix] merged by quintessa\n\nCo-authored-by: quintessa <42+quintessa{at}>\n")
+    assert script.message_hits(f"[fix] x\n\nCo-authored-by: quintessa <quintessa{at}>\n") == []   # the pre-2017 form
+
+
+def test_only_a_real_github_handle_at_github_itself_passes_as_a_profile():
+    script = _script(name="quintessa", host=None)
+    at = "@users.noreply." + "github.com"
+    for fake in ("-quintessa", "quintessa-", "quintessa--x", "q" * 40 + "-quintessa"):
+        assert script.message_hits(f"[fix] x\n\nCo-authored-by: {fake} <42+{fake}{at}>\n"), fake
+    dotless = "@users.noreply.g" + "\u0131" + "thub.com"       # a look-alike letter that folds into i without re.ASCII
+    assert script.message_hits(f"[fix] x\n\nCo-authored-by: quintessa <42+quintessa{dotless}>\n")
+    assert script.message_hits(f"[fix] x\n\nCo-authored-by: qu\u0130ntessa <42+quintessa{at}>\n")
+    assert script.message_hits(f"[fix] x\n\nCo-authored-by: quintessa[bot] <42+quintessa[bot]{at}>\n") == []
 
 
 def test_a_trailer_meets_the_private_hosts():
