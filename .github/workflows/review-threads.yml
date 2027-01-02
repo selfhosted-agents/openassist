@@ -1,0 +1,45 @@
+# Every review thread someone other than the PR's author opened (Copilot, code scanning, a person) has an answer in it:
+# the fix's sha, or why it is declined. GitHub's ruleset already refuses a merge while a thread is open; this required
+# check refuses one where a thread was resolved without a word, whoever merges and however.
+#
+# It runs master's rule (`tools/premerge.py --answered`, the one `make merge` holds too), never the PR's code, with a
+# read-only token and no secret. It runs again on each review and each reply, so the newest run is the one a merge reads.
+name: review-threads
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  pull_request_review_comment:
+    types: [created, edited, deleted]
+
+permissions: {}
+
+concurrency:
+  group: review-threads-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  answered:
+    if: github.event.pull_request.base.ref == 'master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: every review thread someone else opened has an answer
+        env:
+          # Every value reaches the script through the environment, never an expression in the script.
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 tools/premerge.py --answered "$PR_NUMBER" "$PR_AUTHOR"

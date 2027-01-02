@@ -202,13 +202,33 @@ def review_gaps(pull: dict, head: str, me: str) -> list[str]:
             standing[who] = review["state"]
     gaps += [f"{who} requested changes" for who, state in standing.items() if state == "CHANGES_REQUESTED"]
     for thread in threads["nodes"]:
-        authors = [(c.get("author") or {}).get("login") for c in thread["comments"]["nodes"]]
-        where = f"{thread.get('path')}:{thread.get('line') or '-'}"
         if not thread["isResolved"]:
-            gaps.append(f"an unresolved thread at {where}")
-        elif authors and authors[0] != me and not any(a != authors[0] for a in authors[1:]):
-            gaps.append(f"a thread at {where} resolved with no answer (reply with the fix's sha, or why it is declined)")
+            gaps.append(f"an unresolved thread at {_where(thread)}")
+        elif _unanswered(thread, me):
+            gaps.append(f"a thread at {_where(thread)} resolved with no answer (reply with the fix's sha, or why it is declined)")
     return gaps
+
+
+def _where(thread: dict) -> str:
+    return f"{thread.get('path')}:{thread.get('line') or '-'}"
+
+
+def _unanswered(thread: dict, me: str) -> bool:
+    """A thread someone other than `me` opened, with no word yet from anyone but its opener. GraphQL names an app
+    without REST's `[bot]` suffix, so `me` is compared without it."""
+    authors = [(c.get("author") or {}).get("login") for c in thread["comments"]["nodes"]]
+    return bool(authors) and authors[0] != me.removesuffix("[bot]") and not any(a != authors[0] for a in authors[1:])
+
+
+def answer_gaps(pull: dict, author: str) -> list[str]:
+    """What the `answered` check (review-threads.yml) fails on: each thread someone other than the PR's `author` opened
+    (Copilot, code scanning, a person) that has no answer in it yet, open or resolved. GitHub's ruleset refuses a merge
+    while a thread is open; this refuses one where a thread was resolved without a word."""
+    threads = pull["reviewThreads"]
+    if any(conn.get("totalCount", 0) > len(conn["nodes"]) for conn in (threads, *(t["comments"] for t in threads["nodes"]))):
+        return ["more review threads or comments than one read returns: check this PR by hand"]
+    return [f"a thread at {_where(t)} has no answer: reply with the fix's sha, or why it is declined, then resolve it"
+            for t in threads["nodes"] if _unanswered(t, author)]
 
 
 def _reviews(pr: str) -> dict:
@@ -287,6 +307,15 @@ def merge(pr: str, view: dict, head: str, master: str, env: dict[str, str], with
 
 def main() -> int:
     args = sys.argv[1:]
+    if args[:1] == ["--answered"]:                   # review-threads.yml: master's rule, read-only, no private list needed
+        if len(args) != 3 or not args[1].isdigit() or not args[2]:
+            print("usage: premerge.py --answered <pr> <author>", file=sys.stderr)
+            return 2
+        gaps = answer_gaps(_reviews(args[1]), args[2])
+        for gap in gaps:                             # a path is the PR's to name: escaped, so it can start no workflow command
+            print("  - " + gap.encode("unicode_escape").decode("ascii"))
+        print(f"answered: PR #{args[1]}: " + (f"{len(gaps)} thread(s) with no answer" if gaps else "every review thread has an answer"))
+        return 1 if gaps else 0
     do_merge = "--merge" in args
     without = [a.split("=", 1)[1].strip() for a in args if a.startswith("--without-copilot=")]
     args = [a for a in args if a != "--merge" and not a.startswith("--without-copilot=")]

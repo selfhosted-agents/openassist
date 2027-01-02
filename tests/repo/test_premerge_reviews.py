@@ -294,3 +294,33 @@ def test_a_contributor_pr_credits_everyone_but_its_author_and_the_maintainer_too
     calls.merge(author="contributor")
     assert asked == ["contributor"], "the squash's author is the PR's author, so only they are left out of the credits"
 
+
+
+def test_the_answered_check_fails_on_any_thread_someone_else_opened_with_no_answer_open_or_resolved():
+    author = "alice"
+    pull = _pull([], [(True, [COPILOT]), (False, ["github-advanced-security"]), (True, ["bob", author]),
+                      (False, [author]), (True, [COPILOT, COPILOT])])
+    gap = "a thread at core/x.py:3 has no answer: reply with the fix's sha, or why it is declined, then resolve it"
+    assert premerge.answer_gaps(pull, author) == [gap, gap, gap]
+
+
+def test_the_answered_check_reads_an_apps_rest_login_as_its_graphql_one():
+    """The event names the author `quill[bot]`; GraphQL names the same app `quill`."""
+    assert premerge.answer_gaps(_pull([], [(True, ["quill"])]), "quill[bot]") == []
+    assert len(premerge.answer_gaps(_pull([], [(True, ["quill"])]), "quill")) == 0
+    assert len(premerge.answer_gaps(_pull([], [(True, [COPILOT])]), "quill[bot]")) == 1
+
+
+def test_the_answered_check_refuses_a_partial_read_and_escapes_a_path_it_prints(monkeypatch, capsys):
+    pull = _pull([], [(True, [COPILOT])])
+    pull["reviewThreads"]["totalCount"] = 101
+    assert premerge.answer_gaps(pull, "alice") == ["more review threads or comments than one read returns: check this PR by hand"]
+    crafted = _pull([], [(True, [COPILOT])])
+    crafted["reviewThreads"]["nodes"][0]["path"] = "a\n::stop-commands::x"
+    monkeypatch.setattr(premerge, "_reviews", lambda pr: crafted)
+    monkeypatch.setattr(sys, "argv", ["premerge.py", "--answered", "7", "alice"])
+    assert premerge.main() == 1
+    assert not any(line.startswith("::") for line in capsys.readouterr().out.splitlines())
+    for argv in (["--answered", "x", "alice"], ["--answered", "7"]):
+        monkeypatch.setattr(sys, "argv", ["premerge.py", *argv])
+        assert premerge.main() == 2
