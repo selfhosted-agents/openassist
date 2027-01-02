@@ -96,6 +96,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   "every evening at 8" is 20:00, and a year is kept. The time said straight after the day is the task's, and a sentence with two times that
   does not say which is refused. Several days, several times or "every 2 weeks" are refused with what to say
   instead, where half of it was dropped before, and the example date in a refusal is always ahead.
+- New task takes everyday times: "in 20 minutes", "in 2 hours", "today at 4:04pm", "tonight at 8", "next Friday at 10", and "at 8pm" alone,
+  which is the next time the clock says it. Each runs once, and the sheet shows its date. What is still refused says what to write.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - Setup and the Receipt say what happened. A model the chat never reached is no longer listed under Left, and a stopped proxy or vault is named in setup
