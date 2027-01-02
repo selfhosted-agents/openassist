@@ -535,16 +535,18 @@ export function markSeen(now: number): void {
   try { window.localStorage.setItem(SEEN_KEY, String(now)); } catch { /* a browser that keeps nothing looks back a day next time */ }
 }
 
-/* WHAT STAYS ON TODAY UNTIL IT IS DISMISSED: a reminder, and a task that failed or did not finish. This browser keeps each one's trace with the status it ended in, or
+/* WHAT STAYS ON TODAY UNTIL IT IS DISMISSED: a reminder, and a task that failed or did not finish. This browser keeps each one's trace with how it ended, saved once (`{}` while that could not be read), or
  * `DISMISSED` while the server still lists it. One a task at most, and a deleted task's go (`readNight`), so the list cannot grow. Traces only, never the owner's words. */
 export const HELD_KEY = "openassist.today.held";
 export const DISMISSED = "dismissed";
+export type Ended = { status?: string; code?: string | null };
+type Held = Record<string, Ended | typeof DISMISSED>;
 const STAYS = new Set(["failed", "unfinished"]);
 export const stays = (brief: Brief): boolean => Boolean(brief.reminder) || STAYS.has(runOutcome({ status: brief.run?.status, code: brief.run?.code }).bar);
-export function heldRuns(): Record<string, string> {
-  try { return (JSON.parse(window.localStorage.getItem(HELD_KEY) ?? "{}") ?? {}) as Record<string, string>; } catch { return {}; }
+export function heldRuns(): Held {
+  try { return (JSON.parse(window.localStorage.getItem(HELD_KEY) ?? "{}") ?? {}) as Held; } catch { return {}; }
 }
-export function holdRuns(held: Record<string, string>): void {
+export function holdRuns(held: Held): void {
   try { window.localStorage.setItem(HELD_KEY, JSON.stringify(held)); } catch { /* a browser that keeps nothing shows a run until Today is next opened */ }
 }
 export const dismissRun = (trace: string): void => holdRuns({ ...heldRuns(), [trace]: DISMISSED });

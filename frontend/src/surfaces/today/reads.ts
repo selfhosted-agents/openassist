@@ -12,7 +12,7 @@ import type { HeldPlan, ParkedRead, SpaceRow, SpaceSummary } from "../../contrac
 import { readSummaries } from "../../kernel/lib/spaces";
 import type { AnalystRead, Approval, Brief, Chain, Digest, Levers, MemoryChanges, NightRead, Plugin, RanRead, Spent, SpaceLine, StripRead } from "./types";
 import { midnight, sinceMidnight } from "../../kernel/ui/clock";
-import { closedKey, closedNight, closeNight, deliversToday, BRIEF, DIGEST_ROLLOVER, DISMISSED, heldRuns, holdRuns, LEAVING, markSeen, READ, REV, RUN_GONE, seenSince, stays, UNFINISHED } from "./words";
+import { closedKey, closedNight, closeNight, deliversToday, BRIEF, DIGEST_ROLLOVER, DISMISSED, type Ended, heldRuns, holdRuns, LEAVING, markSeen, READ, REV, RUN_GONE, seenSince, stays, UNFINISHED } from "./words";
 
 type NightRun = NonNullable<Brief["run"]>;
 
@@ -33,10 +33,6 @@ async function runOf(trace: string): Promise<(NightRun & { job?: string | null }
   }
 }
 
-/** The runs this browser keeps until they are dismissed (`stays`) that the server's list no longer holds, each by its own trace. */
-const readHeld = (held: Record<string, string>, listed: Set<string>) => Promise.all(Object.keys(held).filter((trace) => held[trace] !== DISMISSED && !listed.has(trace))
-  .map((trace) => runOf(trace).then((run) => ({ trace, run, error: null as string | null }), (error: unknown) => ({ trace, run: null, error: errorText(error) }))));
-
 /** The night "While you slept" covers and the newest run of each task that delivers to Today that ended since `since` (`seenSince`): by the clock or by hand, day or night, each marked
  *  `overnight` when the server says it was the night's (Today showed only 22:00 to 07:00). The schedule says which tasks deliver here, and one runs read per such task says
  *  what its run did. A task that is switched off is left out. */
@@ -48,40 +44,40 @@ async function readNight(since: number): Promise<NightRead> {
                   last_code?: string | null; last_plugin?: string | null; last_reason?: string | null; last_tool_calls?: number | null }[] }>(READ.schedule),
     api<{ from_ms: number; to_ms: number; runs: { job: string; trace_id: string; overnight?: boolean; more?: number }[] }>(READ.slept(since)),
   ]);
-  const more = new Map(night.runs.map((run) => [run.job, run.more ?? 0]));
-  const made = new Map(night.runs.map((run) => [run.job, run.trace_id]));
-  const overnight = new Map(night.runs.map((run) => [run.job, run.overnight !== false]));
-  const tasks = (sched.jobs ?? []).filter(deliversToday).filter((t) => made.has(t.name));
+  const tasks = new Map((sched.jobs ?? []).filter(deliversToday).map((t) => [t.name, t]));
+  const listed = new Set(night.runs.map((run) => run.trace_id));
+  /* The server's list, then the runs this browser keeps until they are dismissed (`stays`) that the list no longer holds. */
+  const wanted: { trace_id: string; job?: string; overnight?: boolean; more?: number }[] = [...night.runs.filter((run) => tasks.has(run.job)),
+    ...Object.keys(held).filter((trace) => held[trace] !== DISMISSED && !listed.has(trace)).map((trace) => ({ trace_id: trace, overnight: false }))];
   /* A run that finished reads `ok` in the runs list; the schedule says how its occurrence ended (`unfinished`: every tool failed, or it did and said nothing), why (the console's code and
      sentence) and how many tool calls it made, and that is what a brief says: the word the Tasks list says of the same run (`kernel/lib/runOutcome`). */
-  const said = (t: (typeof tasks)[number], run: NightRun): NightRun => (run.trace_id !== t.last_trace_id ? run
+  const said = (t: (typeof sched.jobs)[number], run: NightRun): NightRun => (run.trace_id !== t.last_trace_id ? run
     : { ...run, ...(t.last_status === UNFINISHED ? { status: UNFINISHED } : {}), code: t.last_code ?? null, plugin: t.last_plugin ?? null, reason: t.last_reason ?? null, tool_calls: t.last_tool_calls ?? null });
   /* ONE TASK'S RUN THAT CANNOT BE READ IS THAT TASK'S CARD, NOT THE NIGHT'S: the others keep theirs, and the one that failed says so (`unread`). The schedule and the night's own read failing darkens the section. */
-  const read = await Promise.all(tasks.map((t) => nightRun(t.name, made.get(t.name)!).then(
-    (run) => ({ name: t.name, overnight: overnight.get(t.name) ?? true, run: run ? said(t, run) : null, error: null as string | null }),
-    (error: unknown) => ({ name: t.name, overnight: true, run: null, error: errorText(error) }))));
-  const reminds = new Set((sched.jobs ?? []).filter((t) => t.kind === BRIEF.kind).map((t) => t.name));
-  const fresh = read.filter((b) => b.run).map(({ name, run, overnight: atNight }): Brief => ({ name, run, overnight: atNight, more: more.get(name) ?? 0, reminder: reminds.has(name) }));
-  const listed = new Set(made.values());
-  const older = await readHeld(held, listed);
-  /* A kept run gives way only to its task's newer one that stays too, so a later good run does not clear a failure and a task keeps one. */
-  const kept = older.flatMap(({ run }): Brief[] => {
-    const task = (sched.jobs ?? []).filter(deliversToday).find((t) => t.name === run?.job);
-    const newer = older.some((o) => o.run?.job === run?.job && (o.run?.started_ts ?? 0) > (run?.started_ts ?? 0));
-    return !run || !task || newer || fresh.some((b) => b.name === task.name && stays(b)) ? []
-      : [{ name: task.name, run: { ...said(task, run), status: held[run.trace_id] || run.status }, overnight: false, held: true, reminder: reminds.has(task.name) }];
-  });
-  const briefs = [...fresh, ...kept];
-  const standing = new Map(briefs.filter(stays).map((b) => [b.run!.trace_id, b.run!.status ?? ""]));
-  read.filter((b) => b.error !== null).forEach((b) => standing.set(made.get(b.name)!, ""));
-  older.filter((one) => one.error !== null).forEach((one) => standing.set(one.trace, held[one.trace]!));
-  /* Written over the list as it is now, so a run dismissed while this read was on its way stays dismissed. */
+  const read = await Promise.all(wanted.map(async ({ trace_id: trace, job, overnight, more }) => {
+    try {
+      const run: Awaited<ReturnType<typeof runOf>> = await (job ? nightRun(job, trace) : runOf(trace));
+      const task = tasks.get(job ?? run?.job ?? "");
+      /* HOW A KEPT RUN ENDED IS WHAT WAS SAVED WHEN IT WAS FIRST KEPT, wherever it is read from: the schedule speaks only of a task's last run. */
+      const brief: Brief | null = run && task ? { name: task.name, run: { ...said(task, run), ...(held[trace] as Ended | undefined) }, overnight: overnight !== false, more: more ?? 0,
+        reminder: task.kind === BRIEF.kind, held: !job } : null;
+      return { trace, name: job ?? BRIEF.earlier, brief, error: null };
+    } catch (error) { return { trace, name: job ?? BRIEF.earlier, brief: null, error: errorText(error) }; }
+  }));
+  /* Read again, so a run dismissed while this read was on its way stays dismissed. */
   const now = heldRuns();
-  Object.keys(held).forEach((trace) => { if (!standing.has(trace) && !(now[trace] === DISMISSED && listed.has(trace))) delete now[trace]; });
-  standing.forEach((status, trace) => { if (now[trace] !== DISMISSED) now[trace] = status; });
+  /* ONE CARD A TASK: one that stays before a good run, then the newest. */
+  const cards = new Map<string, Brief>();
+  read.flatMap(({ brief }) => (brief && now[brief.run!.trace_id] !== DISMISSED ? [brief] : []))
+    .sort((a, b) => Number(stays(b)) - Number(stays(a)) || (b.run!.started_ts ?? 0) - (a.run!.started_ts ?? 0))
+    .forEach((brief) => { if (!cards.has(brief.name)) cards.set(brief.name, brief); });
+  const briefs = [...cards.values()];
+  const keep = new Map<string, Ended>([...read.filter((one) => one.error !== null).map((one): [string, Ended] => [one.trace, {}]),
+    ...briefs.filter(stays).map(({ run }): [string, Ended] => [run!.trace_id, { status: run!.status, code: run!.code }])]);
+  Object.keys(held).forEach((trace) => { if (!keep.has(trace) && !(now[trace] === DISMISSED && listed.has(trace))) delete now[trace]; });
+  keep.forEach((ended, trace) => { const was = now[trace]; if (was !== DISMISSED && !was?.status) now[trace] = ended; });
   holdRuns(now);
-  return { from_ms: night.from_ms, to_ms: night.to_ms, briefs: briefs.filter((b) => now[b.run!.trace_id] !== DISMISSED), read_ms,
-           unread: [...read, ...older.map((one) => ({ name: BRIEF.earlier, error: one.error }))].filter((b) => b.error !== null).map((b) => ({ name: b.name, error: b.error! })) };
+  return { from_ms: night.from_ms, to_ms: night.to_ms, briefs, read_ms, unread: read.flatMap(({ name, error }) => (error === null ? [] : [{ name, error }])) };
 }
 
 /** The installed spaces, each with how many of its widgets could not be refreshed and the line its newest good read said, both counted on the server (`GET /spaces/summary`) as the Spaces page counts

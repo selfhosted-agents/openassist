@@ -155,7 +155,10 @@ describe("a reminder and a failed task", () => {
     (await open()).unmount();
     const later = [...ALL, ran("call_mum", "m2"), ran("backup", "b2")];
     serve(later, ["m2", "b2"]);
-    (await open()).unmount();
+    const both = await open();
+    expect(cards().sort(), "one card a task, and the failure is the one drawn").toEqual(["Backup", "Call mum"]);
+    expect(card("Backup").getByText("Failed")).toBeTruthy();
+    both.unmount();
     serve(later, []);
     await open();
     expect(cards().sort()).toEqual(["Backup", "Call mum"]);
@@ -165,10 +168,41 @@ describe("a reminder and a failed task", () => {
 
   it("hold one card a task even when two reads at once kept two", async () => {
     serve([{ ...ran("call_mum", "m1"), started_ts: NOON - 90_000 }, ran("call_mum", "m2")], []);
-    window.localStorage.setItem(HELD_KEY, JSON.stringify({ m1: "ok", m2: "ok" }));
+    window.localStorage.setItem(HELD_KEY, JSON.stringify({ m1: { status: "ok" }, m2: { status: "ok" } }));
     await open();
     expect(cards()).toEqual(["Call mum"]);
-    expect(JSON.parse(window.localStorage.getItem(HELD_KEY)!)).toEqual({ m2: "ok" });
+    expect(JSON.parse(window.localStorage.getItem(HELD_KEY)!)).toEqual({ m2: { status: "ok" } });
+  });
+
+  /** The schedule's word on a run whose own status is `ok`, and then the schedule moved on to another run. */
+  const closed = (trace: string, last: object) => { reads.schedule = { jobs: [{ ...task("backup"), last_trace_id: trace, ...last }] }; };
+  const UNDONE = { last_status: "unfinished" };
+
+  it.each([["still listed", ["b1"]], ["no longer listed", []]])("keep the word they ended on once the schedule moves on, %s", async (_, since) => {
+    for (const [last, word] of [[UNDONE, "Didn't finish"], [{ ...UNDONE, last_code: "refused" }, "Refused"]] as const) {
+      window.localStorage.clear();
+      serve([ran("backup", "b1")], ["b1"]);
+      closed("b1", last);
+      (await open()).unmount();
+      serve([ran("backup", "b1")], since);
+      closed("b2", { last_status: "running" });
+      const moved = await open();
+      expect(card("Backup").getByText(word)).toBeTruthy();
+      moved.unmount();
+    }
+  });
+
+  it("keep the word they ended on through a read that failed", async () => {
+    serve([ran("backup", "b1")], ["b1"]);
+    closed("b1", UNDONE);
+    (await open()).unmount();
+    const base = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation((path: string) => (path.startsWith("/runs") ? Promise.reject(new Error("down")) : base(path)));
+    (await open()).unmount();
+    mocks.api.mockImplementation(base);
+    closed("b2", { last_status: "running" });
+    await open();
+    expect(card("Backup").getByText("Didn't finish")).toBeTruthy();
   });
 
   it("go when their task is deleted or their run is gone, and a read that fails keeps them", async () => {
