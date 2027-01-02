@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from core.api import create_app
 from core.inference import modelcache, taskmodel
+from core.security import taskterms
 from core.tools import overlay as overlay_mod
 from tests.doubles import fresh_db
 
@@ -132,3 +133,30 @@ def test_a_body_without_a_model_cannot_bring_its_own_leave_to_spend(api):
     assert _row(api)["allow_cloud"] is False and _row(api)["model"] == ""
     _make(api, name="empty_pick", model="", allow_cloud=True)
     assert _row(api, "empty_pick")["allow_cloud"] is False
+
+
+def _card(api) -> dict:
+    (card,) = [c for c in api.get("/api/v1/approvals").json() if c["rule"] == "TASK:create"]
+    return card
+
+
+def _tap(api, card: dict):
+    return api.post(f"/api/v1/approvals/{card['id']}/decide", json={"decision": "approve", "content_sha256": card["content_sha256"]})
+
+
+def test_the_cards_tap_refuses_a_task_no_model_can_run_and_it_stays_off(api):
+    """The tap is the other way on: a card filed for a task with no model, tapped while none is set up, says why and switches nothing on, and no terms are written."""
+    _make(api)
+    card = _card(api)
+    tapped = _tap(api, card)
+    assert tapped.status_code == 200 and tapped.json()["status"] == "failed", tapped.json()
+    assert taskmodel.NO_MODEL in tapped.json()["output"] and "stays off" in tapped.json()["output"]
+    assert _row(api)["enabled"] is False and taskterms.read() == {}
+
+
+def test_the_cards_tap_switches_the_same_task_on_once_a_model_can_run_it(api):
+    _make(api)
+    card = _card(api)
+    _chain(LOCAL)
+    assert _tap(api, card).json()["status"] == "enabled"
+    assert _row(api)["enabled"] is True and "weekly_roundup" in taskterms.read()
