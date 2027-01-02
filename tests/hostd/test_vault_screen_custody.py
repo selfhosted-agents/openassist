@@ -17,12 +17,15 @@ import time
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from core.security import vault, vault_audit
 from hostd import secrets as secrets_mod
+from hostd import server
 from hostd.routes import vaultmeta
-from tests.hostd.conftest import auth
 
+TOKEN = "vault-screen-custody-token-not-a-real-secret"
+ENGINE_TOKEN = "vault-screen-custody-engine-token-not-a-real-secret"
 SECRET = "sk-VALUE-THAT-MUST-NEVER-LEAVE-the-vault-0123456789"
 REFRESH = "1//refresh-VALUE-THAT-MUST-NEVER-LEAVE"
 LOADS = 100
@@ -30,6 +33,20 @@ CONNECTOR = secrets_mod.CONNECTOR_MOUNT
 BY = "full:GET /v1/vault"
 
 pytestmark = pytest.mark.anonymous   # each request below carries the bearer it means to
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("OPENASSIST_AUDIT_DIR", str(tmp_path / "audit"))
+    monkeypatch.delenv("OPENASSIST_VAULT_PASSPHRASE", raising=False)
+    vault.named("", "", "")
+    yield TestClient(server.create_app(token=TOKEN, engine_token=ENGINE_TOKEN), raise_server_exceptions=False)
+    vault.named("", "", "")
+
+
+def auth() -> dict:
+    return {"Authorization": f"Bearer {TOKEN}"}
 
 
 def _hold(client) -> None:
