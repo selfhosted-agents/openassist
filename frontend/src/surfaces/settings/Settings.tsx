@@ -166,7 +166,7 @@ function PushRow({ topic, save }: { topic: string; save: Save }) {
   return (
     <>
       <SwitchRow title="Phone alerts (ntfy)" on={on} busy={busy} onToggle={flip} testId="push-switch"
-        desc={on ? `topic ${topic} · criticals and chain breaks` : "No topic set: nothing is pushed. Switching on opens Security, where the topic is typed."} />
+        desc={on ? `topic ${topic} · criticals and chain breaks` : "Off. Turn on to set it up."} />
       {said ? (said.bad
         ? <li className="list-none px-4 pb-3"><p role="alert" className="m-0 text-meta text-stop">{said.text}</p></li>
         : <li role="presentation" className="list-none"><Toast message={said.text} onGone={() => setSaid(null)} action={said.undo ? { label: "Undo", run: () => undo(said.undo!) } : undefined} /></li>) : null}

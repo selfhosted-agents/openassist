@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import threading
 import time
-from dataclasses import dataclass
 
 import httpx2
 import pytest
@@ -17,16 +16,11 @@ from core.memory.adapters import index as index_mod
 from core.memory.door import Turn
 from core.memory.wiring import door_for
 from tests.doubles import write_note
+from tests.memory.conftest import Seen
 
 PATH = "/v1/openai/ollama-local/embeddings"
 ASK = "When is the house loan due?"
 MORTGAGE = "The mortgage autopay runs on the 3rd"
-
-
-@dataclass(frozen=True)
-class Seen:
-    memory: bool = False
-    internet: bool = False
 
 
 def by_meaning(request) -> httpx2.Response:

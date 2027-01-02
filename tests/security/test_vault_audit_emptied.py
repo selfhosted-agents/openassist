@@ -10,15 +10,7 @@ import pytest
 
 from core.security import vault_audit
 
-
-@pytest.fixture(autouse=True)
-def _trail_dir(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_AUDIT_DIR", str(tmp_path / "audit"))
-    monkeypatch.delenv("OPENASSIST_VAULT_AUDIT_DIR", raising=False)
-    vault_audit.named("", "", "")
-    yield
-    vault_audit.named("", "", "")
+pytestmark = pytest.mark.usefixtures("_trail_dir")
 
 
 def _row(path: str = "custom") -> None:

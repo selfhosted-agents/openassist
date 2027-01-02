@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.doubles import fresh_db, write_note
+from tests.doubles import write_note
 
 CLAIMS = "/api/v1/memory/claims"
 SAID = "you, chat, "
@@ -30,23 +30,6 @@ NOTES = {
     "memory/people/dr-marlowe.md": f"# Dr Marlowe\n- Dr Marlowe works Fridays — {SAID}2026-09-18\n"
                                   f"- Dr Marlowe has a bike — {SAID}2026-09-19\n",
 }
-
-
-@pytest.fixture
-def api(tmp_path, monkeypatch):
-    from fastapi.testclient import TestClient
-
-    from core.api import create_app
-
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", "test-token-abc")
-    monkeypatch.setenv("OPENASSIST_SCHEDULER", "1")
-    db = tmp_path / "openassist.db"
-    fresh_db(db).close()
-    client = TestClient(create_app(db))
-    client.headers.update({"Authorization": "Bearer test-token-abc"})
-    return client
 
 
 def _reindex(tmp_path):

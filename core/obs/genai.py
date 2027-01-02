@@ -14,7 +14,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
-__all__ = ["otel_name", "OPERATIONS", "attributes", "span_of", "trace_document",
+__all__ = ["otel_name", "OPERATIONS", "attributes", "span_of",
            "OPENASSIST_PREFIX"]
 
 #: Our extensions, namespaced so `cost` cannot collide with anybody's and reads as ours, not the spec's.
@@ -107,24 +107,4 @@ def span_of(row: sqlite3.Row | dict) -> dict[str, Any]:
         "start_time_unix_ms": started,
         "end_time_unix_ms": (started + latency) if started is not None else None,
         "attributes": attributes(row),
-    }
-
-
-def trace_document(rows: list) -> dict[str, Any]:
-    """A whole trace, rows in database order with parent links as they are.
-
-    Does not rebuild the tree: that is `parent_id`'s and the stream parser's job, and a second tree-builder
-    would let two views of one trace disagree.
-    """
-    spans = [span_of(row) for row in rows]
-    trace_ids = {s["trace_id"] for s in spans if s["trace_id"]}
-    return {
-        "schema": "opentelemetry-genai/development",
-        # Name the spec status this was written against: the agent spans are still Development.
-        "note": ("Names follow the OpenTelemetry GenAI semantic conventions, whose agent "
-                 "spans carry Status: Development. Columns with no equivalent in the "
-                 "convention are kept under `openassist.*` rather than dropped."),
-        "trace_id": next(iter(trace_ids), None) if len(trace_ids) == 1 else None,
-        "span_count": len(spans),
-        "spans": spans,
     }

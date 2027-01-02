@@ -7,7 +7,6 @@ import json
 import pytest
 
 from core.agent.context import persona as persona_mod
-from tests.doubles import fresh_db
 from core.memory.adapters import clock as clock_mod
 from core.memory.app import extract as extract_mod
 from core.memory.adapters import folder
@@ -22,14 +21,6 @@ DAY = "2026-09-29"
 TRIVIA = "The owner's system has a Python CLI cell process running."
 #: a line like this, read back into an overnight task, made the model refuse a write nothing refused.
 NOT_PERMITTED = "Writing to the reports folder is not permitted."
-
-
-@pytest.fixture
-def mem(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
-    conn = fresh_db(tmp_path / "m.db")
-    yield conn
-    conn.close()
 
 
 def _write(mem, text):

@@ -6,7 +6,6 @@ import hashlib
 import json
 import sqlite3
 import time
-from dataclasses import dataclass
 from types import SimpleNamespace
 
 import pytest
@@ -29,17 +28,12 @@ from core.runs import record as looprecord
 from core.types import Caps, Context, Task
 from tests.doubles import set_cap, write_note
 from tests.memory import test_memory as existing
+from tests.memory.conftest import Seen
 from tests.memory.test_memory import mem  # noqa: F401  (the fixture those tests run on)
 
 DAY = "2026-09-23"
 RUN = "run-1"
 LEASE = "The lease renews on the first of March; notice is due sixty days before"
-
-
-@dataclass(frozen=True)
-class Seen:
-    memory: bool = False
-    internet: bool = False
 
 
 def _rows(conn, **where) -> list[sqlite3.Row]:

@@ -56,13 +56,13 @@ describe("the private-data card", () => {
   it("sends what each button says: once, the mark for this task, and a deny", async () => {
     mocks.api.mockResolvedValue({ id: 70, decision: "approved", resumed: true, status: "ok" });
     const sha = "d".repeat(64);
-    for (const [name, body] of [
-      [/^Allow once/, { decision: "approve", scope: "once", content_sha256: sha }],
-      [/^For this task/, { decision: "approve", scope: "mark", content_sha256: sha }],
-      [/^Don't allow/, { decision: "deny", content_sha256: sha }],
+    for (const [id, name, body] of [
+      [770, /^Allow once/, { decision: "approve", scope: "once", content_sha256: sha }],
+      [771, /^For this task/, { decision: "approve", scope: "mark", content_sha256: sha }],
+      [772, /^Don't allow/, { decision: "deny", content_sha256: sha }],
     ] as const) {
       mocks.api.mockClear();
-      const { unmount } = render(<MemoryRouter><ApprovalCard row={CARD({ id: 70 + Math.floor(Math.random() * 1000), trace_id: `t-${String(name)}` })} plugins={PLUGINS} /></MemoryRouter>);
+      const { unmount } = render(<MemoryRouter><ApprovalCard row={CARD({ id, trace_id: `t-${String(name)}` })} plugins={PLUGINS} /></MemoryRouter>);
       fireEvent.click(screen.getByRole("button", { name }));
       await waitFor(() => expect(mocks.api).toHaveBeenCalledWith(expect.stringMatching(/^\/approvals\/\d+\/decide$/), { method: "POST", body }));
       unmount();
@@ -180,13 +180,13 @@ describe("read card", () => {
     it("sends once, the mark for this task, and a deny", async () => {
       mocks.api.mockResolvedValue({ id: 80, decision: "approved", resumed: true, status: "ok" });
       const sha = "e".repeat(64);
-      for (const [name, body] of [
-        [/^Allow once/, { decision: "approve", scope: "once", content_sha256: sha }],
-        [/^For this task/, { decision: "approve", scope: "mark", content_sha256: sha }],
-        [/^Don't allow/, { decision: "deny", content_sha256: sha }],
+      for (const [id, name, body] of [
+        [880, /^Allow once/, { decision: "approve", scope: "once", content_sha256: sha }],
+        [881, /^For this task/, { decision: "approve", scope: "mark", content_sha256: sha }],
+        [882, /^Don't allow/, { decision: "deny", content_sha256: sha }],
       ] as const) {
         mocks.api.mockClear();
-        const { unmount } = render(<MemoryRouter><ApprovalCard row={CARD(READ, { id: 80 + Math.floor(Math.random() * 1000), trace_id: `t-${String(name)}` })} plugins={PLUGINS} /></MemoryRouter>);
+        const { unmount } = render(<MemoryRouter><ApprovalCard row={CARD(READ, { id, trace_id: `t-${String(name)}` })} plugins={PLUGINS} /></MemoryRouter>);
         fireEvent.click(screen.getByRole("button", { name }));
         await waitFor(() => expect(mocks.api).toHaveBeenCalledWith(expect.stringMatching(/^\/approvals\/\d+\/decide$/), { method: "POST", body }));
         unmount();
