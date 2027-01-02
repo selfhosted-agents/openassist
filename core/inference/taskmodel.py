@@ -11,7 +11,7 @@ from __future__ import annotations
 from core.inference import resolve as resolve_mod
 from core.inference import rows as rows_mod
 
-__all__ = ["NO_MODEL", "HELD_HERE", "pick", "why_not"]
+__all__ = ["NO_MODEL", "HELD_HERE", "pick", "why_not", "background_reach"]
 
 NO_MODEL = "No model is set up yet, so nothing can run it."
 HELD_HERE = "It stays on this machine, and none of your models is on it. Pick one for it."
@@ -40,3 +40,11 @@ def why_not(entry: dict) -> str:
         return ""
     rows = rows_mod.provider_rows()
     return "" if any((rows.get(m) or {}).get("group") == "local" for m in members) else HELD_HERE
+
+
+def background_reach() -> str:
+    """Where the model a shipped job asks may be: `cloud` when any member of the background role is not on this machine, else `here`. A shipped job's `allow_cloud` does not hold it:
+    the role's own members do (`core.jobs.asker`)."""
+    rows = rows_mod.provider_rows()
+    members = resolve_mod.resolve("background").members
+    return "cloud" if any((rows.get("/".join(m)) or {}).get("group") != "local" for m in members) else "here"

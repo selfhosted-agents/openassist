@@ -12,7 +12,7 @@ vi.mock("../src/kernel/lib/stream", async (real) => ({ ...(await real<Record<str
 const WHY = "No model is set up yet, so nothing can run it.";
 const job = (name: string, over: Record<string, unknown> = {}) => ({
   name, enabled: false, authored: true, box: "console", every: "day", on: "mon", at: "07:00", tz: "UTC", when: "every day at 07:00 UTC", allow_cloud: false, model: "", no_model: "",
-  manual_approve: false, instructions: "Tell me what needs a reply.", writes: "", will_fire: false, next_ms: null, last_status: null, last_reason: null, last_occurrence: null,
+  manual_approve: false, instructions: "Tell me what needs a reply.", how: "", will_fire: false, next_ms: null, last_status: null, last_reason: null, last_occurrence: null,
   last_finished_ms: null, recent: [], space: "", deliver: ["today"], said: "", made_in: "", budget_usd: 0.5, ...over,
 });
 const MODELS = { data: [

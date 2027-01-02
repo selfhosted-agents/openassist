@@ -258,6 +258,12 @@ def _budget_of(body: dict | None, name: str) -> float:
     return float(named)
 
 
+def _refuse_tap_only(name: str) -> None:
+    """A job with no clock (`trigger: tap`) has no switch to turn on and no cadence to move: it runs when the owner taps it."""
+    if any(job.name == name and job.trigger == "tap" for job in schedule_mod.load_jobs()):
+        raise HTTPException(409, {"error": "tap_only", "detail": "It has no clock. It runs when you tap it."})
+
+
 @guarded.put("/schedule/jobs/{name}/enabled")
 def set_job_enabled(request: Request, name: str, body: dict = Body(default={})) -> dict:
     """A job's on/off. The handler, caps and cloud reach are a rail reviewed in a diff: a
@@ -273,6 +279,8 @@ def set_job_enabled(request: Request, name: str, body: dict = Body(default={})) 
     if name not in declared:
         raise HTTPException(404, {"error": "no_such_job",
                                   "detail": f"Nothing in the schedule is called {name!r}."})
+    if enabled:
+        _refuse_tap_only(name)
     # TURNING A TASK ON IS A STANDING PERMISSION, so it asks for the password as the task's card does (rt-31); off never does.
     require_presence(request, high_stakes=enabled, act=presenceacts.task_on(name))
     # THE TAP IS THE AGREEMENT: switching a task the owner wrote on writes its terms for the sentinel (the instructions as they stand now),
@@ -349,6 +357,7 @@ def set_job_cadence(request: Request, name: str, body: dict = Body(default={})) 
     if base is None:
         raise HTTPException(404, {"error": "no_such_job",
                                   "detail": f"Nothing in the schedule is called {name!r}."})
+    _refuse_tap_only(name)
     try:
         validated = schedule_mod.Job.from_dict({**base, **fields})
         schedule_mod.refuse_gone(validated, now_ms())

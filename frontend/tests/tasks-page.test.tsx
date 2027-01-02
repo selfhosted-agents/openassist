@@ -17,12 +17,12 @@ vi.mock("../src/kernel/lib/stream", async (real) => ({ ...(await real<Record<str
 const NOON = new Date(2026, 10, 5, 13, 0).getTime();
 const job = (name: string, over: Record<string, unknown> = {}) => ({
   name, enabled: true, authored: true, box: "console", every: "day", on: "mon", at: "07:00", tz: "America/Los_Angeles", when: "every day at 07:00 America/Los_Angeles",
-  allow_cloud: false, manual_approve: false, instructions: "Tell me what needs a reply.", writes: "", will_fire: true, next_ms: NOON + 3600_000,
+  allow_cloud: false, manual_approve: false, instructions: "Tell me what needs a reply.", how: "", will_fire: true, next_ms: NOON + 3600_000,
   last_status: "ok", last_reason: "3 replies to write", last_finished_ms: NOON - 3600_000, last_occurrence: 7, recent: ["ok", "ok", "failed", "needs_approval", "ok"],
   space: "", deliver: ["today"], said: "", made_in: "", budget_usd: 0.5, ...over,
 });
 const BRIEF = job("morning_brief", { said: "every morning at 7, tell me what needs a reply", made_in: "Morning triage · Nov 3", space: "work" });
-const SHIPPED = job("curate", { authored: false, writes: "Merges, ages and holds facts", at: "02:00", every: "day", deliver: [], said: "", space: "", recent: [], budget_usd: undefined });
+const SHIPPED = job("curate", { authored: false, how: "Merges, ages and holds facts", at: "02:00", every: "day", deliver: [], said: "", space: "", recent: [], budget_usd: undefined });
 
 const QUIET_NIGHT = { version: 1, readable: true, says: "", waiting: 0, cards: [], recent: [], refused: { since_ms: 0, bounds: 0, private: 0, other: 0, count: 0, items: [] } };
 type World = { jobs: unknown[]; history: unknown[]; spaces: unknown[]; scheduler?: Record<string, unknown>; error?: string | null; night?: unknown };
@@ -155,6 +155,20 @@ describe("the list", () => {
     const list = within(screen.getByRole("region", { name: "System jobs" })).getAllByRole("listitem");
     expect(list.map((item) => item.textContent)).toEqual([
       expect.stringContaining("Every day at 03:00 · your time zone"), expect.stringContaining("Every day at 05:50 · UTC"), expect.stringMatching(/Every 30 minutes$/)]);
+  });
+
+  it("says a job that runs only when tapped is on tap, and draws no clock for it", async () => {
+    serve({ jobs: [{ ...SHIPPED, name: "ntfy-test", enabled: false, trigger: "tap", every: "", on: "", at: "", when: "on tap", next_ms: null, will_fire: false }] });
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: /System jobs · 1/ }));
+    expect(within(screen.getByRole("region", { name: "System jobs" })).getAllByRole("listitem")[0]!.textContent).toMatch(/on tap$/);
+  });
+
+  it("gives a job that runs only when tapped no schedule to change", async () => {
+    serve({ jobs: [{ ...SHIPPED, name: "ntfy-test", enabled: false, trigger: "tap", every: "", on: "", at: "", when: "on tap", next_ms: null, will_fire: false }] });
+    await open("/tasks/ntfy-test");
+    expect(screen.getAllByText("on tap").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /change/i })).toBeNull();
   });
 
   it("says why the schedule could not be read, with a Retry", async () => {
@@ -718,7 +732,7 @@ describe("model", () => {
   const NOON = new Date(2026, 10, 5, 13, 0).getTime();
   const job = (name: string, over: Record<string, unknown> = {}) => ({
     name, enabled: false, authored: true, box: "console", every: "day", on: "mon", at: "07:00", tz: "UTC", when: "every day at 07:00 UTC", allow_cloud: false, model: "",
-    manual_approve: false, instructions: "Tell me what needs a reply.", writes: "", will_fire: false, next_ms: null, last_status: null, last_reason: null, last_occurrence: null,
+    manual_approve: false, instructions: "Tell me what needs a reply.", how: "", will_fire: false, next_ms: null, last_status: null, last_reason: null, last_occurrence: null,
     last_finished_ms: null, recent: [], space: "", deliver: ["today"], said: "", made_in: "", budget_usd: 0.5, ...over,
   });
   const MODELS = { data: [
@@ -732,7 +746,7 @@ describe("model", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"], now: NOON });
     puts.length = 0;
-    jobs = [job("morning_brief"), job("curate", { authored: false, writes: "Merges facts", budget_usd: undefined })];
+    jobs = [job("morning_brief"), job("curate", { authored: false, how: "Merges facts", budget_usd: undefined })];
     mocks.api.mockImplementation((path: string, options?: { method?: string; body?: unknown }) => {
       if (options?.method === "PUT" && path.endsWith("/model")) {
         const model = (options.body as { model: string }).model;
@@ -963,7 +977,7 @@ describe("run page", () => {
   const NAME = "say_good_morning_in_one_short_sentence";
   const TRACE = "task-leg:abc-1";
   const job = { name: NAME, enabled: true, authored: true, box: "console", every: "day", on: "mon", at: "07:00", tz: "UTC", when: "every weekday at 07:00", allow_cloud: false,
-    manual_approve: false, instructions: "Say good morning.", writes: "", will_fire: true, next_ms: NOON, last_status: "ok", recent: ["ok"], space: "", deliver: ["today"], said: "", made_in: "" };
+    manual_approve: false, instructions: "Say good morning.", how: "", will_fire: true, next_ms: NOON, last_status: "ok", recent: ["ok"], space: "", deliver: ["today"], said: "", made_in: "" };
   const NIGHT = { version: 1, readable: true, says: "", waiting: 0, cards: [], recent: [], refused: { since_ms: 0, bounds: 0, private: 0, other: 0, count: 0, items: [] } };
 
   function serve(run: Record<string, unknown> | Error, occurrence: Record<string, unknown> = { status: "ok", cost_usd: 0.0123 }) {
@@ -1039,7 +1053,7 @@ describe("schedule editor", () => {
   const NOON = new Date(2026, 10, 15, 12, 0).getTime();
   const NAME = "morning_brief";
   const BASE = { name: NAME, enabled: true, authored: true, box: "console", every: "day", on: "mon", at: "07:00", tz: "owner", when: "every day at 07:00", allow_cloud: false,
-    manual_approve: false, instructions: "Brief me.", writes: "", will_fire: true, next_ms: Date.UTC(2026, 10, 16, 22, 0), last_status: null, recent: [], space: "", deliver: ["today"], said: "", made_in: "" };
+    manual_approve: false, instructions: "Brief me.", how: "", will_fire: true, next_ms: Date.UTC(2026, 10, 16, 22, 0), last_status: null, recent: [], space: "", deliver: ["today"], said: "", made_in: "" };
 
   let job: Record<string, unknown> = BASE;
   function serve(put: unknown = { name: NAME }) {

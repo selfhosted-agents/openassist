@@ -16,6 +16,7 @@ import re
 from collections.abc import Callable
 
 from core import datadir
+from core.jobs import manifest as manifest_mod
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -23,7 +24,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from core.types import Caps
 
 __all__ = ["WEEKDAYS", "DAY_NAMES", "CADENCES", "KINDS", "HANDLER_JOB_CAPABILITY_TTL_S", "HANDLER_JOB_CAPABILITY_MARGIN_S", "InvalidJob", "Job", "schedule_path",
-           "normalise_cadence", "MIN_INTERVAL_MIN", "script_sha256", "at_time", "once_at", "refuse_gone"]
+           "normalise_cadence", "MIN_INTERVAL_MIN", "script_sha256", "at_time", "once_at", "refuse_gone", "TRIGGERS"]
 
 
 #: A job's `tz` that means the owner's zone, read when the job is reckoned.
@@ -213,6 +214,8 @@ def _parse_caps(name: str, raw: dict) -> Caps:
 
 #: What a job is besides an agent run: empty, a reminder, or a script run in the runner with no model (`Job.kind`).
 KINDS = ("", "reminder", "script")
+#: What starts a job: its clock, or only the owner's tap (`Job.trigger`).
+TRIGGERS = ("schedule", "tap")
 
 @dataclass(frozen=True)
 class Job:
@@ -247,6 +250,8 @@ class Job:
     # "reminder" runs no agent: its words are delivered as they stand (`core.jobs.scheduler.reminder`), with no
     # model, gateway call or spend, so it is born on. Empty is the ordinary task, an agent run.
     kind: str = ""
+    # "tap": it has no clock and no switch and runs only when the owner taps it (`enabled` is then always False, and `every` and `at` mean nothing).
+    trigger: str = "schedule"
     # THE TWO RETRIEVAL DIALS A RUN HAS (`RunRequest.memory`, `memory_k`): a job sets them, and its words reach the model as written.
     memory: bool = True
     memory_k: int = 8
@@ -287,6 +292,8 @@ class Job:
     def when_text(self) -> str:
         """The schedule as a person reads it, one sentence composed here for every reader: "weekdays at
         07:00 America/Los_Angeles", "Wednesdays at 06:30 UTC", "every day at 05:50 UTC", "every 2 hours"."""
+        if self.trigger == "tap":
+            return "on tap"
         if self.every == "interval":
             minutes = int(self.on)
             hours, odd = divmod(minutes, 60)
@@ -307,7 +314,8 @@ class Job:
             raise InvalidJob(f"a job must be an object, got {type(data).__name__}")
         try:
             name = str(data["name"]).strip()
-            task = str(data["task"]).strip()
+            # A shipped job's words are its card's, once (`core/jobs/manifest.py`): the file holds none, so the record a run keeps of what it was asked is the card's summary.
+            task = str(data["task"] if "task" in data else manifest_mod.card_for(str(data.get("handler") or "")).summary or data["task"]).strip()
         except KeyError as exc:
             raise InvalidJob(f"job is missing {exc}") from None
         if not name or not task:
@@ -460,6 +468,10 @@ class Job:
         if kind and handler:
             raise InvalidJob(f"{name}: a {kind} runs no handler")
 
+        trigger = str(data.get("trigger") or "schedule").strip()
+        if trigger not in TRIGGERS:
+            raise InvalidJob(f"{name}: `trigger` is one of {', '.join(map(repr, TRIGGERS))}, got {trigger!r}")
+
         box = data.get("box")
         if not isinstance(box, str) or not box.strip():
             raise InvalidJob(f"{name}: `box` is required — a box kind, or \"console\"")
@@ -475,13 +487,14 @@ class Job:
             ns=data.get("ns"),
             tier=data.get("tier"),
             model=model,
-            enabled=bool(data.get("enabled", True)),
+            enabled=bool(data.get("enabled", True)) and trigger != "tap",
             connector=str(data.get("connector") or "").strip(),
             catch_up_grace_min=catch_up_grace_min,
             max_attempts=max_attempts,
             allow_cloud=bool(data.get("allow_cloud", False)),
             manual_approve=bool(data.get("manual_approve", False)),
             kind=kind,
+            trigger=trigger,
             memory=bool(data.get("memory", True)),
             memory_k=memory_k,
             caps=_parse_caps(name, {} if data.get("caps") is None else data["caps"]),

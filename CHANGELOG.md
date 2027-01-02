@@ -64,6 +64,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   switch says why in one line and links to Models, and the switch and the card's tap refuse it.
 - Health no longer shows red for a helper model nobody chose: it reads "Not set" in grey. It no longer shows green for a scheduler
   that is off while a task is switched on, and a new Tasks row says when a task that is on has no model able to run it.
+- The card of the nightly analyst no longer says it asks no model: it asks the model you set for jobs once a night, as its weekly test does.
+  The test phone alert shows as "on tap", not on a daily clock it never had, and has no switch.
 - "Forget …" in chat shows what it did. Under the answer, "Forgot: “I prefer short answers.” · Undo" quotes the struck lines from
   the record, under a stopped, failed or waiting turn too. The line of what the turn did says when nothing matched, when this
   chat had already forgotten it, and when a matching line was left or could not be struck. The model is told how many lines were struck, never what they said.

@@ -108,11 +108,11 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
             <p className="m-0 mt-1 text-head text-fg [overflow-wrap:anywhere]">“<Shown text={said} />”</p>
             {job.made_in ? <p className="m-0 mt-1.5 text-meta text-fg-dimmer"><Shown text={job.made_in} /></p> : null}
           </section>
-        ) : !job.authored ? <p className="m-0 text-body text-fg-dim">{job.writes ? <Shown text={job.writes} /> : null} {TASK.system}</p> : null}
+        ) : !job.authored ? <p className="m-0 text-body text-fg-dim">{job.how ? <Shown text={job.how} /> : null} {TASK.system}</p> : null}
         <section aria-label={TASK.howItRuns}>
           <h2 className="m-0 mb-3 text-title font-semibold text-fg">{TASK.howItRuns}</h2>
           <div className="overflow-hidden rounded-card bg-surface shadow-rest">
-            <ScheduleRows job={job} ownerZone={ownerZone} reread={tasks.schedule.reload} Row={Row} />
+            {job.trigger === "tap" ? <Row label={TASK.schedule}><Shown text={whenWords(job)} /></Row> : <ScheduleRows job={job} ownerZone={ownerZone} reread={tasks.schedule.reload} Row={Row} />}
             {job.authored ? <Row label={TASK.delivers}><Shown text={deliverWords(job)} /></Row> : null}
             {job.kind === "script" ? <Row label={TASK.script}><pre className="m-0 whitespace-pre-wrap text-left font-mono text-meta [overflow-wrap:anywhere]"><Shown text={job.instructions || "—"} /></pre></Row>
               : job.authored ? <Row label={reminds ? TASK.shows : TASK.instructions}><Shown text={job.instructions || "—"} /></Row> : null}

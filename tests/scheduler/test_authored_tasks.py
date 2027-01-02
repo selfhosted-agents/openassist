@@ -497,6 +497,8 @@ def test_every_shipped_job_is_toggleable_and_its_cadence_editable(
     for entry in jobs:
         name = entry["name"]
         assert isinstance(entry.get("enabled"), bool), f"{name}: enabled is not declared"
+        if entry.get("trigger") == "tap":         # no clock, no switch: `test_job_facts.py` holds that
+            continue
 
         # Toggled off, then back on — the door and the scheduler must agree both times.
         assert door.put(f"/api/v1/schedule/jobs/{name}/enabled",

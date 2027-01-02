@@ -23,7 +23,15 @@ export type Job = {
   model?: string;
   manual_approve?: boolean;
   authored?: boolean;
-  writes?: string;
+  /** What the row says of the job, once on the server (`core/views/reads/schedule.py` `_facts`): a shipped job's from its card (`core/jobs/manifest.py`), a task's from itself.
+   *  `model_use` is where its model asks go; `group` is a key of the schedule's `groups`, empty for a task the owner wrote; `icon` names a glyph. */
+  title?: string; summary?: string; group?: string; icon?: string;
+  touches?: { reads: string; writes: string; sends: string[] };
+  asks_model?: boolean; model_use?: "none" | "here" | "cloud";
+  /** The whole account of what a shipped job does, as its card has it; empty for a task the owner wrote. */
+  how?: string;
+  /** `tap`: no clock and no switch; it runs only when the owner taps it. */
+  trigger?: "schedule" | "tap";
   will_fire?: boolean;
   next_ms?: number | null;
   last_status?: string | null;
@@ -58,10 +66,14 @@ export type Occurrence = {
   code?: string | null; tool_calls?: number | null;
   /** The plugin whose tools filled the window when that is why it failed, as the Tasks list's row names it (`last_plugin`). */
   plugin?: string | null;
+  /** The job as a person reads its name, and whether the product ships it. */
+  title?: string; builtin?: boolean;
 };
 export type Upcoming = { job: string; at_ms: number; allow_cloud?: boolean };
 export type Schedule = {
   jobs: Job[];
+  /** The groups the shipped jobs fold into, in order. */
+  groups?: { key: string; label: string }[];
   error?: string | null;
   /** `tick_error` is the last failed pass's sentence (the policy key it names included) and `failed_ticks` the run of failures in a row; `last_ok_ms` is when a pass last went well (`core/scheduler/liveness.py`). */
   scheduler?: { alive?: boolean | null; detail?: string | null; tick_error?: string | null; failed_ticks?: number; last_ok_ms?: number | null };

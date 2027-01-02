@@ -119,9 +119,9 @@ function SystemJobs({ jobs }: { jobs: Job[] }) {
             <li key={job.name} className="flex items-center gap-3 border-t border-line px-4 py-3 first:border-t-0">
               <div className="min-w-0 flex-1">
                 <Link to={`/tasks/${encodeURIComponent(job.name)}`} className="text-ui text-fg no-underline"><Shown text={humanName(job.name)} /></Link>
-                {job.writes ? <p className="m-0 text-body text-fg-dim"><Shown text={job.writes} /></p> : null}
+                {job.how ? <p className="m-0 text-body text-fg-dim"><Shown text={job.how} /></p> : null}
               </div>
-              <span className="shrink-0 text-body text-fg-dimmer"><Shown text={job.enabled ? whenInZone(job) : TASKS.off} /></span>
+              <span className="shrink-0 text-body text-fg-dimmer"><Shown text={job.trigger === "tap" ? whenWords(job) : job.enabled ? whenInZone(job) : TASKS.off} /></span>
             </li>
           ))}
         </ul>

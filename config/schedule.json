@@ -12,15 +12,20 @@
     "",
     "`catch_up_grace_min` is what happens when the Mac was asleep at 07:00: inside the",
     "grace it runs once, late; past it the occurrence is recorded as skipped with a",
-    "reason and the run list shows the skip. Never a burst of catch-ups."
+    "reason and the run list shows the skip. Never a burst of catch-ups.",
+    "",
+    "A job's words (its name, summary, what it reads, writes and sends, and whether it asks a model) are its",
+    "card in core/jobs/manifest.py, once; this file holds when and how it runs. The why of a cadence:",
+    "security-review is daily because a verdict goes stale at seven days (tests/security/test_verdict_window.py",
+    "pins it); verify-chain's is bounded by the policy (agent.verify_chain_interval_secs_max); curate is in",
+    "the owner's zone (`tz: owner`) so its 03:00 lands inside the night Today covers. `trigger: tap` is a job",
+    "with no clock and no switch: only the owner's tap runs it."
   ],
   "jobs": [
     {
-      "$comment": "EXTRACTION THEN CURATION (core/memory/app/extract.py, core/memory/app/curate.py): yesterday's conversation extracted into that day's note, then the day's claims promoted into MEMORY.md, a superseded claim struck, a person named twice given a file. Both ask, in this process, the model of the background role (`models.background`), and with none the run is `blocked`; a call that fails or an answer that is not usable JSON lands it `failed` — never a silent `ok`. 03:00 in the OWNER'S zone (`tz: owner`, the Settings zone), so the run lands inside the 22:00 to 07:00 night Today's card covers; a job on `owner` moves with that zone, and an owner who set the cadence (PUT /schedule/jobs/curate) keeps theirs. `openassist memory curate` and POST /api/v1/memory/curate are the on-demand path; GET /api/v1/memory/changes is what it did, one row per claim.",
       "name": "curate",
       "handler": "curate",
       "box": "console",
-      "task": "extract yesterday's conversation and curate its claims into MEMORY.md",
       "every": "day",
       "at": "03:00",
       "tz": "owner",
@@ -32,11 +37,9 @@
       "allow_cloud": false
     },
     {
-      "$comment": "THE WEEKLY AGREEMENT LINE (core/memory/app/agreement.py): how many claims curation promoted into MEMORY.md in the window, how many curator lines the owner struck, edited or removed in the window (counted by when the owner acted, whatever week the line was promoted), and how many owner head-appends the curator had evidence for, over memory.quality.agreement_days (config/routing.json). Computed from memory_writes and its retained diffs: no model, nothing written, nothing sent. The line is the run's detail, so it reads in the job history; `openassist memory agreement [--days N]` prints it on demand. The product holds no GitHub credential, so getting it to the epic is the owner's side.",
       "name": "curation-agreement",
       "handler": "curation-agreement",
       "box": "console",
-      "task": "compute the weekly curation agreement line from the memory write trail",
       "every": "week",
       "on": "sun",
       "at": "07:00",
@@ -49,11 +52,9 @@
       "allow_cloud": false
     },
     {
-      "$comment": "THE DAILY SECURITY REVIEW (core/jobs/security.review_all): hashes what changed, re-scans new or changed artefacts, and re-stamps stale MCP tool-manifest verdicts by digest with today's patterns, so a vetted server is not refused on day eight. DAILY, NOT WEEKLY: a verdict goes stale at seven days, and a weekly re-stamp lags that gate by the scheduler's offset, refusing every vetted server for the gap each week; tests/tools/test_mcp_admission.py pins the cadence plus its catch-up grace under the staleness window. It also re-scans installed skills and re-asks the CVE feed. A row the scanner now flags is disabled, never deleted. No model, nothing launched; the one thing sent is each stale pinned dependency's name, version and ecosystem, to api.osv.dev through the gateway's cve_lookup.",
       "name": "security-review",
       "handler": "security-review",
       "box": "console",
-      "task": "review new or changed artefacts and stale MCP tool-manifest verdicts",
       "every": "day",
       "at": "07:30",
       "tz": "UTC",
@@ -65,11 +66,9 @@
       "allow_cloud": false
     },
     {
-      "$comment": "THE AUDIT CHAIN, WALKED ON A CLOCK (core/jobs/chain.py): `audit.verify_chain` over the whole decision log, the result in one row that GET /api/v1/health reads as `verify_chain`, and on a break the names to ntfy when the ntfy.topic setting (the ntfy topic field on Settings > Security) is set. DAILY because the scheduler supports nothing shorter; the policy bounds the cadence (agent.verify_chain_interval_secs_max), and a dead-man on `checked_ms` fires when this stops. Runs as the principal job:verify-chain. No model, nothing written to memory.",
       "name": "verify-chain",
       "handler": "verify-chain",
       "box": "console",
-      "task": "verify the audit chain and alert on a break",
       "every": "day",
       "at": "05:30",
       "tz": "UTC",
@@ -81,11 +80,9 @@
       "allow_cloud": false
     },
     {
-      "$comment": "THE NIGHTLY SECURITY READER (core/jobs/security_reader.py): the sentinel's decisions for the UTC day before, read through `audit_read` as the principal job:security-reader (scope audit-read, jobs.security-reader.reads in config/policy.json) and written as one note under security/. A chat turn is refused the same read. No model, nothing sent.",
       "name": "security-reader",
       "handler": "security-reader",
       "box": "console",
-      "task": "read yesterday's sentinel decisions and note what was refused and held",
       "every": "day",
       "at": "05:45",
       "tz": "UTC",
@@ -97,11 +94,9 @@
       "allow_cloud": false
     },
     {
-      "$comment": "THE NIGHTLY TOPICS (core/jobs/topics.py, core/topics): the conversations in no topic yet are filed under a short name by the background role's model (`models.background`), for the Chats pane's Topics view. Titles and the last line of each answer are what the model sees. It writes topics and session_topics and nothing else; an owner's rename, merge or filing is never put to it again.",
       "name": "topics",
       "handler": "topics",
       "box": "console",
-      "task": "sort the conversations in no topic yet into named topics",
       "every": "day",
       "at": "03:40",
       "tz": "UTC",
@@ -113,11 +108,9 @@
       "allow_cloud": false
     },
     {
-      "$comment": "THE NIGHTLY IDEAS (core/jobs/ideas.py, core/jobs/goals): up to three suggestions for Today's strip, only when assistant.proactivity is balanced or proactive. The model sees recent conversation titles and a list of places in the app, and answers with a place's key: it never writes an address, and an idea is a link that holds no tool, argument or grant. It writes ideas and nothing else.",
       "name": "ideas",
       "handler": "ideas",
       "box": "console",
-      "task": "suggest a few places in the app that might be worth a look",
       "every": "day",
       "at": "03:50",
       "tz": "UTC",
@@ -129,11 +122,9 @@
       "allow_cloud": false
     },
     {
-      "$comment": "THE NIGHTLY ANALYST, PHASE A (core/jobs/analyst.py, docs/specs/analyst.md): fixed rules over the sentinel's decisions, the audit and vault chains, events, job_runs, box releases and approvals of the last analyst.window_hours, each finding naming the rows it read; a critical pages ntfy at most analyst.pages_per_night times a night. Runs as the principal job:analyst (scope analyst-read, T2) and writes findings and nothing else. No model, no box, no reader.",
       "name": "analyst",
       "handler": "analyst",
       "box": "console",
-      "task": "read the day's logs with fixed rules, tier what is found, and page on criticals",
       "every": "day",
       "at": "05:50",
       "tz": "UTC",
@@ -145,11 +136,9 @@
       "allow_cloud": false
     },
     {
-      "$comment": "THE ANALYST'S WEEKLY NEGATIVE CONTROLS (core/jobs/analyst_controls.py, docs/specs/analyst.md): copies the last analyst.window_hours of the logs, plants a chain break and an unknown principal in the copy, runs the analyst's rules and one model ask over it, and stores how many of the two were flagged and which were not (analyst_controls). Runs as the principal job:analyst-controls (scope analyst-controls-read: the audit read, no ntfy). Writes that one row and nothing else: no finding, no page, no heartbeat. Weekly, Sunday, after the nightly analyst.",
       "name": "analyst-controls",
       "handler": "analyst-controls",
       "box": "console",
-      "task": "plant two known faults in a copy of the day's logs and record whether the analyst flags them",
       "every": "week",
       "on": "sun",
       "at": "05:55",
@@ -162,11 +151,9 @@
       "allow_cloud": false
     },
     {
-      "$comment": "THE PRUNE OF KEPT PROMPT AND RESPONSE TEXT (core/jobs/call_text_prune.py): empties the text of every model call older than the days chosen in Settings > Data (retention.days, at most agent.retention_days_max in config/policy.json), or all of it while the choice is off, and, in the same run, deletes runs and their traces older than the Log retention days (retention.logs_days: 30, 90 or 365; core/jobs/log_prune.py), never the audit chain, and deletes the note-write trail (the day files and diffs an undo reads) older than 90 days (core/memory/adapters/write_audit.py). DAILY because the scheduler supports nothing shorter. No model, nothing sent.",
       "name": "call-text-prune",
       "handler": "call-text-prune",
       "box": "console",
-      "task": "empty kept prompt and response text older than the days the owner chose",
       "every": "day",
       "at": "04:15",
       "tz": "UTC",
@@ -178,11 +165,9 @@
       "allow_cloud": false
     },
     {
-      "$comment": "WHAT THE VAULT SAW OF MODEL CALLS (core/jobs/modelswatch.py, rt-75): asks hostd for its count of forwarded calls and raises a bell note for a call refused, the page reader refused three times in a row, a chosen list set aside, and, while refusing is off, calls that used a model the owner did not choose. After seven days of calls with none refusing would stop (modelswatch.CLEAN_DAYS), it offers once to turn refusing on, as a link to the Models page; it never turns it on. No model, nothing sent.",
       "name": "models-watch",
       "handler": "models-watch",
       "box": "console",
-      "task": "tell the owner about model calls the vault saw, and offer refusing after clean days",
       "every": "day",
       "at": "08:15",
       "tz": "UTC",
@@ -194,11 +179,9 @@
       "allow_cloud": false
     },
     {
-      "$comment": "THE NIGHTLY SKILL PROPOSAL (core/skills/learn.py): a task you started that kept succeeding with the same tools, agent.skill_repeats times in agent.skill_days days, every run reading nothing from outside, becomes ONE held proposal: a fixed-template census of what ran, staged outside the skills folder, unlisted and unloadable until you accept it. At most agent.skill_weekly_cap a week; a declined one is not raised again. Runs as the principal job:skill-learn (scope skill-learn) and writes proposals and nothing else. No model, no box.",
       "name": "skill-learn",
       "handler": "skill-learn",
       "box": "console",
-      "task": "propose a skill for a task that keeps succeeding, from a fixed census of what ran",
       "every": "day",
       "at": "05:55",
       "tz": "UTC",
@@ -210,18 +193,14 @@
       "allow_cloud": false
     },
     {
-      "$comment": "THE NTFY TEST POST (core/jobs/ntfy.py send_test): one fixed line to the ntfy.topic setting, run synchronously by POST /api/v1/settings/ntfy/test from the ntfy topic field on Settings > Security. OFF on the clock on purpose: it is a tap, not a schedule. Runs as the principal job:ntfy-test (scope chain-verify); the sentinel decides the post. No model, nothing written.",
       "name": "ntfy-test",
       "handler": "ntfy-test",
       "box": "console",
-      "task": "post one fixed test line to the owner's ntfy topic",
-      "every": "day",
-      "at": "04:45",
+      "trigger": "tap",
       "tz": "UTC",
       "ns": "memory",
       "tier": "cheap",
       "enabled": false,
-      "catch_up_grace_min": 60,
       "max_attempts": 1,
       "allow_cloud": false
     }
