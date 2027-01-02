@@ -191,9 +191,9 @@ export function Model({ rows, picked, pick, key_, setKey, url, setUrl, free, set
   );
 }
 
-/** What a model that bills you may cost, said before the first one is saved: the day's ceiling stops it, and Activity is where it is changed. */
+/** What a model that bills you may cost, said before the first one is saved: the day's ceiling stops it, and Activity is where it is lowered (never raised past the vault's own cap). */
 export const spendWords = (ceiling: number): string =>
-  `A model that bills you stops at $${Number.isInteger(ceiling) ? ceiling : ceiling.toFixed(2)} a day. You can change that in Activity, under Usage, once setup is done.`;
+  `A model that bills you stops at $${Number.isInteger(ceiling) ? ceiling : ceiling.toFixed(2)} a day. You can lower that in Activity.`;
 
 export function Connect({ entries, picks, toggle, none, preset }: { entries: Entry[]; picks: string[]; toggle: (name: string) => void; none: () => void; preset: string }) {
   const held = entries.some((e) => e.installed);

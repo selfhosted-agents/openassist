@@ -37,6 +37,7 @@ def test_a_card_says_what_it_writes_in_words_a_reader_owns():
     for name, card in manifest_mod.CARDS.items():
         assert card["writes"].strip(), f"{name} has no description"
         assert card["writes"].strip().endswith("."), f"{name}: not a sentence"
+        assert ". " not in card["writes"], f"{name}: one sentence, not a paragraph"
         assert card["produces"], f"{name} does not say what it produces"
 
 
