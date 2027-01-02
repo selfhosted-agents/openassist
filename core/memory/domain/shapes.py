@@ -13,7 +13,7 @@ __all__ = [
     "NoteHit", "ClaimHit", "Claim", "WriteReceipt", "Written", "Reverted",
     "ExtractionSummary", "CurationSummary", "HeldClaim", "HeldDecided", "Snapshot",
     "RestorePlan", "Restored", "ImportReport", "PrivateSpan", "Embedded", "NEW_FILE", "NO_MODEL_EXTRACT",
-    "NO_MODEL_CURATE", "MEMORY_FULL", "RECIPE_REFUSED",
+    "NO_MODEL_CURATE", "MEMORY_FULL", "LEFT_OVER", "RECIPE_REFUSED",
     "CONNECTOR_ORIGIN", "SOURCES_DIR", "OUTSIDE_ROLE", "MEMORY_FILE", "PENDING_FILE",
     "PERSONA_FILE", "DAILY_DIR", "IMMUTABLE_KEYS", "LINEAGE_OWN", "LINEAGE_DERIVED", "KEEPABLE_KINDS",
 ]
@@ -163,12 +163,13 @@ class CurationSummary:
     consolidated: int = 0
     capped: int = 0
     pending: int = 0
+    places: int = 0
     why: str = ""
     failed: str = ""
     decisions: list[dict[str, Any]] = field(default_factory=list)
 
     def summary(self) -> str:  # noqa: C901
-        if self.why:
+        if self.why and self.why != MEMORY_FULL:
             return self.why
         parts = [f"from {DAILY_DIR}/{self.day}.md: promoted {len(self.promoted)} claim(s) "
                  f"into {MEMORY_FILE}", f"superseded {len(self.superseded)}"]
@@ -179,7 +180,7 @@ class CurationSummary:
         if self.forgotten:
             parts.append(f"kept out {self.forgotten} you had struck")
         if self.capped:
-            parts.append(f"{self.capped} more durable claim(s) left for the next run")
+            parts.append(f"{self.capped} {LEFT_OVER.format(day=self.day)}")
         if self.diverged:
             parts.append(f"{self.diverged} write(s) refused: the file kept changing under them")
         if self.retried:
@@ -191,6 +192,8 @@ class CurationSummary:
                          f"to make room")
         if self.pending:
             parts.append(f"{self.pending} head change(s) held pending in {PENDING_FILE}")
+        if self.why:
+            parts.append(self.why)
         return " · ".join(parts)
 
 
@@ -298,6 +301,8 @@ NO_MODEL_CURATE = "nothing curated: no local model"
 
 #: `core.memory.app.curate.MEMORY_FULL`.
 MEMORY_FULL = "MEMORY.md is full — consolidate by hand"
+#: What a pass says of a day it did not finish, after the count. `core.jobs.builtin` finds the day by it, so it has one spelling.
+LEFT_OVER = "more durable claim(s) of {day} left for the next run"
 
 #: `core.memory.app.curate.RECIPE_REFUSED` — a substring of `why` when the curation recipe was refused.
 RECIPE_REFUSED = "the curation recipe was refused"

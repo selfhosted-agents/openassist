@@ -5,6 +5,6 @@ search:
   exclude: true
 ---
 
-# Security screen
+# How it works
 
-This page moved: [Security screen](security-screen.md).
+This page moved: [How it works](security-screen.md).

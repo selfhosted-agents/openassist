@@ -38,6 +38,7 @@ from core.memory.domain import lineage as lineage_mod
 from core.memory.domain import memcap as memcap_mod
 from core.memory.app import pending as pending_mod
 from core.memory.domain import personfile as personfile_mod
+from core.memory.domain.shapes import LEFT_OVER
 from core.memory.app import proposal
 from core.memory.adapters import safe_write as sw
 from core.memory.adapters import snapshot as snapshot_mod
@@ -255,6 +256,8 @@ class Curated:
     capped: int = 0
     #: Head changes an unattended run held in `folder.PENDING_FILE`, not made.
     pending: int = 0
+    #: How many more new facts the run may file or hold; what it did not use, once it is done.
+    places: int = 0
     why: str = ""
     #: Why the run failed (model call or unusable JSON); `core.jobs.builtin` makes it `failed`.
     failed: str = ""
@@ -271,7 +274,7 @@ class Curated:
     head_struck: set[int] = field(default_factory=set)
 
     def summary(self) -> str:
-        if self.why:
+        if self.why and self.why != MEMORY_FULL:
             return self.why
         parts = [f"from {folder.daily_path(self.day)}: promoted {len(self.promoted)} claim(s) "
                  f"into {folder.MEMORY_FILE}", f"superseded {len(self.superseded)}"]
@@ -282,7 +285,7 @@ class Curated:
         if self.forgotten:
             parts.append(f"kept out {self.forgotten} you had struck")
         if self.capped:
-            parts.append(f"{self.capped} more durable claim(s) left for the next run")
+            parts.append(f"{self.capped} {LEFT_OVER.format(day=self.day)}")
         if self.diverged:
             parts.append(f"{self.diverged} write(s) refused: the file kept changing under them")
         if self.retried:
@@ -294,6 +297,8 @@ class Curated:
                          f"to make room")
         if self.pending:
             parts.append(f"{self.pending} head change(s) held pending in {folder.PENDING_FILE}")
+        if self.why:
+            parts.append(self.why)
         return " · ".join(parts)
 
 
@@ -309,15 +314,15 @@ def _copy_paths() -> list[str]:  # people files and area notes: copies besides `
 
 def curate(conn: sqlite3.Connection | None, *, trace_id: str, day: str | None = None,
            attended: bool = True, snapshot: bool = True,
-           asker: ports.Asker | None = None, preview: bool = False) -> Curated:
+           asker: ports.Asker | None = None, preview: bool = False, places: int | None = None) -> Curated:
     """Curate one day's note into `MEMORY.md`.
 
-    `asker` None is `NO_MODEL`. `preview=True` writes nothing. `attended=False` holds every head write
+    `asker` None is `NO_MODEL`. `preview=True` writes nothing. `places` is the rest of a night's limit, for its second day. `attended=False` holds every head write
     (`_hold_pending`) except an `[own]` promotion; `core/jobs/builtin.py` sets it from the run's
     provenance, never from a note or a model's answer.
     """
     day = day or yesterday()
-    report = Curated(day=day, preview=preview)
+    report = Curated(day=day, preview=preview, places=caps_mod.caps()["facts_per_day"] if places is None else places)
     try:
         return _curate_day(conn, report, trace_id=trace_id, day=day, attended=attended,
                            snapshot=snapshot and not preview, asker=asker)
@@ -391,7 +396,7 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
     day_claims, known = candidates_mod.without_standing(day_claims, memory, ECHO_AT)
     report.echoes += len(known)
     report.decisions += [{"claim": c.text, "decision": "echo", "audit_id": ""} for c in known]
-    supersede_list, promote_list = [], []
+    supersede_list, promote_list, outdated = [], [], set()
     for user in candidates_mod.asks(memory, day_claims, caps_mod.caps()["ask_claims"], areas_mod.slugs(conn)):
         plan, failure = asker.ask("curate", system, user)
         more_super = usable_list(plan.get("supersede")) if plan is not None else None
@@ -429,6 +434,10 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
             report.decisions.append({"claim": held.text, "decision": "dropped-unrelated",
                                      "audit_id": ""})
             continue
+        if claimedit_mod.later(held.source, day):     # an earlier day read late: the standing claim is the newer one
+            outdated.add(newer.line_no)
+            report.decisions.append({"claim": held.text, "decision": "dropped-unrelated", "audit_id": ""})
+            continue
         if not attended:
             _hold_pending(conn, report, kind="supersede", claim=held.text, day=day,
                           source_path=source_path, trace_id=trace_id, by=newer.text, label=newer.lineage)
@@ -440,10 +449,12 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
     # The echo is asked of each standing claim, never of the file (dates and struck lines add tokens).
     standing = [c.text for c in folder.claims(folder.MEMORY_FILE) if not c.struck]
     # Only a fact newly filed or held takes one of the run's places, or the ones already filed would use them all up at every run.
-    places, made = caps_mod.caps()["facts_per_day"], _made(report)
-    for item in promote_list:
+    made = _made(report)
+    for item in [*promote_list, None]:
         if (now := _made(report)) > made:
-            places, made = places - 1, now
+            report.places, made = report.places - 1, now
+        if item is None:
+            break
         item = item if isinstance(item, dict) else {}
         quote = candidates_mod.quote_of(item)
         origin = candidates_mod.origin(by_day, str(item.get("from") or ""), quote)
@@ -459,7 +470,7 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
                                      "audit_id": ""})
             continue
         # `extract._decide`'s full echo rule: a standing claim whole inside the quote is an echo.
-        if candidates_mod.is_echo(claim, quote, standing, ECHO_AT):
+        if origin.line_no in outdated or candidates_mod.is_echo(claim, quote, standing, ECHO_AT):
             report.echoes += 1
             report.decisions.append({"claim": claim, "decision": "echo", "audit_id": ""})
             continue
@@ -477,7 +488,7 @@ def _curate_day(conn, report: Curated, *, trace_id: str, day: str, attended: boo
         # A run that read outside content waits for the owner's card even when attended.
         hold = derived or private or not (attended or origin.lineage == lineage_mod.OWN)
         kind = f"area {area}" if area else "promote (tainted-derived)" if derived else PRIVATE_KIND if private else "promote"
-        if places <= 0 and not (_waits(report, kind, claim) if hold else area and areas_mod.filed(report, area, claim, parent)):
+        if report.places <= 0 and not (_waits(report, kind, claim) if hold else area and areas_mod.filed(report, area, claim, parent, day)):
             report.capped += 1
             report.decisions.append({"claim": claim, "decision": "dropped-beyond-cap", "audit_id": ""})
             continue

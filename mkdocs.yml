@@ -142,7 +142,7 @@ nav:
       - Memory: manual/memory.md
       - Tasks: manual/tasks.md
       - Activity: manual/activity.md
-      - Security screen: manual/security-screen.md
+      - How it works (screen): manual/security-screen.md
       - Connectors: manual/plugins.md
       - Accounts: manual/connectors.md
       - Chat channels:

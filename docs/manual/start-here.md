@@ -47,7 +47,7 @@ the morning instead of deciding for itself.
 
 **Every call leaves a row**, with its cost; every total on every screen sums those rows.
 
-**A model on your own machine costs nothing**, so a busy day can read $0.00. Read
+**A model on your own machine costs nothing**, so its cost reads "local". Read
 [the numbers](the-numbers.md) before judging a cost figure.
 
 ## When something looks wrong
