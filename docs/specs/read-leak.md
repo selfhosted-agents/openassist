@@ -38,7 +38,7 @@ Checked sinks: `web_search`/`WebSearch` query and `web_fetch`/`WebFetch` URL (pa
 
 A lost record never reads as a clean one. A session is **in gap** when it counted a read (the persisted `counted` bit, set by `RecordRead`) and holds no prints (a restart or eviction); a bound dropped part of a read, or a post used another run length; a counted read has had no post for 35 s (a withheld read is no gap while in flight); or a read shown regardless of its post has not posted yet.
 
-In gap, a web-tool string that is not the owner's words cards as class `unchecked`. **The gap card offers Allow once and Deny and no grant**: the sentinel writes none, and the queue, store, decide route and screen offer none. Prints still held are checked first. Start clean is the way out. A plugin keeps its own rules.
+In gap, a web-tool string that is not the owner's words cards as class `unchecked`. **The gap card offers Allow once and Don't allow and no grant**: the sentinel writes none, and the queue, store, decide route and screen offer none. Prints still held are checked first. Start clean is the way out. A plugin keeps its own rules.
 
 ## The decision
 

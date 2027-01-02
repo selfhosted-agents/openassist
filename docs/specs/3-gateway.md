@@ -228,7 +228,7 @@ A call an egress rule refuses stays a plain refusal.
 - **The card** names the class and the note it came from, and a shape's last digits masked, never the
   value; the audit row carries the same as `private_match`. Its verbs: Allow once; Allow for this task
   (on a mark in a chat, a grant on that one mark under `session:<id>`, until Start clean or 7 days; in
-  a task, that run; for a shape, that exact call only); Deny. There is no Always: a standing yes for a tool is a standing yes for whatever it is later asked
+  a task, that run; for a shape, that exact call only); Don't allow. There is no Always: a standing yes for a tool is a standing yes for whatever it is later asked
   to carry, so each time private text would leave, you are asked. With the `private`
   lever on `deny`, no grant or earlier tap is honoured and only the owner's own typed words excuse a mark.
 

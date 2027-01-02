@@ -136,7 +136,7 @@ reads "remind me to ..." as one (`sentence.reminder`), and offers the agent task
 
 When an unattended run reaches a call that needs a person, the owner's `unattended` lever decides:
 `park` (the default) records the exact call for a morning card and the run carries on without it;
-`deny` refuses it. Allow runs that one call, once, with no model involved; Deny closes the card.
+`deny` refuses it. Allow once runs that one call, with no model involved; Don't allow closes the card.
 The mechanism is in `docs/specs/park-resume.md`.
 
 Read-only tool calls run in parallel (`core/agent/parallel.py`).
