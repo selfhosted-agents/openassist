@@ -358,7 +358,7 @@ export const nothingConnected = (plugins: Plugin[] | null, spaces: unknown[] | n
 /* ------------------------------------------------------------------------------ While you slept */
 
 /** `title` only when every task run the section shows was the night's, else `unseen` (a daytime run and a Run now are results too). */
-export const SLEPT = { title: "While you slept", unseen: "Since you last looked", parked: "Parked for you", all: "Tasks" } as const;
+export const SLEPT = { title: "While you slept", unseen: "Since you last looked", held: "From your tasks", parked: "Parked for you", all: "Tasks" } as const;
 
 /** BACKGROUND RESULTS: a task a chat handed off that ended since its chat was last on screen (`kernel/lib/backgroundResults.ts`), one row each, opening the
  *  chat with that task's report in view. Its tag is how it ended, in the word the chat's own row uses. */
@@ -416,6 +416,9 @@ export const BRIEF = {
   nothing: "It ran and said nothing.",
   /** The task's other runs since the owner last looked, behind the task's page. */
   more: (n: number): string => `and ${n} earlier ${n === 1 ? "run" : "runs"}`,
+  kind: "reminder", reminder: "Reminder", dismiss: "Dismiss", dismissOne: (title: string): string => `Dismiss ${title}`,
+  /** A kept run that could not be read, whose task is not known yet. */
+  earlier: "an earlier task",
 } as const;
 /** How much of a task's own output the card quotes before the brief opens in full. */
 const BRIEF_CHARS = 240;
@@ -531,3 +534,17 @@ export function seenSince(now: number): number {
 export function markSeen(now: number): void {
   try { window.localStorage.setItem(SEEN_KEY, String(now)); } catch { /* a browser that keeps nothing looks back a day next time */ }
 }
+
+/* WHAT STAYS ON TODAY UNTIL IT IS DISMISSED: a reminder, and a task that failed or did not finish. This browser keeps each one's trace with the status it ended in, or
+ * `DISMISSED` while the server still lists it. One a task at most, and a deleted task's go (`readNight`), so the list cannot grow. Traces only, never the owner's words. */
+export const HELD_KEY = "openassist.today.held";
+export const DISMISSED = "dismissed";
+const STAYS = new Set(["failed", "unfinished"]);
+export const stays = (brief: Brief): boolean => Boolean(brief.reminder) || STAYS.has(runOutcome({ status: brief.run?.status, code: brief.run?.code }).bar);
+export function heldRuns(): Record<string, string> {
+  try { return (JSON.parse(window.localStorage.getItem(HELD_KEY) ?? "{}") ?? {}) as Record<string, string>; } catch { return {}; }
+}
+export function holdRuns(held: Record<string, string>): void {
+  try { window.localStorage.setItem(HELD_KEY, JSON.stringify(held)); } catch { /* a browser that keeps nothing shows a run until Today is next opened */ }
+}
+export const dismissRun = (trace: string): void => holdRuns({ ...heldRuns(), [trace]: DISMISSED });

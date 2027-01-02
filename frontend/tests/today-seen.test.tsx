@@ -1,6 +1,6 @@
 /* Today reads the task runs this browser has not seen: from the mark it left when Today was last left, or a day back with none, and it
  * leaves a new mark when it is left. The mark is a timestamp in `localStorage`; a browser that cannot keep one looks back a day. */
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +8,7 @@ import { mocks } from "./kit";
 vi.mock("../src/kernel/lib/api", async (real) => ({ ...(await real<object>()), api: (await import("./kit")).mocks.api }));
 
 import Today from "../src/surfaces/today/Today";
-import { FIRST_LOOK_MS, markSeen, SEEN_KEY, seenSince } from "../src/surfaces/today/words";
+import { FIRST_LOOK_MS, HELD_KEY, markSeen, SEEN_KEY, seenSince } from "../src/surfaces/today/words";
 
 const NOON = new Date(2026, 10, 5, 13, 4).getTime();
 
@@ -30,7 +30,7 @@ beforeEach(() => {
     const name = path === "/models" ? "models" : path.startsWith("/today/slept") ? "slept" : path.startsWith("/approvals?state=paused") ? "paused" : path.startsWith("/approvals") ? "approvals" : path.startsWith("/plugins") ? "plugins"
       : path.startsWith("/audit") ? "ran" : path.startsWith("/ledger") ? "ledger" : path.startsWith("/settings") ? "levers"
       : path.startsWith("/memory/changes") ? "changes" : path.startsWith("/spaces/summary") ? "summary" : path.startsWith("/spaces") ? "spaces"
-      : path.startsWith("/account") ? "account" : path.startsWith("/today/strip") ? "strip" : path.startsWith("/analyst") ? "analyst" : path.startsWith("/schedule") ? "schedule" : path.startsWith("/runs") ? "runs" : "chain";
+      : path.startsWith("/account") ? "account" : path.startsWith("/today/strip") ? "strip" : path.startsWith("/analyst") ? "analyst" : path.startsWith("/schedule") ? "schedule" : path.startsWith("/runs/") ? path : path.startsWith("/runs") ? "runs" : "chain";
     return Promise.resolve(reads[name]);
   });
 });
@@ -93,5 +93,108 @@ describe("the runs Today reads", () => {
     background.unmount();
     state.mockRestore();
     expect(window.localStorage.getItem(SEEN_KEY), "a tab never shown").toBe(String(NOON - 7_200_000));
+  });
+});
+
+describe("a reminder and a failed task", () => {
+  const task = (name: string, kind = "") => ({ name, kind, authored: true, enabled: true, deliver: ["today"] });
+  const ran = (job: string, trace_id: string, status = "ok") => ({ job, trace_id, status, started_ts: NOON - 60_000, ended_ts: NOON - 30_000, output: `${trace_id} says`, cost: 0 });
+  /** What the server holds: every run by its trace, and the ones it lists since the mark. */
+  const serve = (runs: ReturnType<typeof ran>[], since: string[]) => {
+    reads.schedule = { jobs: [task("call_mum", "reminder"), task("backup"), task("fun_fact")] };
+    reads.runs = { items: runs };
+    runs.forEach((run) => { reads[`/runs/${run.trace_id}`] = run; });
+    reads.slept = { from_ms: 0, to_ms: 0, runs: runs.filter((run) => since.includes(run.trace_id)).map(({ job, trace_id }) => ({ job, trace_id, overnight: false })) };
+  };
+  const open = async () => { const page = render(<MemoryRouter><Today /></MemoryRouter>); await act(async () => {}); return page; };
+  const cards = () => screen.queryAllByTestId("brief").map((card) => card.getAttribute("aria-label"));
+  const card = (name: string) => within(screen.getByRole("article", { name }));
+  const dismiss = (name: string) => fireEvent.click(card(name).getByRole("button", { name: `Dismiss ${name}` }));
+
+  const ALL = [ran("call_mum", "m1"), ran("backup", "b1", "failed"), ran("fun_fact", "f1")];
+
+  it("stay after Today was opened and left, until each is dismissed, and a finished task goes as before", async () => {
+    serve(ALL, ["m1", "b1", "f1"]);
+    (await open()).unmount();
+    serve(ALL, []);
+    const second = await open();
+    expect(cards()).toEqual(["Call mum", "Backup"]);
+    expect(screen.getByRole("region", { name: "From your tasks" }), "they are not new since the last look").toBeTruthy();
+    dismiss("Call mum");
+    expect(cards()).toEqual(["Backup"]);
+    second.unmount();
+    const third = await open();
+    expect(cards(), "the dismissal outlives a reload").toEqual(["Backup"]);
+    dismiss("Backup");
+    third.unmount();
+    await open();
+    expect(cards()).toEqual([]);
+    expect(JSON.parse(window.localStorage.getItem(HELD_KEY)!), "and nothing is left behind").toEqual({});
+  });
+
+  it("are told apart from a finished task: a reminder says Reminder, and only these two have a Dismiss", async () => {
+    serve(ALL, ["m1", "b1", "f1"]);
+    await open();
+    expect(card("Call mum").getByText("Reminder")).toBeTruthy();
+    expect(card("Call mum").queryByText("Finished")).toBeNull();
+    expect(card("Backup").getByText("Failed")).toBeTruthy();
+    expect(card("Fun fact").queryByRole("button", { name: /Dismiss/ })).toBeNull();
+  });
+
+  it("stay dismissed while the server still lists the run", async () => {
+    serve(ALL, ["m1", "b1", "f1"]);
+    const page = await open();
+    dismiss("Call mum");
+    page.unmount();
+    await open();
+    expect(cards()).toEqual(["Backup", "Fun fact"]);
+  });
+
+  it("give way only to the task's next one, so a task holds one card, and a later good run does not clear a failure", async () => {
+    serve(ALL, ["m1", "b1"]);
+    (await open()).unmount();
+    const later = [...ALL, ran("call_mum", "m2"), ran("backup", "b2")];
+    serve(later, ["m2", "b2"]);
+    (await open()).unmount();
+    serve(later, []);
+    await open();
+    expect(cards().sort()).toEqual(["Backup", "Call mum"]);
+    expect(card("Call mum").getByText("m2 says")).toBeTruthy();
+    expect(Object.keys(JSON.parse(window.localStorage.getItem(HELD_KEY)!)).sort()).toEqual(["b1", "m2"]);
+  });
+
+  it("hold one card a task even when two reads at once kept two", async () => {
+    serve([{ ...ran("call_mum", "m1"), started_ts: NOON - 90_000 }, ran("call_mum", "m2")], []);
+    window.localStorage.setItem(HELD_KEY, JSON.stringify({ m1: "ok", m2: "ok" }));
+    await open();
+    expect(cards()).toEqual(["Call mum"]);
+    expect(JSON.parse(window.localStorage.getItem(HELD_KEY)!)).toEqual({ m2: "ok" });
+  });
+
+  it("go when their task is deleted or their run is gone, and a read that fails keeps them", async () => {
+    serve(ALL, ["m1", "b1"]);
+    (await open()).unmount();
+    serve(ALL, []);
+    const base = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation((path: string) => (path === "/runs/b1" ? Promise.reject(new Error("down")) : base(path)));
+    (await open()).unmount();
+    mocks.api.mockImplementation(base);
+    const back = await open();
+    expect(cards()).toEqual(["Call mum", "Backup"]);
+    back.unmount();
+    reads.schedule = { jobs: [task("backup")] };
+    await open();
+    expect(cards()).toEqual(["Backup"]);
+    expect(Object.keys(JSON.parse(window.localStorage.getItem(HELD_KEY)!))).toEqual(["b1"]);
+  });
+
+  it("are drawn as before by a browser that keeps nothing, and a dismissal still hides the card", async () => {
+    serve(ALL, ["m1", "b1"]);
+    window.localStorage.setItem(HELD_KEY, "null");
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+    await open();
+    dismiss("Call mum");
+    expect(cards()).toEqual(["Backup"]);
+    write.mockRestore();
   });
 });

@@ -111,6 +111,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   follow; a time you set stays), Tasks says "your time zone", the footer counts what the card counts, a close hides only
   the lines it saw, area filings appear as Learned or Updated with Undo, and a held replacement asks "Replace … with …?"
   with a Keep. Run now on the curate task updates Memory › Changes; Today's card shows only the nightly run.
+- A reminder and a failed task stay on Today until you dismiss them in that browser, and a reminder's card says Reminder, not Finished.
 - Time zone, a task's schedule, New task, the notes search and editor, the daily cap and the Activity and Models pickers have their border, padding
   and background again.
 - A restore names the step that failed and prints its phases. A slow service no longer ends it as "the extraction failed" before the

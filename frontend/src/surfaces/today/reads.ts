@@ -12,7 +12,7 @@ import type { HeldPlan, ParkedRead, SpaceRow, SpaceSummary } from "../../contrac
 import { readSummaries } from "../../kernel/lib/spaces";
 import type { AnalystRead, Approval, Brief, Chain, Digest, Levers, MemoryChanges, NightRead, Plugin, RanRead, Spent, SpaceLine, StripRead } from "./types";
 import { midnight, sinceMidnight } from "../../kernel/ui/clock";
-import { closedKey, closedNight, closeNight, deliversToday, DIGEST_ROLLOVER, LEAVING, markSeen, READ, REV, RUN_GONE, seenSince, UNFINISHED } from "./words";
+import { closedKey, closedNight, closeNight, deliversToday, BRIEF, DIGEST_ROLLOVER, DISMISSED, heldRuns, holdRuns, LEAVING, markSeen, READ, REV, RUN_GONE, seenSince, stays, UNFINISHED } from "./words";
 
 type NightRun = NonNullable<Brief["run"]>;
 
@@ -20,23 +20,31 @@ type NightRun = NonNullable<Brief["run"]>;
  *  has the run read by its own trace, so a busy task keeps its card. A run that is gone (404) leaves that task without a card; any other failure is that task's alone (`readNight` keeps it in `unread`). */
 async function nightRun(job: string, trace: string): Promise<NightRun | null> {
   const listed = (await api<{ items: NightRun[] }>(READ.runsOf(job))).items.find((item) => item.trace_id === trace);
-  if (listed) return listed;
+  return listed ?? runOf(trace);
+}
+
+async function runOf(trace: string): Promise<(NightRun & { job?: string | null }) | null> {
   try {
-    const one = await api<NightRun & { totals?: { cost?: number }; parked?: { open?: number } }>(READ.runOf(trace));
-    return { trace_id: one.trace_id, status: one.status, started_ts: one.started_ts, ended_ts: one.ended_ts, output: one.output, cost: one.totals?.cost ?? null, parked_open: one.parked?.open ?? 0 };
+    const one = await api<NightRun & { job?: string | null; totals?: { cost?: number }; parked?: { open?: number } }>(READ.runOf(trace));
+    return { job: one.job, trace_id: one.trace_id, status: one.status, started_ts: one.started_ts, ended_ts: one.ended_ts, output: one.output, cost: one.totals?.cost ?? null, parked_open: one.parked?.open ?? 0 };
   } catch (error) {
     if (error instanceof ApiError && error.status === RUN_GONE) return null;
     throw error;
   }
 }
 
+/** The runs this browser keeps until they are dismissed (`stays`) that the server's list no longer holds, each by its own trace. */
+const readHeld = (held: Record<string, string>, listed: Set<string>) => Promise.all(Object.keys(held).filter((trace) => held[trace] !== DISMISSED && !listed.has(trace))
+  .map((trace) => runOf(trace).then((run) => ({ trace, run, error: null as string | null }), (error: unknown) => ({ trace, run: null, error: errorText(error) }))));
+
 /** The night "While you slept" covers and the newest run of each task that delivers to Today that ended since `since` (`seenSince`): by the clock or by hand, day or night, each marked
  *  `overnight` when the server says it was the night's (Today showed only 22:00 to 07:00). The schedule says which tasks deliver here, and one runs read per such task says
  *  what its run did. A task that is switched off is left out. */
 async function readNight(since: number): Promise<NightRead> {
   const read_ms = Date.now();
+  const held = heldRuns();
   const [sched, night] = await Promise.all([
-    api<{ jobs: { name: string; authored?: boolean; enabled?: boolean; deliver?: string[]; last_status?: string | null; last_trace_id?: string | null;
+    api<{ jobs: { name: string; kind?: string; authored?: boolean; enabled?: boolean; deliver?: string[]; last_status?: string | null; last_trace_id?: string | null;
                   last_code?: string | null; last_plugin?: string | null; last_reason?: string | null; last_tool_calls?: number | null }[] }>(READ.schedule),
     api<{ from_ms: number; to_ms: number; runs: { job: string; trace_id: string; overnight?: boolean; more?: number }[] }>(READ.slept(since)),
   ]);
@@ -52,8 +60,28 @@ async function readNight(since: number): Promise<NightRead> {
   const read = await Promise.all(tasks.map((t) => nightRun(t.name, made.get(t.name)!).then(
     (run) => ({ name: t.name, overnight: overnight.get(t.name) ?? true, run: run ? said(t, run) : null, error: null as string | null }),
     (error: unknown) => ({ name: t.name, overnight: true, run: null, error: errorText(error) }))));
-  return { from_ms: night.from_ms, to_ms: night.to_ms, briefs: read.filter((b) => b.run).map(({ name, run, overnight: atNight }) => ({ name, run, overnight: atNight, more: more.get(name) ?? 0 })), read_ms,
-           unread: read.filter((b) => b.error !== null).map((b) => ({ name: b.name, error: b.error! })) };
+  const reminds = new Set((sched.jobs ?? []).filter((t) => t.kind === BRIEF.kind).map((t) => t.name));
+  const fresh = read.filter((b) => b.run).map(({ name, run, overnight: atNight }): Brief => ({ name, run, overnight: atNight, more: more.get(name) ?? 0, reminder: reminds.has(name) }));
+  const listed = new Set(made.values());
+  const older = await readHeld(held, listed);
+  /* A kept run gives way only to its task's newer one that stays too, so a later good run does not clear a failure and a task keeps one. */
+  const kept = older.flatMap(({ run }): Brief[] => {
+    const task = (sched.jobs ?? []).filter(deliversToday).find((t) => t.name === run?.job);
+    const newer = older.some((o) => o.run?.job === run?.job && (o.run?.started_ts ?? 0) > (run?.started_ts ?? 0));
+    return !run || !task || newer || fresh.some((b) => b.name === task.name && stays(b)) ? []
+      : [{ name: task.name, run: { ...said(task, run), status: held[run.trace_id] || run.status }, overnight: false, held: true, reminder: reminds.has(task.name) }];
+  });
+  const briefs = [...fresh, ...kept];
+  const standing = new Map(briefs.filter(stays).map((b) => [b.run!.trace_id, b.run!.status ?? ""]));
+  read.filter((b) => b.error !== null).forEach((b) => standing.set(made.get(b.name)!, ""));
+  older.filter((one) => one.error !== null).forEach((one) => standing.set(one.trace, held[one.trace]!));
+  /* Written over the list as it is now, so a run dismissed while this read was on its way stays dismissed. */
+  const now = heldRuns();
+  Object.keys(held).forEach((trace) => { if (!standing.has(trace) && !(now[trace] === DISMISSED && listed.has(trace))) delete now[trace]; });
+  standing.forEach((status, trace) => { if (now[trace] !== DISMISSED) now[trace] = status; });
+  holdRuns(now);
+  return { from_ms: night.from_ms, to_ms: night.to_ms, briefs: briefs.filter((b) => now[b.run!.trace_id] !== DISMISSED), read_ms,
+           unread: [...read, ...older.map((one) => ({ name: BRIEF.earlier, error: one.error }))].filter((b) => b.error !== null).map((b) => ({ name: b.name, error: b.error! })) };
 }
 
 /** The installed spaces, each with how many of its widgets could not be refreshed and the line its newest good read said, both counted on the server (`GET /spaces/summary`) as the Spaces page counts
