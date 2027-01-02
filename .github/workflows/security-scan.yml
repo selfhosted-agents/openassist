@@ -1,7 +1,8 @@
 # Secret and code scanning on every pull request, on GitHub-hosted runners only: a fork's PR runs here as any other, with a
-# read-only token and no secret (docs/maintainers/README.md, "Where checks run").
+# read-only token and no secret (docs/maintainers/README.md, "Where checks run"). CodeQL and zizmor also run on each push to
+# master and weekly: a PR's scan reads only around the lines it changed, and master's scan is the baseline it is compared with.
 #
-#   gitleaks  the commits a PR adds (its base..head range) and its net change (merges included), with the release binary checked against the sha256 below
+#   gitleaks  a pull request only (weekly.yml scans every commit): the commits a PR adds (its base..head range) and its net change (merges included), with the release binary checked against the sha256 below
 #             before it runs. BLOCKING from day one: a secret in a new commit fails the check, and a merge needs every
 #             required check green. The finding is redacted in the log.
 #   codeql    Python, Go and JavaScript/TypeScript. REPORT-ONLY: an alert never fails the job. It runs only where code
@@ -19,14 +20,19 @@ name: security-scan
 on:
   pull_request:
     branches: [master]
+  push:
+    branches: [master]
+  schedule:
+    - cron: '53 6 * * 3'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A PR's new push cancels its older scan; master's scan runs to the end, or its baseline falls a push behind.
 concurrency:
   group: security-scan-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   gitleaks:

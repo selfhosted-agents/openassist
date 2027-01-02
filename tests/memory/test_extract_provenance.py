@@ -7,7 +7,7 @@ import pytest
 from core.memory.adapters import folder
 from core.memory.app import extract as extract_mod
 from core.memory.domain import claimtext, lineage, oneoff
-from tests.doubles import scripted_asker
+from tests.doubles import scripted_asker, write_note
 from tests.memory.test_curate import DAY, Scripted, _day_with, _say, mem  # noqa: F401  (the fixture those tests run on)
 
 CAFE = "Mara's favorite cafe in Lisbon is Cafe Aurora"
@@ -106,6 +106,17 @@ def test_a_spelling_variant_of_a_standing_fact_is_an_echo(mem):
     done = _extract(mem, [{"claim": CAFE, "quote": CAFE, "message": "M1"}])
     assert done.echoes == 1 and not done.extracted
     assert [d["decision"] for d in done.decisions] == ["echo"]
+
+
+@pytest.mark.parametrize(("line", "decision"), [
+    (f"- {CAFE} — [own] you, chat, {DAY}", "echo"),
+    (f"- ~~{CAFE} — [own] you, chat, {DAY}~~ superseded {DAY} (the owner asked to forget it)", "dropped-struck")])
+def test_a_fact_saved_to_or_struck_from_a_persons_file_is_not_filed_again(mem, line, decision):
+    """The pass reads the facts the owner asked to have remembered too, and a person's file is one place those are saved."""
+    write_note(folder.person_path("Mara"), f"# Mara\n{line}\n")
+    _say(mem, DAY, "s1", "user", f"{CAFE}.")
+    done = _extract(mem, [{"claim": CAFE, "quote": CAFE, "message": "M1"}])
+    assert [d["decision"] for d in done.decisions] == [decision] and not done.extracted
 
 
 def test_an_accent_and_an_ending_are_one_spelling():

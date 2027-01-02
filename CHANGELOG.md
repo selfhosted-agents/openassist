@@ -47,6 +47,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   a write, unless the name also sends it (`draft_and_send_email`).
 - A route limited to this machine no longer admits a custom endpoint on a model router's port. The gate, the Models page, the model
   menu and the receipt read one rule for what is on this machine, so none of them calls that endpoint local.
+- A connector tool with a long dashed name no longer freezes the page that shows it while its title is worked out. CodeQL now
+  also scans master on each push and weekly, so its alerts are read against master and not only against a pull request.
 ### Changed
 - A new install's rail has five doors. Tasks and Spaces join it once you have a task or a space, or open the page from Settings,
   the phone's More or the command palette; then they stay.
@@ -81,6 +83,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - A backup of a running stack (`make backup`) can no longer hold a damaged spend ledger. A call that opened and closed the ledger
   while the backup read it could leave a copy with half of that call in it, reported as good, or stop the backup with "unable to
   open database file". The copy is now checked and made again. If a backup was taken while the assistant was in use, take a new one.
+- "Please update your memory, ..." saves the correction at once, and so does a short "yes please" when the assistant itself offered
+  to save. A yes saves nothing when the chat had read a page or a file that could have written the offer. The overnight pass no
+  longer passes over a fact you asked to have remembered: it skips only one that was saved.
 - Editing a question or a fact keeps keyboard focus. The question's box opens with it; closing an edit gives it back to the button that
   opened it, and sending an edited question moves it to the message box.
 - `restore.sh` runs with the python3 a Mac ships (3.9); it refused every backup there and blamed the file. A check that cannot run now
@@ -113,6 +118,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   instead, where half of it was dropped before, and the example date in a refusal is always ahead.
 - New task takes everyday times: "in 20 minutes", "in 2 hours", "today at 4:04pm", "tonight at 8", "next Friday at 10", and "at 8pm" alone,
   which is the next time the clock says it. Each runs once, and the sheet shows its date. What is still refused says what to write.
+- New task reads "the day after tomorrow at 9" as two days ahead, not as tomorrow. "At 5pm today remind me to pack for tomorrow" is refused with
+  how to write it, where it was set for tomorrow.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
 - "Remind me in 20 minutes" in chat is set for 20 minutes from when you asked. Each turn now knows your local date and time, and the console works the
