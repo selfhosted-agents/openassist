@@ -125,3 +125,83 @@ def test_memory_search_takes_history_and_a_window_and_refuses_a_day_that_is_not_
     assert refused.startswith("memory_search: since is a day") and refused.reason == "malformed_call"
     windowed = looptools.handle("memory_search", {"query": "shelf item weighs grams", "since": "2026-11-01", "until": "2026-11-01", "limit": 3}, conn=mem)
     assert windowed.count("Shelf item") == 3
+
+
+SAID = "Mara lives on Kestrel Lane in Marrowick now"
+
+
+def _changed(tmp_path):
+    from core.memory.domain import claimid
+    day = "memory/2026-09-14.md"
+    write_note(day, f"# 2026-09-14\n- {SAID} — [own] you, chat 1a2b3c4d, 2026-09-14\n")
+    (claim_id,) = claimid.claim_ids(day, [SAID])
+    why = fate.superseded_reason(day, claim_id, chat="1a2b3c4d", why=fate.CORRECTED)
+    write_note("memory/areas/home.md", f"# Home\n\n## Claims\n- ~~{OLD} — [own] you, chat 9f8e7d6c, 2026-06-02~~ superseded 2026-09-14 ({why})\n")
+    return why
+
+
+def test_a_strike_names_the_chat_and_whether_the_owner_corrected_the_line(mem, tmp_path):
+    why = _changed(tmp_path)
+    assert why.endswith(", chat 1a2b3c4d: corrected") and fate.of(why) == fate.SUPERSEDED
+    assert fate.superseded_parts(why)[1:] == ("1a2b3c4d", fate.CORRECTED) and len(fate.superseded_by(why)) == 16
+    assert fate.superseded_by("superseded by memory/2026-09-14.md, claim 3f9a1c0e7b2d4a61") == "3f9a1c0e7b2d4a61", "an older reason still parses"
+    assert fate.change_of("[own] you, chat 1a2b3c4d, 2026-09-14") == ("1a2b3c4d", fate.CORRECTED)
+    assert fate.change_of("[tainted-derived] extracted from conversation 1a2b3c4d, 2026-09-14") == ("1a2b3c4d", fate.NEWER)
+    assert fate.change_of("[own] extracted from conversation 1a2b3c4d, 2026-09-14") == ("1a2b3c4d", fate.NEWER)
+    assert fate.change_of("[own] assistant, chat, 2026-09-14") == ("", "")
+    index_mod.reindex(mem, force=True)
+    assert mem.execute("SELECT successor_id != '', changed_in, change_why FROM claims WHERE text = ?", (OLD,)).fetchone()[:] == (1, "1a2b3c4d", fate.CORRECTED)
+
+
+def test_a_live_claim_that_replaced_another_hands_over_what_it_replaced_and_when_and_where(mem, tmp_path):
+    _changed(tmp_path)
+    index_mod.reindex(mem, force=True)
+    [hit] = index_mod.search_claims(mem, "Kestrel Lane Marrowick", limit=3)
+    assert (hit.replaces, hit.changed_on, hit.changed_in) == (OLD, "2026-09-14", "1a2b3c4d")
+    line, _ = retrieval._claim_line(hit)
+    assert f'(replaces "{OLD}", changed 2026-09-14 in chat 1a2b3c4d)' in line and len(line.encode()) <= retrieval.CLAIM_BYTES
+    [past] = [h for h in index_mod.search_claims(mem, "Linden Street Harlow", limit=3, history=True)]
+    assert past.successor == SAID and retrieval.fate(past) == f" (superseded 2026-09-14 by: {SAID})"
+    assert [h.replaces for h in index_mod.search_claims(mem, "Kestrel Lane", limit=3, exclude_paths=["memory/areas/home.md"])] == [""], "a sealed note's old words are never handed over"
+
+
+@pytest.mark.parametrize(("label", "handed"), [("[own] ", True), ("", True), ("[imported] ", True), ("[tainted-derived] ", False), ("[outside] ", False)])
+def test_a_struck_line_from_a_page_is_not_repeated_under_the_line_that_replaced_it(mem, label, handed):
+    """`(replaces "...")` carries old words into an `[own]` line with no label of their own: only words that were the owner's or unlabeled may ride there."""
+    from core.memory.domain import claimid
+    day = "memory/2026-09-14.md"
+    write_note(day, f"# 2026-09-14\n- {SAID} — [own] you, chat 1a2b3c4d, 2026-09-14\n")
+    (claim_id,) = claimid.claim_ids(day, [SAID])
+    why = fate.superseded_reason(day, claim_id, chat="1a2b3c4d", why=fate.CORRECTED)
+    write_note("memory/areas/home.md", f"# Home\n\n## Claims\n- ~~{OLD} — {label}you, chat 9f8e7d6c, 2026-06-02~~ superseded 2026-09-14 ({why})\n")
+    index_mod.reindex(mem, force=True)
+    [hit] = index_mod.search_claims(mem, "Kestrel Lane Marrowick", limit=3)
+    assert hit.replaces == (OLD if handed else "")
+    assert ("(replaces" in retrieval._claim_line(hit)[0]) is handed
+
+
+def test_every_way_a_claim_is_found_says_what_it_replaced(mem, tmp_path):
+    """By words, by meaning, by date and by an explicit search: the line says the same whichever found it."""
+    from core.memory.adapters import vectors
+
+    _changed(tmp_path)
+    index_mod.reindex(mem, force=True)
+    key = {text: k for k, text in vectors.missing(mem, model="toy", dim=3, limit=50)}[SAID]
+    vectors.put(mem, [(key, [1.0, 0.0, 0.0])], model="toy", dim=3)
+    [(near, _)] = vectors.nearest(mem, [1.0, 0.0, 0.0], model="toy", dim=3, limit=1)
+    assert (near.replaces, near.changed_on, near.changed_in) == (OLD, "2026-09-14", "1a2b3c4d")
+    assert [(h.replaces, h.changed_on) for h in index_mod.newest_claims(mem, limit=1, since="2026-09-14", until="2026-09-14")] == [(OLD, "2026-09-14")]
+    shown = looptools.handle("memory_search", {"query": "Kestrel Lane Marrowick"}, conn=mem)
+    assert f'(replaces "{OLD}", changed 2026-09-14 in chat 1a2b3c4d)' in shown
+    assert index_mod.newest_claims(mem, limit=1, since="2026-09-14", until="2026-09-14", exclude_paths=["memory/areas/home.md"])[0].replaces == ""
+
+
+def test_a_successor_the_reader_may_not_see_is_not_guessed_in_place(mem, tmp_path):
+    """The strike names its replacement; where that is sealed, the history hit goes, and no other line stands in for it."""
+    _changed(tmp_path)
+    write_note("memory/areas/work.md", "# Work\n\n## Claims\n- Mara lives on Linden Street in Harlow on weekdays — [own] you, chat, 2026-09-10\n")
+    index_mod.reindex(mem, force=True)
+    seen = index_mod.search_claims(mem, "Linden Street Harlow", limit=5, history=True)
+    assert OLD in [h.text for h in seen] and next(h for h in seen if h.text == OLD).successor == SAID
+    sealed = index_mod.search_claims(mem, "Linden Street Harlow", limit=5, history=True, exclude_paths=["memory/2026-09-14.md"])
+    assert OLD not in [h.text for h in sealed] and not [h for h in sealed if h.successor]

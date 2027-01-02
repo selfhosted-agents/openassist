@@ -152,16 +152,16 @@ def _compose(body: str, slug: str, line: str, claim: str, why: str, parent: str)
 
 
 def place(conn, report, *, slug: str, claim: str, label: str, day: str, source_path: str,
-          trace_id: str, parent: str = "") -> None:
+          trace_id: str, parent: str = "", said_in: str = "") -> None:
     """File one promoted claim under `slug`, and book the decision on `report`.
 
-    `parent` is the day claim's id, written into the source."""
+    `parent` is the day claim's id, written into the source; `said_in` is that claim's source, which a line this replaces names the chat from."""
     path = path_of(slug)
     fact = _fact(claim)
     source = claimedit.derived_source(
         lineage_mod.stamp(f"curation, from {source_path}", label), parent)
     line = f"- {fact} — {source}, {day}"
-    why = fate_mod.superseded_reason(source_path, parent) if parent else f"superseded by {source_path}"
+    why = fate_mod.superseded_reason(source_path, parent, *fate_mod.change_of(said_in))
     for _attempt in range(folder.APPEND_ATTEMPTS):
         expected, block, body = _note(report, path)
         after, rewrote = _compose(body, slug, line, fact, why, parent)

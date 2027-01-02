@@ -60,6 +60,17 @@ def tainted(conn: sqlite3.Connection, session_id: str) -> bool:
                for t in traces)
 
 
+def _corrected(memory, day: str, trace_id: str, asker, session_id: str, decisions: list[dict]) -> str:
+    """The supersede step on what this conversation just said, so a corrected fact is struck now and not at the night's curation: the words to add to the
+    line ("" when nothing was struck). A failure is said, not raised; the night's pass tries again."""
+    try:
+        cur = memory.curate(trace_id=trace_id, day=day, attended=False, snapshot=False, asker=asker, session=session_id, promote=False)
+    except Exception as exc:                                          # noqa: BLE001
+        return f", supersede: {type(exc).__name__}"
+    decisions.extend(cur.decisions)
+    return f", supersede: {cur.failed}" if cur.failed else f", {len(cur.superseded)} replaced" if cur.superseded else ""
+
+
 def flush(conn: sqlite3.Connection, trace_id: str, asker, sessions: list[tuple[str, int]]
           ) -> tuple[str, list[dict], tuple[str, str] | None]:
     """Extract each of `sessions` into today's note: the summary line, the decisions, and the first trouble as
@@ -81,7 +92,7 @@ def flush(conn: sqlite3.Connection, trace_id: str, asker, sessions: list[tuple[s
             trouble = trouble or ("failed", type(exc).__name__)
             continue
         decisions.extend(done.decisions)
-        said.append(f"{session_id[:8]}: {done.summary()}")
+        said.append(f"{session_id[:8]}: {done.summary()}{_corrected(memory, day, trace_id, asker, session_id, decisions) if not (done.failed or done.why) else ''}")
         if done.failed or (done.why and "nothing said" not in done.why):
             _tried[session_id] = now_ms()
             if done.failed:

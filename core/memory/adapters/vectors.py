@@ -143,5 +143,5 @@ def nearest(conn: sqlite3.Connection, vector: Sequence[float], *, model: str, di
         JOIN claims c ON c.id = top.id LEFT JOIN notes n ON n.path = c.path ORDER BY top.d
         """, (stale_before, blob, model, dim, *params, max(1, limit))).fetchall()
     return [(ClaimHit(path=path, line_no=line_no, day=day, text=text, source=source or "", score=0.0, title=title, as_of=as_of or "", stale=bool(stale),
-                      area=area or "", fast=bool(fast)), float(similarity))
-            for _, path, line_no, day, text, source, title, as_of, area, fast, stale, similarity in rows]
+                      area=area or "", fast=bool(fast), **index.replaced_fields(conn, row_id, exclude_paths)), float(similarity))
+            for row_id, path, line_no, day, text, source, title, as_of, area, fast, stale, similarity in rows]

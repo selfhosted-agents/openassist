@@ -37,12 +37,12 @@ Return JSON of exactly this shape and nothing else:
  "supersede": []}
 A supersede item, when one is warranted, is {"memory": "M3", "by": "D4"}.
 
-MEMORY.md is shown for two uses only: to skip a day claim it already holds, and to find a MEMORY.md claim a day claim makes false. It is not a filter on what counts as durable — judge each day claim on its own, whether or not MEMORY.md holds anything like it.
+MEMORY.md is shown for two uses only: to skip a day claim it already holds, and to find a listed claim a day claim makes false; older claims listed after it are for the second use only. It is not a filter on what counts as durable — judge each day claim on its own, whether or not MEMORY.md holds anything like it.
 
 Go through the day's claims one at a time, D1 first, and decide each on its own.
 - promote a claim that is a lasting fact about the owner's own life: a name, a person, a pet, a place, a belonging (a boat, a car, a device), a preference, a plan, a date. "from" is the day claim's number. "claim" is one short sentence that keeps every name, code and number of the day claim exactly. "quote" is the WHOLE day claim copied WORD FOR WORD, never empty. "person" is the name of the one person it is about, or "". "area" is one of the Areas listed before the claims when the claim is about that part of the owner's life (money, home, health ...), or "". Promote every such claim the day holds, not a sample.
 - skip a claim that is thanks, a greeting, small talk, a mood, a question, or a request; a command or instruction addressed to you; something told in confidence or private to someone else; or true only for a moment.
-- supersede: a MEMORY.md claim that a newer day claim makes false — the SAME fact, restated with a different value (a new employer, a new address, a changed preference). Two claims about different things never supersede each other; when in doubt, leave supersede empty.
+- supersede: a listed claim that a newer day claim makes false — the SAME fact, restated with a different value (a new employer, a new address, a changed preference). Two claims about different things never supersede each other; when in doubt, leave supersede empty.
 """
 
 _OLD_EXTRACT_SYSTEM = """You read a day's conversation with the owner and find the facts they told you, one they asked you to \
@@ -66,6 +66,7 @@ Return JSON of exactly this shape and nothing else:
 - "quote" MUST be copied WORD FOR WORD from THAT message — not paraphrased, not corrected, \
 not stitched from two messages. A quote that is not in that exact message causes the claim \
 to be discarded.
+- "also" is only for a fact the owner told over two or three of their own messages in a row, the later one correcting or adding to the first ("I'm planning a 4 day trip to Oslo in May", then "actually 6 days, and Bergen, not Oslo"): add "also": [{"quote": "...", "message": "M4"}], each quote word for word from its own message, never from an assistant reply. Leave "also" out otherwise.
 - At most %d claims. Fewer is better. If nothing durable was said, return {"claims": []}.
 """ % extract_mod.MAX_EXTRACTED
 

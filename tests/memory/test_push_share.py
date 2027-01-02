@@ -77,3 +77,25 @@ def test_with_no_head_a_thin_match_or_no_match_hands_over_no_claim(mem, query):
 
 def test_the_share_is_a_named_constant_over_a_third():
     assert 0.3 < rank.PUSH_SHARE < 0.34
+
+
+MOVED = "The autopay will run on the fifth of the month"
+
+
+def test_a_newer_doubtful_line_about_a_handed_own_line_is_handed_beside_it_and_not_only_named(mem):
+    """A page said the opposite of what the owner said: the turn sees both, labelled, so the model can say which is which; it is not silently dropped to a name."""
+    notes()
+    write_note("memory/2026-11-12.md", f"# 2026-11-12\n- {MOVED} — [tainted-derived] extracted from conversation 1a2b3c4d, assistant's reply, 2026-11-12\n")
+    assert pushed(mem, ASK) == [MORTGAGE, MOVED]
+
+
+def test_a_doubtful_line_about_nothing_the_owner_said_is_still_held_to_the_question(mem):
+    notes()
+    write_note("memory/2026-11-12.md", "# 2026-11-12\n- The garden hose will run on the fifth of the month — [tainted-derived] extracted from conversation 1a2b3c4d, assistant's reply, 2026-11-12\n")
+    assert pushed(mem, ASK) == [MORTGAGE]
+
+
+def test_an_older_doubtful_line_is_not_exempt(mem):
+    notes()
+    write_note("memory/2026-10-05.md", f"# 2026-10-05\n- {MOVED} — [tainted-derived] extracted from conversation 1a2b3c4d, assistant's reply, 2026-10-05\n")
+    assert pushed(mem, ASK) == [MORTGAGE]

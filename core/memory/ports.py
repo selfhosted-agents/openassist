@@ -271,9 +271,11 @@ class MemoryService(Protocol):
         conversation after `since_ms`; `tainted` says its runs read outside content: a bool for that
         conversation, or a function of a conversation's id for a day's."""
 
-    def curate(self, *, trace_id: str, day: str | None = None, asker: Any = None, attended: bool = True, snapshot: bool = True, preview: bool = False, places: int | None = None) -> CurationSummary:
+    def curate(self, *, trace_id: str, day: str | None = None, asker: Any = None, attended: bool = True, snapshot: bool = True, preview: bool = False, session: str = "",
+               promote: bool = True, places: int | None = None) -> CurationSummary:
         """Promote a day's claims into `MEMORY.md`. `attended` gates every head write; `snapshot=False` when
-        the caller took the pass's snapshot; `preview=True` writes nothing. `places` is how many new facts it may file or hold (None is
+        the caller took the pass's snapshot; `preview=True` writes nothing. `session` keeps the claims one conversation said;
+        `promote=False` runs the supersede step alone. `places` is how many new facts it may file or hold (None is
         `facts_per_day`); the summary's `places` is how many it did not use."""
 
     def review_due(self, *, trace_id: str, day: str) -> list[dict[str, Any]]:
@@ -354,9 +356,9 @@ class MemoryService(Protocol):
 
     def handle_tool(self, name: str, args: dict[str, Any], *, trace_id: str = "",
                     lineage: str = LINEAGE_DERIVED,
-                    readable: Callable[[str], bool] | None = None) -> str:
+                    readable: Callable[[str], bool] | None = None, owner: bool = False) -> str:
         """One memory tool call, answered in a sentence, never raised. `readable(path)` hides search hits and
-        `INDEX.md` lines it says no to; the run's own seals still apply."""
+        `INDEX.md` lines it says no to; the run's own seals still apply. `owner`: a write is the owner's own words."""
 
     def lineage_of_run(self, trace_id: str, is_outside: Callable[[str, str], bool]) -> str:
         """`own` for a run that read nothing from outside, else `tainted-derived`."""

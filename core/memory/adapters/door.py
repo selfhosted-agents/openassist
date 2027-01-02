@@ -247,9 +247,11 @@ class MemoryDoorAdapter:
         if mode is not WriteMode.ALWAYS:
             return self._refuse(turn, posture, "memory_write", _barred(target, namespace, mode),
                                 path=target, namespace=namespace)
+        owner = self._owner_said(turn, text)
+        label = self._label(turn, posture, owner)
         answer = self._memory.handle_tool(
             "memory_write", {"text": text, "person": person}, trace_id=turn.run,
-            lineage=self._label(turn, posture))
+            lineage=label, owner=label == lineage_mod.OWN and owner)
         kept = _KEPT.match(answer)
         path, line = (kept["path"], _int(kept["line"])) if kept else ("", 0)
         # A refused claim is never hashed: a hash of a guessable secret is the secret.
@@ -455,10 +457,25 @@ class MemoryDoorAdapter:
 
     # ----------------------------------------------------------------------------- the log ----
 
-    def _label(self, turn: Turn, posture: Posture | None) -> str:
+    def _label(self, turn: Turn, posture: Posture | None, owner: bool = False) -> str:
         """The label this turn's claim carries: doubtful after the internet was read, or when the sentinel says
-        the words came from a read (`policy.derived`), so copied owner lines are never written as `own`."""
-        return lineage_mod.DERIVED if policy.tainted(posture) or policy.derived(posture) else self._lineage(turn)
+        the words came from a read (`policy.derived`), so copied owner lines are never written as `own`.
+
+        ONE EXCEPTION: `owner`, the text is what the owner typed this turn (`asked.owner_said`), and the sentinel does not mark it derived. Nothing a run read
+        produced those words, so they are `[own]` in any chat, and only those."""
+        if policy.derived(posture):
+            return lineage_mod.DERIVED
+        if owner:
+            return lineage_mod.OWN
+        return lineage_mod.DERIVED if policy.tainted(posture) else self._lineage(turn)
+
+    def _owner_said(self, turn: Turn, text: Any) -> bool:
+        if self._conn is None or not turn.run or not isinstance(text, str):
+            return False
+        try:
+            return asked.owner_said(text, asked.owner_words(self._conn, turn.run))
+        except sqlite3.Error:
+            return False      # unread words are never the owner's: the claim is written doubtful, not `[own]`
 
     def _lineage(self, turn: Turn) -> str:
         """The label a claim this run writes carries: what the run read, else the doubtful one."""

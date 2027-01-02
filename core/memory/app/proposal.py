@@ -103,6 +103,8 @@ def _voided(build, void):
 
 
 _VOID_CLAIM = {"claim": "", "quote": "", "message": ""}
+#: The most further quotes an extracted claim may lean on: a fact told over one owner message and two more (`extract.quotes`).
+ALSO_MAX = 2
 _VOID_PROMOTE = {"from": "", "claim": "", "quote": "", "person": ""}
 _VOID_SUPERSEDE = {"memory": "", "by": ""}
 _VOID_MERGE = {"lines": [], "claim": ""}
@@ -114,10 +116,19 @@ def _extract(plan: dict, bounds: Bounds) -> dict:
         where = f"claims[{i}]"
 
         def build(item=item, where=where):
-            item = _closed(item, where, ("claim", "quote", "message"))
+            item = _closed(item, where, ("claim", "quote", "message", "also"))
+            also = item.get("also")
+            if also is not None and (not isinstance(also, list) or len(also) > ALSO_MAX):
+                raise _Refused(f"{where}.also must be a list of at most {ALSO_MAX}")
+            more = []
+            for j, one in enumerate(also or []):
+                one = _closed(one, f"{where}.also[{j}]", ("quote", "message"))
+                more.append({"quote": _text(one.get("quote"), f"{where}.also[{j}].quote", bounds.quote_chars, required=True),
+                             "message": _id(one.get("message"), f"{where}.also[{j}].message", bounds.id_chars)})
             return {"claim": _text(item.get("claim"), f"{where}.claim", bounds.claim_chars),
                     "quote": _text(item.get("quote"), f"{where}.quote", bounds.quote_chars),
-                    "message": _id(item.get("message"), f"{where}.message", bounds.id_chars)}
+                    "message": _id(item.get("message"), f"{where}.message", bounds.id_chars),
+                    **({"also": more} if more else {})}
         out.append(_voided(build, _VOID_CLAIM))
     return {"claims": out}
 

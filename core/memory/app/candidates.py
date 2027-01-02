@@ -11,10 +11,12 @@ import re
 from collections.abc import Iterator
 
 from core.memory.app import areas as areas_mod
+from core.memory.app import retrieval as retrieval_mod
 from core.memory.domain import claimtext
+from core.memory.domain import lineage as lineage_mod
 from core.security import privatemarks
 
-__all__ = ["asks", "without_forgotten", "without_standing", "is_echo", "origin", "quote_of", "private_value"]
+__all__ = ["asks", "related", "without_forgotten", "without_standing", "is_echo", "origin", "quote_of", "private_value"]
 
 #: An account, card or document number of five-plus digits after the word that names it.
 _PRIVATE_LABEL = re.compile(
@@ -25,14 +27,45 @@ _PRIVATE_LABEL = re.compile(
 _ID_CLASS, _DIGITS_CLASS, _DIGITS_MIN = "i", "d", 8
 
 
-def asks(memory: list, day_claims: list, batch: int, areas: list[str] | None = None) -> Iterator[str]:
-    """The user text of each ask; `batch` is how many day claims one ask carries."""
+def asks(memory: list, day_claims: list, batch: int, areas: list[str] | None = None, older: list = ()) -> Iterator[str]:
+    """The user text of each ask; `batch` is how many day claims one ask carries. `older` are claims outside `MEMORY.md`, numbered on from it."""
     listing = "\n".join(f"M{i}: {c.text}" for i, c in enumerate(memory, start=1)) or "(empty)"
-    head = f"Areas: {', '.join(areas if areas is not None else areas_mod.slugs())}\n\nMEMORY.md:\n{listing}\n\nThe day's claims:\n"
+    more = "\n".join(f"M{i}: {c.text}" for i, c in enumerate(older, start=len(memory) + 1))
+    head = (f"Areas: {', '.join(areas if areas is not None else areas_mod.slugs())}\n\nMEMORY.md:\n{listing}\n\n"
+            + (f"Older claims, shown only to find one a day claim makes false:\n{more}\n\n" if more else "") + "The day's claims:\n")
     numbered = [f"D{i}: {c.text}" for i, c in enumerate(day_claims, start=1)]
     step = max(int(batch), 1)
     for at in range(0, len(numbered), step):
         yield head + "\n".join(numbered[at:at + step])
+
+
+#: How many live claims a search for one day claim offers as what it may make false, and how many such claims one ask holds at most.
+RELATED_POOL = 10
+RELATED_MAX = 30
+
+
+def related(conn, day_claims: list, *, source_path: str) -> list:
+    """The owner's live claims outside `MEMORY.md` (areas, people, any day's note) that each of `day_claims` may make false: what a search finds for it, deduped.
+
+    Only `[own]` or unlabeled lines are offered: a doubtful line is never what the owner said, so there is nothing to keep it true for. The day claim itself, and a
+    restatement of it, are left out; an earlier line of the same day's note is offered, which is where a fact said and corrected the same day stands."""
+    if conn is None:
+        return []
+    found: dict[tuple[str, int], object] = {}
+    for day in day_claims:
+        try:
+            hits = retrieval_mod.similar(conn, day.text, limit=RELATED_POOL)
+        except Exception:                                                  # noqa: BLE001
+            continue
+        for hit in hits:
+            if ((hit.path, hit.line_no) in found or lineage_mod.of(hit.source) in (lineage_mod.OUTSIDE, lineage_mod.DERIVED)
+                    or (hit.path == source_path and hit.line_no >= day.line_no)
+                    or not claimtext.related(hit.text, day.text) or claimtext.repeats(hit.text, day.text)):
+                continue
+            found[(hit.path, hit.line_no)] = hit
+            if len(found) >= RELATED_MAX:
+                return list(found.values())
+    return list(found.values())
 
 
 _LABEL = re.compile(r"^[DM][0-9]+:\s*")

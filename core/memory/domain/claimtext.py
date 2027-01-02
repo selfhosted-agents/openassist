@@ -103,13 +103,16 @@ def _same_word(a: str, b: str) -> bool:
     return common >= min(shortest, 5)
 
 
+def carried(claim: str, text: str) -> frozenset[str]:
+    """The content words of `claim` that `text` says, rewrite words aside and endings allowed."""
+    said = _tokens(text)
+    return frozenset(w for w in _tokens(claim) - _REWRITE_WORDS if any(_same_word(w, s) for s in said))
+
+
 def content_share(claim: str, text: str) -> float:
     """How much of `claim`'s content `text` says, 0..1, rewrite words aside and endings allowed."""
     wanted = _tokens(claim) - _REWRITE_WORDS
-    if not wanted:
-        return 0.0
-    said = _tokens(text)
-    return sum(1 for w in wanted if any(_same_word(w, s) for s in said)) / len(wanted)
+    return len(carried(claim, text)) / len(wanted) if wanted else 0.0
 
 
 def novel_words(text: str, source: str) -> list[str]:
@@ -164,6 +167,18 @@ def repeats(held: str, newer: str) -> bool:
     ours, theirs = _sequence(held), _sequence(newer)
     return (bool(ours) and len(ours) == len(theirs) and all(_same_word(a, b) for a, b in zip(ours, theirs, strict=True))
             and sorted(_FIGURE.findall(held)) == sorted(_FIGURE.findall(newer)) and len(_NEGATION.findall(held)) == len(_NEGATION.findall(newer)))
+
+
+#: How many words after a negation it reaches: "not Oslo", "no longer in Oslo", "don't live in Oslo".
+_NEGATION_REACH = 3
+_NEGATORS = frozenset(("not", "no", "never", "none", "nobody", "nothing", "neither", "nor", "cannot", "without"))
+
+
+def negates(quote: str, claim: str) -> bool:
+    """Does `quote` take back a content word of `claim`: the word stands within `_NEGATION_REACH` words after a negation?"""
+    wanted = _tokens(claim) - _REWRITE_WORDS
+    tokens = [t.lower() for t in _WORD.findall(re.sub(r"n['\u2019]t\b", " not", _plain(quote), flags=re.IGNORECASE))]
+    return any(any(_same_word(w, t) for w in wanted) for i, said in enumerate(tokens) if said in _NEGATORS for t in tokens[i + 1:i + 1 + _NEGATION_REACH])
 
 
 def faithful(claim: str, quote: str) -> bool:

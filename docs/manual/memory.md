@@ -50,8 +50,8 @@ flowchart LR
 ## curation
 
 At 03:00 in your time zone one job reads yesterday's note and moves what will still be true in six months into
-`MEMORY.md`, tagged with the day it came from. It strikes a `MEMORY.md` claim a newer one
-supersedes, never writes a claim `MEMORY.md` already says, and drops anything whose quote is
+`MEMORY.md`, tagged with the day it came from. It strikes a claim a newer one
+supersedes, wherever it stands, never writes a claim `MEMORY.md` already says, and drops anything whose quote is
 not word for word in its source. It runs on this machine's own model; with none it curates
 nothing and says so. `MEMORY.md` is held under 32 KB and the run says when it trims.
 
