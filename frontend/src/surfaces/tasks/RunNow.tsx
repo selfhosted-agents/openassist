@@ -12,8 +12,8 @@ export type Phase = "idle" | "running" | "done";
 export function RunNow({ phase, onPress, off = false }: { phase: Phase; onPress: () => void; off?: boolean }) {
   return (
     <Button primary busy={phase === "running"} onClick={onPress} disabled={off} title={off ? OFF_WORDS : undefined}
-      busyLabel={<><Icon name="play" size={14} />Running…</>}>
-      <Icon name={phase === "done" ? "check" : "play"} size={14} />{phase === "done" ? "Run again" : "Run now"}
+      busyLabel={<span className="inline-flex items-center gap-1.5"><Icon name="play" size={14} />Running…</span>}>
+      <span className="inline-flex items-center gap-1.5"><Icon name={phase === "done" ? "check" : "play"} size={14} />{phase === "done" ? "Run again" : "Run now"}</span>
     </Button>
   );
 }
