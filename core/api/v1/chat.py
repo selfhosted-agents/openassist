@@ -385,7 +385,7 @@ def start_clean_session(request: Request, session_id: str) -> dict:
 
 @router.get("/sessions/{session_id}/private")
 def session_private(request: Request, session_id: str) -> dict:
-    """Why a chat is private, for the chip by the composer: the sentinel's words for what it read since Start clean (`[]` for none, `null` when the
+    """Why a chat is private, for the chip by the composer: the sentinel's codes for what it read since Start clean (`[]` for none, `null` when the
     sentinel could not be asked). It decides nothing: the sentinel holds the posture whatever this says."""
     with contextlib.closing(_conn(request)) as c:
         if sessions_mod.get(c, session_id) is None:

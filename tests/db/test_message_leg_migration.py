@@ -64,6 +64,7 @@ def _old_task(tmp_path, monkeypatch, *, resumed, status, ended, rows):
     monkeypatch.setattr(migrations, "discover", lambda: [m for m in real() if m[0] < 139])
     conn = migrations.connect(tmp_path / "old.db")
     migrations.migrate(conn)
+    conn.execute("ALTER TABLE events ADD COLUMN outcome TEXT")   # the sink writes today's columns: this database is behind 170 only in what the test is about
     session = _old_session(conn)
     sink = SqliteEventSink(conn)
     sink.start_run("parent", "ask", "work", "cheap", "claude_code", Caps(), ended - 10_000)

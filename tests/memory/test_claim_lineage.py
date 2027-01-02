@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from core.outcome import of as outcome_of
 from core.agent import toolbox
 from core.security.posture import Posture
 from tests.doubles import fresh_db
@@ -33,8 +34,8 @@ def _ran(conn, trace: str, tool: str, output: str = "ok", allowed: int = 1,
          args: dict | None = None) -> None:
     """Record that `tool` ran in `trace` and gave back `output`, the way the sink does."""
     cur = conn.execute(
-        "INSERT INTO events (trace_id, span_id, kind, tool, allowed, status, ts) "
-        "VALUES (?, ?, 'tool_call', ?, ?, 'ok', 1)", (trace, f"s-{tool}", tool, allowed))
+        "INSERT INTO events (trace_id, span_id, kind, tool, allowed, status, ts, outcome) "
+        "VALUES (?, ?, 'tool_call', ?, ?, 'ok', 1, ?)", (trace, f"s-{tool}", tool, allowed, outcome_of(allowed, "ok").value))
     conn.execute("INSERT INTO tool_outputs (event_id, span_id, trace_id, output) "
                  "VALUES (?, ?, ?, ?)", (cur.lastrowid, f"s-{tool}", trace, output))
     if args is not None:
@@ -79,7 +80,7 @@ def test_a_call_that_only_loaded_a_plugin_tool_read_nothing_and_does_not_taint_t
     from core.runs import record
 
     assert record.LOADED == "loaded", "the lineage query spells the word out"
-    cur = mem.execute("INSERT INTO events (trace_id, span_id, kind, tool, allowed, status, ts) VALUES ('healed', 's1', 'tool_call', 'mcp__mail__search', NULL, 'loaded', 1)")
+    cur = mem.execute("INSERT INTO events (trace_id, span_id, kind, tool, allowed, status, ts, outcome) VALUES ('healed', 's1', 'tool_call', 'mcp__mail__search', NULL, 'loaded', 1, 'loaded')")
     mem.execute("INSERT INTO tool_outputs (event_id, span_id, trace_id, output) VALUES (?, 's1', 'healed', 'Loaded mcp__mail__search; call it again with the same arguments.')",
                 (cur.lastrowid,))
     mem.commit()

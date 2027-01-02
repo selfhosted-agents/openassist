@@ -11,7 +11,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-import type { PluginChange, PluginChangePage } from "../../contract/wire";
+import type { CallOutcome, PluginChange, PluginChangePage } from "../../contract/wire";
 import { api } from "../../kernel/lib/api";
 import type { Approval, HistoryPage } from "../../kernel/lib/approvaltypes";
 import { whenExact } from "../../kernel/lib/format";
@@ -21,7 +21,7 @@ import { pluginName } from "../../kernel/lib/pluginName";
 import { plainWire } from "../../kernel/lib/words";
 import { useRevision } from "../../kernel/lib/stream";
 import { answered, useResource } from "../../kernel/lib/useResource";
-import { isRefused } from "../../kernel/lib/calls";
+import { isRefusal } from "../../kernel/lib/calls";
 import { Icon } from "../../kernel/ui/Icon";
 import { Button, Pill, Seg } from "../../kernel/ui/kit";
 import { Shown } from "../../kernel/ui/Shown";
@@ -63,15 +63,15 @@ export async function readChanges(show: Show, plugin: string | null, since: numb
  *  back says "Not run. A reviewer challenged this call: why", which names no rule. */
 const DENIED = /^(?:Denied by policy|Refused) \[([^\]]+)\]:\s*([\s\S]*)$/;
 /** One row of `GET /events?refused=1` (`core/views/reads/charts.py`): `says` is the refusal in words (off `tool_outputs`). */
-type RefusedEvent = { ts?: number; trace_id?: string | null; span_id?: string | null; tool?: string | null; ns?: string | null; says?: string | null; allowed?: number | null; status?: string | null };
+type RefusedEvent = { ts?: number; trace_id?: string | null; span_id?: string | null; tool?: string | null; ns?: string | null; says?: string | null; outcome?: CallOutcome };
 const EVENTS_READ = 200;
 
 /** `Audit`, and what could not be read for it: the console's own refusals, when `/events` failed (`missed` holds why). */
 export type AuditRead = Audit & { missed?: string };
 
 /** THE CALLS THE CONSOLE REFUSED, as lines of the log: a task name no one could file, a tool this chat was not offered, a connector whose room is down, a call nobody was awake to be asked about, a call the
- *  reviewer sent back. The gateway has no refusal of them, or only an "asked" line, yet the chat says "Refused" and the owner looks here: every call the chat calls refused (`isRefused`: `allowed = 0`,
- *  whatever the status, no wait) is read from the console's own ledger, asked of the server by that rule, and `deriveCalls` drops the ones a gateway line already shows (`withTheConsolesRefusals`). The
+ *  reviewer sent back. The gateway has no refusal of them, or only an "asked" line, yet the chat says "Refused" and the owner looks here: every call the chat calls refused (`isRefusal`: the outcome `refused` or `sent_back`)
+ *  is read from the console's own ledger, asked of the server by that rule, and `deriveCalls` drops the ones a gateway line already shows (`withTheConsolesRefusals`). The
  *  connector and the window are the server's, so the cap of 200 is of the rows wanted, never of other connectors' newer ones. When the gateway's lines were cut short, only the events from the oldest line
  *  read on are asked for, so an older refusal the gateway did write is not counted as one it did not. `cut` is true when the events wanted were more than the 200 read. */
 async function refusedBeforeTheGate(lines: AuditLine[], truncated: boolean, plugin: string | null): Promise<{ lines: AuditLine[]; cut: boolean }> {
@@ -82,7 +82,7 @@ async function refusedBeforeTheGate(lines: AuditLine[], truncated: boolean, plug
   if (floor) query.set("since_ms", String(floor));
   if (plugin) query.set("plugin", plugin);
   const page = await api<{ events?: RefusedEvent[]; total?: number }>(`/events?${query}`);
-  const events = (page.events ?? []).filter((event) => isRefused(event));
+  const events = (page.events ?? []).filter((event) => isRefusal(event));
   return {
     cut: (page.total ?? 0) > (page.events ?? []).length,
     lines: events.filter((event) => event.span_id).map((event) => {

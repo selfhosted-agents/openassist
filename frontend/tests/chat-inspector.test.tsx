@@ -46,10 +46,10 @@ const STEPS: TraceStep[] = [
   { seq: 0, kind: "prompt", ts: 1_000, text: "look into bikes" },
   { seq: 1, kind: "thinking", ts: 1_100, parent_id: "m1", text: "let me think", index: 0 },
   { seq: 2, kind: "tool_call", ts: 1_200, span_id: "c1", parent_id: null,
-    tool: "memory_search", input: null, says: "3 claims", allowed: 1, status: "ok",
+    tool: "memory_search", input: null, says: "3 claims", outcome: "ran", allowed: 1, status: "ok",
     latency_ms: 412, step: 1, input_summary: 'query: "bikes"' },
   { seq: 3, kind: "tool_call", ts: 1_300, span_id: "c2", parent_id: null,
-    tool: "web_search", input: null, says: "", allowed: null, status: "needs_approval",
+    tool: "web_search", input: null, says: "", outcome: "held", allowed: null, status: "needs_approval",
     latency_ms: 0, step: 2, input_summary: 'query: "bike prices"' },
   { seq: 4, kind: "model_call", ts: 2_000, span_id: "m1", parent_id: null,
     provider: "custom", model: "stub-large", tier: "fast",
@@ -217,7 +217,7 @@ describe("the turn inspector", () => {
         tool: "web_search", input: null,
         says: "Search: the search engine refused (HTTP 403); nothing was found, so say so "
             + "rather than guess.",
-        allowed: 1, status: "error", latency_ms: 210, step: 3, reason: "search_refused" },
+        outcome: "failed", allowed: 1, status: "error", latency_ms: 210, step: 3, reason: "search_refused" },
     ] };
     await open(failed);
     await pick("Tools");

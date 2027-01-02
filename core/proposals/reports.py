@@ -17,7 +17,8 @@ from html.parser import HTMLParser
 from datetime import datetime
 from pathlib import Path
 
-from core.types import LOADED, new_id, now_ms
+from core import outcome as outcome_mod
+from core.types import new_id, now_ms
 from core import datadir
 from core.util import rootfd, shape
 from core.util import redact
@@ -106,8 +107,8 @@ def file_if_earned(conn, *, trace_id: str, question: str, output: str, status: s
     retry.
     """
     ran = conn.execute(
-        "SELECT COUNT(*) AS n FROM events WHERE trace_id = ? AND kind = 'tool_call' AND COALESCE(status, '') != ?",
-        (trace_id, LOADED)).fetchone()
+        f"SELECT COUNT(*) AS n FROM events WHERE trace_id = ? AND kind = 'tool_call' AND {outcome_mod.not_sql(outcome_mod.Outcome.LOADED)}",
+        (trace_id,)).fetchone()
     if not should_report(output, status=status, interactive=interactive,
                          tool_calls=int(ran["n"] if ran else 0)):
         return ""

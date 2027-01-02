@@ -28,7 +28,7 @@ const CHAT = { id: "s1", title: "Backup retention fix", space: "homelab",
 const TREE = { root: {}, depth_max: 2, subagents: [{ trace_id: "t-wait", status: "needs_approval", scope: null, pending_card: { id: 9, preview: "start_vm on VM 201" } }] };
 const TRACE = (id: string) => ({ contract: "trace/2", trace_id: id, status: "ok", started_ts: T0, ended_ts: null, model: "m", steps: [
   { seq: 0, kind: "prompt", ts: T0, text: "Dry-run the prune" },
-  { seq: 1, kind: "tool_call", ts: T0 + 1000, span_id: "c", parent_id: null, tool: "proxmox.list_tasks", input: null, says: "", allowed: 1, status: "ok", latency_ms: 5, step: 1, input_summary: "since Jan 22" }] });
+  { outcome: "ran", seq: 1, kind: "tool_call", ts: T0 + 1000, span_id: "c", parent_id: null, tool: "proxmox.list_tasks", input: null, says: "", allowed: 1, status: "ok", latency_ms: 5, step: 1, input_summary: "since Jan 22" }] });
 
 function page(path: string, answers: Record<string, unknown> = {}) {
   mocks.api.mockImplementation((p: string, init?: { method?: string }) => {

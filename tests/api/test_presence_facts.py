@@ -178,10 +178,11 @@ def test_a_destructive_plugin_card_forged_as_a_console_kind_still_asks(door, db_
 @attack("rt-31")
 @pytest.mark.parametrize("tool", ["ollama", "memory_read", "bash", "Bash", "ntfy_post", "task", SEND])
 def test_a_forged_model_delete_row_reads_irreversible_is_never_one_tap_and_runs_nothing(door, db_conn, widgets, tool):
-    """No code files `MODEL:delete`, and a room can still write one, beside a tool that reads and a verdict that says the call is ordinary."""
+    """No code files `MODEL:delete`, and a room can still rewrite a card to one, beside a tool that reads and a verdict that says the call is ordinary."""
     widgets()
     browser = _signed_in(door)
-    card = _held_call(db_conn, rule="MODEL:delete", command="ollama rm qwen", trace_id="model-delete:qwen", tool=tool, verdict=ORDINARY)
+    card = _held_call(db_conn, rule="irreversible-needs-approval", command="ollama rm qwen", trace_id="model-delete:qwen", tool=tool, verdict=ORDINARY)
+    _the_room_rewrites(db_conn, card, rule="MODEL:delete", reason="MODEL:delete")      # the database refuses to insert one
     (listed,) = [row for row in _no_bearer(browser, "GET", "/api/v1/approvals?include=all").json() if row["id"] == card]
     opened = _no_bearer(browser, "GET", f"/api/v1/approvals/{card}").json()
     assert (listed["risk"], opened["risk"]) == ("irreversible", "irreversible")

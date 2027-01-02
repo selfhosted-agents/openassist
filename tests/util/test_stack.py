@@ -55,6 +55,14 @@ def test_every_compose_command_a_health_row_prints_names_this_stack(monkeypatch)
     assert stack.named("docker compose -p family ps; docker system prune") == "docker compose -p family ps; docker system prune"
 
 
+def test_a_stack_the_caller_names_is_named_in_each_compose_command_and_a_value_that_is_no_name_is_left_alone():
+    """The doctor runs on the host and diagnoses the stack it is told (`--project`), so it names that one and never its environment's."""
+    assert stack.named("docker compose up -d; docker compose -p oa2 ps", "oa2") == "docker compose -p oa2 up -d; docker compose -p oa2 ps"
+    assert stack.named("docker compose up", stack.DEFAULT) == "docker compose up"
+    assert [stack.second(name) for name in ("oa2", "openassist", "Not A Name", "a;rm -rf /", "-lead", "")] == [True, False, False, False, False, False]
+    assert stack.named("docker compose up", "Not A Name") == "docker compose up"
+
+
 def test_the_sign_in_pages_reset_command_names_this_stacks_console_container(monkeypatch):
     monkeypatch.setenv("OPENASSIST_PROJECT", "family")
     page = ui.sign_in_page()
