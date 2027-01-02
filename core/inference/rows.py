@@ -7,7 +7,7 @@ from core.cost import metering as metering_mod
 from core.inference import modelcache as modelcache_mod
 from core.security import admission as admission_mod
 
-__all__ = ["GROUP_ORDER", "provider_rows"]
+__all__ = ["GROUP_ORDER", "provider_rows", "place_of", "here"]
 
 #: The order the picker and the Models pane group by, sent so three clients do not each invent one.
 GROUP_ORDER = ("local", "cloud", "custom")
@@ -69,3 +69,24 @@ def provider_rows(*, include_all_local: bool = False) -> dict[str, dict]:
             if (cat.get("group") or "custom") == group:
                 out.update(_rows_for(cat, group, include_all_local=include_all_local))
     return out
+
+
+def place_of(slug: str) -> tuple[str, dict] | None:
+    """The address and catalog row of a provider that answers on this machine (`admission.on_machine_here`), else None: an address that
+    cannot be read is called local by nobody."""
+    try:
+        row = admission_mod.provider(slug) or {}
+        endpoint = admission_mod.resolve_base_url(slug, row=row)
+        return (endpoint, row) if endpoint and admission_mod.on_machine_here(slug, endpoint, row) else None
+    except (admission_mod.NotAdmitted, ValueError):
+        return None
+
+
+def here(spec: dict, place: tuple[str, dict] | None | bool = False) -> bool:
+    """Whether a row of `provider_rows` runs on this machine, by `admission.model_on_machine_here` and never by its catalog `group`: a custom endpoint can be on this
+    machine and a local row's endpoint can be another's. `place` is `place_of(spec["provider"])` when the caller has read it already."""
+    slug = spec.get("provider")
+    if not slug:
+        return False
+    found = place_of(slug) if place is False else place
+    return found is not None and admission_mod.model_on_machine_here(slug, spec.get("provider_model"), *found)

@@ -22,7 +22,7 @@ from core.views.reads import overview_rev  # noqa: F401  (registers the `live` r
 from core.views.reads.overview import live as overview_live
 from core.views.reads.push import revisions
 from core.views.reads.runs import chat_traces, known_traces, list_runs, run_status, run_tree, stored_run
-from core.views.reads.schedule import job_run_count, schedule_dict
+from core.views.reads.schedule import job_run_count, schedule_dict, tasks_on, title_of
 from core.views.reads.store import opened_file, plugin_change_rows, schema_version, ui_layout
 from core.views.reads.subagents import steps_of, subagent_tree
 
@@ -33,6 +33,6 @@ __all__ = [
     "sessions_by_short", "space_installed", "stored_run", "turn_number", "ui_layout", "waiting_ids", "waiting_plugin_tools",
     "agents_dict", "analyst_dict", "analyst_status", "conversation_trace",
     "ledger_dict", "list_runs", "overview_live",
-    "revisions", "run_tree", "schedule_dict", "steps_of", "subagent_tree",
+    "revisions", "run_tree", "schedule_dict", "steps_of", "subagent_tree", "tasks_on", "title_of",
     "agents", "analyst", "cards", "citations", "contributed", "conversation", "digest", "memory", "overview", "overview_rev", "parked", "reviewer_shadow", "schedule", "slept", "store", "toolwhere", "trace", "usage", "waiting",
 ]

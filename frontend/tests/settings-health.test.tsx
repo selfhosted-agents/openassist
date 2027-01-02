@@ -42,3 +42,13 @@ it("draws a fix that says where it is made as a link to that page, and a plain f
   expect(row.textContent).not.toContain("{");
   expect(within(screen.getByTestId("health-service:vault")).queryByRole("link")).toBeNull();
 });
+
+it("draws a choice nobody made as Not set, grey and with its way to choose, never as a failure", async () => {
+  mocks.api.mockImplementation((path: string) => Promise.resolve(path === "/health/checks"
+    ? { rows: [{ id: "model:unset", name: "Job models", state: "unset", sentence: "no model is chosen for utility", fix: "Settings › Models: choose one, if you want a job to have its own" }] }
+    : quiet(path)));
+  render(<MemoryRouter initialEntries={["/settings/health"]}><Settings /></MemoryRouter>);
+  const word = within(await screen.findByTestId("health-model:unset")).getByText("Not set");
+  expect(word.className).toContain("text-fg-dim");
+  expect(word.className).not.toMatch(/text-stop|text-signal/);
+});

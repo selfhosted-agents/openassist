@@ -45,11 +45,23 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   `dispatch`, `deliver` or `text_user`, or a plural (`create_messages`), now counts as a send: it can only be Ask or Off. An Allow you set
   on one returns to Ask at the next start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still
   a write, unless the name also sends it (`draft_and_send_email`).
+- The card that turns a task on says which model runs it. A task made with a cloud model used to show a card that said it stayed on
+  this machine. The card now names the model and says where it runs, and for a cloud one that the instructions and what it reads are
+  sent there and it may bill you. A model picked after the card was filed makes it Deny-only. The New task sheet says it under Model,
+  and a task's page says what a cloud model is sent under Sends. A saved task takes its leave to spend from the model you pick, not from the request.
 - A route limited to this machine no longer admits a custom endpoint on a model router's port. The gate, the Models page, the model
   menu and the receipt read one rule for what is on this machine, so none of them calls that endpoint local.
 - A connector tool with a long dashed name no longer freezes the page that shows it while its title is worked out. CodeQL now
   also scans master on each push and weekly, so its alerts are read against master and not only against a pull request.
 ### Changed
+- Tasks is a calm list. Your tasks come first, then the jobs it ships in four groups that fold (Memory, Suggestions, Security, Upkeep). A row is a
+  plain name, one line on what it does, when it runs and a switch; a failure turns the line into the reason, and the header counts what is on
+  and links to the first failure. Tap the time to change the schedule under the row. The shipped jobs have plain names ("Tidy memory", not "curate"),
+  and a job that runs only on tap says so and has a play button. A press says "Tidy memory", not its file key.
+- A task's page reads in one look: Run now and the switch beside its name, one line on what it does, four cells for what it reads, writes, sends and
+  whether it asks a model, the schedule, the last five runs, and "How it works" shut under them with the whole account. Run now shows a bar while it
+  goes and what it came to. The switch is named for the task, not "On". A job that runs only on tap has Run now and no switch.
+  Its schedule is said in the same clock as its runs and next run ("07:00 AM" in a 12-hour locale), not in 24-hour next to them.
 - A new install's rail has five doors. Tasks and Spaces join it once you have a task or a space, or open the page from Settings,
   the phone's More or the command palette; then they stay.
 - Today now shows Needs you above While you slept, so the card for the night's memory sits between them.
@@ -66,6 +78,12 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   summarise it") it stays an AI task.
 
 ### Fixed
+- A new task asks which model runs it, any one you have set up, on this machine or not. A task no model can run stays off: its
+  switch says why in one line and links to Models, and the switch and the card's tap refuse it.
+- Health no longer shows red for a helper model nobody chose: it reads "Not set" in grey. It no longer shows green for a scheduler
+  that is off while a task is switched on, and a new Tasks row says when a task that is on has no model able to run it.
+- The card of the nightly analyst no longer says it asks no model: it asks the model you set for jobs once a night, as its weekly test does.
+  The test phone alert shows as "on tap", not on a daily clock it never had, and has no switch.
 - A chat with no model you have allowed says "No model can answer yet: none of the models you chose is allowed", with a link to Models
   where one is allowed. It showed the gate's internal note, cut off in the middle of a word. The note is still under Why.
 - A step a task parked for your morning no longer reads "refused" in the run view. It reads "parked · becomes a morning card", and is not drawn as a failure.

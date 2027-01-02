@@ -45,7 +45,7 @@ def test_the_job_is_registered_in_all_three_places_a_job_must_be():
     assert "analyst" in builtin_mod.HANDLERS and "analyst" in manifest_mod.JOB_NAMES
     [entry] = [j for j in schedule_mod.load_jobs() if j.name == "analyst"]
     assert (entry.handler, entry.tz, entry.allow_cloud, entry.enabled) == ("analyst", "UTC", False, True)
-    assert manifest_mod.card_for("analyst")["produces"] == "agreement-line"
+    assert manifest_mod.card_for("analyst").produces == "agreement-line"
 
 
 def test_the_handler_reads_the_window_through_the_scoped_read_and_stores_findings(conn, tmp_path, monkeypatch):

@@ -614,8 +614,8 @@ def check_orphans(p: Probe) -> Result | None:
                   f"docker compose -p {project} up -d --remove-orphans --wait (removes only those containers, never a volume or an image)")
 
 
-#: The console's row states as this script's levels: a check it could not run is not a pass.
-ROW_LEVELS = {"ok": OK, "warn": WARN, "fail": FAIL, "unknown": WARN}
+#: The console's row states as this script's levels: a check it could not run is not a pass, and a choice nobody made is no fault.
+ROW_LEVELS = {"ok": OK, "warn": WARN, "fail": FAIL, "unknown": WARN, "unset": OK}
 
 
 def check_rows(p: Probe) -> list[Result]:

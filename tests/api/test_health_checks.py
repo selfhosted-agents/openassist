@@ -52,19 +52,52 @@ def test_a_model_nobody_asked_is_unknown_never_ok():
     assert failed["state"] == "fail" and "unreachable" in failed["sentence"] and "connection refused" in failed["sentence"] and failed["fix"]
 
 
-def test_the_roles_no_model_is_chosen_for_are_one_row_and_a_chosen_role_keeps_its_own():
-    """A fresh install has chosen no model for any job: the owner's next step, one warn row. Once a job has one, a job that resolves to
-    nothing lost a model it had (a local model removed from Ollama): a fail."""
+def test_a_fresh_install_is_one_warn_row_and_after_that_only_chat_with_no_model_is_a_fail():
+    """A fresh install has chosen no model for any job: the owner's next step, one warn row. Once a job has one, chat with none is a fail (nothing can be asked)."""
     empty = [("chat", "Chat", []), ("reviewer", "Safety check", []), ("summariser", "Summariser", [])]
     first = ops.model_rows(empty)
     assert [(r["id"], r["state"], r["fix"]) for r in first] == [("model:unchosen", "warn", "Settings › Models: choose one")]
-    rows = ops.model_rows([empty[0], ("reader", "Page reader", [_member(last_ok_ms=5)]), *empty[1:]])
-    assert [r["id"] for r in rows] == ["model:unchosen", "model:reader"]
-    assert (rows[0]["name"], rows[0]["state"], rows[0]["fix"]) == ("Models", "fail", "Settings › Models: choose one")
-    assert rows[0]["sentence"] == "no model is chosen for chat, safety check and summariser"
+    assert first[0]["sentence"] == "no model is chosen for chat, safety check and summariser"
+    rows = ops.model_rows([empty[0], ("reader", "Page reader", [_member(last_ok_ms=5)]), empty[1]])
+    assert [(r["id"], r["state"]) for r in rows] == [("model:unchosen", "fail"), ("model:unset", "unset"), ("model:reader", "ok")]
+    assert rows[0]["sentence"] == "no model is chosen for chat" and rows[1]["sentence"] == "no model is chosen for safety check"
     assert ops.model_rows([("chat", "Chat", [])])[0]["sentence"] == "no model is chosen for chat"
     chosen = [("chat", "Chat", [_member(last_ok_ms=5)]), ("utility", "Utility", [_member()])]
     assert ops.model_rows(chosen) == [ops.model_check(role, f"{name} model", members) for role, name, members in chosen]
+
+
+def test_a_helper_nobody_chose_is_not_set_and_never_red():
+    """#199: a chat model chosen and no utility model is the owner's own setup, not a job that lost its model: grey, with the way to choose one."""
+    rows = ops.model_rows([("chat", "Chat", [_member(last_ok_ms=5)]), ("utility", "Utility", []), ("background", "Background tasks", [])])
+    assert [r["id"] for r in rows] == ["model:unset", "model:chat"]
+    unset = rows[0]
+    assert (unset["state"], unset["sentence"]) == (ops.UNSET, "no model is chosen for utility and background tasks")
+    assert unset["fix"].startswith("Settings › Models: choose one")
+    assert ops.FAIL not in {r["state"] for r in rows}
+
+
+def test_a_scheduler_that_is_off_by_design_is_green_only_while_no_task_waits_on_it():
+    off = {"alive": False, "by_design": True, "detail": "the scheduler is off on this instance, so nothing will fire"}
+    assert ops.scheduler_check(off)["state"] == "ok" and ops.scheduler_check(off, 0)["state"] == "ok"
+    one, two = ops.scheduler_check(off, 1), ops.scheduler_check(off, 2)
+    assert one["state"] == two["state"] == "warn"
+    assert one["sentence"].endswith("and 1 task switched on will not run") and two["sentence"].endswith("and 2 tasks switched on will not run")
+    assert "OPENASSIST_SCHEDULER=1" in one["fix"]
+
+
+def test_the_tasks_row_is_green_only_while_a_model_can_run_every_task_that_is_on(tmp_path, monkeypatch):
+    from tests.doubles import a_model_runs_tasks
+
+    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
+    mine = {"name": "morning_brief", "model": "", "allow_cloud": False, "kind": ""}
+    assert ops.tasks_check([])["state"] == "ok" and "none of your tasks" in ops.tasks_check([])["sentence"]
+    stuck = ops.tasks_check([mine, {**mine, "name": "evening_note"}])
+    assert stuck["state"] == "warn" and stuck["sentence"].startswith("2 of your 2 switched-on tasks cannot run: morning_brief. No model is set up")
+    assert stuck["to"] == "/models"
+    a_model_runs_tasks()
+    assert ops.tasks_check([mine])["state"] == "ok" and ops.tasks_check([mine])["sentence"].endswith("and a model can run it")
+    assert ops.tasks_check([mine, {**mine, "name": "evening_note"}])["sentence"].endswith("and a model can run each")
+    assert ops.tasks_check([{**mine, "kind": "reminder"}])["state"] == "ok", "a reminder asks no model"
 
 
 def test_with_refusing_on_a_job_whose_model_is_not_on_the_list_is_a_fail_that_says_how_to_choose_it():

@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 
 from core.views import reads
-from core.jobs.manifest import card_for
+from core.jobs.manifest import JobCard, card_for
 from core.jobs.scheduler import liveness
 from core.jobs.scheduler import output as job_output
 from core.jobs.scheduler.schedule import load_jobs
@@ -31,8 +31,8 @@ def wanted(monkeypatch):
 
 def test_every_countable_kind_the_cards_declare_has_somewhere_to_be_counted():
     """The two lists that must not drift apart."""
-    declared = {(card_for(job.name) or {}).get("produces") for job in load_jobs()}
-    declared.discard(None)
+    declared = {card_for(job.name).produces for job in load_jobs()}
+    declared.discard("")
     uncounted = declared - job_output.COUNTABLE
     assert not uncounted, f'kinds with no counter: {sorted(uncounted)}.'
 
@@ -54,8 +54,8 @@ class _Job:
         self.name = name
 
 
-def _proposer(_name: str) -> dict:
-    return {"writes": "…", "produces": "proposals"}
+def _proposer(_name: str) -> JobCard:
+    return JobCard(produces="proposals")
 
 
 def test_the_proposals_a_pass_raised_this_week_are_counted(conn, wanted):
@@ -109,7 +109,7 @@ def test_every_note_producing_job_has_an_attributed_path_prefix():
     from core.memory.adapters import folder as folder_mod
 
     note_jobs = {job.name for job in load_jobs()
-                 if (card_for(job.name) or {}).get("produces") == "notes"}
+                 if card_for(job.name).produces == "notes"}
     assert note_jobs, "no note-producing jobs — this pin would be vacuous"
     missing = note_jobs - set(job_output._NOTES_PREFIX)
     assert not missing, f"jobs with produces='notes' but no path prefix in _NOTES_PREFIX: {sorted(missing)}"
@@ -129,8 +129,8 @@ class _FailsFor:
         return self._real.execute(sql, params)
 
 
-def _agreement(_name: str) -> dict:
-    return {"writes": "…", "produces": "agreement-line"}
+def _agreement(_name: str) -> JobCard:
+    return JobCard(produces="agreement-line")
 
 
 def test_one_jobs_failed_query_is_reported_for_that_job_and_spares_the_others(conn):
@@ -155,8 +155,7 @@ def test_no_job_name_is_hardcoded_into_the_counters():
 
 def test_a_failed_proposals_query_leaves_proposal_jobs_unmeasured_not_zero(conn):
     counted = job_output.by_job(_FailsFor(conn, "FROM proposals"), [_Job("auditor"), _Job("x")],
-                                lambda n: {"produces": "proposals" if n == "auditor"
-                                           else "agreement-line"}, {})
+                                lambda n: JobCard(produces="proposals" if n == "auditor" else "agreement-line"), {})
     assert "auditor" not in counted and counted["x"] == 0
 
 

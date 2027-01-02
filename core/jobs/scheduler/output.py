@@ -27,7 +27,7 @@ def _proposals_by_job(conn: sqlite3.Connection, cutoff: int, kinds: dict[str, st
             out[str(row["job"])] += int(row["n"] or 0)
 
 
-#: Where each note-producing job files its notes (its card's `writes` copy, `core/jobs/manifest.py`): job
+#: Where each note-producing job files its notes (its card's `produces`, `core/jobs/manifest.py`): job
 #: name to `notes.path` prefixes. A `produces: "notes"` job with no entry reports zero; held in step by
 #: `tests/scheduler/test_job_output.py::test_every_note_producing_job_has_an_attributed_path_prefix`.
 _NOTES_PREFIX = {
@@ -91,7 +91,7 @@ def by_job(conn: sqlite3.Connection, jobs, card_for,
     grouping rows returns nothing for a job that produced nothing, and that is zero, not absent.
     """
     cutoff = now_ms() - 7 * 86_400_000
-    kinds = {job.name: (card_for(job.name) or {}).get("produces") for job in jobs}
+    kinds = {job.name: card_for(job.name).produces for job in jobs}
     out = {name: 0 for name, kind in kinds.items() if kind in COUNTABLE}
 
     for actor, count in writes_7d.items():

@@ -101,7 +101,7 @@ export function Page({ title, eyebrow, icon, subtitle, actions, voice, fill, ban
   title: string;
   eyebrow?: string;
   icon?: IconName;
-  subtitle?: string;
+  subtitle?: ReactNode;
   actions?: ReactNode;
 
   /** "greeting" renders the h1 in the greeting type step, with its entrance animation. */
@@ -520,6 +520,23 @@ export function Fold({ label, ariaLabel, open, defaultOpen, onOpenChange, labelC
       </button>
       <div hidden={!isOpen}>{children}</div>
     </div>
+  );
+}
+
+/** The head of a group of rows that folds: its name, a few words on the right (what the group says of itself when it is shut, or that something in it failed, in red), and the chevron.
+ *  A button, so the fold is a keyboard stop with its state in `aria-expanded`. The rows are the caller's to draw or leave out. */
+export function GroupHeader({ label, meta, bad, open, onToggle }: { label: string; meta?: string; bad?: boolean; open: boolean; onToggle: () => void }) {
+  return (
+    <h2 className="m-0 mb-1.5">
+      <button type="button" aria-expanded={open} onClick={onToggle}
+        className="flex w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-1 py-1.5 text-left text-lead font-semibold text-fg max-nav:min-h-11">
+        {label}
+        <span className="ml-auto inline-flex items-center gap-1.5 text-body font-normal text-fg-dimmer">
+          {meta ? <span className={bad ? "font-semibold text-stop" : ""}>{meta}</span> : null}
+          <Icon name="chevron-down" size={14} className={open ? "" : "-rotate-90"} />
+        </span>
+      </button>
+    </h2>
   );
 }
 

@@ -4,7 +4,7 @@
 import { Link, useParams } from "react-router-dom";
 
 import { api } from "../../kernel/lib/api";
-import { MORNING, nightOf, parkedOfRun } from "../../kernel/lib/morning";
+import { MORNING, nightOf, parkedOfRun, taskTitle } from "../../kernel/lib/morning";
 import { OUTCOME_TEXT, runOutcome } from "../../kernel/lib/runOutcome";
 import { useResource } from "../../kernel/lib/useResource";
 import { useRevision } from "../../kernel/lib/stream";
@@ -14,7 +14,7 @@ import { Markdown } from "../../kernel/ui/Markdown";
 import { Button, Page } from "../../kernel/ui/kit";
 import { Shown } from "../../kernel/ui/Shown";
 import { Loaded } from "../../kernel/ui/State";
-import { TASK, dayOf, humanName, outcomeWhy, runCost } from "./words";
+import { TASK, dayOf, outcomeWhy, runCost } from "./words";
 import type { Tasks } from "./useTasks";
 
 type RunDetail = { trace_id?: string; status?: string; output?: string | null; conversation?: { id: string; title: string } | null };
@@ -28,7 +28,7 @@ export default function TaskRun({ tasks }: { tasks: Tasks }) {
   const night = nightOf(useParked().parked.data);
   const parts = parkedOfRun(night, trace);
   const occurrence = (tasks.schedule.data?.history ?? []).find((r) => r.trace_id === trace);
-  const title = humanName(name);
+  const title = tasks.schedule.data?.jobs.find((j) => j.name === name)?.title ?? taskTitle(name);
   /* THE WORD THE LIST, HISTORY AND TODAY SAY of this run (`runOutcome`), and why in red or amber under it. */
   const ended = occurrence ? runOutcome({ status: occurrence.status, code: occurrence.code, tool_calls: occurrence.tool_calls }) : null;
   const kind = ended?.bar ?? null;

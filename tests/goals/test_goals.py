@@ -207,7 +207,7 @@ def test_the_job_is_registered_where_a_job_must_be():
     from core.jobs.scheduler import schedule as schedule_mod
     [entry] = [j for j in schedule_mod.load_jobs() if j.name == "ideas"]
     assert entry.handler == "ideas" and entry.allow_cloud is False and "ideas" in builtin_mod.HANDLERS
-    assert manifest_mod.card_for("ideas")["writes"]
+    assert manifest_mod.card_for("ideas").how
 
 
 def test_the_job_files_ideas_from_the_list_it_made_and_books_the_call(tmp_path, monkeypatch):

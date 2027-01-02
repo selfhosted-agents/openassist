@@ -12,22 +12,12 @@ from core.config import roles as roles_mod
 from core.inference import autos as autos_mod
 from core.inference import chain as chain_mod
 from core.inference import chosen as chosen_mod
+from core.inference import rows as rows_mod
 from core.jobs import modelswatch
-from core.security import admission as admission_mod, presenceacts
+from core.security import presenceacts
 from core.tools import overlay as overlay_mod
 from core.views.reads import usage as usage_mod
 from core.settings import modelroles as modelroles_mod, roletable as roletable_mod
-
-
-def _place_of(slug: str) -> tuple[str, dict] | None:
-    """The address and catalog row of a provider that answers on this machine (`admission.on_machine_here`), else None: an address that
-    cannot be read is called local by nobody."""
-    try:
-        row = admission_mod.provider(slug) or {}
-        endpoint = admission_mod.resolve_base_url(slug, row=row)
-        return (endpoint, row) if endpoint and admission_mod.on_machine_here(slug, endpoint, row) else None
-    except (admission_mod.NotAdmitted, ValueError):
-        return None
 
 
 def model_where(spec: dict, places: dict | None = None) -> dict:
@@ -36,12 +26,11 @@ def model_where(spec: dict, places: dict | None = None) -> dict:
 
     `local` is the Models page's and a receipt's rule (`admission.model_on_machine_here`), never the row's `group`: a custom endpoint can be
     on this machine, and `group` also decides a task's `allow_cloud` (`owner.set_task_model`), which a label must not move. `places` is
-    `_place_of` by slug, so a list reads each address once."""
+    `rows.place_of` by slug, so a list reads each address once."""
     slug = spec.get("provider")
     if not slug:
         return {"local": False, "provider": "the chat chain"}
-    place = places[slug] if places is not None else _place_of(slug)
-    return {"local": place is not None and admission_mod.model_on_machine_here(slug, spec.get("provider_model"), *place), "provider": slug}
+    return {"local": rows_mod.here(spec, places[slug] if places is not None else False), "provider": slug}
 
 
 #: What a picker may show: a short `label` and at most two `tags` per entry, composed here and not
@@ -94,7 +83,7 @@ def models(request: Request) -> dict:
         health = _health(c, [name for name, spec in catalog.items() if spec.get("provider") and "/" in name])
         typical = usage_mod.typical_first_word_ms(c)
     # `typical_ms` is the median first-word time from the usage ledger (`core/views/reads/usage.py`); null for a model nobody has watched answer, and for Auto, which is no one model.
-    places = {slug: _place_of(slug) for slug in {spec["provider"] for spec in catalog.values() if spec.get("provider")}}
+    places = {slug: rows_mod.place_of(slug) for slug in {spec["provider"] for spec in catalog.values() if spec.get("provider")}}
     where = {name: model_where(spec, places) for name, spec in catalog.items()}
     return {"object": "list", "data": [
         {"id": name, "object": "model", "owned_by": "openassist", **spec,
