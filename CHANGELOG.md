@@ -60,6 +60,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   summarise it") it stays an AI task.
 
 ### Fixed
+- A chat with no model you have allowed says "No model can answer yet: none of the models you chose is allowed", with a link to Models
+  where one is allowed. It showed the gate's internal note, cut off in the middle of a word. The note is still under Why.
 - "Forget …" in chat shows what it did. Under the answer, "Forgot: “I prefer short answers.” · Undo" quotes the struck lines from
   the record, under a stopped, failed or waiting turn too. The line of what the turn did says when nothing matched, when this
   chat had already forgotten it, and when a matching line was left or could not be struck. The model is told how many lines were struck, never what they said.
