@@ -173,6 +173,8 @@ Hub or GitHub's registry) and pins one exact version. Start from `examples/hello
 starting position to Ask and name the arguments its card must show. You cannot set the tier. Field by field:
 [plugin.json](reference/contracts/plugin.md), [permissions.json](reference/contracts/permissions.md).
 
+From a source checkout; a release install has no `uv`:
+
 ```
 uv run openassist plugins validate ~/my-plugin      # offline; prints each problem with its fix, or the card
 git tag v0.1.0 && git push origin v0.1.0
