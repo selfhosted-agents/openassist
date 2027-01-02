@@ -15,7 +15,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 
-import type { SpanFrame, TraceStep } from "../../contract/wire";
+import type { CallOutcome, SpanFrame, TraceStep } from "../../contract/wire";
 import { api } from "../../kernel/lib/api";
 import { isLoaded } from "../../kernel/lib/loadedCall";
 import { Fold } from "../../kernel/ui/kit";
@@ -61,7 +61,7 @@ function isATool(name: string, known: ReadonlySet<string>): boolean {
 /** Does the whole reply look like a call, whatever tools exist (the shape alone, which costs no read)? */
 export const looksLikeACall = (answer: string | null | undefined): boolean => writtenCalls(answer) !== null;
 
-type Row = { kind?: string; tool?: string; status?: string | null; allowed?: number | null };
+type Row = { kind?: string; tool?: string; status?: string | null; outcome?: CallOutcome };
 
 /** The tool the reply wrote out instead of calling, when this turn's rows hold no call at all and `known` says it is one; else null. */
 export function failedToolCall(answer: string | null | undefined, rows: readonly (SpanFrame | TraceStep)[] | undefined, known: ReadonlySet<string>): string | null {

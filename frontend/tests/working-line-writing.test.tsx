@@ -105,7 +105,7 @@ describe("a turn that has run a tool", () => {
     applyFrame("tool_started", { trace_id: "t", span_id: "c1", tool: "bash", plugin: null, ts: 1 }, sink);
     expect(said()).toContain("bash");
     expect(said()).not.toContain("Writing your answer…");
-    applyFrame("span", { kind: "tool_call", trace_id: "t", span_id: "c1", tool: "bash", status: "ok", allowed: 1, step: 1, ts: 2 }, sink);
+    applyFrame("span", { outcome: "ran", kind: "tool_call", trace_id: "t", span_id: "c1", tool: "bash", status: "ok", allowed: 1, step: 1, ts: 2 }, sink);
     applyFrame("delta", { label: "answer", channel: "answer", block: "b2", text: "Here is what I found" }, sink);
     expect(said()).toContain("Writing your answer…");
     expect(said()).not.toContain("bash");
@@ -113,7 +113,7 @@ describe("a turn that has run a tool", () => {
     expect(said()).toContain("read text file");
     expect(said()).not.toContain("Writing your answer…");
     // A message read after the answer had begun, or a plan accepted, starts a model call that has written nothing yet: no answer is being written until its first word.
-    applyFrame("span", { kind: "tool_call", trace_id: "t", span_id: "c2", tool: "mcp__filesystem__read_text_file", status: "ok", allowed: 1, step: 2, ts: 4 }, sink);
+    applyFrame("span", { outcome: "ran", kind: "tool_call", trace_id: "t", span_id: "c2", tool: "mcp__filesystem__read_text_file", status: "ok", allowed: 1, step: 2, ts: 4 }, sink);
     applyFrame("delta", { label: "answer", channel: "answer", block: "b3", text: "The file says" }, sink);
     expect(said()).toContain("Writing your answer…");
     applyFrame("steer_taken", { trace_id: "t", message_ids: [7], skipped_calls: [], answered: true }, sink);

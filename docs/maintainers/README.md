@@ -37,8 +37,8 @@ resolved before the merge.
 
 ## Merging
 
-The `master` ruleset requires a PR, the `check` (or `check-fork`), `gitleaks`, `pr-text` and `answered` checks, a clean
-CodeQL result and every thread resolved and answered, and has Copilot review each PR once when it opens (its threads
+The `master` ruleset requires a PR, the `check` (or `check-fork`), `gitleaks`, `pr-text` and `dependency-review` checks, a clean
+CodeQL result and every thread resolved, and has Copilot review each PR once when it opens (its threads
 count like anyone's). Only a maintainer or the builder app merges one; any other app or account opens PRs.
 It asks for no approving review (the maintainers' choice: either may merge their own PR once the gates pass); history stays linear and nothing force-pushes or
 deletes `master`. No workflow merges from a label and none pushes to `master` with the workflow token.

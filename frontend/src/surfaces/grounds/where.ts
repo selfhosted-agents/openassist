@@ -5,6 +5,7 @@
  * Nothing is guessed: a run with no steps yet is at home, starting. */
 import type { Approval, TraceStep } from "../../contract/wire";
 import { askTitle } from "../../kernel/lib/askTitle";
+import { isRefusal } from "../../kernel/lib/calls";
 import { pluginName, pluginOf, shortTool, type Named } from "../../kernel/lib/pluginName";
 import type { Row } from "../../kernel/lib/trayitems";
 
@@ -46,7 +47,7 @@ export function whereOf(row: Row, steps: readonly TraceStep[], card: Approval | 
     switch (step.kind) {
       case "tool_call": {
         const place = toolPlace(step.tool, home, rooms);
-        if (step.allowed === 0) return { place: "gate", doing: `Refused: ${toolWords(step.tool, place, rooms)}`, tone: "stop" };
+        if (isRefusal(step)) return { place: "gate", doing: `Refused: ${toolWords(step.tool, place, rooms)}`, tone: "stop" };
         return { place, doing: `Last: ${toolWords(step.tool, place, rooms)}`, tone: "run" };
       }
       case "memory": return { place: "memory", doing: `Last: read ${step.count === 1 ? "1 memory" : `${step.count} memories`}`, tone: "run" };

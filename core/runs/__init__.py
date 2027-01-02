@@ -4,7 +4,7 @@
 flight on a stop and `stopfacts` says what it cut; `capped` a turn at its step limit; `record` the tool-call
 sink; `markup` what a model wrote that is not its answer; `states` the run-state words; `notices` a plugin
 tool's credential or folder failure; `inflight`/`replay_rows`/`subagent_rows` row shapes for reads and
-surfaces; `toolrefused` what makes a tool call "Refused" and the plain reason it carries; `offered` the plugin
+surfaces; `toolrefused` the plain reason a refused tool call carries; `offered` the plugin
 tools a turn was offered; `refusal` why a turn was refused; `kept` a failed turn's words; `spacepin` a vouched
 run's space; `replycheck` the figures of a finished reply. Starting a run and the bus are `core.agent.loop`'s.
 """

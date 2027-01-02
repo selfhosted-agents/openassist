@@ -373,10 +373,23 @@ def model_on_machine_here(slug: str, model: str | None, endpoint: str | None, ro
     return not remote_model(model) and on_machine_here(slug, endpoint, row)
 
 
+def _router_ports() -> frozenset[int | None] | None:
+    """Where a router listens, whichever row an owner points at it: the port each `forwards` row suggests,
+    and the port it was granted at, which may be another. None when the grant store cannot be read."""
+    routers = [r for r in catalog() if r.get("forwards")]
+    try:
+        granted = [hoststore.endpoint_for(r["slug"]) for r in routers if r.get("slug")]
+    except hoststore.StoreError:
+        return None
+    urls = [*(r.get("suggest_base_url") for r in routers), *granted]
+    return frozenset(_host_port(u)[2] for u in urls if u)
+
+
 def on_machine_here(slug: str, endpoint: str | None, row: dict | None = None) -> bool:
     """Whether this call stays on this machine: a loopback host, or the exact host AND port
     an `on_machine: true` catalog row ships with. A row that `forwards` (a router or a gateway) is
-    never on this machine, whatever its URL says.
+    never on this machine, whatever its URL says, and neither is any endpoint on a router's port:
+    a `custom` row pointed at the router is the router.
 
     Host and port, not host alone: the owner's router answers on `host.docker.internal` too, on
     another port, and goes to the cloud. The row ships in the build, which the program cannot rewrite.
@@ -384,12 +397,13 @@ def on_machine_here(slug: str, endpoint: str | None, row: dict | None = None) ->
     row = row if row is not None else (provider(slug) or {})
     if row.get("forwards"):
         return False
-    if _is_loopback(endpoint):
-        return True
     shipped = str(row.get("base_url") or "")
-    if not row.get("on_machine") or not shipped or not endpoint:
+    here = _is_loopback(endpoint) or bool(row.get("on_machine") and shipped and endpoint and _host_port(endpoint) == _host_port(shipped))
+    if not here:
         return False
-    return _host_port(endpoint) == _host_port(shipped)
+    # An unreadable grant store could hide a router's port, so nothing counts as this machine.
+    ports = _router_ports()
+    return ports is not None and _host_port(endpoint)[2] not in ports
 
 
 def preset_at(endpoint: str | None) -> dict | None:

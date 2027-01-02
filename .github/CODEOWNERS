@@ -1,11 +1,11 @@
-# The security paths: a change to any of these needs a second review pass and a rollback note (CONTRIBUTING.md,
-# "Review"). They are the critical set the reviewer reads (tools/repo_sets.py) plus the workload broker, the attack
-# catalogue, the workflows, the API contract, and the code that judges or lands a PR or installs a release (tools/, the
-# Makefile, install.sh, the identity sweep); tests/repo/test_codeowners.py keeps the two lists in step.
+# The security paths: a change to any of these needs a second review pass, posted on the PR as a review, and a rollback note
+# (GOVERNANCE.md, CONTRIBUTING.md "Review"). They are the critical set the reviewer reads (tools/repo_sets.py) plus the
+# workload broker, the attack catalogue, the workflows, the API contract, and the code that judges or lands a PR or installs
+# a release (tools/, the Makefile, install.sh, the identity sweep); tests/repo/test_codeowners.py keeps the two lists in step.
 #
-# The owner is the organisation's maintainers team, which the organisation's settings code creates with write access;
-# the repository's ruleset requires a code-owner review on these paths. A team rather than a person, so the file
-# names no one and outlives any one maintainer.
+# The repository's ruleset asks for no approvals and no code-owner review, so nothing enforces the second pass: this file
+# marks the paths. The owner is the organisation's maintainers team, which the organisation's settings code creates with
+# write access. A team rather than a person, so the file names no one and outlives any one maintainer.
 
 /gateway/                      @selfhosted-agents/maintainers
 /hostd/                        @selfhosted-agents/maintainers
@@ -22,6 +22,12 @@
 /config/risk-profile.json      @selfhosted-agents/maintainers
 /core/api/v1/plugins*.py       @selfhosted-agents/maintainers
 /core/api/v1/spaces.py         @selfhosted-agents/maintainers
+/core/api/v1/approval*.py      @selfhosted-agents/maintainers
+/core/api/v1/backup.py         @selfhosted-agents/maintainers
+/core/db/backup/               @selfhosted-agents/maintainers
+/deploy/backup.sh              @selfhosted-agents/maintainers
+/deploy/restore.sh             @selfhosted-agents/maintainers
+/deploy/archive_members.py     @selfhosted-agents/maintainers
 /core/api/v1/roomdoor*.py      @selfhosted-agents/maintainers
 /core/memory/adapters/remote.py  @selfhosted-agents/maintainers
 *docker-compose*               @selfhosted-agents/maintainers
