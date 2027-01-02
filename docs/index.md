@@ -102,7 +102,7 @@ OpenAssist assumes the model can be fooled and takes away what a fooled model wo
 
     ---
 
-    Every tool call is ruled on by another process. If it cannot be reached, the answer is no.
+    A separate process rules on every tool call. If it cannot be reached, the answer is no.
 
 -   :material-gesture-tap-button:{ .lg .middle } **You see the exact action**
 
@@ -110,11 +110,11 @@ OpenAssist assumes the model can be fooled and takes away what a fooled model wo
 
     A risky call becomes a card with the exact command, URL or message; your tap approves that action alone.
 
--   :material-package-variant-closed:{ .lg .middle } **Nothing to steal where code runs**
+-   :material-package-variant-closed:{ .lg .middle } **Untrusted code runs where there is nothing to steal**
 
     ---
 
-    Shell commands run with no network and no keys; each connector in its own container.
+    Shell has no network and no keys; each connector has its own container.
 
 </div>
 

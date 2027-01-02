@@ -19,7 +19,7 @@ a security report, and a maintainer will arrange a private channel.
 
 ## Supported versions
 
-The latest 0.1.x release and `master`. A security fix ships at once, as a patch release.
+The latest release and `master`. A security fix ships at once, as a patch release.
 
 ## In scope
 

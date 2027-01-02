@@ -5,7 +5,7 @@ description: What is being worked on now, what comes next and what is a known ga
 
 # Roadmap
 
-One person maintains this in their own time, so there are **no dates**. What is proven today: [Status](status.md).
+Two people maintain this in their own time, so there are **no dates**. What is proven today: [Status](status.md).
 Add a thumbs-up or a use case on an item's issue, or ask in
 [Discussions](https://github.com/selfhosted-agents/openassist/discussions).
 

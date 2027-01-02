@@ -93,7 +93,8 @@ Every job runs on a GitHub-hosted runner.
   `tools/repo_sets.py` (`AREA_TESTS`), and the base branch's copy decides, so a PR cannot switch its own tests off.
   Dependabot's PRs run it too. **A fork's PR** runs `check-fork`: the same lanes plus the unit suites, read-only token,
   no secret. `security-scan.yml` runs gitleaks (blocking), CodeQL (report-only) and zizmor on the workflows (fails on a high
-  finding only). `dependency-review.yml` is required: a PR that adds a package with a high advisory, or a licence outside its list, fails.
+  finding only); CodeQL and zizmor run again on each push to master and weekly, so master has its own alert baseline.
+  `dependency-review.yml` is required: a PR that adds a package with a high advisory, or a licence outside its list, fails.
 - **`install.sh` under Git Bash** runs in `install-windows.yml` (hosted `windows-latest`) for a PR that changes `install.sh`
   or that file, and is not a required check: it asserts that the installer stops, names WSL2 and changes nothing.
 - **The full check** is the nightly's on master, `check-full.yml` on a dispatch, or a maintainer's own `make check`.
