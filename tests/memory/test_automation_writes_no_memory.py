@@ -10,15 +10,7 @@ from core.memory.adapters import folder
 from core.memory.adapters import looptools as memory_tools
 from core.sessions import automation
 from core.sessions import store as sessions_mod
-from tests.doubles import fresh_db, parent_run
-
-
-@pytest.fixture
-def mem(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
-    conn = fresh_db(tmp_path / "m.db")
-    yield conn
-    conn.close()
+from tests.doubles import parent_run
 
 
 def _chat(conn, attribution: str | None) -> tuple[str, str]:

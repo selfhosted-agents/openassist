@@ -45,11 +45,11 @@ export type Mark = { key: string; span: OverviewSpan; kind: MarkKind; t: number;
 export const decisionsOf = (decided: readonly OverviewDecided[]): Map<string, OverviewDecided["decision"]> =>
   new Map(decided.filter((d) => d.span_id).map((d) => [spanKey({ trace_id: d.trace_id, span_id: d.span_id, id: d.id }), d.decision]));
 
-/** What a call is on a wall. A call the critic sent back to the model is not a refusal. */
+/** What a call is on a wall. A call the critic sent back to the model is a refusal that says so (`came_to`). */
 export function markKind(call: Call, decisions: ReadonlyMap<string, OverviewDecided["decision"]>): MarkKind {
   const s = call.span;
   if (s.verdict === "held") return "held";
-  if (s.verdict === "denied" || decisions.get(spanKey(s)) === "denied") return s.status === "challenged" ? "sent-back" : "denied";
+  if (s.verdict === "denied" || decisions.get(spanKey(s)) === "denied") return s.came_to === "sent_back" ? "sent-back" : "denied";
   return call.heldFirst || decisions.get(spanKey(s)) === "approved" ? "approved" : "allowed";
 }
 

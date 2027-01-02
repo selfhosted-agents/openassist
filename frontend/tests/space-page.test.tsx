@@ -2090,7 +2090,7 @@ describe("opened note", () => {
     it("says it once, plainly, with a way to seal an area", () => {
       draw([row("homelab"), row("work")]);
       const note = screen.getByRole("complementary", { name: "About memory areas" }).textContent!;
-      expect(note).toBe("Every chat can find a space's memory unless you seal it; areas that were private stay sealed. Seal an areaGot it");
+      expect(note).toBe("Every chat can find a space's memory unless you seal it. Seal an areaGot it");
       expect(screen.getByRole("link", { name: "Seal an area" }).getAttribute("href")).toBe("/spaces/homelab/memory");
     });
 

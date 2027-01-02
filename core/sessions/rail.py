@@ -12,6 +12,7 @@ import sqlite3
 from datetime import datetime
 from zoneinfo import ZoneInfoNotFoundError
 
+from core import outcome as outcome_mod
 from core.runs import cancel as cancel_mod
 from core.runs import inflight as inflight_mod
 from core.runs import markup
@@ -289,7 +290,7 @@ def task_runs_of(conn: sqlite3.Connection, ids: list[str], *, now: int | None = 
         open_parks[park.trace_id] = open_parks.get(park.trace_id, 0) + 1
     traces = [r["trace_id"] for r in rows]
     logged = {r["trace_id"]: int(r["n"]) for r in conn.execute(
-        "SELECT trace_id, COUNT(*) AS n FROM events WHERE kind = 'tool_call' AND status = 'parked' AND trace_id IN "
+        f"SELECT trace_id, COUNT(*) AS n FROM events WHERE kind = 'tool_call' AND {outcome_mod.sql(outcome_mod.Outcome.PARKED)} AND trace_id IN "
         f"({','.join('?' * len(traces))}) GROUP BY trace_id", traces).fetchall()}
     since = (now if now is not None else now_ms()) - TASKS_LINGER_MS
     newest: dict[str, int] = {}

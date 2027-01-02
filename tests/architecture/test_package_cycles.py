@@ -12,11 +12,11 @@ ROOT = Path(__file__).resolve().parents[2]
 FIRST_PARTY = ("core", "hostd")
 LAYERS_CONTRACT = "The six layers import only downward"
 
-#: The packages of the largest strongly connected component (function-level imports included): 14 after architecture wave 3.
-MAX_CYCLE_PACKAGES = 14
-#: Import statements of `core` or `hostd` inside a function body (156 after architecture wave 2): each one a dependency hidden from
+#: The packages of the largest strongly connected component (function-level imports included).
+MAX_CYCLE_PACKAGES = 13
+#: Import statements of `core` or `hostd` inside a function body: each one a dependency hidden from
 #: a module-level read.
-MAX_FUNCTION_LEVEL_IMPORTS = 156
+MAX_FUNCTION_LEVEL_IMPORTS = 155
 #: The `ignore_imports` lines of every import-linter contract in `pyproject.toml` together (35 after architecture wave 3). A stale line
 #: already fails `lint-imports`; this holds a new one to a lowered ceiling.
 MAX_IGNORED_IMPORTS = 35

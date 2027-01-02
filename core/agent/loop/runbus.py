@@ -46,7 +46,7 @@ __all__ = [
     "register", "queue_run", "settle_run", "publish_the_end", "publish_a_gap",
     "routed_frame", "span_frame", "sse", "delta_frame", "frame_for_event",
     "reasoning_visibility", "REASONING_OMITTED", "TURN_CONTRACT", "TURN_FRAMES", "TERMINAL",
-    "ACCEPTED", "THE_END", "RESUMED", "THE_GAP", "THE_LIVE_EDGE", "waiting_frame",
+    "ACCEPTED", "THE_END", "RESUMED", "THE_LIVE_EDGE", "waiting_frame",
     "SUBAGENT", "publish_subagent", "subagent_frame", "resumed_frame", "wait", "publish_tool_started", "tool_started_frame", "publish_tool_settled", "tool_settled_frame",
     "publish_tool_progress", "tool_progress_frame",
     "publish_steered", "publish_steer_taken", "publish_finishing", "publish_compacting", "steered_frame", "steer_taken_frame", "finishing_frame", "compacting_frame", "hold_conversation", "STOPPED_IN_QUEUE",
@@ -64,7 +64,6 @@ SUBAGENT = "subagent"
 
 #: Not a frame: yielded once on request where replayed history ends.
 THE_LIVE_EDGE = "live"
-THE_GAP = "lost"
 
 # A frame in `TERMINAL` ends the stream; `error` is its own frame so an exception never reads as the model's answer.
 TERMINAL = (THE_END, "error")

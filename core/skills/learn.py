@@ -23,6 +23,7 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from core import outcome as outcome_mod
 from core.memory import ports as memory_types
 from core.memory.factory import service as memory_service
 from core.proposals import proposals as proposals_mod
@@ -31,7 +32,7 @@ from core.jobs.scheduler import hooks as scheduler_hooks
 from core.security import rails as rails_mod
 from core.skills import bundled as bundled_mod
 from core.skills import draft as draft_mod
-from core.types import LOADED, now_ms
+from core.types import now_ms
 from core.util import rootfd, shape
 
 __all__ = ["JOB", "KIND", "Knobs", "load", "run", "stage_new"]
@@ -63,7 +64,7 @@ def _runs(conn: sqlite3.Connection, since_ms: int):
     rows = conn.execute(f"""
         SELECT r.trace_id, COALESCE(NULLIF(r.raw_prompt, ''), r.task), e.tool
           FROM runs r JOIN events e ON e.trace_id = r.trace_id
-                                   AND e.kind = 'tool_call' AND COALESCE(e.allowed, 1) != 0 AND COALESCE(e.status, '') != '{LOADED}'
+                                   AND e.kind = 'tool_call' AND {outcome_mod.sql(outcome_mod.PERFORMED, 'e')}
          WHERE r.job IS NULL AND r.status = 'ok' AND COALESCE(r.source, '') IN ({marks})
            AND COALESCE(r.ended_ts, r.started_ts) >= ?
          ORDER BY COALESCE(r.ended_ts, r.started_ts) DESC, r.trace_id, e.id

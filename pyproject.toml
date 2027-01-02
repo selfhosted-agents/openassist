@@ -139,12 +139,13 @@ packages = ["core", "hostd"]
 # at `core/_shipped/`. `config/policy.json` is the load-bearing one — the gateway refuses
 # to start without it, so an install missing it is an instance that denies every tool call.
 #
-# What is deliberately NOT force-included: `tests/`, `frontend/src`, `gateway/` (a compiled
+# What is deliberately NOT force-included: `tests/`, `frontend/src`, the rest of `gateway/` (a compiled
 # per-platform binary has no business in a pure-Python wheel), `deploy/` (the launchd
 # templates it carried are gone, and the Dockerfile beside them is built from the repository
 # rather than read out of an installed wheel), and `docs/`.
 [tool.hatch.build.targets.wheel.force-include]
 "config" = "core/_shipped/config"
+"gateway/vocabulary/words.json" = "core/_shipped/gateway/vocabulary/words.json"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -246,7 +247,7 @@ layers = [
     "core.agent : core.chat",
     "core.security : core.memory : core.skills : core.tools : core.jobs : core.proposals : core.profile : core.inference : core.settings : core.runs : core.sessions : core.plugins : core.spaces : core.compaction : core.fileindex : core.topics",
     "core.db : core.clients",
-    "core.util : core.cost : core.obs : core.types : core.datadir : core.runtime : core.version : core.config : core.sandbox : core.rooms : core.lab : core.workload",
+    "core.util : core.cost : core.obs : core.outcome : core.types : core.datadir : core.vocabulary : core.runtime : core.version : core.config : core.sandbox : core.rooms : core.lab : core.workload",
 ]
 # Every import `uv run lint-imports` reports today, one `importer -> imported` module-level
 # edge per line, sorted. This list only shrinks: an entry that matches no real import any

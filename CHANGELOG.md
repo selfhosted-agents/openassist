@@ -42,8 +42,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   becomes a claim, tags are single words, a merged note's left-out text is listed, and a line over 2,000 characters is held
   unread. A folder with over 50 held lines is refused (`memory.caps.import_held` raises it). Only English is checked.
 - A connector tool whose name has a send word behind a change word (`create_message`, `add_comment`, `update_post`), or says `dm`, `sms`,
-  `dispatch`, `deliver` or `text_user`, now counts as a send: it can only be Ask or Off. An Allow you set on one returns to Ask at the next
-  start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still a write.
+  `dispatch`, `deliver` or `text_user`, or a plural (`create_messages`), now counts as a send: it can only be Ask or Off. An Allow you set
+  on one returns to Ask at the next start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still
+  a write, unless the name also sends it (`draft_and_send_email`).
 - The card that turns a task on says which model runs it. A task made with a cloud model used to show a card that said it stayed on
   this machine. The card now names the model and says where it runs, and for a cloud one that the instructions and what it reads are
   sent there and it may bill you. A model picked after the card was filed makes it Deny-only. The New task sheet says it under Model,
@@ -69,6 +70,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   "until you revoke it" is readable on the blue button. Models opens by naming the model that answers chat and explains Auto. The Filesystem card says
   "You pick a folder next". Phone tab rows show whole tabs with a chevron where more wait. Persona counts only the tone and instructions and says so,
   and the setup test line says whether the tool test passed before "Chat is ready."
+- Today, Overview and Usage count a refused call the same way: a call the critic sent back never ran, so it is counted as refused, and Today no longer shows a separate "sent back" figure.
 - "Remind me to call mum tomorrow at 9am" in New task makes a reminder: it starts on with no card, runs no model and shows its words in
   Today. The sheet says so before you save, and one press makes it an AI task instead. Where the words may need a model ("... and
   summarise it") it stays an AI task.
@@ -80,6 +82,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   that is off while a task is switched on, and a new Tasks row says when a task that is on has no model able to run it.
 - The card of the nightly analyst no longer says it asks no model: it asks the model you set for jobs once a night, as its weekly test does.
   The test phone alert shows as "on tap", not on a daily clock it never had, and has no switch.
+- A chat with no model you have allowed says "No model can answer yet: none of the models you chose is allowed", with a link to Models
+  where one is allowed. It showed the gate's internal note, cut off in the middle of a word. The note is still under Why.
+- A step a task parked for your morning no longer reads "refused" in the run view. It reads "parked · becomes a morning card", and is not drawn as a failure.
 - "Forget …" in chat shows what it did. Under the answer, "Forgot: “I prefer short answers.” · Undo" quotes the struck lines from
   the record, under a stopped, failed or waiting turn too. The line of what the turn did says when nothing matched, when this
   chat had already forgotten it, and when a matching line was left or could not be struck. The model is told how many lines were struck, never what they said.
@@ -94,11 +99,22 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - A backup of a running stack (`make backup`) can no longer hold a damaged spend ledger. A call that opened and closed the ledger
   while the backup read it could leave a copy with half of that call in it, reported as good, or stop the backup with "unable to
   open database file". The copy is now checked and made again. If a backup was taken while the assistant was in use, take a new one.
+- "Please update your memory, ..." saves the correction at once, and so does a short "yes please" when the assistant itself offered
+  to save. A yes saves nothing when the chat had read a page or a file that could have written the offer. The overnight pass no
+  longer passes over a fact you asked to have remembered: it skips only one that was saved.
 - Editing a question or a fact keeps keyboard focus. The question's box opens with it; closing an edit gives it back to the button that
   opened it, and sending an edited question moves it to the message box.
 - `restore.sh` runs with the python3 a Mac ships (3.9); it refused every backup there and blamed the file. A check that cannot run now
   says so, and still refuses. Its closing words and the manual now say that a note changed since the backup goes back whole, lines
   added to it included; only a file made since stays.
+- Tidy memory now reaches every fact of a day with more than 12. Facts already filed no longer use up a run's places, and the page
+  says how many are left for the next one.
+- "Remember that I park in spot 14. Oh, and translate good morning to Portuguese" saves the fact and not the request, and two facts
+  in one message are two lines, so each can be corrected or forgotten alone.
+- A fact Tidy filed is one row and one count on the Memory page, not one under Areas and another under Recent. Search and Notes still
+  show the day's line, and Recent shows it again if you forget only the filed one.
+- Tidy's preview matches what Tidy does: it lists every line, offers no fact that is already filed or already waiting for you, and
+  calls a reworded line reworded.
 - Allowing a custom model endpoint fills the model menu on the tap, and the console keeps answering while it asks.
 - Health names the right fix for a stopped scheduler (it runs in the console), and with the agent stopped it says the runner is not
   known, not that it is down.
@@ -116,8 +132,11 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   "every evening at 8" is 20:00, and a year is kept. The time said straight after the day is the task's, and a sentence with two times that
   does not say which is refused. Several days, several times or "every 2 weeks" are refused with what to say
   instead, where half of it was dropped before, and the example date in a refusal is always ahead.
+- New task takes everyday times: "in 20 minutes", "in 2 hours", "today at 4:04pm", "tonight at 8", "next Friday at 10", and "at 8pm" alone,
+  which is the next time the clock says it. Each runs once, and the sheet shows its date. What is still refused says what to write.
 - Memory on a phone: Tidy memory now lines up with the page, and the line saying what Add a fact does stands under that button, not
   under Search.
+- On a phone, tapping a note in Memory brings it into view; it opened below the screen.
 - Setup and the Receipt say what happened. A model the chat never reached is no longer listed under Left, and a stopped proxy or vault is named in setup
   instead of the model. Saving a model address in setup asks for your password at once, so the vault's proxy knows it, then names the one next step, after a reload too.
   Its Allow says "until you revoke it" and not "once", and Approvals no longer says nothing waits under a number that says something does.
@@ -126,11 +145,13 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   On a phone the pick's arrow no longer runs under Send either.
 - Models no longer shows `refuse-no-model` under "Your setting" on a fresh install. Chat reads "Not set" until you choose a model,
   the helper job reads "Auto", and a page reader you picked reads "Set by you" even while it cannot answer.
+- Setup brings the card that allows a model's address into view, and never says Ready while that address waits.
 - Skip and Back in setup no longer carry the tooltip "working" while nothing is being saved.
 - The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC
   follow; a time you set stays), Tasks says "your time zone", the footer counts what the card counts, a close hides only
   the lines it saw, area filings appear as Learned or Updated with Undo, and a held replacement asks "Replace … with …?"
   with a Keep. Run now on the curate task updates Memory › Changes; Today's card shows only the nightly run.
+- A reminder and a failed task stay on Today until you dismiss them in that browser, and a reminder's card says Reminder, not Finished.
 - Time zone, a task's schedule, New task, the notes search and editor, the daily cap and the Activity and Models pickers have their border, padding
   and background again.
 - A restore names the step that failed and prints its phases. A slow service no longer ends it as "the extraction failed" before the
@@ -141,6 +162,8 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   server down, the mark's panel says "Can't reach your OpenAssist; this opens when it is back", not an error screen that
   blames the browser. The mark no longer waits again on a card you just decided, and a task refused for a model off this machine
   says to pick one for it in Tasks.
+- Tidy says it left out facts read from outside, and where they are. It said it held them for you, and Suggestions had
+  nothing to check.
 - Tab rows no longer show a stray grey scrollbar at their end or under them.
 - An answer no longer reads as success when its tools did not run. A turn whose calls were all refused or failed says "None of the steps ran: 5 refused, 1 failed" above the answer, and a request to open a page that opened none says "No page was opened in this turn". A Refused row gives its reason in plain words, a tool refused three times for the same reason is not offered again in that turn, and every refused call is listed under Activity › Refused.
 - `deploy/reset.sh` and its docs say that your tasks stay, that one switched on stays on, and how to remove one. They said a reset drops them.
@@ -148,6 +171,9 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   alone let nothing more through.
 - An answer that says "I've updated my record" (or notes, or memory) when nothing was kept says so underneath. The last setup step's
   "Remember ..." example is a fact the next chat can use, not a preference that waits for the night.
+- Shorter words on Memory, Limits, Settings, setup, Approvals and Spaces.
+- Today's card says a task's answer in plain words, without Markdown's stars and hash signs. An answer keeps the stars of a
+  sum or a file pattern (`5*3 and 4*2`, `*.log`) instead of reading them as italics.
 - The Usage table no longer counts a connector call waiting for you as refused, nor one you were asked about and allowed as two. The
   nightly analyst's summary counts the same way.
 - A second install keeps its project name in `.env`, so a plain `docker compose` in its folder reaches it and not the first install, and the

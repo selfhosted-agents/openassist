@@ -8,9 +8,9 @@ import { Shown } from "../../kernel/ui/Shown";
 import { TaskWays } from "../../kernel/ui/TaskWays";
 import { Tag } from "../../kernel/ui/Tag";
 import type { Brief } from "./types";
-import { BRIEF, BRIEF_STOP, briefSaid, briefSub, briefTag, briefTitle, briefTools, ICON, ICON_ROW, PATH } from "./words";
+import { BRIEF, BRIEF_STOP, briefSaid, briefSub, briefTag, briefTitle, briefTools, ICON, ICON_ROW, PATH, stays } from "./words";
 
-export function BriefCard({ brief }: { brief: Brief }) {
+export function BriefCard({ brief, onDismiss }: { brief: Brief; onDismiss: (trace: string) => void }) {
   const run = brief.run!;
   const tag = briefTag(run);
   const title = briefTitle(brief.name);
@@ -23,7 +23,7 @@ export function BriefCard({ brief }: { brief: Brief }) {
           <b className="block text-ui font-semibold text-fg"><Shown text={title} /></b>
           <span className="block tnum">{briefSub(run)}</span>
         </div>
-        <Tag tone={tag.tone}>{tag.words}</Tag>
+        <Tag tone={tag.tone}>{brief.reminder && !failed ? BRIEF.reminder : tag.words}</Tag>
       </div>
       <p className="m-0 text-ui text-fg-dim [overflow-wrap:anywhere]"><Shown text={briefSaid(run)} /></p>
       <div className="flex flex-wrap items-center gap-2">
@@ -31,6 +31,7 @@ export function BriefCard({ brief }: { brief: Brief }) {
         {failed && run.refusal?.plugin ? <Button to={PATH.plugin(run.refusal.plugin)}>{briefTools(run.refusal.plugin)}</Button> : null}
         {failed && run.refusal?.plugin ? <TaskWays task={brief.name} plugin={run.refusal.plugin} /> : null}
         <Button to={PATH.run(run.trace_id)}>{failed ? BRIEF.why : BRIEF.open}</Button>
+        {stays(brief) ? <Button ghost label={BRIEF.dismissOne(title)} onClick={() => onDismiss(run.trace_id)}>{BRIEF.dismiss}</Button> : null}
         {brief.more ? <Link to={PATH.task(brief.name)} data-testid="brief-more" className={`text-meta text-fg-dim no-underline hover:underline ${TAP}`}>{BRIEF.more(brief.more)}</Link> : null}
         <Link to={PATH.task(brief.name)} className={`ml-auto text-meta text-fg-dimmer no-underline hover:underline ${TAP}`}>{BRIEF.task}</Link>
       </div>

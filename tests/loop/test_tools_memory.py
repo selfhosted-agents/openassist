@@ -9,7 +9,6 @@ import pytest
 
 from core.agent import toolbox as tools_mod
 from core.agent.turn import AgentLoop
-from tests.doubles import fresh_db
 from core.db.events import SqliteEventSink
 from core.agent.loop import replay as replay_mod
 from core.agent.loop import toolflag
@@ -21,14 +20,6 @@ from tests.agent.test_loop import ScriptedClient, turn
 
 ASKS = [("memory_write", {"text": "x"}), ("bash", {"command": "ls"}),
         ("web_fetch", {"url": "https://example.com/"}), ("mcp__time__now", {})]
-
-
-@pytest.fixture
-def brain(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_BRAINS_DIR", str(tmp_path / "brains"))
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    conn = fresh_db(tmp_path / "m.db")
-    return conn
 
 
 @pytest.fixture

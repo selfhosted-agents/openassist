@@ -287,11 +287,12 @@ describe("Memory › Stored", () => {
     await within(again).findByText("that reads like a secret");
   });
 
-  it("says in one line what Add a fact and Tidy memory now do, before either is tapped", async () => {
+  it("says in one line what the page holds and what Add a fact does, and leaves what Tidy memory now does to its button", async () => {
     open({});
     await screen.findByRole("button", { name: "Add a fact" });
     expect(screen.getByText(/Saves one line of yours in today's note/)).toBeTruthy();
-    expect(screen.getByText(/Tidy memory now previews tonight's tidy-up .*nothing changes until you confirm/)).toBeTruthy();
+    expect(screen.getByText("What it knows about you, and where each fact came from.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tidy memory now" }).getAttribute("title")).toMatch(/Nothing changes until you say so/);
   });
 
   it("shows more of a tier by its cursor", async () => {
@@ -317,7 +318,7 @@ describe("Memory › Stored", () => {
     expect(within(group).getByRole("group", { name: "Who reads homelab" })).toBeTruthy();
     expect(within(within(group).getByRole("group", { name: "Who reads homelab" })).getByRole("button", { name: "Sealed" }).getAttribute("title")).toMatch(/^Only chats started in the Homelab space read this area/);
     expect(within(healthSwitch).getByRole("button", { name: "Sealed" }).getAttribute("title")).toMatch(/What was said in a chat stays findable in past conversations/);
-    expect(group.textContent).toMatch(/What was said in a chat stays findable in past conversations, filed or not/);
+    expect(group.textContent).toContain("Seal an area to keep its facts out of other chats. Past conversations can still be searched, except a sealed space's.");
     fireEvent.click(within(healthSwitch).getByRole("button", { name: "Sealed" }));
     await waitFor(() => expect(asked()).toContain("PUT /memory/areas/health"));
     expect(mocks.api.mock.calls.find(([p]) => p === "/memory/areas/health")![1]).toMatchObject({ method: "PUT", body: { sealed: true } });
@@ -1071,5 +1072,67 @@ describe("shell", () => {
         expect(parentOf(`/memory/${view}`, VIEWS)).toBeNull();
       }
     });
+  });
+});
+
+describe("Memory › Notes", () => {
+  const notes = {
+    "GET /memory/notes": { notes: [{ path: "MEMORY.md", bytes: 9, modified_ms: 1 }, { path: "memory/2026-09-20.md", bytes: 9, modified_ms: 1 }] },
+    "GET /memory/areas": [],
+    "GET /memory/notes/MEMORY.md": { path: "MEMORY.md", text: "- a fact", sha256: "s1" },
+  };
+  const shown: Element[] = [];
+  const width = (narrow: boolean) => {
+    shown.length = 0;
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: narrow && query.includes("width < 47.5rem"), addEventListener: () => undefined, removeEventListener: () => undefined }));
+    Element.prototype.scrollIntoView = function (this: Element) { shown.push(this); };
+  };
+  afterEach(() => { vi.unstubAllGlobals(); Reflect.deleteProperty(Element.prototype, "scrollIntoView"); });
+
+  it("on a phone, brings the tapped note into view, each time it is tapped, and Close goes back to its row", async () => {
+    width(true);
+    open(notes, "/memory/notes");
+    const row = await screen.findByRole("button", { name: "MEMORY.md" });
+    row.focus();
+    fireEvent.click(row);
+    const note = await screen.findByRole("region", { name: "MEMORY.md" });
+    expect(shown).toEqual([note]);
+    expect(document.activeElement).toBe(note);
+    fireEvent.click(row);
+    expect(shown).toEqual([note, note]);
+    fireEvent.click(within(note).getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(row);
+  });
+
+  it("on a phone, Close after the search was cleared goes to the listed row, or to the search box when the note is not listed", async () => {
+    width(true);
+    open({ ...notes, "GET /memory/search?q=MEMORY": { notes: [{ path: "MEMORY.md", title: "MEMORY.md", excerpt: "- a fact" }, { path: "memory/gone.md", title: "gone", excerpt: "x" }] },
+      "GET /memory/notes/memory/gone.md": { path: "memory/gone.md", text: "x", sha256: "s2" } }, "/memory/notes");
+    const box = await screen.findByRole("searchbox", { name: "Search notes" });
+    fireEvent.change(box, { target: { value: "MEMORY" } });
+    const hit = await within(await screen.findByRole("list", { name: "search results" })).findByRole("button", { name: /^MEMORY\.md/ });
+    fireEvent.click(hit);
+    const note = await screen.findByRole("region", { name: "MEMORY.md" });
+    fireEvent.change(box, { target: { value: "" } });
+    const row = await screen.findByRole("button", { name: "MEMORY.md" });
+    fireEvent.click(within(note).getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(row);
+    fireEvent.change(box, { target: { value: "MEMORY" } });
+    fireEvent.click(await screen.findByRole("button", { name: /^memory\/gone\.md/ }));
+    const other = await screen.findByRole("region", { name: "memory/gone.md" });
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.click(within(other).getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("on a wide screen, where the note opens beside the list, scrolls nothing and leaves focus on the row", async () => {
+    width(false);
+    open(notes, "/memory/notes");
+    const row = await screen.findByRole("button", { name: "MEMORY.md" });
+    row.focus();
+    fireEvent.click(row);
+    await screen.findByRole("region", { name: "MEMORY.md" });
+    expect(shown).toEqual([]);
+    expect(document.activeElement).toBe(row);
   });
 });

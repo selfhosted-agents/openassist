@@ -8,6 +8,7 @@ import pytest
 from core.db.events import SqliteEventSink
 from core.config import routing as dial_mod
 from core.agent.subagents.escalate import should_escalate
+from core.outcome import of as outcome_of
 from core.types import Caps, new_id, now_ms
 
 
@@ -22,9 +23,9 @@ def _run(conn, trace_id: str, *, effort: str = "light", status: str = "error") -
 
 def _event(conn, trace_id: str, ts: int, *, status: str = "ok", allowed: int = 1) -> None:
     conn.execute(
-        "INSERT INTO events (trace_id, span_id, kind, ts, tool, allowed, status) "
-        "VALUES (?, ?, 'tool_call', ?, 'Bash', ?, ?)",
-        (trace_id, new_id(), ts, allowed, status))
+        "INSERT INTO events (trace_id, span_id, kind, ts, tool, allowed, status, outcome) "
+        "VALUES (?, ?, 'tool_call', ?, 'Bash', ?, ?, ?)",
+        (trace_id, new_id(), ts, allowed, status, outcome_of(allowed, status).value))
 
 
 def _resumed_marker(conn, trace_id: str, ts: int) -> None:

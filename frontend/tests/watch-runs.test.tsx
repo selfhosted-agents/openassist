@@ -17,8 +17,8 @@ const night = (over: Record<string, unknown>) => ({
 const CHAT = { id: "s1", title: "Backup retention fix", messages: [{ id: 1, seq: 0, role: "user", content: "q" }, { id: 2, seq: 1, role: "assistant", content: "a", status: "ok" }] };
 const TRACE = (id: string) => ({ contract: "trace/2", trace_id: id, status: "ok", started_ts: T0, ended_ts: null, model: "m", steps: [
   { seq: 0, kind: "prompt", ts: T0, text: "After the 3am backup, check every guest finished" },
-  { seq: 1, kind: "tool_call", ts: T0 + 1000, span_id: "c1", parent_id: null, tool: "proxmox.get_storage", input: null, says: "", allowed: 1, status: "ok", latency_ms: 5, step: 1, input_summary: "node1" },
-  { seq: 2, kind: "tool_call", ts: T0 + 2000, span_id: "c2", parent_id: null, tool: "proxmox.start_vm", input: null, says: "", allowed: 1, status: "parked", latency_ms: 5, step: 2, input_summary: "VM 201" }] });
+  { outcome: "ran", seq: 1, kind: "tool_call", ts: T0 + 1000, span_id: "c1", parent_id: null, tool: "proxmox.get_storage", input: null, says: "", allowed: 1, status: "ok", latency_ms: 5, step: 1, input_summary: "node1" },
+  { outcome: "parked", seq: 2, kind: "tool_call", ts: T0 + 2000, span_id: "c2", parent_id: null, tool: "proxmox.start_vm", input: null, says: "", allowed: 1, status: "parked", latency_ms: 5, step: 2, input_summary: "VM 201" }] });
 const PARKED = (cards: unknown[]) => ({ version: 1, readable: true, says: "", waiting: cards.length, cards, recent: [], refused: { count: 0, items: [] } });
 
 let children: Record<string, unknown>;
@@ -144,7 +144,7 @@ describe("steps retry", () => {
         call += 1;
         if (call === 1) throw new Error("network changed");
         onFrame("accepted", { trace_id: "t1" });
-        onFrame("span", { kind: "tool_call", span_id: "c1", trace_id: "t1", tool: "proxmox.get_storage", ts: 2, allowed: 1,
+        onFrame("span", { kind: "tool_call", span_id: "c1", trace_id: "t1", tool: "proxmox.get_storage", ts: 2, outcome: "ran", allowed: 1,
                           status: "ok", latency_ms: 5, step: 1, says: "" });
         await new Promise(() => undefined);
       });
@@ -174,7 +174,7 @@ describe("steps retry", () => {
       mocks.follow.mockImplementation(async (_path: string, onFrame: FrameHandler) => {
         onFrame("accepted", { trace_id: "t1" });
         onFrame("ping", { ts: 1 });
-        onFrame("span", { kind: "tool_call", span_id: "c1", trace_id: "t1", tool: "proxmox.get_storage", ts: 2, allowed: 1,
+        onFrame("span", { kind: "tool_call", span_id: "c1", trace_id: "t1", tool: "proxmox.get_storage", ts: 2, outcome: "ran", allowed: 1,
                           status: "ok", latency_ms: 5, step: 1, says: "" });
       });
       renderHook(() => useWatchedSteps("t1", "running"));

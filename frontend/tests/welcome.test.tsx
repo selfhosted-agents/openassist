@@ -711,6 +711,64 @@ describe("the model", () => {
     expect((await screen.findByTestId("address-waits")).textContent).toBe(note);
   });
 
+  it.each([["no chat model set", []], ["another model set before", ["ollama-local/qwen2.5:7b-instruct"]], ["its own model set before", ["freellmapi/auto"]]])(
+    "while the picked model's address waits, with %s, the card is brought into view, the button says Skip for now and the last step is not Ready", async (_when, chain) => {
+      chainNow = chain;
+      const card = [{ id: 41, trace_id: "provider-endpoint:freellmapi", rule: "PROVIDER:endpoint", tool: "providers", reason: "let freellmapi answer at freellm.example", requested_at: 1_790_000_000_000,
+        input_digest: "base_url: https://freellm.example/v1", actionable: true, risk: "leaves-box" }];
+      const was = mocks.api.getMockImplementation()!;
+      mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/approvals" ? Promise.resolve(card) : was(path, init)));
+      const shown: Element[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) { shown.push(this); };
+      try {
+        await toModel();
+        const drawn = await screen.findByTestId("approval-card");
+        expect(shown.some((el) => el.contains(drawn) && el.contains(screen.getByTestId("address-waits"))), "the card and its line are brought into view").toBe(true);
+      } finally { Reflect.deleteProperty(Element.prototype, "scrollIntoView"); }
+      expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+      await next("Skip for now"); await next("Continue with nothing");
+      expect(await screen.findByRole("heading", { name: /^Almost ready, robin\./ })).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: /^Ready/ })).toBeNull();
+      expect(screen.getByTestId("model-waits").textContent).toContain("FreeLLMAPI waits for you to allow its address.");
+      fireEvent.click(screen.getByRole("button", { name: "Go to its card" }));
+      await onStep(3);
+      expect(await screen.findByTestId("approval-card")).toBeTruthy();
+    });
+
+  const waitingCard = [{ id: 41, trace_id: "provider-endpoint:freellmapi", rule: "PROVIDER:endpoint", tool: "providers", reason: "let freellmapi answer at freellm.example", requested_at: 1_790_000_000_000,
+    input_digest: "base_url: https://freellm.example/v1", actionable: true, risk: "leaves-box" }];
+  const reloaded = () => render(<MemoryRouter initialEntries={["/welcome?step=5"]}><Routes><Route path="/welcome" element={<Welcome />} /><Route path="*" element={<Where />} /></Routes></MemoryRouter>);
+
+  it("on a reload at the last step, says Ready only once the providers and the cards are read, not when the settings are first", async () => {
+    chainNow = ["freellmapi/auto"];
+    const was = mocks.api.getMockImplementation()!;
+    let late: (v: unknown) => void = () => undefined;
+    const slow = new Promise((resolve) => { late = resolve; });
+    mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/providers" ? slow : path === "/approvals" ? Promise.resolve(waitingCard) : was(path, init)));
+    reloaded();
+    expect(await screen.findByTestId("model-unchecked")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /^Ready/ })).toBeNull();
+    expect(screen.queryByRole("list", { name: "things to try" })).toBeNull();
+    late({ providers: PROVIDERS });
+    expect(await screen.findByTestId("model-waits")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /^Ready/ })).toBeNull();
+  });
+
+  it("on a reload at the last step, a failed read of the cards is said, never Ready, and Try again reads it again", async () => {
+    chainNow = ["ollama-local/qwen2.5:7b-instruct"];
+    const was = mocks.api.getMockImplementation()!;
+    let broken = true;
+    mocks.api.mockImplementation((path: string, init?: unknown) => (path === "/approvals" ? (broken ? Promise.reject(new Error("no cards")) : Promise.resolve([])) : was(path, init)));
+    reloaded();
+    expect((await screen.findByTestId("model-unchecked")).textContent).toContain("Could not check that your model can answer.");
+    expect(screen.queryByRole("heading", { name: /^Ready/ })).toBeNull();
+    expect(screen.queryByRole("list", { name: "things to try" })).toBeNull();
+    broken = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: /^Ready, robin\./ })).toBeTruthy();
+    expect(screen.queryByTestId("model-unchecked")).toBeNull();
+  });
+
   it("after a reload, while the card waits, draws the card and says the next step again, and takes both off when the address is denied", async () => {
     let card: unknown[] = [{ id: 41, trace_id: "provider-endpoint:freellmapi", rule: "PROVIDER:endpoint", tool: "providers", reason: "let freellmapi answer at freellm.example", requested_at: 1_790_000_000_000,
       input_digest: "base_url: https://freellm.example/v1", actionable: true, risk: "leaves-box" }];
@@ -881,7 +939,7 @@ describe("the model", () => {
     expect(screen.queryByTestId("spend-ceiling")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /Anthropic/ }));
     expect(screen.getByTestId("spend-ceiling").textContent).toBe(spendWords(5));
-    expect(spendWords(5)).toBe("A model that bills you stops at $5 a day. You can change that in Activity, under Usage, once setup is done.");
+    expect(spendWords(5)).toBe("A model that bills you stops at $5 a day. You can lower that in Activity.");
     fireEvent.click(screen.getByRole("radio", { name: /Ollama/ }));
     expect(screen.queryByTestId("spend-ceiling")).toBeNull();
   });

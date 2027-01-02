@@ -6,20 +6,12 @@ import pytest
 
 from core.memory.adapters import index as index_mod
 from core.memory.app import rank, retrieval
-from tests.doubles import fresh_db, write_note
+from tests.doubles import write_note
 
 DAY = "2026-11-11"
 TRIP_A = "Trip: Tuesday morning train to coast. Night 1: small guest house near harbour. Day 2: long cliff walk to village. Budget: ~£90/day (mostly food)."
 TRIP_B = "Trip: Tuesday morning train to coast. Night 1: small guest house near harbour. Day 2: long cliff walk to village. Budget: ~£90/day, mostly food."
 GREETING = "Say good morning in one short sentence."
-
-
-@pytest.fixture
-def mem(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
-    conn = fresh_db(tmp_path / "m.db")
-    yield conn
-    conn.close()
 
 
 def notes(*rows: tuple[str, str]) -> None:

@@ -31,7 +31,7 @@ from core.types import TASK_MODEL_CALLS
 
 __all__ = ["identity", "capabilities", "plugins_line", "Deferred", "DEFERRED_LINE", "OTHERS_LINE", "AWAY_LINE", "ANSWER_RULE", "render", "system_prompt", "this_turn",
            "this_turn_for", "style_block", "owner_name", "persona_note", "with_persona_note", "onboarding_note", "with_onboarding_note", "ONBOARDING_NOTE",
-           "VERBOSITIES", "FORBIDDEN_VOCABULARY", "FIXED_PROMPT_TOKENS", "DEFAULT_PERSONA_BYTES", "persona_bytes", "persona_view",
+           "VERBOSITIES", "FIXED_PROMPT_TOKENS", "DEFAULT_PERSONA_BYTES", "persona_bytes", "persona_view",
            "identity_block",
            "IRREVERSIBLE_RULE", "MEMORY_RULES", "SEARCH_RULE", "BACKGROUND_CLAUSE"]
 
@@ -110,12 +110,6 @@ _STYLE_BLOCKS = {
 
 #: A spoken turn cannot be skimmed, whatever the dial says.
 _SPOKEN_STYLE = "You are being spoken aloud: two short sentences, no lists, tables or markdown."
-
-#: If any of this reaches a chat turn, the build plan has leaked back in (`test_persona.py`).
-FORBIDDEN_VOCABULARY = (
-    "BACKLOG.md", "AGENTS.md", "pull request", "docker compose up", "monorepo",
-)
-
 
 def style_block(verbosity: str | None, *, spoken: bool = False) -> str:
     """The length line for one setting; an unknown value falls back to the default."""
