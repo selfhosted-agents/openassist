@@ -113,6 +113,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   On a phone the pick's arrow no longer runs under Send either.
 - Models no longer shows `refuse-no-model` under "Your setting" on a fresh install. Chat reads "Not set" until you choose a model,
   the helper job reads "Auto", and a page reader you picked reads "Set by you" even while it cannot answer.
+- Setup brings the card that allows a model's address into view, and never says Ready while that address waits.
 - Skip and Back in setup no longer carry the tooltip "working" while nothing is being saved.
 - The morning digest shows the real night. `curate` now runs at 03:00 in your time zone (installs on the shipped 03:00 UTC
   follow; a time you set stays), Tasks says "your time zone", the footer counts what the card counts, a close hides only
