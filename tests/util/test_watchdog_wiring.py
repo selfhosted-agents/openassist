@@ -61,11 +61,11 @@ def test_the_console_asks_its_own_health_route_and_takes_a_degraded_answer_for_a
     from core.api import door
 
     monkeypatch.setattr(door, "_refill_the_model_lists", lambda: None)
-    monkeypatch.setattr(door, "create_app", lambda *a, **k: SimpleNamespace(state=SimpleNamespace()))  # `_serve` sets `app.state.bind`
+    monkeypatch.setattr(door, "create_app", lambda *a, **k: SimpleNamespace(state=SimpleNamespace()))  # `serve` sets `app.state.bind`
     monkeypatch.setattr(door.hops, "attach", lambda *a, **k: None)
     monkeypatch.setattr(uvicorn.Server, "run", lambda self, sockets=None: None)
 
-    door._serve("127.0.0.1", 8080, tmp_path / "t.db")
+    door.serve("127.0.0.1", 8080, tmp_path / "t.db")
 
     assert [name for name, _ in started] == ["console"]
     assert asked_of(started[0][1]) == ("127.0.0.1", 8080, "/api/v1/health")

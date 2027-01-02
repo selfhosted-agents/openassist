@@ -13,7 +13,7 @@ import os
 import sys
 import threading
 from collections.abc import Mapping
-from contextlib import asynccontextmanager, closing, contextmanager
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -555,17 +555,6 @@ def create_app(db: Path | str | None = None, *,
     app.state.openassist_db = db if db is not None else migrations.db_path()
     app.state.openassist_conn = lambda: open_readonly(app.state.db_path)
 
-    @contextmanager
-    def conn():
-        # One connection per request, not a shared handle: a long-lived handle in a threaded server
-        # is how you get "database table is locked" hours later. Closed explicitly (sqlite3's own
-        # context manager ends the transaction, not the connection).
-        handle = open_readonly(app.state.db_path)
-        try:
-            yield handle
-        finally:
-            handle.close()
-
     # ONE ERROR SHAPE, always `{error, detail, hint?}`: FastAPI's `{"detail": ...}`, a nested
     # `{"detail": {"error", "hint"}}` and an uncaught exception's HTML 500 page would each reach the
     # client, which cannot tell which it holds and renders "[object Object]".
@@ -768,32 +757,6 @@ def sign_in_line(bind: str, port: int) -> str:
     return f"  sign in  http://{bind}:{port}/app"
 
 
-#: True for the life of `serve()`. NOTHING READS IT NOW but
-#: `tests/scheduler/test_run_now_isolation.py`, which pins that `serve()` clears it. It is the
-#: flag a primitive that would repoint OPENASSIST_DB / OPENASSIST_API_TOKEN / the brain and audit
-#: directories by mutating `os.environ` must check, and refuse on: every request handler
-#: re-reads those per request, so doing it in this process 401s the owner out of their own surface
-#: and lands concurrent writes somewhere temporary. `queue.start_now` gets the work done as a
-#: queued row the room's clock picks up.
-SERVING = False
-
-
-def serve(host: str | None = None, port: int = 8000, db: Path | str | None = None) -> None:
-    """Serve the owner's real API; returns only when the server stops. `host=None` means whatever
-    `resolve_bind` decides (`OPENASSIST_BIND_ADDR`, then loopback): a literal `"127.0.0.1"`
-    default would win over that variable, and a container would bind its own loopback and answer
-    nothing."""
-    global SERVING
-    SERVING = True
-    try:
-        _serve(host, port, db)
-    finally:
-        # Cleared on the way out, not left set: a module global that only goes one way is shared
-        # state a test can leave for its neighbours, and a flag left set would tell every later
-        # check in that process, an xdist worker's included, that a server is still serving.
-        SERVING = False
-
-
 def refill_the_model_lists_now() -> list[str]:
     """Ask every enrolled provider what it serves, once; returns the slugs it asked about. The
     lists are a cache; enrolment and approval fill it as they happen, and this is the one moment
@@ -822,13 +785,17 @@ def refill_the_model_lists_now() -> list[str]:
 
 
 def _refill_the_model_lists() -> None:
-    """The above on a daemon thread: startup must not wait on a provider. In `_serve` rather than
+    """The above on a daemon thread: startup must not wait on a provider. In `serve` rather than
     `create_app`, because a test builds apps constantly and none should reach a network."""
     threading.Thread(target=refill_the_model_lists_now, name="model-lists",
                      daemon=True).start()
 
 
-def _serve(host: str | None, port: int, db: Path | str | None) -> None:
+def serve(host: str | None = None, port: int = 8000, db: Path | str | None = None) -> None:
+    """Serve the owner's real API; returns only when the server stops. `host=None` means whatever
+    `resolve_bind` decides (`OPENASSIST_BIND_ADDR`, then loopback): a literal `"127.0.0.1"`
+    default would win over that variable, and a container would bind its own loopback and answer
+    nothing."""
     from core.api import v1 as apiv1
 
     _refill_the_model_lists()

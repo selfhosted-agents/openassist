@@ -7,15 +7,8 @@ import subprocess
 
 import pytest
 
-from tests.deploy import journey_view
-
 GRANTED = {"status": 403, "said": '{"detail":"service-not-granted: the agent is not granted this route"}'}
 SPENT = {"status": 403, "said": '{"detail":{"error":"no live decision from the sentinel authorises this start (x)"}}'}
-
-
-@pytest.fixture()
-def journey():
-    return journey_view.load()
 
 
 def _stack(journey, monkeypatch, *, services="agent\nrooms\n", agent=GRANTED, console=GRANTED, broker=SPENT):

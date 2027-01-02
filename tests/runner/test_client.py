@@ -16,15 +16,7 @@ import pytest
 
 from core.sandbox.runner import client as client_mod
 from core.sandbox.runner import server as server_mod
-from core.sandbox.runner.protocol import SOCKET_ENV, WORKSPACE_ENV
-
-
-@pytest.fixture
-def workspace(tmp_path, monkeypatch):
-    root = tmp_path / "workspace"
-    root.mkdir()
-    monkeypatch.setenv(WORKSPACE_ENV, str(root))
-    return root
+from core.sandbox.runner.protocol import SOCKET_ENV
 
 
 @pytest.fixture(autouse=True)

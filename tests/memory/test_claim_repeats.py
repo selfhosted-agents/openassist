@@ -6,19 +6,10 @@ import pytest
 
 from core.memory.adapters import folder
 from core.memory.domain import claimedit, lineage
-from tests.doubles import fresh_db
 
 DAY = "2026-11-11"
 TRIP = ("Trip: Tuesday morning train to coast. Night 1: small guest house near harbour (owner prefers texts after 6pm). Day 2: long cliff walk to village "
         "(cafe + bakery closes noon-buy lunch early). Day 3: rest, laundry, market. Pack: rain jacket, 2 socks/day, paper map, battery pack, blue notebook, good pen. ")
-
-
-@pytest.fixture
-def mem(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
-    conn = fresh_db(tmp_path / "m.db")
-    yield conn
-    conn.close()
 
 
 def save(mem, text, *, day=DAY, person=None, label=lineage.OUTSIDE, area=""):
