@@ -6,6 +6,7 @@ import itertools
 
 import pytest
 
+from core.security.audit import RETIRED_RULES
 from core.types import now_ms
 from tests.api.test_approvals_queue import (  # noqa: F401  (the fixtures the queue's walls are built on)
     api, card, db, decide, install_card, listed, pending, snapshot, wire, world,
@@ -16,11 +17,14 @@ _ids = itertools.count(5000)
 
 
 def card_of(db, rule: str, tool: str, *, trace: str | None = None) -> int:
-    """An undecided card of the given rule whose tool column names `tool`, as a row the agent rewrote could."""
+    """An undecided card of the given rule whose tool column names `tool`, as a row the agent rewrote could. The database refuses to insert a
+    retired kind, so that one is written under another rule and rewritten: what a room with the state database does."""
     n = next(_ids)
     cur = db.execute(
         "INSERT INTO approvals (trace_id, span_id, ns, tool, rule, reason, requested_at, input_digest) VALUES (?,?,?,?,?,?,?,?)",
-        (trace or f"t-{n}", f"span-{n}", "work", tool, rule, "held", now_ms() - 4000, f"call {tool}"))
+        (trace or f"t-{n}", f"span-{n}", "work", tool, "held" if rule in RETIRED_RULES else rule, "held", now_ms() - 4000, f"call {tool}"))
+    if rule in RETIRED_RULES:
+        db.execute("UPDATE approvals SET rule = ? WHERE id = ?", (rule, cur.lastrowid))
     db.commit()
     return int(cur.lastrowid)
 

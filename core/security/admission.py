@@ -373,10 +373,16 @@ def model_on_machine_here(slug: str, model: str | None, endpoint: str | None, ro
     return not remote_model(model) and on_machine_here(slug, endpoint, row)
 
 
+def _router_ports() -> frozenset[int | None]:
+    """The ports the catalog's `forwards` rows suggest: where a router listens, whichever row an owner points at it."""
+    return frozenset(_host_port(r["suggest_base_url"])[2] for r in catalog() if r.get("forwards") and r.get("suggest_base_url"))
+
+
 def on_machine_here(slug: str, endpoint: str | None, row: dict | None = None) -> bool:
     """Whether this call stays on this machine: a loopback host, or the exact host AND port
     an `on_machine: true` catalog row ships with. A row that `forwards` (a router or a gateway) is
-    never on this machine, whatever its URL says.
+    never on this machine, whatever its URL says, and neither is any endpoint on a router's port:
+    a `custom` row pointed at the router is the router.
 
     Host and port, not host alone: the owner's router answers on `host.docker.internal` too, on
     another port, and goes to the cloud. The row ships in the build, which the program cannot rewrite.
@@ -384,12 +390,9 @@ def on_machine_here(slug: str, endpoint: str | None, row: dict | None = None) ->
     row = row if row is not None else (provider(slug) or {})
     if row.get("forwards"):
         return False
-    if _is_loopback(endpoint):
-        return True
     shipped = str(row.get("base_url") or "")
-    if not row.get("on_machine") or not shipped or not endpoint:
-        return False
-    return _host_port(endpoint) == _host_port(shipped)
+    here = _is_loopback(endpoint) or bool(row.get("on_machine") and shipped and endpoint and _host_port(endpoint) == _host_port(shipped))
+    return here and _host_port(endpoint)[2] not in _router_ports()
 
 
 def preset_at(endpoint: str | None) -> dict | None:
