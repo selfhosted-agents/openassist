@@ -150,6 +150,7 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
 - An answer that says "I've updated my record" (or notes, or memory) when nothing was kept says so underneath. The last setup step's
   "Remember ..." example is a fact the next chat can use, not a preference that waits for the night.
 - Shorter words on Memory, Limits, Settings, setup, Approvals and Spaces.
+- Today's card says a task's answer in plain words, without Markdown's stars and hash signs.
 - The Usage table no longer counts a connector call waiting for you as refused, nor one you were asked about and allowed as two. The
   nightly analyst's summary counts the same way.
 - A second install keeps its project name in `.env`, so a plain `docker compose` in its folder reaches it and not the first install, and the

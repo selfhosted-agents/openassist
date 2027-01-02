@@ -19,6 +19,7 @@ import { pluginName, titleOf } from "../../kernel/lib/pluginName";
 import { isPrivate, privateTitle } from "../../kernel/shell/words";
 import { alertsWord } from "../../kernel/lib/spaces";
 import { clock, dayGap } from "../../kernel/ui/clock";
+import { plainText } from "../../kernel/ui/Markdown";
 import type { AnalystFinding, AnalystRead, Approval, Brief, DigestAct, DigestKind, DigestLine, DigestState, Levers, MemoryChanges, NightRead, Plugin, RanRead, StripCard } from "./types";
 
 /* ------------------------------------------------------------------ the page's fixed counts */
@@ -463,7 +464,7 @@ export function briefSaid(run: Pick<NonNullable<Brief["run"]>, "status" | "code"
   if (run.status === UNFINISHED) return failedLine(run.reason || output, BRIEF_FAILED_CHARS) || BRIEF.nothing;
   /* THE TASKS LIST'S REASON FOR THE SAME RUN (`plainReason`, by the console's code), so the card and the row never give two reasons; the run's own sentence where the code has none. */
   if (tone === BRIEF_STOP) return plainReason(run.code, run.plugin) ?? (failedLine(run.reason || output, BRIEF_FAILED_CHARS) || BRIEF.nothing);
-  const text = String(output ?? "").trim().replace(/\s+/g, " ");
+  const text = String(output ?? "").split("\n").map((line) => plainText(line)).filter(Boolean).join(" ");   // the card draws no Markdown, so its marks would read as written
   if (!text) return BRIEF.nothing;
   return text.length <= BRIEF_CHARS ? text : `${text.slice(0, text.lastIndexOf(" ", BRIEF_CHARS) > 0 ? text.lastIndexOf(" ", BRIEF_CHARS) : BRIEF_CHARS)}…`;
 }
