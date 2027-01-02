@@ -106,6 +106,7 @@ def ten_in_la(data_dir, monkeypatch):
 
     monkeypatch.setattr("core.jobs.scheduler.sentence.datetime", At)
     monkeypatch.setattr(authored_mod, "now_ms", lambda: int(now.timestamp() * 1000))
+    monkeypatch.setattr("core.jobs.scheduler.schedule.now_ms", lambda: int(now.timestamp() * 1000))
     return now
 
 
@@ -138,6 +139,18 @@ def test_the_same_one_off_is_filed_once_and_the_answer_says_how_a_wrong_time_is_
     _create(name="daily_one", at="08:00")
     _create(name="evening_one", at="20:00")
     assert len(authored_mod.read()) == 3, "a task that repeats may have the same words at two times"
+
+
+def test_a_one_off_the_owner_moved_on_its_page_is_the_time_the_twin_is_judged_and_named_by(ten_in_la) -> None:
+    """The page's edit is a schedule overlay, not the stored task: a retry after the old time must not file a twin, and one before it must name the new time."""
+    from core.tools import overlay as overlay_mod
+
+    _create(every="once", at="in 20 minutes")
+    overlay_mod.write_key("schedule", "walkthrough_check", {"every": "once", "on": "2026-11-06", "at": "11:00", "tz": "America/Los_Angeles"},
+                          default={"every": "once", "on": "2026-11-06", "at": "10:20", "tz": "America/Los_Angeles"}, nest="cadence")
+    again = _create(name="second_try", every="once", at="in 30 minutes")
+    assert isinstance(again, FailedAnswer) and "2026-11-06 at 11:00" in again and "10:20" not in again
+    assert [t["name"] for t in authored_mod.read()] == ["walkthrough_check"]
 
 
 def test_a_one_off_switched_on_late_runs_at_once_and_not_twenty_minutes_from_the_tap(ten_in_la) -> None:

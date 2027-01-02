@@ -28,7 +28,7 @@ from core.util import jsonstate
 
 __all__ = [
     "TaskRefused", "STORE", "NAME_GRAMMAR", "as_name", "WRITABLE", "MAX_ATTEMPTS", "MAX_TASKS", "MAX_TASK_CHARS", "DELIVERS", "ABOUT",
-    "path", "read", "entries", "tasks", "one_off_ahead", "create", "update", "remove", "about", "check", "SESSION_ID",
+    "path", "read", "entries", "tasks", "create", "update", "remove", "about", "check", "SESSION_ID",
 ]
 
 #: `authored-tasks.json`, on the POLICY volume (`datadir.policy_dir`), which the agent mounts read-only and
@@ -168,13 +168,6 @@ def tasks() -> list[Job]:
         except InvalidJob:
             continue
     return out
-
-
-def one_off_ahead(instructions: str) -> Job | None:
-    """The one-off still to run that has these instructions: a model that doubts the time it gave files the task again under another name."""
-    words = instructions.casefold().split()
-    return next((job for job in tasks() if job.every == "once" and job.task.casefold().split() == words
-                 and job_mod.once_at(job).timestamp() * 1000 > now_ms()), None)
 
 
 def _reserved_names() -> set[str]:

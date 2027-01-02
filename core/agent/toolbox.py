@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 
 from core import runtime
 from core.clients import web as web_client
-from core.jobs.scheduler import authored as authored_mod, sentence as sentence_mod
+from core.jobs.scheduler import authored as authored_mod, schedule as schedule_mod, sentence as sentence_mod
 from core.agent.bash import (DEFAULT_WORKSPACE, MAX_OUTPUT_BYTES,
                              WORKSPACE_ENV, _bash, _bash_cwd, workspace)
 from core.security import gateway_client, taskcard
@@ -328,7 +328,7 @@ def create_task(ns: str, arguments: dict, *, conn: sqlite3.Connection | None = N
             return FailedAnswer(f"Refused: a script task runs with no network. {offline} Make it an ordinary task instead.", "not_run")
         fields["kind"] = "script"
     once = every_raw.strip().lower().startswith("once")
-    if once and (twin := authored_mod.one_off_ahead(instructions)) is not None:
+    if once and (twin := schedule_mod.one_off_ahead(instructions)) is not None:
         return FailedAnswer(f"Not filed: the task {twin.name!r} already has these instructions, to run {twin.when_text}. Tell them that time; if it is wrong, they change it on "
                             "the task's page in Tasks. If they asked for both, give each its own instructions.", "not_run")
     try:
