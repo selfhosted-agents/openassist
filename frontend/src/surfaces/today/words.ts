@@ -423,6 +423,8 @@ export const BRIEF = {
 } as const;
 /** How much of a task's own output the card quotes before the brief opens in full. */
 const BRIEF_CHARS = 240;
+/** How much of it is read for that quote: an answer can be very long, and the card shows its start. */
+const BRIEF_READ = 4_000;
 /** What a failed run's card says of it: one sentence, as long as a line of the card holds twice. */
 const BRIEF_FAILED_CHARS = 140;
 /** A task's name as words; a name taken before is saved with a number after it (`write_the_file_2`) and said "Write the file (2)", as the Tasks page says it. */
@@ -464,7 +466,7 @@ export function briefSaid(run: Pick<NonNullable<Brief["run"]>, "status" | "code"
   if (run.status === UNFINISHED) return failedLine(run.reason || output, BRIEF_FAILED_CHARS) || BRIEF.nothing;
   /* THE TASKS LIST'S REASON FOR THE SAME RUN (`plainReason`, by the console's code), so the card and the row never give two reasons; the run's own sentence where the code has none. */
   if (tone === BRIEF_STOP) return plainReason(run.code, run.plugin) ?? (failedLine(run.reason || output, BRIEF_FAILED_CHARS) || BRIEF.nothing);
-  const text = String(output ?? "").split("\n").map((line) => plainText(line)).filter(Boolean).join(" ");   // the card draws no Markdown, so its marks would read as written
+  const text = String(output ?? "").slice(0, BRIEF_READ).split("\n").map((line) => plainText(line)).filter(Boolean).join(" ");   // the card draws no Markdown, so its marks would read as written
   if (!text) return BRIEF.nothing;
   return text.length <= BRIEF_CHARS ? text : `${text.slice(0, text.lastIndexOf(" ", BRIEF_CHARS) > 0 ? text.lastIndexOf(" ", BRIEF_CHARS) : BRIEF_CHARS)}…`;
 }
