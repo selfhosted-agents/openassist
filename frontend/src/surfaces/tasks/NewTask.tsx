@@ -17,11 +17,11 @@ import { Button } from "../../kernel/ui/kit";
 import { ModelMenu, shortModel } from "../../kernel/ui/ModelMenu";
 import { Sheet } from "../../kernel/ui/Sheet";
 import { Shown } from "../../kernel/ui/Shown";
-import { NEW, deliverWords, humanName } from "./words";
+import { NEW, deliverWords } from "./words";
 import type { Tasks } from "./useTasks";
 
 type Fields = { name: string; task: string; every: string; on: string; at: string; tz: string; said: string; deliver: string[]; kind?: string };
-type Reading = { fields: Fields; when: string };
+type Reading = { fields: Fields; when: string; title: string };
 /** `no_model` is why a task saved with no model picked could not be switched on (`taskmodel.why_not`): empty when the chat chain can run it. */
 type Understood = Reading & { budget_usd?: number; pre_allows?: string[]; no_model?: string; reminder?: Reading & { plain: boolean } };
 const LAG_MS = 400;
@@ -70,7 +70,7 @@ export function NewTask({ close, tasks }: { close: () => void; tasks: Tasks }) {
     setSaid(null);
     const made = NEW.made(new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" }));
     api("/schedule/tasks", { method: "POST", body: { ...saves.fields, ...(space ? { space } : {}), ...(model && !reminder ? { model } : {}), made_in: made } })
-      .then(() => { tasks.schedule.reload(); tasks.say((reminder ? NEW.savedReminder : NEW.saved)(humanName(name))); close(); navigate(`/tasks/${encodeURIComponent(name)}`); })
+      .then(() => { tasks.schedule.reload(); tasks.say((reminder ? NEW.savedReminder : NEW.saved)(saves.title)); close(); navigate(`/tasks/${encodeURIComponent(name)}`); })
       .catch((e: unknown) => setSaid(`${NEW.notSaved}: ${errorText(e)}`))
       .finally(() => setBusy(false));
   };

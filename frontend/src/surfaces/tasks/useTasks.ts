@@ -10,13 +10,14 @@
 import { useCallback, useRef, useState } from "react";
 
 import { api } from "../../kernel/lib/api";
+import { taskTitle } from "../../kernel/lib/morning";
 import { say } from "../../kernel/lib/said";
 import { useRevision } from "../../kernel/lib/stream";
 import { useResource } from "../../kernel/lib/useResource";
 import type { Resource } from "../../kernel/lib/useResource";
 import { errorText, failedAs } from "../../kernel/ui/feedback";
 import type { Ledger, LedgerTask } from "../../contract/wire";
-import { LIVE, liveRun, type Job, type Schedule } from "./words";
+import { LIVE, liveRun, TASKS, type Job, type Schedule } from "./words";
 
 export type Tasks = {
   schedule: Resource<Schedule>;
@@ -43,6 +44,12 @@ export type Tasks = {
   say: (words: string) => void;
 };
 
+/** The zone Settings holds (`assistant.tz`), which a task on `owner` follows: named where a schedule is shown or changed. Empty until it is read. */
+export function useOwnerZone(): string {
+  const levers = useResource<{ settings?: { key: string; value?: unknown }[] }>(() => api("/settings"), []);
+  return String(levers.data?.settings?.find((s) => s.key === "assistant.tz")?.value ?? "");
+}
+
 export function useTasks(): Tasks {
   const revision = useRevision("schedule");
   const schedule = useResource<Schedule>(() => api<Schedule>("/schedule"), [revision]);
@@ -58,6 +65,8 @@ export function useTasks(): Tasks {
   const [, bump] = useState(0);
   const history = schedule.data?.history;
 
+  /* A task is named to the owner by its title, in what a press says of it; the key is for the routes. */
+  const titled = useCallback((name: string) => schedule.data?.jobs.find((j) => j.name === name)?.title ?? taskTitle(name), [schedule.data]);
   const busy = useCallback((name: string) => {
     if (liveRun(history, name)) return true;
     if (!pressed.current.has(name)) return false;
@@ -79,15 +88,15 @@ export function useTasks(): Tasks {
       .then((made) => {
         if (made.occurrence == null) pressed.current.delete(job.name);
         else pressed.current.set(job.name, made.occurrence);
-        setToast(`${job.name} started now.`);
+        setToast(TASKS.runStarted(titled(job.name)));
         schedule.reload();
       })
       .catch((caught: unknown) => {
         pressed.current.delete(job.name);
-        setFailed(`${job.name} did not start — ${errorText(caught)}`);
+        setFailed(`${titled(job.name)} did not start — ${errorText(caught)}`);
       })
       .finally(() => bump((n) => n + 1));
-  }, [busy, schedule]);
+  }, [busy, schedule, titled]);
 
   const reread = schedule.reload;
   const enable = useCallback((name: string, next: boolean, budget?: number) => {
@@ -96,31 +105,31 @@ export function useTasks(): Tasks {
                { method: "PUT", body: { enabled: next, ...(next && budget !== undefined ? { budget_usd: budget } : {}) } })
       .then(() => { reread(); return true; })
       .catch((caught: unknown) => {
-        setFailed(failedAs(`${name} was not switched ${next ? "on" : "off"}`, caught));
+        setFailed(failedAs(`${titled(name)} was not switched ${next ? "on" : "off"}`, caught));
         return false;
       });
-  }, [reread]);
+  }, [reread, titled]);
 
   const setBudget = useCallback((name: string, usd: number) => {
     setFailed(null);
     return api(`/schedule/jobs/${encodeURIComponent(name)}/enabled`, { method: "PUT", body: { enabled: true, budget_usd: usd } })
       .then(() => { reread(); return true; })
-      .catch((caught: unknown) => { setFailed(failedAs(`${name}'s budget was not changed`, caught)); return false; });
-  }, [reread]);
+      .catch((caught: unknown) => { setFailed(failedAs(`${titled(name)}'s budget was not changed`, caught)); return false; });
+  }, [reread, titled]);
 
   const setModel = useCallback((name: string, model: string) => {
     setFailed(null);
     return api(`/schedule/tasks/${encodeURIComponent(name)}/model`, { method: "PUT", body: { model } })
       .then(() => { reread(); return true; })
-      .catch((caught: unknown) => { setFailed(failedAs(`${name}'s model was not changed`, caught)); return false; });
-  }, [reread]);
+      .catch((caught: unknown) => { setFailed(failedAs(`${titled(name)}'s model was not changed`, caught)); return false; });
+  }, [reread, titled]);
 
   const remove = useCallback((name: string) => {
     setFailed(null);
     return api(`/schedule/tasks/${encodeURIComponent(name)}`, { method: "DELETE" })
       .then(() => { say("Task deleted."); schedule.reload(); return true; })
-      .catch((caught: unknown) => { setFailed(failedAs(`${name} was not deleted`, caught)); return false; });
-  }, [schedule]);
+      .catch((caught: unknown) => { setFailed(failedAs(`${titled(name)} was not deleted`, caught)); return false; });
+  }, [schedule, titled]);
 
   return { schedule, toast, clearToast: useCallback(() => setToast(null), []), failed,
            spent, ledger: ledgerState, busy, run, enable, setBudget, setModel, remove, say: setToast };

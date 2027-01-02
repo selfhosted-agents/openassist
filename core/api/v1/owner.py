@@ -136,7 +136,8 @@ def _as_saved(said: sentence_mod.Reading, words: str, sentence: str, tz: str, **
     else:
         raise HTTPException(400, {"error": "task_refused", "detail": "every name this sentence suggests is taken; say it another way"})
     job = schedule_mod.Job.from_dict({**entry, "handler": "", "box": "console", "enabled": False})
-    return {"fields": {k: entry[k] for k in ("name", "task", "every", "on", "at", "tz", "said", "deliver", "kind") if k in entry}, "when": job.when_text}
+    return {"fields": {k: entry[k] for k in ("name", "task", "every", "on", "at", "tz", "said", "deliver", "kind") if k in entry}, "when": job.when_text,
+            "title": reads.title_of(entry["name"])}
 
 
 @guarded.put("/schedule/tasks/{name}/model", dependencies=[Depends(presence_always)])

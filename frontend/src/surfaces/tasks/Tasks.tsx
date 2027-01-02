@@ -1,28 +1,28 @@
-/* Tasks: standing and scheduled work. The owner's own tasks as rows (a switch, the name, when it runs and where it delivers, how the last
- * firing ended, a bar of the last twelve, Run now), the product's own jobs folded under one heading, and a sheet to say a new task in a
- * sentence. Every figure is `GET /schedule`'s: a dead scheduler says so above the rows instead of printing times nobody will keep, and a
- * failed last run says why on its row. A row opens the task's page; nothing here can approve a held action, it waits for the owner. */
-import { useState } from "react";
+/* Tasks: standing and scheduled work, as a calm list. Your own tasks first, then the jobs the product ships in four groups that fold; one row each (`SettingRow`): a name, one
+ * line, when it runs, a switch. The line is what the job does until something needs saying: a failure says why, a step waiting on the owner says so. The schedule is a button
+ * that opens its form under the row. Every figure is `GET /schedule`'s: a dead scheduler says so above the rows instead of printing times nobody will keep. A row opens the
+ * task's page; nothing here can approve a held action, it waits for the owner. */
+import { useRef, useState } from "react";
 import { Link, Route, Routes } from "react-router-dom";
 
 import { since } from "../../kernel/lib/format";
-import { MORNING } from "../../kernel/lib/morning";
-import { OUTCOME_TEXT } from "../../kernel/lib/runOutcome";
+import { useNarrow } from "../../kernel/lib/useNarrow";
 import { Icon } from "../../kernel/ui/Icon";
-import { Button, Page } from "../../kernel/ui/kit";
 import { Toggle } from "../../kernel/ui/Field";
+import { Button, GroupHeader, Page } from "../../kernel/ui/kit";
+import { SettingRow } from "../../kernel/ui/SettingRow";
 import { Shown } from "../../kernel/ui/Shown";
 import { Empty, Loaded } from "../../kernel/ui/State";
 import { Toast } from "../../kernel/ui/Toast";
 import { NewTask } from "./NewTask";
 import { NoModel } from "./NoModel";
 import { DecidedFold, Parked, useNight } from "./Parked";
-import { RunNow } from "./RunNow";
+import { SCHEDULE, ScheduleForm } from "./ScheduleEditor";
 import TaskPage from "./TaskPage";
 import TaskRun from "./TaskRun";
-import { useTasks } from "./useTasks";
+import { useOwnerZone, useTasks } from "./useTasks";
 import type { Tasks as TasksState } from "./useTasks";
-import { barOf, budgetWords, deliverWords, fixOf, humanName, lastOutcome, lastParts, whenInZone, whenWords, TASKS, type Bar, type Job } from "./words";
+import { counts, rowState, whenSaid, whenShort, TASKS, type Dot, type Job } from "./words";
 
 export default function Tasks() {
   const tasks = useTasks();
@@ -39,113 +39,99 @@ export default function Tasks() {
   );
 }
 
-const BAR: Record<Bar, string> = { ok: "bg-fg-dim", failed: "bg-stop", unfinished: "bg-signal-solid", parked: "bg-signal-solid", skipped: "bg-line-hi" };
-
-/** The last twelve firings, oldest first, one thin bar each: neutral for a run that finished, red for one that failed, amber for one
- *  waiting on the owner, faint for one the clock did not make. `recent` is newest first. */
-export function HistoryBar({ recent, newest }: { recent: string[]; newest?: Bar }) {
-  /* The strip carries statuses alone; the newest firing's bar is its row's outcome (a refusal is red however its status reads), so the bar and the word beside it agree. */
-  const kinds = [...recent].reverse().map(barOf).map((kind, i, all) => (newest && i === all.length - 1 ? newest : kind));
-  return (
-    <span aria-label={TASKS.barLabel(kinds)} role="img" className="inline-flex h-4 items-end gap-0.5">
-      {kinds.map((kind, i) => <i key={i} className={`block h-full w-1 rounded-sm ${BAR[kind]}`} />)}
-    </span>
-  );
+/** The dot of a row's schedule: grey for fine, a hollow ring for not run yet, red for a failure, amber for a step waiting, a pulse for a run going. Off and no clock keep the room and draw nothing. */
+const DOTS: Record<Dot, string> = {
+  ok: "bg-fg-dimmer opacity-60", failed: "bg-stop", wait: "bg-signal-solid", never: "border-[1.5px] border-line-ctl", running: "working-pulse bg-brand", off: "invisible", none: "invisible",
+};
+function StateDot({ dot }: { dot: Dot }) {
+  return <span aria-hidden="true" title={TASKS.dot[dot] ? TASKS.dot[dot][0]!.toUpperCase() + TASKS.dot[dot].slice(1) : undefined} className={`inline-block size-2 shrink-0 rounded-full ${DOTS[dot]}`} />;
 }
 
-function Row({ job, tasks, waiting }: { job: Job; tasks: TasksState; waiting: number }) {
-  const [on, setOn] = useState<boolean | null>(null);
-  const shown = on ?? job.enabled;
-  const fix = fixOf(job);
-  /* THE WORD IN ITS COLOUR, so a refused or failed run reads red where the strip is not drawn (a phone). */
-  const last = lastParts(job);
+/** The form under a row, for the schedule its button opens: Escape closes it. It reads the owner's zone only once it is open. */
+function InlineSchedule({ job, title, close, saved }: { job: Job; title: string; close: () => void; saved: () => void }) {
+  const ownerZone = useOwnerZone();
   return (
-    <li data-testid="task" data-task={job.name} className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 first:border-t-0">
-      <Toggle label={`${humanName(job.name)} on`} labelHidden checked={shown} disabled={!shown && !!job.no_model} disabledReason={job.no_model} reasonShown={false}
-        onChange={(next) => { setOn(next); void tasks.enable(job.name, next, job.budget_usd).then((took) => { if (!took) setOn(null); }); }} />
-      <Link to={`/tasks/${encodeURIComponent(job.name)}`} className="min-w-0 flex-1 text-inherit no-underline">
-        <span className="flex flex-wrap items-center gap-2 text-ui font-semibold text-fg">
-          <Shown text={humanName(job.name)} />
-          {job.space ? <Link to={`/spaces/${encodeURIComponent(job.space)}`} onClick={(e) => e.stopPropagation()}
-            className="rounded-pill bg-surface-3 px-2 py-0.5 text-meta font-medium text-fg-dim no-underline"><Shown text={job.space} /></Link> : null}
-        </span>
-        <span className="mt-0.5 flex items-start gap-1.5 text-body text-fg-dim [overflow-wrap:anywhere]">
-          <Icon name="clock" size={14} />
-          <span><Shown text={`${whenWords(job)} · ${deliverWords(job)} · `} />{!shown && job.budget_usd !== undefined ? <Shown text={`${TASKS.whenOn(budgetWords(job.budget_usd, job.allow_cloud))} · `} /> : null}<span className="text-fg-dimmer"><Shown text={last.when} /><span data-testid="task-outcome" className={OUTCOME_TEXT[last.tone]}><Shown text={last.said} /></span>{waiting ? ` · ${MORNING.parkedCount(waiting)}` : ""}</span></span>
-        </span>
-      </Link>
-      <span className="max-sm:hidden">{job.recent?.length ? <HistoryBar recent={job.recent} newest={job.recent[0] === job.last_status ? lastOutcome(job).bar : undefined} /> : null}</span>
-      {fix ? <Button size="xs" to={fix.to} label={`${fix.label} ${humanName(job.name)}`}>{fix.label}</Button> : null}
-      {/* A task that is off does not run, so there is nothing to press: the button is not drawn (a greyed one asks what it is for). */}
-      {shown ? <RunNow busy={tasks.busy(job.name)} onPress={() => tasks.run(job)} /> : null}
-      {job.no_model ? <NoModel why={job.no_model} className="basis-full sm:pl-14" /> : null}
+    <li className="border-t border-line bg-surface-2 px-3.5 py-3.5">
+      <div role="group" aria-label={`Schedule for ${title}`} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
+        <ScheduleForm job={job} ownerZone={ownerZone} onCancel={close} onSaved={saved} />
+      </div>
     </li>
   );
 }
 
-/** The tasks that are switched off, folded under one heading (collapsed): they do not run, so they do not take the page. A switch on a row turns it on and it joins the list above. */
-function OffTasks({ jobs, tasks, waitingFor }: { jobs: Job[]; tasks: TasksState; waitingFor: (name: string) => number }) {
-  const [open, setOpen] = useState(false);
+function TaskRow({ job, tasks, waiting }: { job: Job; tasks: TasksState; waiting: number }) {
+  const narrow = useNarrow();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [editing, setEditing] = useState(false);
+  const chipRef = useRef<HTMLButtonElement>(null);
+  const shown = on ?? job.enabled;
+  const tapped = job.trigger === "tap";
+  const title = job.title;
+  const state = rowState({ ...job, enabled: shown }, tasks.busy(job.name), waiting);
+  const short = whenShort(job);
+  const close = () => { setEditing(false); chipRef.current?.focus(); };
+  /* A PHONE HAS NO ROOM FOR A BUTTON BESIDE THE NAME: the schedule is words in the line, and is changed from the task's page. */
+  const line = narrow ? <><StateDot dot={state.dot} /> {short} · <Shown text={state.line} /></> : <Shown text={state.line} />;
+  const chip = narrow ? null : tapped ? <span className="shrink-0 text-meta text-fg-dimmer">{short}</span> : (
+    <button ref={chipRef} type="button" aria-expanded={editing} aria-label={TASKS.chip(title, TASKS.dot[state.dot], whenSaid(job))} onClick={() => setEditing(!editing)}
+      className={`relative z-10 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-pill border-0 bg-transparent px-2.5 text-meta tabular-nums hover:bg-surface-3 hover:text-fg
+        ${shown ? "text-fg-dim" : "text-fg-dimmer"}`}>
+      <StateDot dot={state.dot} />{short}
+    </button>
+  );
+  const control = tapped ? (
+    <span className="relative z-10"><Button ghost size="xs" label={TASKS.runNow(title)} title="Run now" disabled={tasks.busy(job.name)} onClick={() => tasks.run(job)}><Icon name="play" size={14} /></Button></span>
+  ) : (
+    <Toggle label={title} labelHidden className="relative z-10" checked={shown} disabled={!shown && !!job.no_model} disabledReason={job.no_model} reasonShown={false}
+      onChange={(next) => { setOn(next); void tasks.enable(job.name, next, job.budget_usd).then((took) => { if (!took) setOn(null); }); }} />
+  );
   return (
-    <section className="mt-5" aria-label={TASKS.offGroup(jobs.length)}>
-      <h2 className="m-0 mb-3 text-title font-semibold text-fg">
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
-          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-inherit sm:min-h-0">
-          <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />{TASKS.offGroup(jobs.length)}
-        </button>
-      </h2>
+    <>
+      <SettingRow icon={job.icon} name={title} to={`/tasks/${encodeURIComponent(job.name)}`} line={line} tone={state.tone} off={!shown && !tapped}
+        chip={chip} control={control} note={job.no_model ? <NoModel why={job.no_model} /> : undefined} attrs={{ "data-testid": "task", "data-task": job.name }} />
+      {editing && !narrow ? <InlineSchedule job={job} title={title} close={close} saved={() => { close(); tasks.say(SCHEDULE.saved); tasks.schedule.reload(); }} /> : null}
+    </>
+  );
+}
+
+/** A group of rows that folds: its header says how many are on when it is shut, and how many failed whether or not it is. */
+function Group({ label, jobs, open, toggle, tasks, waitingFor }: { label: string; jobs: Job[]; open: boolean; toggle: () => void; tasks: TasksState; waitingFor: (name: string) => number }) {
+  const { on, total, failed } = counts(jobs);
+  const meta = failed.length ? TASKS.failed(failed.length) : open ? undefined : TASKS.status(on, total);
+  return (
+    <section aria-label={label} className="mt-5 first:mt-0">
+      <GroupHeader label={label} meta={meta} bad={failed.length > 0} open={open} onToggle={toggle} />
       {open ? (
         <ul className="m-0 list-none overflow-hidden rounded-card bg-surface p-0 shadow-rest">
-          {jobs.map((job) => <Row key={job.name} job={job} tasks={tasks} waiting={waitingFor(job.name)} />)}
+          {jobs.map((job) => <TaskRow key={job.name} job={job} tasks={tasks} waiting={waitingFor(job.name)} />)}
         </ul>
       ) : null}
     </section>
   );
 }
 
-function SystemJobs({ jobs }: { jobs: Job[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <section className="mt-7" aria-label={TASKS.systemJobs}>
-      <h2 className="m-0 mb-3 text-title font-semibold text-fg">
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
-          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-inherit sm:min-h-0">
-          <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />{TASKS.systemJobs} · {jobs.length}
-        </button>
-      </h2>
-      {open ? (
-        <ul className="m-0 list-none overflow-hidden rounded-card bg-surface p-0 shadow-rest">
-          {jobs.map((job) => (
-            <li key={job.name} className="flex items-center gap-3 border-t border-line px-4 py-3 first:border-t-0">
-              <div className="min-w-0 flex-1">
-                <Link to={`/tasks/${encodeURIComponent(job.name)}`} className="text-ui text-fg no-underline"><Shown text={humanName(job.name)} /></Link>
-                {job.how ? <p className="m-0 text-body text-fg-dim"><Shown text={job.how} /></p> : null}
-              </div>
-              <span className="shrink-0 text-body text-fg-dimmer"><Shown text={job.trigger === "tap" ? whenWords(job) : job.enabled ? whenInZone(job) : TASKS.off} /></span>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="m-0 text-body italic text-fg-dimmer">{TASKS.systemNote}</p>}
-    </section>
-  );
-}
-
 function TaskList({ tasks }: { tasks: TasksState }) {
   const { schedule } = tasks;
-  /* How many cards each task has waiting, from the sentinel's list: the words on its row say so, and the section above holds the cards. */
+  /* How many cards each task has waiting, from the sentinel's list: the line of its row says so, and the section above holds the cards. */
   const state = useNight();
   const { night } = state;
   const waitingFor = (name: string) => (night?.readable ? night.cards.filter((c) => c.task === name).length : 0);
   const [adding, setAdding] = useState(false);
+  const [shut, setShut] = useState<Record<string, boolean>>({});
+  const fold = (key: string) => () => setShut((was) => ({ ...was, [key]: !was[key] }));
   const jobs = schedule.data?.jobs ?? [];
-  const mine = jobs.filter((j) => j.authored && j.enabled);
-  const off = jobs.filter((j) => j.authored && !j.enabled);
-  const system = jobs.filter((j) => !j.authored);
+  const mine = jobs.filter((j) => j.authored);
+  const counted = counts(jobs);
   const dead = schedule.data?.scheduler?.alive === false;
   const clock = schedule.data?.scheduler;
   const stalled = !dead && (clock?.failed_ticks ?? 0) > 0 && clock?.tick_error ? clock : null;
+  /* THE HEADER'S ONE LINE: how many are on, and the first that failed one tap away. */
+  const first = counted.failed[0];
+  const says = schedule.data ? (
+    <>{TASKS.status(counted.on, counted.total)}{first ? <> · <Link to={`/tasks/${encodeURIComponent(first.name)}`} className="font-semibold text-stop no-underline hover:underline">{TASKS.failed(counted.failed.length)}</Link></> : null}</>
+  ) : undefined;
   return (
-    <Page title={TASKS.title} subtitle={TASKS.sub}
+    <Page title={TASKS.title} subtitle={says}
       actions={<Button primary onClick={() => setAdding(true)}><span className="inline-flex items-center gap-1.5"><Icon name="plus" size={14} />{TASKS.newTask}</span></Button>}>
       {dead ? <p role="alert" className="m-0 mb-4 text-body text-stop">{TASKS.dead}</p> : null}
       {stalled ? <p role="alert" className="m-0 mb-4 text-body text-stop">{TASKS.stalled(stalled.tick_error ?? "", stalled.last_ok_ms ? since(Date.now() - stalled.last_ok_ms) : null)}</p> : null}
@@ -153,19 +139,22 @@ function TaskList({ tasks }: { tasks: TasksState }) {
       {tasks.failed ? <p role="alert" className="m-0 mb-4 text-body text-stop">{tasks.failed}</p> : null}
       <Parked now={Date.now()} state={state} />
       <Loaded resource={schedule} skeleton={4} skeletonShape="row">
-        {() => (
+        {(data) => (
           <>
-            <section aria-label={TASKS.yours}>
-              <h2 className="m-0 mb-3 text-title font-semibold text-fg">{TASKS.yours}</h2>
-              {mine.length ? (
-                <ul className="m-0 list-none overflow-hidden rounded-card bg-surface p-0 shadow-rest">
-                  {mine.map((job) => <Row key={job.name} job={job} tasks={tasks} waiting={waitingFor(job.name)} />)}
-                </ul>
-              ) : <p className="m-0 card px-4 py-6 text-center text-body text-fg-dim">{off.length ? TASKS.noneOn : TASKS.none}</p>}
-            </section>
-            {off.length ? <OffTasks jobs={off} tasks={tasks} waitingFor={waitingFor} /> : null}
+            {mine.length ? <Group label={TASKS.yours} jobs={mine} open={!shut.mine} toggle={fold("mine")} tasks={tasks} waitingFor={waitingFor} /> : (
+              <section aria-label={TASKS.yours}>
+                <h2 className="m-0 mb-1.5 px-1 py-1.5 text-lead font-semibold text-fg">{TASKS.yours}</h2>
+                <p className="m-0 card px-4 py-6 text-center text-body text-fg-dim">{TASKS.none}</p>
+              </section>
+            )}
             <DecidedFold now={Date.now()} state={state} />
-            {system.length ? <SystemJobs jobs={system} /> : null}
+            <section aria-label={TASKS.builtIn} className="mt-7">
+              <p className="m-0 mb-2 ml-1 text-eyebrow font-semibold uppercase text-fg-dimmer">{TASKS.builtIn}</p>
+              {(data.groups ?? []).map((group) => {
+                const own = jobs.filter((j) => !j.authored && j.group === group.key);
+                return own.length ? <Group key={group.key} label={group.label} jobs={own} open={!shut[group.key]} toggle={fold(group.key)} tasks={tasks} waitingFor={waitingFor} /> : null;
+              })}
+            </section>
           </>
         )}
       </Loaded>

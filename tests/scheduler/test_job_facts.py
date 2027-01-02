@@ -142,3 +142,11 @@ def test_an_entry_with_a_handler_and_no_task_loads_but_a_task_entry_needs_its_wo
     path.write_text(json.dumps({"jobs": [{"name": "mine", "tz": "UTC", "box": "console"}]}))
     with pytest.raises(schedule_mod.InvalidJob, match="task"):
         schedule_mod.load_jobs(path)
+
+
+def test_a_sentence_read_on_the_sheet_comes_back_with_the_title_the_list_will_show(api):
+    body = {"sentence": "every Friday at 17:00, list PRs I still owe a review", "tz": "UTC"}
+    got = api.post("/api/v1/schedule/tasks/understand", json=body).json()
+    from core.views.reads.schedule import title_of
+
+    assert got["title"] == title_of(got["fields"]["name"]) and got["title"][0].isupper()

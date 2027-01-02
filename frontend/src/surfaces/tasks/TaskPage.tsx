@@ -7,8 +7,6 @@
 import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { api } from "../../kernel/lib/api";
-import { useResource } from "../../kernel/lib/useResource";
 import { MORNING, nightOf, parkedOfRun } from "../../kernel/lib/morning";
 import { OUTCOME_TEXT, runOutcome, type OutcomeTone } from "../../kernel/lib/runOutcome";
 import { useParked } from "../../kernel/lib/useParked";
@@ -21,8 +19,8 @@ import { Empty, Loaded } from "../../kernel/ui/State";
 import { NoModel } from "./NoModel";
 import { RunNow } from "./RunNow";
 import { ScheduleRows } from "./ScheduleEditor";
-import { TASK, budgetOf, dayOf, deliverWords, humanName, outcomeWhy, runCost, whenWords, type Bar, type Job, type Occurrence } from "./words";
-import type { Tasks } from "./useTasks";
+import { TASK, budgetOf, dayOf, deliverWords, outcomeWhy, runCost, whenWords, type Bar, type Job, type Occurrence } from "./words";
+import { useOwnerZone, type Tasks } from "./useTasks";
 
 /* Radix rides the sheet's chunk (the lazy rule `ui/Sheet.tsx` states). */
 const DeleteTaskSheet = lazy(() => import("./DeleteTaskSheet"));
@@ -89,10 +87,9 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
   const reminds = job.kind === "reminder";
   const said = job.said || (job.kind === "script" ? "" : job.instructions) || "";
   /* The zone a task on `owner` follows, named on its schedule row (Settings › You). */
-  const levers = useResource<{ settings?: { key: string; value?: unknown }[] }>(() => api("/settings"), []);
-  const ownerZone = String(levers.data?.settings?.find((s) => s.key === "assistant.tz")?.value ?? "");
+  const ownerZone = useOwnerZone();
   return (
-    <Page title={humanName(job.name)} subtitle={`${whenWords(job)}${job.space ? ` · ${job.space}` : ""}`}
+    <Page title={job.title} subtitle={`${whenWords(job)}${job.space ? ` · ${job.space}` : ""}`}
       actions={<span className="flex items-center gap-3">
         <RunNow busy={tasks.busy(job.name)} onPress={() => tasks.run(job)} off={!shown} big />
         <Toggle label={shown ? TASK.on : TASK.off} checked={shown} disabled={!shown && (!!job.no_model || (budgeted && typed === null))} disabledReason={job.no_model || TASK.budgetBad} reasonShown={!job.no_model}
@@ -181,7 +178,7 @@ function Detail({ job, tasks }: { job: Job; tasks: Tasks }) {
             <Button tone="stop" onClick={() => setAsking(true)}>{TASK.deleteTask}</Button>
             {asking ? (
               <Suspense fallback={null}>
-                <DeleteTaskSheet title={humanName(job.name)} onClose={() => setAsking(false)}
+                <DeleteTaskSheet title={job.title} onClose={() => setAsking(false)}
                   onDelete={() => tasks.remove(job.name).then((gone) => { if (gone) navigate("/tasks"); else setAsking(false); })} />
               </Suspense>
             ) : null}

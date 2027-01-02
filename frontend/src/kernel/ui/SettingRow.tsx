@@ -1,0 +1,51 @@
+/* The console's one list row: a tile with the glyph, the name and one line under it, what the row shows on the right (`chip`), its control, and a chevron.
+ *
+ * The name is the row's one link, and it stretches over the whole row (`after:absolute`), so the row opens as one target and no control sits inside another. What does
+ * something else (`chip`, `control`, `note`) lifts above the stretch with `relative`. The line is one line, cut with an ellipsis and whole in its `title`; it turns red for a
+ * failure and amber for a step waiting on the owner, and the words say so, so colour is never the only sign. An `off` row is dimmed. */
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+
+import type { IconName } from "../../contract/icons";
+import { Icon } from "./Icon";
+
+const LINE = { plain: "text-fg-dimmer", stop: "text-stop", signal: "text-signal" } as const;
+
+export function SettingRow({ icon, name, to, line, tone = "plain", off = false, chip, control, note, attrs }: {
+  icon: IconName;
+  name: string;
+  /** Where the row opens. */
+  to: string;
+  /** The one line under the name. */
+  line: ReactNode;
+  tone?: keyof typeof LINE;
+  off?: boolean;
+  /** What the row shows on the right, lifted above the stretched link: a button, as the schedule is. */
+  chip?: ReactNode;
+  /** The row's control, lifted likewise: a switch, or a press. */
+  control?: ReactNode;
+  /** Words that may wrap under the line, and links in them work. */
+  note?: ReactNode;
+  attrs?: Record<`data-${string}`, string>;
+}) {
+  return (
+    <li {...attrs}
+      className="relative flex min-h-[3.75rem] items-center gap-3 border-t border-line px-3.5 py-2.5 first:border-t-0 hover:bg-surface-2 max-nav:min-h-[3.875rem] max-nav:px-3">
+      <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-sm bg-surface-2 ${off ? "text-fg-dimmer" : "text-fg-dim"}`}>
+        <Icon name={icon} size={17} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <Link to={to}
+          className={`block truncate text-body no-underline after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2
+            focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand ${off ? "font-medium text-fg-dimmer" : "font-semibold text-fg"}`}>
+          {name}
+        </Link>
+        <div className={`truncate text-meta ${LINE[tone]}`} title={typeof line === "string" ? line : undefined}>{line}</div>
+        {note ? <div className="relative">{note}</div> : null}
+      </div>
+      {chip}
+      {control}
+      <Icon name="chevron-right" size={14} className="shrink-0 text-fg-dimmer max-nav:hidden" />
+    </li>
+  );
+}

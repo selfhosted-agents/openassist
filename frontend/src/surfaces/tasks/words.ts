@@ -1,6 +1,7 @@
 /* What the Tasks screen reads out of `GET /schedule`, and the sentences it says about it.
  * Every figure is the route's; nothing here is a second reading of the clock.
  */
+import type { IconName } from "../../contract/icons";
 import type { Price } from "../../contract/wire";
 import { failedLine } from "../../kernel/lib/words";
 import { cost } from "../../kernel/lib/format";
@@ -25,13 +26,13 @@ export type Job = {
   authored?: boolean;
   /** What the row says of the job, once on the server (`core/views/reads/schedule.py` `_facts`): a shipped job's from its card (`core/jobs/manifest.py`), a task's from itself.
    *  `model_use` is where its model asks go; `group` is a key of the schedule's `groups`, empty for a task the owner wrote; `icon` names a glyph. */
-  title?: string; summary?: string; group?: string; icon?: string;
+  title: string; summary: string; group: string; icon: IconName;
   touches?: { reads: string; writes: string; sends: string[] };
   asks_model?: boolean; model_use?: "none" | "here" | "cloud";
   /** The whole account of what a shipped job does, as its card has it; empty for a task the owner wrote. */
   how?: string;
   /** `tap`: no clock and no switch; it runs only when the owner taps it. */
-  trigger?: "schedule" | "tap";
+  trigger: "schedule" | "tap";
   will_fire?: boolean;
   next_ms?: number | null;
   last_status?: string | null;
@@ -115,23 +116,55 @@ export function whenWords(job: Job): string {
   return `Every day${at}`;
 }
 
-/** A system row's schedule with its zone, "Every day at 03:00 · your time zone": the list says the zone the task's own page names, so the two agree. An interval has none. */
-export const whenInZone = (job: Job): string =>
-  job.every === "interval" || !job.at ? whenWords(job) : `${whenWords(job)} · ${!job.tz || job.tz === "owner" ? "your time zone" : job.tz}`;
+const DAY_SHORT: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
+
+/** A schedule in the room a row has for it: "03:00", "Sun 07:00", "Weekdays 07:00", "Dec 1 09:00", "Every 30 minutes", and "On tap" for a job with no clock. */
+export function whenShort(job: Job): string {
+  if (job.trigger === "tap") return "On tap";
+  if (!job.at || job.every === "interval") return whenWords(job);
+  if (job.every === "week") return `${DAY_SHORT[job.on ?? ""] ?? "Weekly"} ${job.at}`;
+  if (job.every === "weekday") return `Weekdays ${job.at}`;
+  if (job.every === "once") return whenWords(job).replace(/^Once, /, "").replace(" at ", " ");
+  return job.at;
+}
+
+/** The schedule as a clause of a sentence: "every day at 03:00", "Sundays at 07:00", "on tap". */
+export const whenSaid = (job: Job): string => (job.trigger === "tap" ? "on tap" : whenWords(job).replace(/^(Every|Weekdays|Once)/, (word) => word.toLowerCase()));
+
+/** The dot on a row: `none` for a job that is off and for one with no clock, a hollow ring for one that has not run, grey for one that is fine, and a colour only for an exception. */
+export type Dot = keyof typeof TASKS.dot;
+/** What a row says: its dot, its one line, and the tone of the line (red for a failure, amber for a step waiting on the owner). */
+export type RowState = { dot: Dot; line: string; tone: "plain" | "stop" | "signal" };
+
+/** A row's state from the job's own facts: how its last run ended (`lastParts`), whether one is going now, and how many cards it has waiting. The line is the job's summary
+ *  unless something needs saying: a failure says why, a step waiting on the owner says so, a run going says it is running, and a task that is off says what switching it on agrees to. */
+export function rowState(job: Job, running: boolean, waiting: number): RowState {
+  const { summary } = job;
+  const tapped = job.trigger === "tap";
+  if (running) return { dot: "running", line: TASKS.running, tone: "plain" };
+  if (!job.enabled && !tapped) {
+    const agrees = job.authored && job.budget_usd !== undefined ? TASKS.whenOn(budgetWords(job.budget_usd, job.allow_cloud)) : "";
+    return { dot: "off", line: agrees || summary, tone: "plain" };
+  }
+  if (waiting) return { dot: "wait", line: TASKS.waiting(waiting), tone: "signal" };
+  if (!job.last_status) return { dot: tapped ? "none" : "never", line: summary, tone: "plain" };
+  const { said, tone } = lastParts(job);
+  const words = said[0]!.toUpperCase() + said.slice(1);
+  if (tone === "stop") return { dot: "failed", line: words, tone: "stop" };
+  if (tone === "signal") return { dot: "wait", line: words, tone: "signal" };
+  return { dot: tapped ? "none" : "ok", line: summary, tone: "plain" };
+}
+
+/** The header's counts: the jobs that have a clock, how many are on, and which of those failed their last run. */
+export function counts(jobs: Job[]): { on: number; total: number; failed: Job[] } {
+  const clocked = jobs.filter((job) => job.trigger !== "tap");
+  return { on: clocked.filter((job) => job.enabled).length, total: clocked.length,
+           failed: clocked.filter((job) => job.enabled && job.last_status && lastOutcome(job).tone === "stop") };
+}
 
 /** Where a task's words show. Today reads the newest run of each task that delivers there, by the clock or by hand, day or night
  *  (`surfaces/today/reads.ts`), so the word is just "Today"; a task that lists nowhere is in Activity only, where every run is kept. */
 export const deliverWords = (job: Job): string => (job.deliver?.length ? job.deliver.map((d) => (d === "today" ? "Today" : d)).join(" and ") : "Activity only");
-
-/** "Morning brief" for `morning_brief`: a task's name is the key the queue uses, and a person reads it as words. */
-export const humanName = (name: string): string => {
-  /* A name taken before is saved with a number after it (`write_the_file_2`): said as "Write the file (2)", which reads as a second one, not as a word of the name. */
-  const words = name.replace(/^(.*[a-z])_(\d{1,2})$/, "$1 ($2)").replace(/_/g, " ").trim();
-  return words ? words[0]!.toUpperCase() + words.slice(1) : name;
-};
-
-/** How a firing ended, as one bar of the history, from its status alone (the strip carries no more): the bar `runOutcome` gives the row's word, so the two agree. */
-export const barOf = (status: string): Bar => runOutcome({ status }).bar;
 
 /** The longest a failed run's reason runs on a task's row and in its history: a line, cut at a word. */
 export const FAILED_ROW_CHARS = 100;
@@ -158,18 +191,6 @@ export function lastParts(job: Job): { when: string; said: string; tone: Outcome
   const word = outcome.word[0]!.toLowerCase() + outcome.word.slice(1);
   return { when: job.last_finished_ms ? `${dayAndTime(job.last_finished_ms)} · ` : "", said: `${word}${why ? `: ${why}` : ""}`, tone: outcome.tone };
 }
-export const lastWords = (job: Job): string => { const { when, said } = lastParts(job); return `${when}${said}`; };
-
-/** The one tap that mends the last firing, when it failed or did not finish and its reason says what would: a label, and where it goes (the task's own page, which holds its model, its
- *  budget and Run now). None for a task that is fine, and for a failure whose reason names nothing to do. */
-export function fixOf(job: Job): { label: string; to: string } | null {
-  const bar = job.last_status ? lastOutcome(job).bar : null;
-  if (bar !== "failed" && bar !== "unfinished") return null;
-  /* A code mends from the task's page only when the run failed to start or to send: a run whose tools the safety check refused is mended on the plugin's switches, not here. */
-  if (job.last_status === UNFINISHED || !plainReason(job.last_code)) return null;
-  return { label: "Fix", to: `/tasks/${encodeURIComponent(job.name)}` };
-}
-
 /** The run of this job that is still going, if the schedule's history has one. */
 export function liveRun(history: Occurrence[] | undefined, name: string): Occurrence | undefined {
   return (history || []).find((row) => row.job === name && LIVE.has(String(row.status)));
@@ -210,22 +231,26 @@ export function dayOf(ms: number | null | undefined): string {
 /* What the Tasks screen says that a read does not. */
 
 export const TASKS = {
-  title: "Tasks", sub: "Standing and scheduled work. Say it in chat, like “every morning at 7…”.",
-  newTask: "New task", yours: "Your tasks", off: "Off", systemJobs: "System jobs",
-  /** The fold of the tasks that are switched off, and what the list says while every task the owner has is in it. */
-  offGroup: (n: number): string => `Off (${n})`,
-  noneOn: "No task is switched on.",
-  systemNote: "Overnight tidy-up, analyst, syncs, index, audit check and more. Built in.",
+  title: "Tasks", newTask: "New task", yours: "Your tasks", builtIn: "Built in",
   none: "No task yet. Say one in plain words, like “every morning at 7, tell me what needs a reply”.",
   dead: "The scheduler is not running, so nothing here will start on its own.",
   /** Running, and failing every pass: what it names, and how long since a pass went well (`since`, "3h 0m"; null when none has). */
   stalled: (why: string, since: string | null): string => `The scheduler is running but cannot start anything: ${why}. ${since ? `It last went well ${since} ago.` : "It has not had a good pass since it started."}`,
   fileFailed: (why: string): string => `The schedule file did not load: ${why}`,
   noPage: "No such page.", noPageHint: "Tasks has a list and one page per task.",
-  barLabel: (kinds: Bar[]): string => `The last ${kinds.length} runs, oldest first: ${kinds.join(", ")}`,
   runStarted: (name: string): string => `${name} started now.`,
   /** What a switch-on from the list agrees to, said on the row of a task that is off. */
   whenOn: (amount: string): string => `${amount} a run when on`,
+  /** The header's one line, and what a shut group says of itself: how many of the jobs that have a clock are on, and how many failed. */
+  status: (on: number, total: number): string => `${on} of ${total} on`,
+  failed: (n: number): string => `${n} failed`,
+  waiting: (n: number): string => `${n} waiting for your OK`,
+  running: "Running…",
+  /** The dot on a row's schedule, in words: the row's name says it where the colour does not. An off row says off, and a job with no clock, nothing. */
+  dot: { ok: "last run finished", failed: "last run failed", never: "not run yet", wait: "waiting for your OK", running: "running now", off: "off", none: "" },
+  /** The name of a row's schedule button: "Tidy memory: last run finished. Runs every day at 03:00. Change". */
+  chip: (title: string, dot: string, when: string): string => `${title}: ${dot ? `${dot}. ` : ""}Runs ${when}. Change`,
+  runNow: (title: string): string => `Run ${title} now`,
 } as const;
 
 export const TASK = {

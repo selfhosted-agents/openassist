@@ -15,14 +15,20 @@ vi.mock("../src/kernel/lib/api", async (real) => ({ ...(await real<object>()), a
 vi.mock("../src/kernel/lib/stream", async (real) => ({ ...(await real<Record<string, unknown>>()), useRevision: () => "" }));
 
 const NOON = new Date(2026, 10, 5, 13, 0).getTime();
+/** What the server says of a name: its words, capitalised (`core/views/reads/schedule.py::title_of`). */
+const titled = (name: string) => name[0]!.toUpperCase() + name.slice(1).replace(/_/g, " ");
 const job = (name: string, over: Record<string, unknown> = {}) => ({
-  name, enabled: true, authored: true, box: "console", every: "day", on: "mon", at: "07:00", tz: "America/Los_Angeles", when: "every day at 07:00 America/Los_Angeles",
+  name, title: titled(name), summary: "Tell me what needs a reply", group: "", icon: "spark", trigger: "schedule",
+  touches: { reads: "As allowed per run", writes: "Waits for your OK", sends: [] }, asks_model: true, model_use: "here",
+  enabled: true, authored: true, box: "console", every: "day", on: "mon", at: "07:00", tz: "America/Los_Angeles", when: "every day at 07:00 America/Los_Angeles",
   allow_cloud: false, manual_approve: false, instructions: "Tell me what needs a reply.", how: "", will_fire: true, next_ms: NOON + 3600_000,
   last_status: "ok", last_reason: "3 replies to write", last_finished_ms: NOON - 3600_000, last_occurrence: 7, recent: ["ok", "ok", "failed", "needs_approval", "ok"],
   space: "", deliver: ["today"], said: "", made_in: "", budget_usd: 0.5, ...over,
 });
 const BRIEF = job("morning_brief", { said: "every morning at 7, tell me what needs a reply", made_in: "Morning triage · Nov 3", space: "work" });
-const SHIPPED = job("curate", { authored: false, how: "Merges, ages and holds facts", at: "02:00", every: "day", deliver: [], said: "", space: "", recent: [], budget_usd: undefined });
+const SHIPPED = job("curate", { title: "Tidy memory", summary: "Merges and ages what it remembers", group: "memory", icon: "memory", authored: false, how: "Merges, ages and holds facts", at: "02:00", every: "day", deliver: [], said: "", space: "", recent: [], budget_usd: undefined });
+const GROUPS = [{ key: "memory", label: "Memory" }, { key: "suggest", label: "Suggestions" }, { key: "security", label: "Security" }, { key: "upkeep", label: "Upkeep" }];
+const TAP = { ...SHIPPED, name: "ntfy-test", title: "Test phone alert", summary: "Sends one test alert", group: "upkeep", icon: "bell", enabled: false, trigger: "tap", every: "", on: "", at: "", when: "on tap", next_ms: null, will_fire: false, last_status: null, recent: [] };
 
 const QUIET_NIGHT = { version: 1, readable: true, says: "", waiting: 0, cards: [], recent: [], refused: { since_ms: 0, bounds: 0, private: 0, other: 0, count: 0, items: [] } };
 type World = { jobs: unknown[]; history: unknown[]; spaces: unknown[]; scheduler?: Record<string, unknown>; error?: string | null; night?: unknown };
@@ -36,7 +42,8 @@ function serve(over: Partial<World> = {}, rules: Record<string, (body: unknown) 
     sent.push({ path, options });
     const rule = rules[`${options?.method ?? "GET"} ${path.split("?")[0]}`];
     if (rule) return Promise.resolve().then(() => rule(options?.body));
-    if (path === "/schedule") return Promise.resolve({ jobs: world.jobs, history: world.history, upcoming: [], error: world.error ?? null, scheduler: world.scheduler ?? { alive: true } });
+    if (path === "/schedule") return Promise.resolve({ jobs: world.jobs, groups: GROUPS, history: world.history, upcoming: [], error: world.error ?? null, scheduler: world.scheduler ?? { alive: true } });
+    if (path === "/settings") return Promise.resolve({ settings: [{ key: "assistant.tz", value: "Asia/Tokyo" }] });
     if (path.startsWith("/ledger")) return Promise.resolve({ by_task: [] });
     if (path.startsWith("/spaces")) return Promise.resolve(world.spaces);
     /* What the night parked (the section above the tasks, and the words on their rows and history): a quiet night unless a test says otherwise. */
@@ -59,51 +66,62 @@ beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: NOON }); });
 afterEach(() => { vi.useRealTimers(); mocks.api.mockReset(); unsay(); });
 
 const rows = () => screen.getAllByTestId("task");
+const by = (name: string) => rows().find((r) => r.getAttribute("data-task") === name)!;
 
 describe("the list", () => {
-  it("has the prototype's head, a New task button, and the owner's tasks as rows", async () => {
+  it("has a title with one status line, a New task button, and your tasks first, then the built-in jobs in groups, as rows that open their page", async () => {
     serve();
     await open();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Tasks");
-    expect(screen.getByText("Standing and scheduled work. Say it in chat, like “every morning at 7…”.")).toBeTruthy();
+    expect(screen.getByText("2 of 2 on")).toBeTruthy();
     expect(screen.getByRole("button", { name: /New task/ })).toBeTruthy();
-    expect(rows()).toHaveLength(1);                          // the shipped job is not among the owner's tasks
-    const row = rows()[0]!;
-    expect(row.textContent).toContain("Morning brief");
-    expect(row.textContent).toContain("Every day at 07:00 · Today · ");
-    expect(row.textContent).toMatch(/· finished/);
-    expect(within(row).getByRole("link", { name: "work" }).getAttribute("href")).toBe("/spaces/work");
-    expect(within(row).getByRole("link", { name: /Morning brief/ }).getAttribute("href")).toBe("/tasks/morning_brief");
-    expect(within(row).getByRole("button", { name: /Run now/ })).toBeTruthy();
+    expect(rows().map((r) => r.getAttribute("data-task"))).toEqual(["morning_brief", "curate"]);
+    expect(within(screen.getByRole("region", { name: "Your tasks" })).getAllByTestId("task")).toHaveLength(1);
+    expect(screen.getByText("Built in")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Memory" })).getAllByTestId("task")).toHaveLength(1);
+    const row = by("morning_brief");
+    expect(within(row).getByRole("link", { name: "Morning brief" }).getAttribute("href")).toBe("/tasks/morning_brief");
+    expect(row.textContent, "a name, what it does, when it runs; where it shows up and its history are on its page").toMatch(/^Morning briefTell me what needs a reply07:00/);
+    expect(within(by("curate")).getByRole("link", { name: "Tidy memory" }).getAttribute("href")).toBe("/tasks/curate");
+    expect(by("curate").textContent).toMatch(/^Tidy memoryMerges and ages what it remembers02:00/);
   });
 
-  it("draws the last twelve firings oldest first as a bar, a red one failed and an amber one waiting", async () => {
-    serve({ jobs: [job("many", { recent: ["ok", "failed", "needs_approval", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"] })] });
+  it("names the switch for its task, offers the schedule as a button that says how the last run went, and has no Run now, history bar or Fix on a row", async () => {
+    serve();
     await open();
-    const bar = within(rows()[0]!).getByRole("img");
-    expect(bar.querySelectorAll("i")).toHaveLength(14);        // the read caps it at twelve; the page draws what it is given
-    expect(bar.getAttribute("aria-label")).toMatch(/^The last 14 runs, oldest first: ok, ok/);
-    const kinds = Array.from(bar.querySelectorAll("i")).map((i) => i.className);
-    expect(kinds[kinds.length - 2]).toContain("bg-stop");      // oldest first, so the second newest is the failure
-    expect(kinds[kinds.length - 3]).toContain("bg-signal-solid");
+    const row = by("morning_brief");
+    expect(within(row).getByRole("switch", { name: "Morning brief" }).getAttribute("aria-checked")).toBe("true");
+    expect(within(row).getByRole("button", { name: "Morning brief: last run finished. Runs every day at 07:00. Change" }).getAttribute("aria-expanded")).toBe("false");
+    expect(within(row).queryByRole("button", { name: /^Run .* now$/ })).toBeNull();
+    expect(within(row).queryByRole("img")).toBeNull();
+    expect(within(row).queryByRole("link", { name: /Fix/ })).toBeNull();
   });
 
-  it("folds a task that is off under a collapsed Off (n), with no Off pill on it, and says a failed last run with its reason, and one that never ran", async () => {
-    serve({ jobs: [job("off_one", { enabled: false }), job("bad", { last_status: "failed", last_reason: "site-backup unreachable for 40 s\nsecond line" }),
-      job("new_one", { last_status: null, last_finished_ms: null, recent: [] }), job("once", { every: "once", on: "2026-12-01", at: "09:00", last_status: null, last_finished_ms: null })] });
+  it("says a failed last run in the row's line, in red, and its status line links to the first one; a task never run and a one-off say so in their schedule button", async () => {
+    serve({ jobs: [job("bad", { last_status: "failed", last_reason: "site-backup unreachable for 40 s\nsecond line" }), job("new_one", { last_status: null, last_finished_ms: null, recent: [] }),
+      job("once", { every: "once", on: "2026-12-01", at: "09:00", last_status: null, last_finished_ms: null })] });
     await open();
-    const by = (n: string) => rows().find((r) => r.getAttribute("data-task") === n)!;
-    expect(rows().map((r) => r.getAttribute("data-task")), "a task that is off is not in the list until the fold is opened").toEqual(["bad", "new_one", "once"]);
-    const fold = screen.getByRole("button", { name: "Off (1)" });
-    expect(fold.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(fold);
-    expect(fold.getAttribute("aria-expanded")).toBe("true");
-    expect(within(by("off_one")).queryByText("Off"), "no pill says it: the fold and the switch do").toBeNull();
-    expect(by("bad").textContent).toContain("failed: site-backup unreachable for 40 s");
+    const line = by("bad").querySelector(".text-stop")!;
+    expect(line.textContent).toBe("Failed: site-backup unreachable for 40 s");
     expect(by("bad").textContent).not.toContain("second line");
-    expect(by("new_one").textContent).toContain("Never run");
-    expect(by("once").textContent).toMatch(/Once, Dec 1 at 09:00/);
-    expect(by("once").textContent).toContain("Not yet");
+    expect(screen.getByRole("link", { name: "1 failed" }).getAttribute("href")).toBe("/tasks/bad");
+    expect(screen.getByText(/^3 of 3 on/)).toBeTruthy();
+    expect(within(by("bad")).getByRole("button", { name: /^Bad: last run failed\. / })).toBeTruthy();
+    expect(within(by("new_one")).getByRole("button", { name: /^New one: not run yet\. / })).toBeTruthy();
+    expect(by("new_one").textContent).toContain("Tell me what needs a reply");
+    expect(within(by("once")).getByRole("button", { name: "Once: not run yet. Runs once, Dec 1 at 09:00. Change" }).textContent).toBe("Dec 1 09:00");
+  });
+
+  it("dims a task that is off where it stands, with its switch off and its line saying what switching it on agrees to", async () => {
+    serve({ jobs: [job("off_one", { enabled: false }), job("mine", {})] });
+    await open();
+    expect(rows().map((r) => r.getAttribute("data-task")), "in its place, not folded away").toEqual(["off_one", "mine"]);
+    const row = by("off_one");
+    expect(within(row).getByRole("switch", { name: "Off one" }).getAttribute("aria-checked")).toBe("false");
+    expect(row.textContent).toContain("$0.50 a run when on");
+    expect(within(row).getByRole("button", { name: "Off one: off. Runs every day at 07:00. Change" })).toBeTruthy();
+    expect(within(row).queryByText("Off"), "no pill says it: the switch does").toBeNull();
+    expect(screen.getByText("1 of 2 on")).toBeTruthy();
   });
 
   it("says a dead scheduler and an unreadable schedule file above the rows, in the one red", async () => {
@@ -135,37 +153,78 @@ describe("the list", () => {
     expect(screen.queryByText(/cannot start anything/)).toBeNull();
   });
 
-  it("says there is no task yet, and keeps the product's jobs folded until asked", async () => {
+  it("says there is no task yet, and still lists the built-in jobs", async () => {
     serve({ jobs: [SHIPPED] });
     await open();
+    expect(screen.getByRole("heading", { level: 2, name: "Your tasks" })).toBeTruthy();
     expect(screen.getByText(/No task yet\. Say one in plain words/)).toBeTruthy();
-    const fold = screen.getByRole("button", { name: /System jobs · 1/ });
-    expect(fold.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.getByText("Overnight tidy-up, analyst, syncs, index, audit check and more. Built in.")).toBeTruthy();
-    expect(screen.queryByText("Merges, ages and holds facts")).toBeNull();
-    fireEvent.click(fold);
-    expect(screen.getByText("Merges, ages and holds facts")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Curate" }).getAttribute("href")).toBe("/tasks/curate");
+    expect(rows().map((r) => r.getAttribute("data-task"))).toEqual(["curate"]);
   });
 
-  it("names the zone on a system row, as its own page does: your time zone for a job on the owner's, the zone's name for any other", async () => {
-    serve({ jobs: [{ ...SHIPPED, at: "03:00", tz: "owner" }, { ...SHIPPED, name: "analyst", at: "05:50", tz: "UTC" }, { ...SHIPPED, name: "ticker", every: "interval", on: "30", at: undefined, tz: "UTC", when: "every 30 minutes" }] });
+  it("groups the built-in jobs by what they are for, folds a group shut, and says of a shut group how many are on, or that one failed", async () => {
+    const security = (name: string, over: Record<string, unknown>) => ({ ...SHIPPED, name, title: titled(name), group: "security", ...over });
+    serve({ jobs: [SHIPPED, security("analyst", { last_status: "failed", last_reason: "the model did not answer" }), security("verify_chain", { enabled: false })] });
     await open();
-    fireEvent.click(screen.getByRole("button", { name: /System jobs · 3/ }));
-    const list = within(screen.getByRole("region", { name: "System jobs" })).getAllByRole("listitem");
-    expect(list.map((item) => item.textContent)).toEqual([
-      expect.stringContaining("Every day at 03:00 · your time zone"), expect.stringContaining("Every day at 05:50 · UTC"), expect.stringMatching(/Every 30 minutes$/)]);
+    expect(screen.getByText(/^2 of 3 on/)).toBeTruthy();
+    const head = (name: string) => within(screen.getByRole("region", { name })).getByRole("button", { name: new RegExp(`^${name}`) });
+    expect(head("Security").getAttribute("aria-expanded")).toBe("true");
+    expect(head("Security").textContent, "open, it says only that one failed").toContain("1 failed");
+    fireEvent.click(head("Security"));
+    expect(head("Security").getAttribute("aria-expanded")).toBe("false");
+    expect(rows().map((r) => r.getAttribute("data-task")), "its rows go and the others stay").toEqual(["curate"]);
+    expect(head("Security").textContent, "a failure outranks the count").toContain("1 failed");
+    fireEvent.click(head("Memory"));
+    expect(head("Memory").textContent).toContain("1 of 1 on");
+    expect(screen.queryByRole("region", { name: "Suggestions" }), "a group with no job draws nothing").toBeNull();
   });
 
-  it("says a job that runs only when tapped is on tap, and draws no clock for it", async () => {
-    serve({ jobs: [{ ...SHIPPED, name: "ntfy-test", enabled: false, trigger: "tap", every: "", on: "", at: "", when: "on tap", next_ms: null, will_fire: false }] });
+  it("says a job that runs only when tapped is on tap: no clock to change, no switch, a button that runs it, and it is not counted as on or off", async () => {
+    serve({ jobs: [SHIPPED, TAP] });
     await open();
-    fireEvent.click(screen.getByRole("button", { name: /System jobs · 1/ }));
-    expect(within(screen.getByRole("region", { name: "System jobs" })).getAllByRole("listitem")[0]!.textContent).toMatch(/on tap$/);
+    const row = by("ntfy-test");
+    expect(row.textContent).toBe("Test phone alertSends one test alertOn tap");
+    expect(within(row).queryByRole("switch")).toBeNull();
+    expect(within(row).queryByRole("button", { name: /Change/ })).toBeNull();
+    expect(within(row).getByRole("button", { name: "Run Test phone alert now" })).toBeTruthy();
+    expect(screen.getByText("1 of 1 on")).toBeTruthy();
+  });
+
+  it("opens the schedule under its row with the time in focus, closes it on Escape with the focus back on its button, and a save reads the schedule again", async () => {
+    serve({}, { "PUT /schedule/jobs/morning_brief": () => ({ name: "morning_brief" }) });
+    await open();
+    const chip = within(by("morning_brief")).getByRole("button", { name: /Change$/ });
+    fireEvent.click(chip);
+    expect(chip.getAttribute("aria-expanded")).toBe("true");
+    const group = await screen.findByRole("group", { name: "Schedule for Morning brief" });
+    await waitFor(() => expect(document.activeElement).toBe(within(group).getByLabelText("Time")));
+    fireEvent.keyDown(group, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Schedule for Morning brief" })).toBeNull();
+    expect(document.activeElement).toBe(chip);
+    fireEvent.click(chip);
+    const again = await screen.findByRole("group", { name: "Schedule for Morning brief" });
+    fireEvent.change(within(again).getByLabelText("Time"), { target: { value: "08:30" } });
+    fireEvent.click(within(again).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls("PUT", "/schedule/jobs/morning_brief")).toHaveLength(1));
+    expect(calls("PUT", "/schedule/jobs/morning_brief")[0]!.options).toMatchObject({ body: { every: "day", at: "08:30" } });
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Schedule for Morning brief" })).toBeNull());
+    expect(await screen.findByText("Saved. The new schedule is in force.")).toBeTruthy();
+    expect(exact("GET", "/schedule").length).toBeGreaterThan(1);
+  });
+
+  it("on a phone puts the schedule in the row's line as words, with no button to change it there", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("47.5rem"), media: query, addEventListener() {}, removeEventListener() {} }));
+    try {
+      serve({ jobs: [job("bad", { last_status: "failed", last_reason: "no route" }), SHIPPED, TAP] });
+      await open();
+      expect(by("bad").textContent).toMatch(/^Bad 07:00 · Failed: no route/);
+      expect(within(by("bad")).queryByRole("button", { name: /Change/ })).toBeNull();
+      expect(within(by("bad")).getByRole("switch", { name: "Bad" })).toBeTruthy();
+      expect(by("ntfy-test").textContent).toMatch(/^Test phone alert On tap · Sends one test alert/);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("gives a job that runs only when tapped no schedule to change", async () => {
-    serve({ jobs: [{ ...SHIPPED, name: "ntfy-test", enabled: false, trigger: "tap", every: "", on: "", at: "", when: "on tap", next_ms: null, will_fire: false }] });
+    serve({ jobs: [TAP] });
     await open("/tasks/ntfy-test");
     expect(screen.getAllByText("on tap").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /change/i })).toBeNull();
@@ -184,13 +243,23 @@ describe("the switch and Run now", () => {
   it("answers the switch at once, writes it once, and says when it was refused", async () => {
     serve({}, { "PUT /schedule/jobs/morning_brief/enabled": () => ({ name: "morning_brief", enabled: false }) });
     await open();
-    const sw = within(rows()[0]!).getByRole("switch", { name: /Morning brief on/ });
+    const sw = within(by("morning_brief")).getByRole("switch", { name: "Morning brief" });
     expect(sw.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(sw);
-    expect(within(rows()[0]!).getByRole("switch").getAttribute("aria-checked")).toBe("false");
+    expect(within(by("morning_brief")).getByRole("switch").getAttribute("aria-checked")).toBe("false");
     await waitFor(() => expect(calls("PUT", "/schedule/jobs/morning_brief/enabled")).toHaveLength(1));
     expect(calls("PUT", "/schedule/jobs/morning_brief/enabled")[0]!.options).toMatchObject({ body: { enabled: false } });
     await waitFor(() => expect(exact("GET", "/schedule").length).toBeGreaterThan(1));       // and the schedule is read again once it is answered
+  });
+
+  it("switches a built-in job from its row too, and puts the switch back when the route refuses, saying so by the job's title", async () => {
+    serve({}, { "PUT /schedule/jobs/curate/enabled": () => { throw new Error("the schedule file is read-only"); } });
+    await open();
+    const sw = within(by("curate")).getByRole("switch", { name: "Tidy memory" });
+    fireEvent.click(sw);
+    expect(await screen.findByText(/Tidy memory was not switched off — the schedule file is read-only/)).toBeTruthy();
+    await waitFor(() => expect(within(by("curate")).getByRole("switch").getAttribute("aria-checked")).toBe("true"));
+    expect(calls("PUT", "/schedule/jobs/curate/enabled")[0]!.options).toMatchObject({ body: { enabled: false } });
   });
 
   it("a cancelled password sheet leaves one lead: Not saved: <the act>, not the row's own lead before it", async () => {
@@ -198,44 +267,44 @@ describe("the switch and Run now", () => {
     const cancelled = Object.assign(new ApiError(403, "Turn on the task morning_brief", "presence_required"), { declined: true });
     serve({}, { "PUT /schedule/jobs/morning_brief/enabled": () => Promise.reject(cancelled) });
     await open();
-    fireEvent.click(within(rows()[0]!).getByRole("switch"));
+    fireEvent.click(within(by("morning_brief")).getByRole("switch"));
     const said = await screen.findByText("Not saved: you cancelled “Turn on the task morning_brief”.");
     expect(said.textContent!.match(/Not saved|was not switched/g)).toHaveLength(1);
   });
 
-  it("starts a task once and not twice, tells the owner, and reads the schedule again", async () => {
+  it("starts a job that runs on tap once and not twice, tells the owner by its title, and reads the schedule again", async () => {
     let release: (v: unknown) => void = () => {};
-    serve({}, { "POST /schedule/jobs/morning_brief/run": () => new Promise((r) => { release = r; }) });
+    serve({ jobs: [TAP] }, { "POST /schedule/jobs/ntfy-test/run": () => new Promise((r) => { release = r; }) });
     await open();
-    const run = within(rows()[0]!).getByRole("button", { name: /Run now/ });
+    const run = within(by("ntfy-test")).getByRole("button", { name: "Run Test phone alert now" });
     fireEvent.click(run);
     fireEvent.click(run);
     await act(async () => {});
-    expect(calls("POST", "/schedule/jobs/morning_brief/run")).toHaveLength(1);
+    expect(calls("POST", "/schedule/jobs/ntfy-test/run")).toHaveLength(1);
     await act(async () => { release({ occurrence: 99 }); });
-    expect(await screen.findByText("morning_brief started now.")).toBeTruthy();
+    expect(await screen.findByText("Test phone alert started now.")).toBeTruthy();
+    expect(exact("GET", "/schedule").length).toBeGreaterThan(1);
   });
 
-  it("draws no Run now on a task that is off: it does not run, so there is nothing to press and nothing greyed out", async () => {
-    serve({ jobs: [job("off_one", { enabled: false })] }, { "POST /schedule/jobs/off_one/run": () => ({ occurrence: 1 }) });
+  it("draws no Run now on a task's row: it is on the task's page, and a task that is off does not run", async () => {
+    serve({ jobs: [job("off_one", { enabled: false }), job("on_one")] });
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Off (1)" }));
-    expect(within(rows()[0]!).queryByRole("button", { name: /Run now/ })).toBeNull();
-    expect(within(rows()[0]!).getByRole("switch")).toBeTruthy();
-    expect(calls("POST", "/schedule/jobs/off_one/run")).toHaveLength(0);
+    for (const row of rows()) expect(within(row).queryByRole("button", { name: /Run .* now|Run now/ })).toBeNull();
+    expect(calls("POST", "/schedule/jobs/")).toHaveLength(0);
   });
 
-  it("does not offer a second run while one is going", async () => {
-    serve({ history: [{ id: 5, job: "morning_brief", status: "running", started_ts: NOON, scheduled_for: NOON }] });
+  it("says a run that is going in the row's line, with a pulse, and offers no second run", async () => {
+    serve({ jobs: [TAP], history: [{ id: 5, job: "ntfy-test", status: "running", started_ts: NOON, scheduled_for: NOON }] });
     await open();
-    expect(within(rows()[0]!).getByRole("button", { name: /Running/ }).hasAttribute("disabled")).toBe(true);
+    expect(by("ntfy-test").textContent).toContain("Running…");
+    expect(within(by("ntfy-test")).getByRole("button", { name: "Run Test phone alert now" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("says why a start was refused", async () => {
-    serve({}, { "POST /schedule/jobs/morning_brief/run": () => { throw new Error("a run of this task is already going"); } });
+    serve({ jobs: [TAP] }, { "POST /schedule/jobs/ntfy-test/run": () => { throw new Error("a run of this task is already going"); } });
     await open();
-    fireEvent.click(within(rows()[0]!).getByRole("button", { name: /Run now/ }));
-    expect(await screen.findByText(/morning_brief did not start — a run of this task is already going/)).toBeTruthy();
+    fireEvent.click(within(by("ntfy-test")).getByRole("button", { name: "Run Test phone alert now" }));
+    expect(await screen.findByText(/Test phone alert did not start — a run of this task is already going/)).toBeTruthy();
   });
 });
 
@@ -247,10 +316,9 @@ describe("a failed run's reason on a task's row and its history", () => {
     serve({ jobs: [job("old_run", { last_status: "refused", last_reason: OLD }), job("new_run", { last_status: "refused", last_reason: NEW })] });
     // No code: the console had no record of why, so the row says the lead of the run's own account, as it did.
     await open();
-    const by = (n: string) => rows().find((r) => r.getAttribute("data-task") === n)!;
-    expect(by("old_run").textContent).toContain("failed: The tools offered this turn fill this model's window, so nothing was sent.");
+    expect(by("old_run").textContent).toContain("Failed: The tools offered this turn fill this model's window, so nothing was sent.");
     expect(by("old_run").textContent).not.toMatch(/16,384|17,095|…/);
-    expect(by("new_run").textContent).toContain("failed: GitHub's tools fill this model's window, so nothing was sent.");
+    expect(by("new_run").textContent).toContain("Failed: GitHub's tools fill this model's window, so nothing was sent.");
     for (const name of ["old_run", "new_run"]) expect(by(name).textContent).not.toMatch(/agent\.local_window_tokens|OLLAMA|Turn some of a connector/);
   });
 
@@ -287,15 +355,14 @@ describe("where a task shows up", () => {
     expect(document.body.textContent).not.toMatch(/Delivers to|History only/);
   });
 
-  it("says it in the list's row too", async () => {
+  it("leaves it to the task's page, not the list's row", async () => {
     serve({ jobs: [job("quiet_one", { deliver: [] })] });
     await open();
-    expect(rows()[0]!.textContent).toContain("Activity only");
-    expect(rows()[0]!.textContent).not.toContain("History");
+    expect(rows()[0]!.textContent).not.toMatch(/Activity|Today|History/);
   });
 });
 
-describe("a failed run on a row says what happened in plain words and offers the one tap that mends it", () => {
+describe("a failed run on a row says what happened in plain words", () => {
   /* The code is the console's (`last_code`, `core/scheduler/outcomes.py`): from the occurrence's status and its own record, never from the text of a run. */
   const MINT = "the sentinel did not mint a capability for this turn: task-leg:5867bde4f3a6";
   const CAUTIOUS = [job("blocked", { last_status: "failed", last_reason: MINT, last_code: "refused" }),
@@ -308,49 +375,40 @@ describe("a failed run on a row says what happened in plain words and offers the
     serve({ jobs: CAUTIOUS });
     await open();
     for (const row of rows()) expect(row.textContent, row.getAttribute("data-task")!).not.toMatch(/sentinel|capabilit|task-leg|window|mint/i);
-    const by = (n: string) => rows().find((r) => r.getAttribute("data-task") === n)!;
-    expect(by("blocked").textContent).toContain("refused: The safety check would not let it start, so nothing ran.");
-    expect(by("unreachable").textContent).toContain("failed: The safety check could not be reached, so nothing ran. It tries again shortly.");
-    expect(by("too_big").textContent).toContain("failed: GitHub's tools are too much for this model to read at once, so nothing was sent.");
-    expect(by("too_big_unnamed").textContent).toContain("failed: The tools offered are too much for this model to read at once, so nothing was sent.");
+    expect(by("blocked").textContent).toContain("Refused: The safety check would not let it start, so nothing ran.");
+    expect(by("unreachable").textContent).toContain("Failed: The safety check could not be reached, so nothing ran. It tries again shortly.");
+    expect(by("too_big").textContent).toContain("Failed: GitHub's tools are too much for this model to read at once, so nothing was sent.");
+    expect(by("too_big_unnamed").textContent).toContain("Failed: The tools offered are too much for this model to read at once, so nothing was sent.");
   });
 
-  it("says all of a task held to this machine's guidance on its row, not the first sentence, and offers Fix", async () => {
+  it("says all of a task held to this machine's guidance on its row, not the first sentence", async () => {
     const guide = "This task may only use a model on this machine. Pick one for it in Tasks, or let it use cloud models.";
     serve({ jobs: [job("held_here", { last_status: "refused", last_reason: guide, last_code: "not_on_this_machine" })] });
     await open();
-    const row = rows()[0]!;
-    expect(row.textContent).toContain(`failed: ${guide}`);
-    expect(within(row).getByRole("link", { name: /^Fix / }).getAttribute("href")).toBe("/tasks/held_here");
+    expect(rows()[0]!.textContent).toContain(`Failed: ${guide}`);
   });
 
   it("says a refusal by the safety check as refused, and never as an outage that tries again", async () => {
     serve({ jobs: CAUTIOUS });
     await open();
-    const denied = rows().find((r) => r.getAttribute("data-task") === "blocked")!.textContent!;
+    const denied = by("blocked").textContent!;
     expect(denied).not.toMatch(/could not be reached|tries again/);
-    expect(rows().find((r) => r.getAttribute("data-task") === "unreachable")!.textContent).toContain("tries again shortly");
+    expect(by("unreachable").textContent).toContain("tries again shortly");
   });
 
-  it("reads no code out of a run's own words: a model's sentence about a sentinel or a capability is said as it is, with no Fix", async () => {
+  it("reads no code out of a run's own words: a model's sentence about a sentinel or a capability is said as it is", async () => {
     serve({ jobs: [job("chatty", { last_status: "failed", last_reason: "I could not get a capability from the sentinel, so I wrote the note by hand." })] });
     await open();
-    const row = rows()[0]!;
-    expect(row.textContent).toContain("failed: I could not get a capability from the sentinel, so I wrote the note by hand.");
-    expect(within(row).queryByRole("link", { name: /^Fix / })).toBeNull();
+    expect(rows()[0]!.textContent).toContain("Failed: I could not get a capability from the sentinel, so I wrote the note by hand.");
   });
 
-  it("offers Fix, which opens the task's own page, on a failure the console can name, and none on one it cannot", async () => {
+  it("offers no Fix on a row: the row opens the task's page, and a failure in the status line links to it", async () => {
     serve({ jobs: CAUTIOUS });
     await open();
-    const by = (n: string) => rows().find((r) => r.getAttribute("data-task") === n)!;
-    for (const name of ["blocked", "unreachable", "too_big"]) {
-      const fix = within(by(name)).getByRole("link", { name: /^Fix / });
-      expect(fix.getAttribute("href")).toBe(`/tasks/${name}`);
-      expect(fix.textContent).toBe("Fix");
-    }
-    expect(within(by("plain_fail")).queryByRole("link", { name: /^Fix / })).toBeNull();
-    expect(by("plain_fail").textContent).toContain("failed: site-backup unreachable for 40 s");
+    expect(screen.queryAllByRole("link", { name: /Fix/ })).toHaveLength(0);
+    expect(by("plain_fail").textContent).toContain("Failed: site-backup unreachable for 40 s");
+    for (const name of ["blocked", "unreachable", "too_big", "plain_fail"]) expect(within(by(name)).getByRole("link", { name: titled(name) }).getAttribute("href")).toBe(`/tasks/${name}`);
+    expect(screen.getByRole("link", { name: "5 failed" }).getAttribute("href")).toBe("/tasks/blocked");
   });
 });
 
@@ -563,14 +621,14 @@ describe("the budget a switch-on agrees to", () => {
     await open("/tasks/morning_brief");
     fireEvent.change(amount(), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText(/morning_brief's budget was not changed — terms could not be written/)).toBeTruthy();
+    expect(await screen.findByText(/Morning brief's budget was not changed — terms could not be written/)).toBeTruthy();
   });
 
   it("puts a refused switch-on back off", async () => {
     serve({ jobs: [job("morning_brief", { enabled: false })] }, { [PUT]: () => { throw new Error("the task's terms could not be written"); } });
     await open("/tasks/morning_brief");
     fireEvent.click(screen.getByRole("switch", { name: /^(On|Off)$/ }));
-    expect(await screen.findByText(/morning_brief was not switched on — the task's terms could not be written/)).toBeTruthy();
+    expect(await screen.findByText(/Morning brief was not switched on — the task's terms could not be written/)).toBeTruthy();
     expect(screen.getByRole("switch", { name: /^(On|Off)$/ }).getAttribute("aria-checked")).toBe("false");
   });
 
@@ -585,8 +643,6 @@ describe("the budget a switch-on agrees to", () => {
     serve({ jobs: [job("morning_brief", { enabled: false, budget_usd: 0.5 }), job("local_one", { enabled: false, budget_usd: 0 }), job("running", { budget_usd: 2 })] },
       { [PUT]: () => ({ name: "morning_brief", enabled: true }) });
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Off (2)" }));
-    const by = (n: string) => rows().find((r) => r.getAttribute("data-task") === n)!;
     expect(by("morning_brief").textContent).toContain("$0.50 a run when on");
     expect(by("local_one").textContent).toContain("$0.00 · local a run when on");
     expect(by("running").textContent).not.toMatch(/a run when on/);
@@ -602,7 +658,7 @@ describe("the new-task sheet", () => {
   const understand = (body: unknown) => {
     const text = String((body as { sentence?: string }).sentence);
     if (!/at \d/.test(text)) throw Object.assign(new Error("Say a time of day, like “at 7”, “at 17:30” or “at 9pm”."), { status: 400 });
-    return { fields: { ...FIELDS, said: text }, when: "Fridays at 17:00 UTC", budget_usd: 0.5, pre_allows: [] };
+    return { fields: { ...FIELDS, said: text }, when: "Fridays at 17:00 UTC", title: "List my open tasks", budget_usd: 0.5, pre_allows: [] };
   };
   const say = async (text: string) => {
     fireEvent.click(screen.getByRole("button", { name: /New task/ }));
@@ -643,8 +699,8 @@ describe("the new-task sheet", () => {
   describe("a typed reminder", () => {
     const TASKED = { ...FIELDS, name: "remind_me_to_call_mum", task: "Remind me to call mum", every: "once", on: "2026-11-06", at: "09:00" };
     const REMINDS = { ...TASKED, name: "call_mum", task: "Call mum", kind: "reminder" };
-    const reads = (plain: boolean) => () => ({ fields: TASKED, when: "once on 2026-11-06 at 09:00 UTC", budget_usd: 0.5, pre_allows: [],
-      reminder: { fields: REMINDS, when: "once on 2026-11-06 at 09:00 UTC", plain } });
+    const reads = (plain: boolean) => () => ({ fields: TASKED, when: "once on 2026-11-06 at 09:00 UTC", title: "Remind me to call mum", budget_usd: 0.5, pre_allows: [],
+      reminder: { fields: REMINDS, when: "once on 2026-11-06 at 09:00 UTC", title: "Call mum", plain } });
     const block = () => screen.findByRole("region", { name: "Understood as" }, { timeout: 3000 });
 
     it("is said as a reminder with no model before it is saved, and saved as one that is on", async () => {
@@ -824,7 +880,7 @@ describe("parked", () => {
   const NOON = new Date(2026, 10, 5, 13, 0).getTime();
   const HOUR = 3_600_000;
   const job = (name: string) => ({
-    name, enabled: true, authored: true, box: "console", every: "day", on: "mon", at: "03:10", tz: "America/Los_Angeles", when: "every day at 03:10", allow_cloud: false,
+    name, title: titled(name), summary: "Check every guest finished", group: "", icon: "spark", trigger: "schedule", enabled: true, authored: true, box: "console", every: "day", on: "mon", at: "03:10", tz: "America/Los_Angeles", when: "every day at 03:10", allow_cloud: false,
     manual_approve: false, instructions: "Check every guest finished.", will_fire: true, next_ms: NOON + HOUR, last_status: "ok", last_reason: "", last_finished_ms: NOON - 5 * HOUR,
     last_occurrence: 7, recent: ["ok", "ok"], space: "", deliver: ["today"], said: "after the 3am backup, check every guest", made_in: "", budget_usd: 0.5,
   });
@@ -877,8 +933,8 @@ describe("parked", () => {
       const yours = screen.getByRole("region", { name: "Your tasks" });
       expect(section.compareDocumentPosition(yours) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       const [backup, receipts] = screen.getAllByTestId("task");
-      expect(backup!.textContent).not.toContain("parked");
-      expect(receipts!.textContent).toContain("2 cards parked");
+      expect(backup!.textContent).not.toContain("waiting");
+      expect(receipts!.textContent).toContain("2 waiting for your OK");
     });
 
     it("draws nothing for a quiet night, and says a read that failed while the tasks still draw", async () => {

@@ -24,7 +24,7 @@ When a step needs you, its card shows the exact action with Allow once, Don't al
 
 **Memory** — what it knows about you: a folder of notes you can read, edit and undo.
 
-**Tasks** — what runs without you: name, schedule, last and next run, and what it may do unattended.
+**Tasks** — what runs without you: one row each, with a switch.
 
 **Spaces** — a space arranges the connectors you already have for one part of your life (work, home): its blocks, a memory area, watch rules and quick asks.
 

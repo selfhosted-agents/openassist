@@ -45,6 +45,10 @@ bumps is in [`docs/maintainers/releasing.md`](docs/maintainers/releasing.md).
   `dispatch`, `deliver` or `text_user`, now counts as a send: it can only be Ask or Off. An Allow you set on one returns to Ask at the next
   start, with a line in Activity. This includes `delete_message` and `edit_message`. A draft is still a write.
 ### Changed
+- Tasks is a calm list. Your tasks come first, then the jobs it ships in four groups that fold (Memory, Suggestions, Security, Upkeep). A row is a
+  plain name, one line on what it does, when it runs and a switch; a failure turns the line into the reason, and the header counts what is on
+  and links to the first failure. Tap the time to change the schedule under the row. The shipped jobs have plain names ("Tidy memory", not "curate"),
+  and a job that runs only on tap says so and has a play button. A press says "Tidy memory", not its file key.
 - A new install's rail has five doors. Tasks and Spaces join it once you have a task or a space, or open the page from Settings,
   the phone's More or the command palette; then they stay.
 - Today now shows Needs you above While you slept, so the card for the night's memory sits between them.

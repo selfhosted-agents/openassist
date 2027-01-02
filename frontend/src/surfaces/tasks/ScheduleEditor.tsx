@@ -4,7 +4,7 @@
  * by (`core/api/v1/owner.py`); its refusal is shown as it says it. Every kind the route takes is offered, and Save with nothing changed sends the schedule
  * back as it was (a one-off stays a one-off, an interval an interval). `tz: "owner"` is the zone set in Settings › You, read each time the task is reckoned.
  * The next run is the route's own (`next_ms` of `GET /schedule`), said on the task's own clock. */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api } from "../../kernel/lib/api";
 import { Button } from "../../kernel/ui/kit";
@@ -62,38 +62,98 @@ function todayIn(zone: string): string {
   try { return day(zone || undefined); } catch { return day(); }
 }
 
-/** The rows of the "How it runs" card: the schedule (with Change) and the next run. `ownerZone` is the zone Settings holds, to name `owner`. */
-export function ScheduleRows({ job, ownerZone, reread, Row }: {
-  job: Job; ownerZone: string; reread: () => void;
-  Row: (props: { label: string; hint?: string; children: React.ReactNode }) => React.ReactElement;
-}) {
-  const [draft, setDraft] = useState<Draft | null>(null);
+/** The form that changes a schedule, and its save: shown under the row's schedule on a task's page and under its chip in the list. It starts from the schedule as it stands and
+ *  takes focus on its time field (or its first, for an interval, which has none); `onSaved` runs once the route has taken the change, and a refusal stays here as it says it. */
+export function ScheduleForm({ job, ownerZone, onSaved, onCancel }: { job: Job; ownerZone: string; onSaved: () => void; onCancel: () => void }) {
+  const [draft, setDraft] = useState<Draft>(() => draftOf(job));
   const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
-  const zoneWords = (tz?: string) => (!tz || tz === OWNER ? SCHEDULE.yours(ownerZone) : tz);
+  const [said, setSaid] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => { (formRef.current?.querySelector<HTMLElement>("input[type=time]") ?? formRef.current?.querySelector<HTMLElement>("select, input"))?.focus(); }, []);
   const save = () => {
-    if (!draft) return;
     const period = draft.every === "interval" ? periodOf(draft) : undefined;
-    if (period === null) { setSaid({ text: SCHEDULE.tooOften, bad: true }); return; }
+    if (period === null) { setSaid(SCHEDULE.tooOften); return; }
     setBusy(true);
     setSaid(null);
     const body = { every: draft.every, on: period === undefined ? draft.on : String(period), at: draft.at, tz: draft.tz };
     api(`/schedule/jobs/${encodeURIComponent(job.name)}`, { method: "PUT", body })
-      .then(() => { setDraft(null); setSaid({ text: SCHEDULE.saved }); reread(); })
-      .catch((e: unknown) => setSaid({ text: SCHEDULE.failed(e), bad: true }))
-      .finally(() => setBusy(false));
+      .then(onSaved)
+      .catch((e: unknown) => { setSaid(SCHEDULE.failed(e)); setBusy(false); });
   };
   /* Moving between a weekday and a date, `on` changes kind with it: a week starts on Monday, a one-off on the date it had or today. */
   const set = (key: keyof Draft) => (e: { target: { value: string } }) => setDraft((d) => {
-    if (!d) return d;
     const next = { ...d, [key]: e.target.value };
     if (key === "every" && /^\d+$/.test(next.on)) next.on = "mon";
     if (key === "every" && next.every === "week" && !DAYS.some(([day]) => day === next.on)) next.on = "mon";
     if (key === "every" && next.every === "once" && !ISO_DAY.test(next.on)) next.on = ISO_DAY.test(job.on ?? "") ? job.on! : todayIn(next.tz === OWNER ? ownerZone : next.tz);
     return next;
   });
-  const shownZone = !job.tz || job.tz === OWNER ? ownerZone : job.tz;
   const field = "input min-h-11 w-auto sm:min-h-0";
+  return (
+    <>
+      <form ref={formRef} className="flex flex-wrap items-end gap-3" aria-label={SCHEDULE.changeLabel} onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.how}
+          <select className={field} value={draft.every} onChange={set("every")}>
+            {HOW.map((h) => <option key={h.key} value={h.key}>{h.label}</option>)}
+          </select>
+        </label>
+        {draft.every === "interval" ? (
+          <>
+            <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.every}
+              <input type="number" required min={1} step={1} inputMode="numeric" className={`${field} w-20`} value={draft.n} onChange={set("n")} />
+            </label>
+            <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.unit}
+              <select className={field} value={draft.unit} onChange={set("unit")}>
+                <option value="minutes">{SCHEDULE.minutes}</option>
+                <option value="hours">{SCHEDULE.hours}</option>
+              </select>
+            </label>
+          </>
+        ) : null}
+        {draft.every === "once" ? (
+          <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.date}
+            <input type="date" required className={field} value={draft.on} onChange={set("on")} />
+          </label>
+        ) : null}
+        {draft.every === "week" ? (
+          <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.day}
+            <select className={field} value={draft.on} onChange={set("on")}>
+              {DAYS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+            </select>
+          </label>
+        ) : null}
+        {draft.every === "interval" ? null : (
+          <>
+            <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.time}
+              <input type="time" required className={field} value={draft.at} onChange={set("at")} />
+            </label>
+            <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.zone}
+              <select className={field} value={draft.tz} onChange={set("tz")}>
+                <option value={OWNER}>{SCHEDULE.yours(ownerZone)}</option>
+                {job.tz && job.tz !== OWNER ? <option value={job.tz}>{job.tz}</option> : null}
+              </select>
+            </label>
+          </>
+        )}
+        <span className="flex gap-2">
+          <Button primary type="submit" busy={busy}>{SCHEDULE.save}</Button>
+          <Button ghost onClick={onCancel}>{SCHEDULE.cancel}</Button>
+        </span>
+      </form>
+      <Said text={said} bad plain />
+    </>
+  );
+}
+
+/** The rows of the "How it runs" card: the schedule (with Change) and the next run. `ownerZone` is the zone Settings holds, to name `owner`. */
+export function ScheduleRows({ job, ownerZone, reread, Row }: {
+  job: Job; ownerZone: string; reread: () => void;
+  Row: (props: { label: string; hint?: string; children: React.ReactNode }) => React.ReactElement;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const zoneWords = (tz?: string) => (!tz || tz === OWNER ? SCHEDULE.yours(ownerZone) : tz);
+  const shownZone = !job.tz || job.tz === OWNER ? ownerZone : job.tz;
   return (
     <>
       <div data-spec="task.schedule" className="border-t border-line px-4 py-3 first:border-t-0">
@@ -102,65 +162,19 @@ export function ScheduleRows({ job, ownerZone, reread, Row }: {
             <div className="text-ui text-fg">{SCHEDULE.title}</div>
             <div className="text-body text-fg-dim">{SCHEDULE.help}</div>
           </div>
-          {draft ? null : (
+          {editing ? null : (
             <span className="inline-flex max-w-[55%] shrink-0 items-center justify-end gap-2 text-right text-body text-fg-dim">
               <span className="[overflow-wrap:anywhere]">{job.every === "interval" ? whenWords(job) : `${whenWords(job)} · ${zoneWords(job.tz)}`}</span>
-              <Button ghost size="xs" label={SCHEDULE.changeLabel} onClick={() => { setSaid(null); setDraft(draftOf(job)); }}>{SCHEDULE.change}</Button>
+              <Button ghost size="xs" label={SCHEDULE.changeLabel} onClick={() => { setSaved(false); setEditing(true); }}>{SCHEDULE.change}</Button>
             </span>
           )}
         </div>
-        {draft ? (
-          <form className="mt-3 flex flex-wrap items-end gap-3" aria-label={SCHEDULE.changeLabel} onSubmit={(e) => { e.preventDefault(); save(); }}>
-            <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.how}
-              <select className={field} value={draft.every} onChange={set("every")}>
-                {HOW.map((h) => <option key={h.key} value={h.key}>{h.label}</option>)}
-              </select>
-            </label>
-            {draft.every === "interval" ? (
-              <>
-                <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.every}
-                  <input type="number" required min={1} step={1} inputMode="numeric" className={`${field} w-20`} value={draft.n} onChange={set("n")} />
-                </label>
-                <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.unit}
-                  <select className={field} value={draft.unit} onChange={set("unit")}>
-                    <option value="minutes">{SCHEDULE.minutes}</option>
-                    <option value="hours">{SCHEDULE.hours}</option>
-                  </select>
-                </label>
-              </>
-            ) : null}
-            {draft.every === "once" ? (
-              <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.date}
-                <input type="date" required className={field} value={draft.on} onChange={set("on")} />
-              </label>
-            ) : null}
-            {draft.every === "week" ? (
-              <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.day}
-                <select className={field} value={draft.on} onChange={set("on")}>
-                  {DAYS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-                </select>
-              </label>
-            ) : null}
-            {draft.every === "interval" ? null : (
-              <>
-                <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.time}
-                  <input type="time" required className={field} value={draft.at} onChange={set("at")} />
-                </label>
-                <label className="grid gap-1 text-meta text-fg-dim">{SCHEDULE.zone}
-                  <select className={field} value={draft.tz} onChange={set("tz")}>
-                    <option value={OWNER}>{SCHEDULE.yours(ownerZone)}</option>
-                    {job.tz && job.tz !== OWNER ? <option value={job.tz}>{job.tz}</option> : null}
-                  </select>
-                </label>
-              </>
-            )}
-            <span className="flex gap-2">
-              <Button primary type="submit" busy={busy}>{SCHEDULE.save}</Button>
-              <Button ghost onClick={() => { setDraft(null); setSaid(null); }}>{SCHEDULE.cancel}</Button>
-            </span>
-          </form>
+        {editing ? (
+          <div className="mt-3">
+            <ScheduleForm job={job} ownerZone={ownerZone} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); setSaved(true); reread(); }} />
+          </div>
         ) : null}
-        <Said text={said?.text ?? null} bad={said?.bad} plain />
+        <Said text={saved ? SCHEDULE.saved : null} plain />
       </div>
       <Row label={SCHEDULE.next}>{job.next_ms ? nextWords(job.next_ms, shownZone) : SCHEDULE.noNext}</Row>
     </>
