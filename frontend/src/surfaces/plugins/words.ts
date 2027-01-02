@@ -425,9 +425,10 @@ export function riskOf(tool: Pick<Tool, "does" | "direction" | "annotations" | "
   if (tool.legs.untrusted) return "Brings back text from outside";
   return tool.legs.private ? (where.files ? "Reads the folders you gave it" : "Reads with the key you gave it") : "";
 }
-/** A tool's name as a title: `read_multiple_files` is "Read multiple files". The name itself stays under it, small. */
+/** A tool's name as a title: `read_multiple_files` is "Read multiple files". The name itself stays under it, small. The connector
+ *  names it, so the prefix pattern has one way to match (`[^_]+` already takes a dash): a nested repeat backtracks exponentially. */
 export const toolTitle = (name: string): string => {
-  const words = name.replace(/^mcp__[^_]+(?:-[^_]+)*__/, "").replace(/[_-]+/g, " ").trim();
+  const words = name.replace(/^mcp__[^_]+__/, "").replace(/[_-]+/g, " ").trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : name;
 };
 
