@@ -26,12 +26,15 @@ _MONTH = "|".join(MONTHS)
 _TIME = re.compile(r"\b(?:at )?(?:(noon|midnight)|(\d{1,2})(?::(\d{2}))? ?(a\.?m\.?|p\.?m\.?)?)\b", re.I)
 #: After a number: it counts what follows ("3 facts", "2000 steps"), so it is no time and no year.
 _COUNTS = r"(?= \w*[^\W\ds]s\b)"
+#: The words before "day after tomorrow" that count or pick a day ("a week after", "the second day after"): the whole phrase is read, so none of them is dropped.
+#: A plural ("two days after") and a time ("at 9 the day after tomorrow") need none of them here.
+_HOW_MANY = r"(?:the|an?|one|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)"
 #: The phrasings of a cadence by kind, most specific first: the order decides between two that start at the same word.
 _CADENCES = tuple((kind, re.compile(pattern, re.I)) for kind, pattern in (
     ("interval", r"\b(?:every \d+ ?(?:minutes?|mins?|hours?|hrs?)|every hour|hourly)\b"),
     ("iso", r"\b(?:once )?on (\d{4})-(\d{2})-(\d{2})\b"),
     ("named", rf"\b(?:once )?on ({_MONTH})[a-z]*\.? (\d{{1,2}})(?:st|nd|rd|th)?\b(?:,? (20\d\d)\b(?!:|{_COUNTS}))?"),
-    ("tomorrow", r"\btomorrow\b(?!['’])"),
+    ("tomorrow", rf"\b(?:(?:on )?(?:{_HOW_MANY} ){{0,3}}(?:(?:day|week|month|year|night|morning|afternoon|evening)s?[ -])?(?:after|before|from)[ -])*tomorrow\b(?!['’])(?: week\b)?"),
     ("weekday", r"\b(?:every weekday|(?:on )?weekdays|(?:(?:every|on) )?(?:monday|mon)s? ?(?:to|through|-) ?(?:friday|fri)s?)\b"),
     ("week", rf"\b(?:every|on|each) ({_DAY})s?\b|\b({_DAY})s\b"),
     ("day", r"\b(?:every day|daily|each day|every (?:morning|afternoon|evening|night))\b"),
@@ -328,7 +331,11 @@ def _every_on(said: _Said, now: datetime) -> tuple[str, str]:
     if said.kind == "interval":
         return m.group(0).lower(), "mon"
     if said.kind == "tomorrow":
-        return "once", (now + timedelta(days=1)).strftime("%Y-%m-%d")
+        days = 1 if m.group(0).lower() == "tomorrow" else 2
+        if days == 2 and not re.fullmatch(r"(?:on )?(?:the )?day[ -]after[ -]tomorrow", m.group(0), re.I):
+            raise Unclear("Say the day as “tomorrow at 9”, “the day after tomorrow at 9” or "
+                          f"“on {now + timedelta(days=7):%Y-%m-%d} at 09:00”.")
+        return "once", (now + timedelta(days=days)).strftime("%Y-%m-%d")
     if said.kind == "week":
         return "week", WEEKDAYS[(m.group(1) or m.group(2)).lower()]
     if said.kind in ("weekday", "day"):
@@ -355,7 +362,6 @@ def _rest(text: str, cut: list[tuple[int, int]]) -> str:
 
 def _one_off(text: str, now: datetime, tz: str) -> Reading | None:
     """The one-off from now that `text` says (`_SOON`), or None where it says none in its place."""
-    text = re.sub(r"^(?:can|could|would|will) you |,? please[.!?]*$|\?$", "", text, flags=re.I)
     head = re.split(r":(?!\d)", text)[0]
     m, head = next(((m, said) for said in (head, text) if (m := _FIRST.match(said) or _LAST.search(said))), (None, head))
     if m is None:
@@ -388,11 +394,15 @@ def read(sentence: str, *, tz: str, now: datetime | None = None) -> Reading:
     text = " ".join(str(sentence or "").split())
     zone = tz_mod.zone_of(tz)
     here = (now or datetime.now(zone)).astimezone(zone)
+    asked = re.sub(r"^(?:can|could|would|will) you |,? please[.!?]*$|\?$", "", text, flags=re.I)
+    opens = _FIRST.match(re.split(r":(?!\d)", asked)[0])
+    if opens and re.search(_ON, opens["soon"], re.I) and (soon := _one_off(asked, here, tz)):
+        return soon                                                               # "at 5pm today ...": the time is today's, whatever day comes later
     try:
         return _scheduled(text, here)
     except Unclear as no:
         try:
-            soon = _one_off(text, here, tz)
+            soon = _one_off(asked, here, tz)
         except Unclear:
             if str(no) in (SAY_A_TIME, _say_a_when(here)):
                 raise
