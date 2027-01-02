@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import shutil
 import stat
-from dataclasses import dataclass
 
 import pytest
 from fastapi.testclient import TestClient
@@ -22,15 +21,10 @@ from core.security import gateway_client
 from core.security import posture as posture_mod
 from core.types import FailedAnswer
 from tests.doubles import fresh_db, write_note
+from tests.memory.conftest import Seen
 
 CELL_TOKEN = "the-shared-cell-bearer-not-a-real-secret"
 DAY = "2026-09-23"
-
-
-@dataclass(frozen=True)
-class Seen:
-    memory: bool = False
-    internet: bool = False
 
 
 def turn(**fields) -> door_mod.Turn:

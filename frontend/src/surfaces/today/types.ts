@@ -37,6 +37,10 @@ export type Brief = {
   overnight?: boolean;
   /** The task's other runs that ended in the same window, which the card counts and does not draw. */
   more?: number;
+  /** The task only shows its words (`Job.kind`): the card says Reminder, not Finished. */
+  reminder?: boolean;
+  /** Kept from an earlier look until it is dismissed (`heldRuns`). */
+  held?: boolean;
   name: string; run: { trace_id: string; status?: string; started_ts?: number | null; ended_ts?: number | null; output?: string | null; cost?: number | null;
     /** From the schedule, for the occurrence the clock closed on this run: the console's code for why it ended (`refused`) and the plugin it names, its own sentence of why, and how many tool calls the run made. */
     code?: string | null; plugin?: string | null; reason?: string | null; tool_calls?: number | null;

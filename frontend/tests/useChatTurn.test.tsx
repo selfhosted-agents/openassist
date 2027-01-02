@@ -512,7 +512,7 @@ describe("a deny, folded onto the pause it closed", () => {
       async (_path: string, _body: unknown, onFrame: FrameHandler) => {
         onFrame("accepted", { trace_id: traceId });
         onFrame("span", { kind: "tool_call", span_id: "call-web_search", trace_id: traceId,
-                          tool: "web_search", status: "needs_approval", allowed: 0, says: "",
+                          tool: "web_search", outcome: "held", status: "needs_approval", allowed: 0, says: "",
                           ts: 1, latency_ms: 0, step: 1 });
         onFrame("done", { status: "needs_approval", approvals: [{ id: 473 }],
                           trace_id: traceId,
@@ -591,7 +591,7 @@ describe("a resumed frame whose decision has no pause in the array", () => {
                     decided_at: 1_760_000_001_200, decided_by: "session:3f9a1c2e@127.0.0.1",
                     decided_via: "single", scope: "once" };
   const PAUSE = { kind: "tool_call", span_id: "call-1", trace_id: "t-ring", tool: "web_search",
-                  status: "needs_approval", allowed: 0, says: "", ts: 1, latency_ms: 0,
+                  outcome: "held", status: "needs_approval", allowed: 0, says: "", ts: 1, latency_ms: 0,
                   step: 1 };
 
   async function watched(traceId: string, frames: [string, unknown][]): Promise<Turn> {

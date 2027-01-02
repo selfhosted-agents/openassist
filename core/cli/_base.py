@@ -1,6 +1,4 @@
-"""The small things every command shares: the dotenv loader, the clock stamp, and the
-boolean vocabulary a shell may use.
-"""
+"""The small things every command shares: the dotenv loader and the clock stamp."""
 
 from __future__ import annotations
 
@@ -24,11 +22,6 @@ def load_dotenv(path=None) -> None:
     """
 
     profile_mod.load_dotenv(path)
-
-#: What a shell can say for a boolean. Generous on purpose — the cost of accepting `yes` is
-#: nothing, and the cost of refusing it is a person who believes the lever is broken.
-_CLI_TRUE = {"true", "t", "yes", "y", "on", "1"}
-_CLI_FALSE = {"false", "f", "no", "n", "off", "0"}
 
 
 def await_sync(coro) -> int:

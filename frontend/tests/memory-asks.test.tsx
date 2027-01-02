@@ -8,7 +8,7 @@ import { asksToTidy, MemoryAsks, namesMemoryMd } from "../src/surfaces/chat/Memo
 import { MemorySavedProvider } from "../src/surfaces/chat/MemorySaved";
 import type { MemoryChange } from "../src/contract/wire";
 import { ApiError } from "../src/kernel/lib/api";
-import { POLL_MS, took } from "../src/kernel/ui/TidyNow";
+import { POLL_MS, TidyNow, took } from "../src/kernel/ui/TidyNow";
 import Memory from "../src/surfaces/memory/Memory";
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), rev: { n: 0 } }));
@@ -151,6 +151,13 @@ describe("new controls", () => {
       expect((screen.getByRole("button", { name: "Tidy memory now" }) as HTMLButtonElement).disabled).toBe(false);
     });
 
+    it("keeps its status out of the row while it has nothing to say, so the gap does not push the button in from a phone's edge", () => {
+      render(<MemoryRouter><TidyNow changed={() => undefined} /></MemoryRouter>);
+      const status = screen.getByRole("status");
+      expect(status.textContent).toBe("");
+      expect(status.className).toContain("empty:absolute");
+    });
+
     it("says which notes it read when nothing needs tidying, so nothing is read as nothing anywhere", async () => {
       const now = new Date();
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -164,6 +171,30 @@ describe("new controls", () => {
       at("/memory/persona");
       fireEvent.click(await screen.findByRole("button", { name: "Tidy memory now" }));
       expect((await screen.findByRole("status")).textContent).toBe("Nothing needs tidying in the notes.");
+    });
+
+    it("lists every line, calls a reworded one reworded, and tells a fact kept in two places once", async () => {
+      const decisions = [...Array.from({ length: 9 }, (_, i) => ({ claim: `Fact ${i}`, decision: "area-file" })),
+        { claim: "Wren comes in April", decision: "area-rewrite" }, { claim: "Ana has a bike", decision: "promoted" }, { claim: "Ana has a bike", decision: "person-file" }];
+      world({ "GET /memory/persona": PERSONA, "GET /settings": { settings: [] }, "POST /memory/curate": { preview: true, plan: "p-1", status: "ok", decisions } });
+      at("/memory/persona");
+      fireEvent.click(await screen.findByRole("button", { name: "Tidy memory now" }));
+      expect((await screen.findByTestId("tidy-plan")).textContent).toMatch(/^The tidy-up would keep 10 and reword 1\./);
+      const lines = screen.getAllByTestId("tidy-line").map((l) => l.textContent);
+      expect(lines).toHaveLength(11);
+      expect(lines).toContain("Reword: Wren comes in April");
+    });
+
+    it("says how many facts are left for the next tidy-up, before and after", async () => {
+      const decisions = [{ claim: "I keep a diary", decision: "promoted" }, { claim: "I row on Sundays", decision: "dropped-beyond-cap" }, { claim: "I own a kayak", decision: "dropped-beyond-cap" }];
+      world({ "GET /memory/persona": PERSONA, "GET /settings": { settings: [] },
+              "POST /memory/curate": (i?: Init) => ((i?.body as { plan?: string })?.plan ? { ran: true, trace_id: "c-1", at: 5, status: "ok" } : { preview: true, plan: "p-1", status: "ok", decisions }),
+              "GET /memory/changes/summary?since=5": { changes: 1 }, "GET /memory/changes?limit=20": [] });
+      at("/memory/persona");
+      fireEvent.click(await screen.findByRole("button", { name: "Tidy memory now" }));
+      expect((await screen.findByTestId("tidy-plan")).textContent).toContain("2 more facts are left for the next tidy-up.");
+      fireEvent.click(screen.getByRole("button", { name: "Tidy up" }));
+      await waitFor(() => expect(screen.getByText(/Tidy-up finished\. 1 change\. 2 more facts are left for the next tidy-up\./)).toBeTruthy());
     });
 
     it("Not now leaves memory as it was", async () => {

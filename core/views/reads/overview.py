@@ -22,12 +22,12 @@ import sqlite3
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
+from core import outcome as outcome_mod
 from core.inference import refusal as refusal_mod
 from core.views.reads.overview_walls import WALL_MARKS_DAY, Walls, latest
 from core.rooms.domain.ticket import plugin_of
 from core.db.run_stop import HELD_PLAN
 from core.runs.cancel import PARKED, UNSETTLED
-from core.types import LOADED, WAITS
 from core.runs.states import run_state
 from core.security.rulewords import plain_rule
 from core.settings.budget import spent_today, start_of_today_ms
@@ -55,17 +55,14 @@ def _in(*words: str) -> str:
     return ", ".join(f"'{word}'" for word in words)
 
 
-#: A `tool_call` row that is no call either: a held-back plugin tool the loop only loaded (`core.runs.record.LOADED`), which the sentinel was never asked about.
+#: A `tool_call` row that is no call either: a held-back plugin tool the loop only loaded (`Outcome.LOADED`), which the sentinel was never asked about.
 _CALLS = (f"kind IN ('model_call', 'tool_call') AND NOT (kind = 'model_call' AND status IN ({_in(*_MARKS)})) "
-          f"AND NOT (kind = 'tool_call' AND status = '{LOADED}')")
+          f"AND (kind != 'tool_call' OR {outcome_mod.not_sql(outcome_mod.Outcome.LOADED)})")
 _SKIPS = "kind = 'model_skip'"
-_HELD = WAITS
-#: `challenged`: the loop's critic sent the call back to the model, so it never ran: it bounces like a refusal.
-_REFUSED = ("denied", "challenged")
 _DECISIONS = {"allow": "allow", "executed": "allow", "deny": "deny", "need_approval": "need_approval"}
 _BY_VERDICT = {"allowed": "allow", "denied": "deny", "held": "need_approval"}
 _SPAN = ("id, trace_id, span_id, parent_id, ts, kind, provider, model, tool, tokens_in, tokens_out, cache_read, cache_write, "
-         "allowed, status, latency_ms, purpose, cost, on_machine")
+         "allowed, status, outcome, latency_ms, purpose, cost, on_machine")
 _SKIP = "id, trace_id, span_id, ts, provider, model, status, latency_ms, input_summary"
 #: An `executed` line the runner wrote to refuse a ticket: the call did not run, so it is no outcome.
 _NOT_AN_OUTCOME = ("runner-refused-unsigned",)
@@ -73,14 +70,14 @@ _SKIP_REASON_CUT = 200
 _RUN = "trace_id, task, raw_prompt, title, status, started_ts, ended_ts, model, source, parent_trace_id, parent_span_id, depth, conversation_id"
 
 
-def verdict_of(kind: str, allowed: int | None, status: str | None) -> str:
-    """What the sentinel did with a call: a model call is never held or refused by it, a tool call is `held` on a card, `denied` when refused
+def verdict_of(kind: str, outcome: str | None) -> str:
+    """What the sentinel did with a call: a model call is never held or refused by it, a tool call is `held` on a card (or parked), `denied` when refused
     (or sent back by the critic) and `allowed` otherwise, a call nobody policed (`allowed` NULL) included."""
     if kind != "tool_call":
         return "allowed"
-    if status in _HELD:
+    if outcome in outcome_mod.WAITS:
         return "held"
-    return "denied" if status in _REFUSED or allowed == 0 else "allowed"
+    return "denied" if outcome in outcome_mod.REFUSALS else "allowed"
 
 
 def _key(line: Mapping[str, Any]) -> tuple[str, str] | None:
@@ -130,7 +127,7 @@ def _origin(tool: str | None) -> str:
 def _verdict(row: sqlite3.Row, audit: Mapping[tuple[str, str, str], Mapping[str, Any]]) -> str:
     """`verdict_of`, and for a tool call whose row says nothing (`allowed` NULL, as an unpoliced lane would write it) the gateway's own line for the span: a
     refusal there is a refusal here, and a hold with no allow after it is a hold."""
-    verdict = verdict_of(row["kind"], row["allowed"], row["status"])
+    verdict = verdict_of(row["kind"], row["outcome"])
     if row["kind"] != "tool_call" or row["allowed"] is not None or verdict != "allowed":
         return verdict
     key = (row["trace_id"] or "", row["span_id"] or "")
@@ -149,7 +146,7 @@ def _span(row: sqlite3.Row, audit: Mapping[tuple[str, str, str], Mapping[str, An
         "origin": _origin(row["tool"]) if row["kind"] == "tool_call" else None,
         "tokens_in": row["tokens_in"] or 0, "tokens_out": row["tokens_out"] or 0,
         "cache_read": row["cache_read"] or 0, "cache_write": row["cache_write"] or 0,
-        "latency_ms": row["latency_ms"] or 0, "status": row["status"], "verdict": verdict, "purpose": row["purpose"],
+        "latency_ms": row["latency_ms"] or 0, "status": row["status"], "came_to": row["outcome"] if row["kind"] == "tool_call" else None, "verdict": verdict, "purpose": row["purpose"],
         "rule": rule, "host": seen.get("host"),
         "plain": (plain_rule(rule, tool=row["tool"], ns=None) or None) if rule and verdict != "allowed" else None,
         "cost": row["cost"] if row["kind"] == "model_call" else None,
@@ -255,22 +252,21 @@ def _conversation_titles(conn: sqlite3.Connection, ids: set[str]) -> dict[str, s
 def _silent(conn: sqlite3.Connection, since: int) -> list[sqlite3.Row]:
     """The tool calls since `since` whose row says nothing (`allowed` NULL, as an unpoliced lane writes it), newest first, read once for the whole answer: the day's facts, today's counts and the walls'
     marks all judge these by the gateway's own line, so each takes them from here and not from a read of its own."""
-    return conn.execute(f"SELECT {_SPAN} FROM events WHERE ts >= ? AND kind = 'tool_call' AND allowed IS NULL AND COALESCE(status, '') != '{LOADED}' ORDER BY id DESC", (since,)).fetchall()
+    return conn.execute(f"SELECT {_SPAN} FROM events WHERE ts >= ? AND kind = 'tool_call' AND allowed IS NULL AND {outcome_mod.not_sql(outcome_mod.Outcome.LOADED)} ORDER BY id DESC", (since,)).fetchall()
 
 
 def _unsaid(silent: Sequence[sqlite3.Row], since: int) -> list[sqlite3.Row]:
     """Of `silent`, the calls since `since` that are not held or refused by their own status: the ones a count must ask the gateway about."""
-    return [call for call in silent if call["ts"] >= since and (call["status"] or "") not in (*_HELD, *_REFUSED)]
+    return [call for call in silent if call["ts"] >= since and call["outcome"] not in (*outcome_mod.WAITS, *outcome_mod.REFUSALS)]
 
 
 def _facts(conn: sqlite3.Connection, now: int, hosts: int, silent: Sequence[sqlite3.Row], marks: Mapping[tuple[str, str, str], Mapping[str, Any]]) -> dict[str, Any]:
     """The last day. A tool call counts once, however many rows it left: a call held and then answered is its answer's row alone, and `approved` says how many of
     `allowed` were first held. So `allowed`, `held` and `denied` add up to `tool_calls`. A call whose row says nothing (`allowed` NULL: `silent`) is counted as `_verdict` reads it over `marks`."""
-    held, refused = _in(*_HELD), _in(*_REFUSED)
     row = conn.execute(
         "SELECT COALESCE(SUM(kind = 'model_call'), 0) AS model_calls, COALESCE(SUM(kind = 'tool_call'), 0) AS tool_calls, "
-        f"COALESCE(SUM(kind = 'tool_call' AND status IN ({held})), 0) AS held, "
-        f"COALESCE(SUM(kind = 'tool_call' AND status NOT IN ({held}) AND (status IN ({refused}) OR allowed = 0)), 0) AS denied, "
+        f"COALESCE(SUM({outcome_mod.sql(outcome_mod.WAITS)}), 0) AS held, "
+        f"COALESCE(SUM({outcome_mod.sql(outcome_mod.REFUSALS)}), 0) AS denied, "
         "COALESCE(SUM(tokens_in), 0) AS tokens_in, COALESCE(SUM(tokens_out), 0) AS tokens_out, "
         "COALESCE(SUM(cache_read), 0) AS cache_read, COALESCE(SUM(cache_write), 0) AS cache_write "
         f"FROM events WHERE ts >= ? AND {_CALLS}", (now - DAY_MS,)).fetchone()
@@ -281,16 +277,16 @@ def _facts(conn: sqlite3.Connection, now: int, hosts: int, silent: Sequence[sqli
     if waiting:
         # One read of every row of the spans held in the day, oldest first: a hold is answered by the FIRST row after it, and each allowed answer is one approval,
         # so a call held, approved, held again and approved again is two.
-        rows = conn.execute(f"SELECT trace_id, span_id, ts, allowed, status FROM events WHERE kind = 'tool_call' AND COALESCE(status, '') != '{LOADED}' AND (trace_id, span_id) IN "
-                            f"(SELECT trace_id, span_id FROM events WHERE ts >= ? AND kind = 'tool_call' AND status IN ({held})) ORDER BY id", (now - DAY_MS,)).fetchall()
+        rows = conn.execute(f"SELECT trace_id, span_id, ts, outcome FROM events WHERE kind = 'tool_call' AND {outcome_mod.not_sql(outcome_mod.Outcome.LOADED)} AND (trace_id, span_id) IN "
+                            f"(SELECT trace_id, span_id FROM events WHERE ts >= ? AND kind = 'tool_call' AND {outcome_mod.sql(outcome_mod.WAITS)}) ORDER BY id", (now - DAY_MS,)).fetchall()
         by_span: dict[tuple[str, str], list[sqlite3.Row]] = {}
         for call in rows:
             by_span.setdefault((call["trace_id"], call["span_id"]), []).append(call)
         for history in by_span.values():
             for ask, after in zip(history, history[1:]):
-                if ask["status"] in _HELD and ask["ts"] >= now - DAY_MS:
+                if ask["outcome"] in outcome_mod.WAITS and ask["ts"] >= now - DAY_MS:
                     paired += 1
-                    if verdict_of("tool_call", after["allowed"], after["status"]) == "allowed":
+                    if verdict_of("tool_call", after["outcome"]) == "allowed":
                         approved += 1
     calls, waiting = calls - paired, waiting - paired
     said = _unsaid(silent, now - DAY_MS)
@@ -303,17 +299,14 @@ def _facts(conn: sqlite3.Connection, now: int, hosts: int, silent: Sequence[sqli
 
 
 def _today(conn: sqlite3.Connection, now: int, silent: Sequence[sqlite3.Row], marks: Mapping[tuple[str, str, str], Mapping[str, Any]]) -> dict[str, int]:
-    """The same counts a "Today" line says, from local midnight and not the rolling day `_facts` reads (its `runs` and `denied` are of the last 24 hours, and `denied` holds the calls the critic sent back):
-    the runs a person or the clock started, the tool calls the sentinel or the owner refused, and the ones the critic sent back to the model, which were never refused and never ran. A call counts as
-    `_facts` counts it (an answered hold is its answer's row; one nobody policed is as the gateway's own line says)."""
-    since, held = start_of_today_ms(now), _in(*_HELD)
-    row = conn.execute(
-        "SELECT COALESCE(SUM(kind = 'tool_call' AND COALESCE(status, '') = 'challenged'), 0) AS sent_back, "
-        f"COALESCE(SUM(kind = 'tool_call' AND COALESCE(status, '') NOT IN ({held}, 'challenged') AND (status = 'denied' OR allowed = 0)), 0) AS refused "
-        f"FROM events WHERE ts >= ? AND {_CALLS}", (since,)).fetchone()
+    """The same counts a "Today" line says, from local midnight and not the rolling day `_facts` reads (its `runs` and `denied` are of the last 24 hours):
+    the runs a person or the clock started, and the tool calls that did not run because the sentinel, the owner or the critic said no (`outcome.REFUSALS`: a call the critic sent back is refused here, as in
+    `_facts.denied` and Usage). A call counts as `_facts` counts it (an answered hold is its answer's row; one nobody policed is as the gateway's own line says)."""
+    since = start_of_today_ms(now)
+    row = conn.execute(f"SELECT COALESCE(SUM({outcome_mod.sql(outcome_mod.REFUSALS)}), 0) AS refused FROM events WHERE ts >= ? AND {_CALLS}", (since,)).fetchone()
     refused = row["refused"] + [_verdict(call, marks) for call in _unsaid(silent, since)].count("denied")
     runs = conn.execute("SELECT COUNT(*) FROM runs WHERE started_ts >= ? AND parent_trace_id IS NULL", (since,)).fetchone()[0]
-    return {"runs": runs, "refused": refused, "sent_back": row["sent_back"]}
+    return {"runs": runs, "refused": refused}
 
 
 def _day_runs(conn: sqlite3.Connection, since: int) -> list[dict[str, Any]]:
@@ -389,12 +382,12 @@ _FLYING = ("trace_id", "last", "model", "tool", "plugin", "tool_span", "tool_ts"
 
 def _sentinel_rows(conn: sqlite3.Connection, since: int, silent: Sequence[sqlite3.Row], marks: Mapping[tuple[str, str, str], Mapping[str, Any]]) -> list[sqlite3.Row]:
     """The tool calls the sentinel settled since `since`, for the walls' marks when nothing is live: the newest `WALL_MARKS_DAY`, and the newest refusal there is whatever its age, oldest first. A call
-    still held is no mark (its answer is the row that follows). A refusal is one the row says (`denied`, `challenged`, `allowed` 0) or, for a row that says nothing (`silent`), the gateway's own deny line
+    still held is no mark (its answer is the row that follows). A refusal is one the row says (`outcome.REFUSALS`) or, for a row that says nothing (`silent`), the gateway's own deny line
     in `marks`."""
-    where = f"FROM events WHERE ts >= ? AND kind = 'tool_call' AND {_CALLS} AND COALESCE(status, '') NOT IN ({_in(*_HELD)})"
+    where = f"FROM events WHERE ts >= ? AND kind = 'tool_call' AND {_CALLS} AND NOT {outcome_mod.sql(outcome_mod.WAITS)}"
     rows = {row["id"]: row for row in conn.execute(f"SELECT {_SPAN} {where} ORDER BY id DESC LIMIT ?", (since, WALL_MARKS_DAY))}
-    rows |= {row["id"]: row for row in conn.execute(f"SELECT {_SPAN} {where} AND (status IN ({_in(*_REFUSED)}) OR allowed = 0) ORDER BY id DESC LIMIT 1", (since,))}
-    denied = next((call for call in silent if call["ts"] >= since and (call["status"] or "") not in _HELD and _verdict(call, marks) == "denied"), None)
+    rows |= {row["id"]: row for row in conn.execute(f"SELECT {_SPAN} {where} AND {outcome_mod.sql(outcome_mod.REFUSALS)} ORDER BY id DESC LIMIT 1", (since,))}
+    denied = next((call for call in silent if call["ts"] >= since and call["outcome"] not in outcome_mod.WAITS and _verdict(call, marks) == "denied"), None)
     if denied is not None:
         rows.setdefault(denied["id"], denied)
     return sorted(rows.values(), key=lambda row: row["id"])

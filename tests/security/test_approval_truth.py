@@ -8,6 +8,7 @@ import pytest
 
 from core.security import approvals as audit
 from core.db.events import SqliteEventSink
+from core.outcome import of as outcome_of
 from core.types import Caps, Event, now_ms
 from tests import tree
 from tests.doubles import fresh_db
@@ -95,8 +96,8 @@ def test_a_decided_detail_does_not_show_a_later_runs_action(conn):
         # Run B's event lands first, so the trace-scoping assertions exercise the filter rather than
         # passing on insertion order.
         conn.execute(
-            "INSERT INTO events (trace_id, span_id, ts, kind, tool, ns, status) "
-            "VALUES (?, '0', ?, 'tool_call', 'Bash', 'work', 'needs_approval')",
+            "INSERT INTO events (trace_id, span_id, ts, kind, tool, ns, status, outcome) "
+            "VALUES (?, '0', ?, 'tool_call', 'Bash', 'work', 'needs_approval', 'held')",
             (trace, now_ms()))
     conn.commit()
     previews.record_preview(conn, span_id="0", trace_id="run-a", preview={
@@ -579,23 +580,8 @@ def _payload_of(adapter) -> dict:
 
 # ---------------------------------------------- one bad preview does not take down the queue ----
 
-from fastapi.testclient import TestClient
 from core.security import previews
-from core.api import create_app
 
-
-TOKEN = "composition-isolation-test-token"
-
-@pytest.fixture
-def wired(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_DB", str(tmp_path / "openassist.db"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", TOKEN)
-    db_path = tmp_path / "openassist.db"
-    conn = fresh_db(db_path)
-    client = TestClient(create_app(db_path))
-    yield client, conn
-    conn.close()
 
 def _queue_approval(conn, trace: str, *, span: str) -> int:
     conn.execute(
@@ -680,8 +666,8 @@ def _held(conn, trace, span, *, event_status=None):
         (trace, span, now_ms()))
     if event_status:
         conn.execute(
-            "INSERT INTO events (trace_id, span_id, ts, kind, tool, ns, status) VALUES (?, ?, ?, 'tool_call', 'spawn', 'work', ?)",
-            (trace, span, now_ms(), event_status))
+            "INSERT INTO events (trace_id, span_id, ts, kind, tool, ns, status, outcome) VALUES (?, ?, ?, 'tool_call', 'spawn', 'work', ?, ?)",
+            (trace, span, now_ms(), event_status, outcome_of(0, event_status).value))
     conn.commit()
 
 
@@ -706,8 +692,8 @@ def test_a_held_call_the_run_has_not_paused_on_is_not_a_card_yet(conn):
     _held(conn, "no-run-yet", "early")
     assert "early" in [a["span_id"] for a in audit.pending_approvals(conn)] and badge() == 3
     # A call id the model reused, held again after the challenge, is a card again.
-    conn.execute("INSERT INTO events (trace_id, span_id, ts, kind, tool, ns, status) VALUES ('live', 'challenged', ?, 'tool_call', 'spawn', 'work', "
-                 "'needs_approval')", (now_ms(),))
+    conn.execute("INSERT INTO events (trace_id, span_id, ts, kind, tool, ns, status, outcome) VALUES ('live', 'challenged', ?, 'tool_call', 'spawn', 'work', "
+                 "'needs_approval', 'held')", (now_ms(),))
     assert len(audit.pending_approvals(conn)) == 4 == badge()
     # And when the run ends, that card is withdrawn as one the run moved past, not as challenged: the newest step decides both.
     from core.db import run_stop

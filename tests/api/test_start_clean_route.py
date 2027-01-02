@@ -5,33 +5,16 @@ from __future__ import annotations
 import os
 import sqlite3
 
-import pytest
 from fastapi.testclient import TestClient
 
 from zoneinfo import ZoneInfo
 
-from core.api import create_app
 from core.api.v1 import today
 from core.security import decision_mac, gateway_client, standing_grants
 from core.sessions import clean as clean_mod
 from core.types import now_ms
 from core.sessions import store as sessions_mod
 from core.sessions import thread as thread_mod
-from tests.doubles import fresh_db
-
-TOKEN = "start-clean-test-token"
-
-
-@pytest.fixture()
-def wired(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("OPENASSIST_DB", str(tmp_path / "openassist.db"))
-    monkeypatch.setenv("OPENASSIST_API_TOKEN", TOKEN)
-    conn = fresh_db(tmp_path / "openassist.db")
-    client = TestClient(create_app(tmp_path / "openassist.db"))
-    client.headers.update({"Authorization": f"Bearer {TOKEN}"})
-    yield client, conn
-    conn.close()
 
 
 def test_start_clean_releases_the_sentinels_key_for_that_session_and_no_other(wired, monkeypatch):
@@ -312,7 +295,7 @@ def test_the_conversation_says_where_it_was_started_clean_so_the_thread_can_draw
 
 
 def test_the_composer_reads_from_the_sentinel_what_keeps_a_chat_private(wired, monkeypatch):
-    """The chip by the composer says why a chat is private: the sentinel's own words for what the chat read since Start clean, asked by its session."""
+    """The chip by the composer says why a chat is private: the sentinel's codes for what the chat read since Start clean (`contracts/private-sources.vectors.json`), asked by its session."""
     client, conn = wired
     session = sessions_mod.create(conn, title="chat").id
     conn.commit()
@@ -320,10 +303,10 @@ def test_the_composer_reads_from_the_sentinel_what_keeps_a_chat_private(wired, m
 
     def post(path, body, timeout_s, *, bearer):
         sent.append((path, body))
-        return {"version": 1, "private": ["your notes or mail"]}
+        return {"version": 1, "private": ["notes"]}
 
     monkeypatch.setattr(gateway_client, "_post", post)
-    assert client.get(f"/api/v1/sessions/{session}/private").json() == {"private": ["your notes or mail"]}
+    assert client.get(f"/api/v1/sessions/{session}/private").json() == {"private": ["notes"]}
     assert sent == [("/posture/read", {"session": session})]
     monkeypatch.setattr(gateway_client, "_post", lambda *a, **k: {"version": 1})
     assert client.get(f"/api/v1/sessions/{session}/private").json() == {"private": []}

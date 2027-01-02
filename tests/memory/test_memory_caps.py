@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from tests.doubles import fresh_db
 from core.config import routing as dial_mod
 from core.memory.domain import caps as caps_mod
 from core.memory.adapters import clock as clock_mod
@@ -20,16 +19,9 @@ from core.memory.adapters import index as index_mod
 from core.memory.app import retrieval as retrieval_mod
 from tests.doubles import write_note
 from tests.doubles import scripted_asker, set_cap
+from tests.memory.conftest import Scripted
 
 DAY = "2026-09-23"
-
-
-@pytest.fixture
-def mem(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENASSIST_MEMORY_DIR", str(tmp_path / "memory"))
-    conn = fresh_db(tmp_path / "m.db")
-    yield conn
-    conn.close()
 
 
 @pytest.fixture
@@ -46,21 +38,6 @@ def overlay(tmp_path, monkeypatch):
         overlay_path.write_text(json.dumps({"memory": {"caps": values}}), encoding="utf-8")
 
     return write
-
-
-class Scripted:
-    """The utility model's answer, scripted — same shape `tests/memory/test_curate.py` uses."""
-
-    provider = "ollama-local"
-
-    def __init__(self, answer: dict):
-        self.answer = answer
-
-    def chat(self, messages, **kwargs):
-        from core.inference.model import ChatResult
-
-        return ChatResult(text=json.dumps(self.answer), model="scripted",
-                          provider=self.provider, tokens_in=10, tokens_out=10)
 
 
 def _say(mem, day: str, session: str, role: str, content: str, *, minute: int = 0) -> None:

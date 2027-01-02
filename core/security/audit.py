@@ -22,6 +22,7 @@ import threading
 from pathlib import Path
 
 from core import datadir
+from core import outcome as outcome_mod
 from core.workload.canonical import canonical
 from core.security import cardwake
 from core.security import ledger_anchor
@@ -299,6 +300,16 @@ def verify_chain(conn: sqlite3.Connection) -> list[str]:
     return findings
 
 
+def _restate_outcomes(conn: sqlite3.Connection, span_id: str, trace: str | None) -> None:
+    """A decision moved `allowed` and `status` on the span's rows; their `outcome` follows (`core.outcome.of`), so no reader sees the two disagree. The failure reason the loop filed
+    on the row's `tool_outputs` is read with them: it is what says a call never ran, and a fold that left it out would turn that call into a failed one."""
+    where = "WHERE span_id = ? AND kind = 'tool_call'" + (" AND trace_id = ?" if trace else "")
+    rows = conn.execute(f"SELECT id, allowed, status, outcome, {outcome_mod.REASON_SQL} AS reason FROM events {where}", (span_id, *((trace,) if trace else ()))).fetchall()
+    for row_id, allowed, status, outcome, reason in rows:
+        if (now := outcome_mod.of(allowed, status, reason)) != outcome:
+            conn.execute("UPDATE events SET outcome = ? WHERE id = ?", (now.value, row_id))
+
+
 def _apply(conn: sqlite3.Connection, record: dict, summary: dict) -> None:
     decision = record.get("decision")
     span_id = record.get("span_id") or record.get("tool_use_id")
@@ -360,6 +371,7 @@ def _apply(conn: sqlite3.Connection, record: dict, summary: dict) -> None:
             + (" AND trace_id = ?" if trace else ""),
             (allowed, status, span_id, *((trace,) if trace else ())),
         )
+    _restate_outcomes(conn, span_id, trace)
     if cursor.rowcount == 0:
         # A decision with no matching span is not noise — it means the gateway saw a
         # call the event log did not. Counted so it is visible rather than swallowed.
@@ -586,8 +598,8 @@ def file_provider_endpoint(conn: sqlite3.Connection, *, slug: str, base_url: str
 
 
 #: The approval kinds that no longer exist. Nothing files them, but a room can write a row: one is irreversible (`approvals`), never one tap
-#: (`presence`) and deny-only (`approval_card`), and is withdrawn at start (`withdraw_retired_cards`). The database refuses to insert either of
-#: the first two (`119_retired_approval_kinds.sql`).
+#: (`presence`) and deny-only (`approval_card`), and is withdrawn at start (`withdraw_retired_cards`). The database refuses to insert any of them
+#: (`119_retired_approval_kinds.sql`, widened by `169_retired_model_delete_card.sql`).
 RETIRED_RULES = ("MCP:install", "PLUGIN:spec", "MODEL:delete")
 
 

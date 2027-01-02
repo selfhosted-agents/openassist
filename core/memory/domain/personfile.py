@@ -13,7 +13,7 @@ import sqlite3
 from typing import Any
 
 from core.memory.adapters import folder
-from core.memory.domain import claimedit
+from core.memory.domain import claimedit, claimtext
 from core.memory.domain import lineage as lineage_mod
 from core.memory.adapters import safe_write as sw
 
@@ -44,7 +44,12 @@ def file_under(conn: sqlite3.Connection, day: str, person: str, claim: str, sour
     """The promoted claim, copied into the person's file — its own write, with its own
     decision row (`person-file`, or `person-already-present` when the claim already stood and
     nothing was written), so it is shown and revertible like the promotion. `parent` is the id of the
-    day claim it was promoted from."""
+    day claim it was promoted from. A preview books the same decision and writes nothing."""
+    if report.preview:
+        stands = any(not c.struck and (c.text.casefold() == claim.casefold() or c.lineage == label and claimtext.repeats(c.text, claim))
+                     for c in folder.claims(folder.person_path(person)))      # as `folder.append_line` tells a repeat
+        report.decisions.append({"claim": claim, "decision": "person-already-present" if stands else "person-file", "audit_id": ""})
+        return
     try:
         written = folder.append_claim(conn, day, claim,
                                       claimedit.derived_source(f"curation, from {source_path}", parent),

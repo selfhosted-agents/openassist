@@ -9,7 +9,7 @@ patch `core.cli.<domain>.<name>` instead. Does not run a command's own logic; ea
 from __future__ import annotations
 
 from core.cli._base import (  # noqa: F401
-    _CLI_FALSE, _CLI_TRUE, _stamp, await_sync, load_dotenv
+    _stamp, await_sync, load_dotenv
 )
 from core.cli.parser import (  # noqa: F401
     build_parser
@@ -35,7 +35,7 @@ from core.cli.runs import (  # noqa: F401
 )
 
 __all__ = [
-    "_CLI_FALSE", "_CLI_TRUE", "_stamp", "await_sync", "load_dotenv", "build_parser", "main",
+    "_stamp", "await_sync", "load_dotenv", "build_parser", "main",
     "_cmd_account", "_cmd_connect", "_cmd_providers", "_cmd_vault", "_cmd_runner", "_cmd_memory", "_cmd_plugins", "_cmd_cell", "_cmd_doctor", "_cmd_prompt_size", "_cmd_env", "_cmd_hostd", "_cmd_migrate", "_cmd_rooms", "_cmd_bridge", "_cmd_channels",
     "_cmd_schedule", "_cmd_update", "_cmd_approve", "_cmd_resume", "_cmd_run", "_cmd_serve",
     "_decide_over_http", "_print_event", "_resume", "_row_get", "_run",

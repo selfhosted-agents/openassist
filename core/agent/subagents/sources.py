@@ -18,6 +18,7 @@ import logging
 import sqlite3
 from typing import Sequence
 
+from core import outcome as outcome_mod
 from core.agent import toolbox as tools_mod
 
 __all__ = ["SOURCES_CAP", "URL_CAP", "HEAD", "fetched", "section"]
@@ -39,7 +40,7 @@ HEAD = "Sources:"
 #: Joined on `trace_id AND event_id`, both side tables' primary key (migration 094): `event_id`
 #: alone cannot use that index.
 _FETCHES = (
-    "SELECT e.id, e.span_id, e.status, e.allowed, i.input, o.output FROM events e "
+    "SELECT e.id, e.span_id, e.outcome, i.input, o.output FROM events e "
     "LEFT JOIN tool_inputs i ON i.trace_id = e.trace_id AND i.event_id = e.id "
     "LEFT JOIN tool_outputs o ON o.trace_id = e.trace_id AND o.event_id = e.id "
     "WHERE e.trace_id = ? AND e.kind = 'tool_call' AND e.tool = ? ORDER BY e.id")
@@ -72,7 +73,7 @@ def _read_a_page(row: sqlite3.Row) -> str:
     — that is the page a citation should name, not the one that bounced.
     """
     said = row["output"] or ""
-    if row["status"] != "ok" or row["allowed"] != 1 or not said.startswith(
+    if row["outcome"] != outcome_mod.Outcome.RAN or not said.startswith(
             tools_mod.FETCH_SOURCE_HEAD):
         return ""
     # At most the two lines this function ever looks at — the rest can be a whole page of

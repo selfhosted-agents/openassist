@@ -106,7 +106,7 @@ export type SpanFrame = {
   /** The routing tier this call ran under (`fast`, `hard`, …). */
   tier?: string;
   tool?: string; tokens_in?: number; tokens_out?: number;
-  cache_read?: number; cost?: number; allowed?: number;
+  cache_read?: number; cost?: number; allowed?: number; /** A tool call only: what became of it, the one word every screen reads (`core/outcome.py`, worded in `kernel/lib/calls.ts`), live and reopened alike. */ outcome?: CallOutcome;
   latency_ms?: number; status?: string;
   /** The provider slug the call went to (`custom`, `ollama-local`) — which endpoint answered. */
   provider?: string;
@@ -154,7 +154,7 @@ export type SpanFrame = {
   /** The control plane's own work, told apart from the answer (migration 051); `says` is the owner's word for the job. */
   overhead?: boolean;
   purpose?: string;
-  says?: string; /** On a refused call (`allowed: 0`, never a wait): why it did not run, without the rule's id (`core/runs/toolrefused.why`), live and reopened alike. */ why?: string;
+  says?: string; /** On a refused call (`outcome` refused or sent_back): why it did not run, without the rule's id (`core/runs/toolrefused.why`), live and reopened alike. */ why?: string;
   /** Why a tool call failed (`status: "error"`): `exception`, `timeout`, `http_error`, `not_run`, `search_refused`, `malformed_call`
    *  or `runner_unavailable` (`looprecord.recorded`). */
   reason?: string; /** On a `web_fetch` whose page held instructions for an assistant (`fence.ignored`): the thread says so in one quiet line. */ ignored?: true;
@@ -206,9 +206,9 @@ export const PLAN_REJECTED = { reason: "plan-rejected", says: "Plan rejected. No
  *  turn, with the answer kept back, fill the model's window, so nothing was sent. `plugin` is the slug of the plugin whose tools are the biggest
  *  share, null when no plugin's tools were offered; `window` and `tools` are token counts. `proxy_refused`, on an `error` ending: the vault's proxy
  *  refused `host`:`port`; `says` is the fix (`core/inference/proxy_refusal.py`). `key_refused`: the provider refused the model's key or sign-in
- *  (links to Models › Providers). Written by the room, so the server validates each field; a field it could not trust is null. */
+ *  (links to Models › Providers). `no_model_allowed`: the gate refused every model the turn could use, and the page links to Models, where one is allowed. Written by the room, so the server validates each field; a field it could not trust is null. */
 export type Refusal = {
-  reason: "tools_fill_window" | "proxy_refused" | "key_refused";
+  reason: "tools_fill_window" | "proxy_refused" | "key_refused" | "no_model_allowed";
   plugin?: string | null; model?: string | null; window?: number | null; tools?: number | null;
   host?: string; port?: number; says?: string;
 };
@@ -669,6 +669,7 @@ export type DecideResult = {
 
 export type HistoryPage = { items: Approval[]; total: number; limit: number; cursor: string | null };
 
+export type CallOutcome = "ran" | "failed" | "not_run" | "refused" | "sent_back" | "held" | "parked" | "skipped" | "loaded";
 /** One step of a persisted or live trace. `core/reads/trace.py`'s `STEP_KINDS` names the same seven and their order. Data plus the
  *  sentences core composes: nothing here says how a surface draws a step. */
 export type TraceStepKind =
@@ -728,7 +729,7 @@ export type TraceStep =
       input: unknown;
       /** The tool's output, capped server-side; `""` when it belongs to a later row or was never captured. */
       says: string;
-      allowed: number | null; status: string; latency_ms: number; step: number;
+      allowed: number | null; status: string; outcome: CallOutcome | null; latency_ms: number; step: number;
       input_summary?: string; /** As `SpanFrame.doing`, live and stored the same. */ doing?: string;
       /** Why the call failed, as `SpanFrame.reason` carried live (migration 096). */
       reason?: string; /** The wall that held or refused it and why, in its own words (`steps_of`: the card's row, or the policy's refusal); absent on a call no wall stopped. */ rule?: string; why?: string; ignored?: true;
@@ -764,7 +765,7 @@ export type TraceStep =
  *  network, absent where none were recorded), whether it ran, what it cost and the tokens that say whether that cost is a price. The same keys as the parent's own `work` lines. */
 export type ChildCall = {
   kind: "model_call" | "tool_call"; span_id?: string; tool?: string | null; provider?: string | null; model?: string | null;
-  local?: boolean; allowed?: number | null; status?: string; hosts?: string[]; cost?: number; tokens_in?: number | null; cache_read?: number | null; tokens_out?: number | null; timings?: { sent: false };
+  local?: boolean; allowed?: number | null; status?: string; outcome?: CallOutcome; hosts?: string[]; cost?: number; tokens_in?: number | null; cache_read?: number | null; tokens_out?: number | null; timings?: { sent: false };
 };
 
 /** One background task as its spawn step names it; `model` is the one it runs (or will run) on. */
@@ -1261,7 +1262,7 @@ export type OverviewSpan = {
   id: number; trace_id: string | null; span_id: string | null; parent_id: string | null; ts: number;
   kind: "model_call" | "tool_call"; provider: string | null; model: string | null; tool: string | null; origin: string | null;
   tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; latency_ms: number;
-  status: string | null; verdict: "allowed" | "held" | "denied"; purpose: string | null; rule: string | null; host: string | null; plain: string | null;
+  status: string | null; came_to: CallOutcome | null /* a tool call: what it came to (`core/outcome.py`), so a send-back reads as one */; verdict: "allowed" | "held" | "denied"; purpose: string | null; rule: string | null; host: string | null; plain: string | null;
   /** USD, on a model call; null on a tool call. 0 is no price unless `on_machine` is true (it stayed here): false it left for an endpoint declared free, null nobody recorded. */
   cost: number | null; on_machine: boolean | null;
   /** What the gateway's line for this verdict says, and the rest of that line: when the sentinel ruled (ms; not the owner's tap, which `OverviewDecided.decided_at` is), how long it took (microseconds),
@@ -1324,7 +1325,7 @@ export type OverviewCard = {
   kind?: Approval["kind"]; sentence?: string | null; plain?: string | null; requested_at?: number | null;
   run_title?: string | null; parent_trace_id?: string | null;
 };
-/** The last 24 hours. `allowed`, `held` and `denied` count tool calls (`denied` includes a call the critic sent back to the model), and `model_calls` the calls to a provider;
+/** The last 24 hours. `allowed`, `held` and `denied` count tool calls (`denied` is every refusal, a call the critic sent back included), and `model_calls` the calls to a provider;
  *  `hosts` is how many the gateway let a call go to (a call it did not perform is not counted); `cache_pct` is the share of input the cache served, null with no input. */
 export type OverviewFacts = {
   /** A call counts once: `allowed + held + denied = tool_calls`. `held` is still waiting; `approved` is how many of `allowed` were first held. */
@@ -1334,7 +1335,7 @@ export type OverviewFacts = {
   last_run_ts: number | null;
   /** What today reached (see `OverviewReached`), busiest first. `reached_partial` says the evidence is not all here: a window unread or cut, or the gateway's lines cut. */
   reached: OverviewReached[]; reached_partial: boolean;
-  /** The counts a "Today" line says, from local midnight (`spend.since`): the fields above are of the last 24 hours, and their `denied` holds the calls the critic sent back. */
+  /** The counts a "Today" line says, from local midnight (`spend.since`): the fields above are of the last 24 hours. */
   today: OverviewToday;
   /** The runs `today.runs` counts, newest first, cut at the server's `RUN_CAP`: what "earlier · n runs" opens. */
   today_runs: OverviewDayRun[];
@@ -1343,10 +1344,9 @@ export type OverviewFacts = {
 export type OverviewDayRun = {
   trace_id: string; title: string; state: OverviewRun["state"]; started_ts: number; ended_ts: number | null;
 };
-/** Since local midnight: the top-level runs started (a person's or a clock job's, never a reader or sub-agent); the tool calls the sentinel or the owner refused (`refused`); and those the critic sent
- *  back to the model (`sent_back`), which were neither refused nor run. A call counts once, as `OverviewFacts` counts it. */
+/** Since local midnight: the top-level runs started (never a reader or sub-agent) and the tool calls refused (the critic's send-back included); a call counts once, as `OverviewFacts` counts it. */
 export type OverviewToday = {
-  runs: number; refused: number; sent_back: number;
+  runs: number; refused: number;
 };
 export type OverviewProvider = {
   slug: string; name: string; in_chain: boolean; calls: number;
