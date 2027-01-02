@@ -772,7 +772,7 @@ def refill_the_model_lists_now() -> list[str]:
 
 
 def _refill_the_model_lists() -> None:
-    """The above on a daemon thread: startup must not wait on a provider. In `_serve` rather than
+    """The above on a daemon thread: startup must not wait on a provider. In `serve` rather than
     `create_app`, because a test builds apps constantly and none should reach a network."""
     threading.Thread(target=refill_the_model_lists_now, name="model-lists",
                      daemon=True).start()
