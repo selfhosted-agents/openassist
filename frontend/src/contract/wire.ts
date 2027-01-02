@@ -206,9 +206,9 @@ export const PLAN_REJECTED = { reason: "plan-rejected", says: "Plan rejected. No
  *  turn, with the answer kept back, fill the model's window, so nothing was sent. `plugin` is the slug of the plugin whose tools are the biggest
  *  share, null when no plugin's tools were offered; `window` and `tools` are token counts. `proxy_refused`, on an `error` ending: the vault's proxy
  *  refused `host`:`port`; `says` is the fix (`core/inference/proxy_refusal.py`). `key_refused`: the provider refused the model's key or sign-in
- *  (links to Models › Providers). Written by the room, so the server validates each field; a field it could not trust is null. */
+ *  (links to Models › Providers). `no_model_allowed`: the gate refused every model the turn could use, and the page links to Models, where one is allowed. Written by the room, so the server validates each field; a field it could not trust is null. */
 export type Refusal = {
-  reason: "tools_fill_window" | "proxy_refused" | "key_refused";
+  reason: "tools_fill_window" | "proxy_refused" | "key_refused" | "no_model_allowed";
   plugin?: string | null; model?: string | null; window?: number | null; tools?: number | null;
   host?: string; port?: number; says?: string;
 };
